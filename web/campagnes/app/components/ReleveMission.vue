@@ -119,10 +119,12 @@ async function declarer() {
           <div class="champ">
             <label :for="id('heure')">Heure de publication ({{ jourLong(mission.jour) }})</label>
             <input :id="id('heure')" v-model="saisie.heure" type="time" required :disabled="!!releve">
+            <span class="aide">Heure de Bamako.</span>
           </div>
           <div class="champ">
             <label :for="id('observe')">Compteurs relevés le</label>
             <input :id="id('observe')" v-model="saisie.observe" type="datetime-local" required>
+            <span class="aide">Maintenant, à l'heure de Bamako ; pas dans le futur.</span>
           </div>
           <div v-if="mission.lien_possible" class="champ large">
             <label :for="id('lien')">Lien public de votre publication</label>

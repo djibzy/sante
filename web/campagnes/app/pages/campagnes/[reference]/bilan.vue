@@ -71,8 +71,8 @@ quandPret(async () => {
         <div class="carte fiche">
           <TableauSynthese :lignes="bilan.digital.lignes" legende="Compteurs digitaux : cible, déclaré, relu" />
           <p class="aide">
-            {{ bilan.digital.missions.declarees }} relevé(s) déclaré(s), dont {{ bilan.digital.missions.relues }} relu(s),
-            {{ bilan.digital.missions.a_relire }} à relire et {{ bilan.digital.missions.non_retenues }} non retenu(s).
+            {{ bilan.digital.missions.declarees }} relevé(s) compté(s), dont {{ bilan.digital.missions.relues }} avec une version relue
+            et {{ bilan.digital.missions.a_relire }} à relire ; {{ bilan.digital.missions.non_retenues }} dernière(s) déclaration(s) non retenue(s).
             {{ bilan.digital.avertissement }}
           </p>
         </div>

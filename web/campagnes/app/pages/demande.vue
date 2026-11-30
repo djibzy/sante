@@ -95,7 +95,9 @@ onMounted(lire)
         <div class="boutons"><NuxtLink to="/" class="bouton">Aller à mon espace</NuxtLink></div>
       </div>
 
-      <div v-else-if="demande && !corrige" class="carte fiche">
+      <!-- Sans espace : l'état de ma demande. Avec un espace : une ancienne demande restée
+           sans réponse (le compte a reçu son rôle autrement) peut encore être retirée. -->
+      <div v-if="demande && !corrige && (!moi?.role || demande.statut !== 'approuvee')" class="carte fiche">
         <header class="etat">
           <h2>{{ demande.libelle_type }}</h2>
           <span class="pastille" :class="{ 'pastille-attente': demande.statut === 'en_attente', 'pastille-danger': demande.statut === 'refusee', 'pastille-succes': demande.statut === 'approuvee' }">{{ demande.libelle_statut }}</span>
@@ -105,13 +107,14 @@ onMounted(lire)
           Envoyée le {{ formaterDateHeure(demande.modifiee_le) }}.
           Notice lue : version {{ demande.accord.notice_version }}.
         </p>
-        <p v-if="demande.statut === 'en_attente'">La direction de la campagne examine votre demande. Vous serez prévenu par votre référent ; revenez sur cette page pour voir la réponse.</p>
+        <p v-if="demande.statut === 'en_attente' && !moi?.role">La direction de la campagne examine votre demande. Vous serez prévenu par votre référent ; revenez sur cette page pour voir la réponse.</p>
+        <p v-else-if="demande.statut === 'en_attente'">Cette demande n'a plus d'objet : votre espace est ouvert. Vous pouvez la retirer.</p>
         <p v-if="demande.statut === 'refusee'">
           Votre demande n'a pas été acceptée<template v-if="demande.note_decision"> : « {{ demande.note_decision }} »</template>.
         </p>
-        <p v-if="etat?.motif" class="aide">{{ etat.motif }}</p>
+        <p v-if="etat?.motif && !moi?.role" class="aide">{{ etat.motif }}</p>
         <div v-if="demande.statut !== 'approuvee'" class="boutons">
-          <button v-if="etat?.peut_demander" type="button" class="bouton bouton-secondaire" @click="corrige = true">Corriger et renvoyer</button>
+          <button v-if="etat?.peut_demander && !moi?.role" type="button" class="bouton bouton-secondaire" @click="corrige = true">Corriger et renvoyer</button>
           <button v-if="!retrait" type="button" class="bouton bouton-discret" @click="retrait = true">Retirer ma demande</button>
           <template v-else>
             <span>Effacer votre demande ?</span>
@@ -120,7 +123,7 @@ onMounted(lire)
           </template>
         </div>
       </div>
-      <p v-else-if="etat && !etat.peut_demander" class="alerte alerte-info" role="note">{{ etat.motif }}</p>
+      <p v-else-if="etat && !etat.peut_demander && !moi?.role" class="alerte alerte-info" role="note">{{ etat.motif }}</p>
 
       <template v-if="etat && afficheFormulaire">
         <article class="carte fiche notice" aria-labelledby="titre-notice">

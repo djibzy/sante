@@ -485,6 +485,19 @@ GROUP BY o.reseau, o.format
 )
 
 
+_ETATS = text(
+    f"""
+SELECT COUNT(*) FILTER (WHERE {_COMPTE}),
+       COUNT(*) FILTER (WHERE r.statut = 'soumis'),
+       COUNT(*) FILTER (WHERE r.approuve IS NOT NULL),
+       COUNT(*) FILTER (WHERE r.statut = 'rejete')
+FROM releves_digitaux r
+JOIN affectations a ON a.id = r.affectation_id AND a.statut <> 'annulee'
+WHERE r.campagne_id = :campagne
+"""
+)
+
+
 async def synthese(session: AsyncSession, campagne: Campagne) -> dict[str, Any]:
     """Par réseau, format et compteur : ce qui est déclaré, ce qui est relu, la cible. Les sommes
     se font dans la base ; un total n'est exact que si aucune part n'est « moins de 5 »."""
@@ -535,21 +548,17 @@ async def synthese(session: AsyncSession, campagne: Campagne) -> dict[str, Any]:
         .group_by(Affectation.statut)
     ):
         missions[statut] = nombre
-    releves_par_statut: dict[str, int] = defaultdict(int)
-    for statut, nombre in await session.execute(
-        select(ReleveDigital.statut, func.count())
-        .where(ReleveDigital.campagne_id == campagne.id)
-        .group_by(ReleveDigital.statut)
-    ):
-        releves_par_statut[statut] = nombre
+    # Les mêmes relevés que dans les sommes : ceux des missions non annulées. « Relus » : ceux
+    # qui ont une version relue, même si une déclaration plus récente attend ou n'est pas retenue.
+    declarees, a_relire, relues, non_retenues = (await session.execute(_ETATS, parametres)).one()
     return {
         "missions": {
             "choisies": sum(n for s, n in missions.items() if s != StatutMission.ANNULEE),
             "annulees": missions[StatutMission.ANNULEE],
-            "declarees": sum(releves_par_statut.values()),
-            "a_relire": releves_par_statut[StatutReleve.SOUMIS],
-            "relues": releves_par_statut[StatutReleve.RELU],
-            "non_retenues": releves_par_statut[StatutReleve.REJETE],
+            "declarees": declarees,
+            "a_relire": a_relire,
+            "relues": relues,
+            "non_retenues": non_retenues,
         },
         "lignes": lignes,
         "petit_nombre": PETIT,

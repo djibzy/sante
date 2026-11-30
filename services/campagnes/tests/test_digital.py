@@ -413,7 +413,7 @@ async def test_relecture_et_synthese(client: AsyncClient) -> None:
     assert (await ligne())["relu"]["valeur"] == 580
     missions = (await ok(await client.get(url, headers=PROPRIETAIRE)))["synthese"]["missions"]
     assert missions == {
-        "choisies": 3, "annulees": 0, "declarees": 3, "a_relire": 0, "relues": 2, "non_retenues": 1,
+        "choisies": 3, "annulees": 0, "declarees": 2, "a_relire": 0, "relues": 2, "non_retenues": 1,
     }  # fmt: skip
 
     # Une déclaration non retenue ne compte plus dans le « déclaré » (celle de Carine), et ne
