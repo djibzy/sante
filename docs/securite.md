@@ -54,23 +54,25 @@ semaine 4. Elle sera refaite avant l'ouverture au public, puis à chaque nouveau
    paiement abandonnées après 90 jours, codes SMS le lendemain, sessions fermées après
    30 jours, adresses IP du journal après un an. Prestations (prestations.conservation) :
    demandes classées sans suite et SMS effacés après un an, adresses IP du journal après un
-   an ; contrats et collectes gardés pour les relevés et la facturation. Reste à les écrire
-   dans la politique de confidentialité.
+   an ; contrats et collectes gardés pour les relevés et la facturation. Campagnes
+   (campagnes.conservation) : demandes d'espace refusées ou sans décision et accès retirés
+   effacés après 30 jours ; à la fin de la conservation d'une campagne (sa fin + 30 jours, ou la date fixée),
+   missions, relevés, accès des bénévoles qui n'avaient qu'elle et fiches sans autre mission ni
+   accès effacés, bilan figé juste avant ; adresses IP du journal après un an. Reste à les
+   écrire dans la politique de confidentialité.
 8. **Prestations** : l'équipe de terrain (rôle `prestations:terrain`) voit adresses et
    téléphones des structures, jamais les prix ni les relevés ; les comptes du linge ne portent
    aucune donnée de santé (rappel sur chaque champ d'observation). Le linge souillé des
    structures relève de leur protocole d'hygiène : à décrire dans chaque contrat avec la
    blanchisserie partenaire (tri, sacs, température de lavage).
-9. **Campagnes** : (a) **avant le 30 décembre 2026**, l'effacement à l'échéance promis par la
-   notice (demandes refusées ou sans suite après 30 jours ; données nominatives d'une campagne
-   après sa conservation, avec un bilan figé) : aujourd'hui l'écriture se ferme à l'échéance,
-   mais rien n'est encore effacé ; (b) notice et page « Vos données » à faire valider par un
-   juriste, traitement à déclarer à l'APDP, responsable et contact à renseigner
-   (`CAMPAGNES_RESPONSABLE_TRAITEMENT`, `CAMPAGNES_CONTACT_DONNEES`) ; (c) verrou d'inactivité
+9. **Campagnes** : (a) notice et page « Vos données » à faire valider par un juriste,
+   traitement à déclarer à l'APDP, responsable et contact à renseigner
+   (`CAMPAGNES_RESPONSABLE_TRAITEMENT`, `CAMPAGNES_CONTACT_DONNEES`) ; (b) verrou d'inactivité
    pour le propriétaire et la direction (l'outil d'origine fermait la session après 15 minutes) ;
-   (d) essai sur de vrais téléphones sous chaque rôle ; (e) écran de lecture du journal d'audit
-   (il se lit aujourd'hui dans la base) ; (f) second facteur pour le propriétaire, avec celui
-   des comptes de l'équipe.
+   (c) essai sur de vrais téléphones sous chaque rôle ; (d) écran de lecture du journal d'audit
+   (il se lit aujourd'hui dans la base) ; (e) second facteur pour le propriétaire, avec celui
+   des comptes de l'équipe ; (f) vérifier chaque mois, dans les journaux du service
+   `campagnes-entretien`, que l'effacement à l'échéance a bien tourné.
 6. **Limites partagées** : les limites de débit vivent dans chaque processus ; à passer dans
    PostgreSQL ou Redis si l'on fait tourner plusieurs copies d'un service.
 7. **Rotation des clés** : procédure écrite pour changer la clé de signature des jetons

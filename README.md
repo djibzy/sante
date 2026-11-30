@@ -152,7 +152,8 @@ boutique depuis 3 puis 7 jours (`BOUTIQUE_RELANCES_RETRAIT_JOURS`).
 - [x] Préparation du pilote : préproduction, alerte de panne par SMS, vérification des types du front en CI (docs/exploitation.md, D27)
 - [x] Messagerie de Prestations : un fil par contrat, lien de suivi secret par SMS (D28)
 - [x] Campagnes (D29, D30) : l'outil existant analysé puis reconstruit sur le socle ; accès par rôle et par campagne (propriétaire, direction, responsable des bénévoles, bénévole, partenaire) sur demande acceptée, cadrage et accords avant lancement, annuaire à huit champs, missions de terrain et réponse du bénévole, contenus validés par version, plan du jour et relevés digitaux déclarés puis relus, espaces du bénévole et du partenaire, bilan ; aucune donnée de santé, jamais un nombre de 0 à 4
-- [ ] Campagnes, suite : effacement à l'échéance (avant le 30 décembre 2026), supports en fichiers, plan d'action, budget, partenariats, recherche de partenaires et de campagnes, hors ligne
+- [x] Campagnes, conservation : chaque nuit, demandes refusées ou sans suite effacées après 30 jours ; à la fin de la conservation d'une campagne, missions, relevés, accès et fiches de ses bénévoles effacés, bilan figé ; fiche effacée à la demande de la personne
+- [ ] Campagnes, suite : supports en fichiers, notifications, plan d'action, budget, partenariats, recherche de partenaires et de campagnes, hors ligne
 - [x] Tableau de bord de l'équipe : ventes, encaissements, délais, devis, avis, meilleures ventes, alertes du jour
 - [x] Durées de conservation appliquées chaque nuit (anonymisation, effacement), alertes SMS à l'équipe
 - [x] Droits des personnes : téléchargement de ses données et suppression du compte

@@ -101,6 +101,8 @@ export interface CampagneResume {
   region: string
   commune: string
   ouverte: boolean
+  /** Missions, relevés et accès des bénévoles effacés à la fin de la conservation. */
+  nominatif_efface_le: string | null
   revision: number
 }
 
@@ -437,6 +439,8 @@ export interface Bilan {
   heures_declarees: number
   digital: Synthese
   lecture: string
+  /** Bilan figé juste avant l'effacement des données nominatives ; sinon rien. */
+  fige_le: string | null
 }
 
 export interface Referentiel {

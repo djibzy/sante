@@ -26,6 +26,10 @@ const couleur = computed(() => ({
       {{ periode(campagne.debut_le, campagne.fin_le) }}<template v-if="campagne.commune"> · {{ campagne.commune }}</template>
       <template v-if="!campagne.ouverte"> · clôturée : plus de modification</template>
     </p>
+    <p v-if="campagne?.nominatif_efface_le" class="alerte alerte-info" role="note">
+      Fin de conservation : les missions, les relevés et les accès des bénévoles de cette campagne
+      ont été effacés le {{ formaterDate(campagne.nominatif_efface_le) }}. Le bilan reste, figé à cette date.
+    </p>
     <nav v-if="campagne" class="onglets" aria-label="Rubriques de la campagne">
       <NuxtLink :to="base" :class="{ actif: $route.path.toUpperCase() === base.toUpperCase() }">Vue d'ensemble</NuxtLink>
       <template v-if="terrain">

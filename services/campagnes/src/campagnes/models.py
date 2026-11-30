@@ -134,6 +134,10 @@ class Campagne(IdMixin, HorodatageMixin, Base):
     objectif_partenaire: Mapped[str] = mapped_column(String(TEXTE), nullable=False, default="")
     # Fin de conservation des données nominatives ; vide : fin de campagne + délai réglé.
     conservation_jusqu_au: Mapped[date | None] = mapped_column(Date)
+    # Passé cette date, missions, relevés et accès de la campagne sont effacés
+    # (campagnes.conservation). Le bilan, figé juste avant, reste : il n'a que des totaux.
+    nominatif_efface_le: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    bilan_fige: Mapped[dict[str, Any] | None] = mapped_column(JSONB)
     revision: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
     cree_par: Mapped[UUID | None] = mapped_column(Uuid)
 

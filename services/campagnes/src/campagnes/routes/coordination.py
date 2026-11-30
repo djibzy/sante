@@ -11,18 +11,19 @@ from typing import Annotated, Any
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, Query, Request, status
-from sqlalchemy import or_, select
+from sqlalchemy import or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from campagnes import acces, capacite, vues
 from campagnes.acces import Contexte
-from campagnes.models import Activite, Affectation, Campagne, Profil
+from campagnes.models import Activite, Affectation, Campagne, Membre, Profil
 from campagnes.referentiel import (
     Disponibilite,
     Genre,
     Presence,
     Reponse,
     StatutDemande,
+    StatutMembre,
     StatutMission,
 )
 from campagnes.routes import COORDINATEUR, conflit, introuvable, invalide, parametres
@@ -184,6 +185,44 @@ async def modifier_un_profil(
     )
     await session.commit()
     return vues.profil(profil)
+
+
+@routeur.delete(
+    "/profils/{profil_id}",
+    status_code=status.HTTP_204_NO_CONTENT,
+    summary="Effacer une fiche, à la demande de la personne",
+)
+async def effacer_un_profil(
+    profil_id: UUID,
+    request: Request,
+    ctx: Contexte = Depends(COORDINATEUR),
+    session: AsyncSession = Depends(session_db),
+) -> None:
+    """Une fiche sans mission ni accès actif s'efface tout de suite. Les autres s'effacent avec
+    leur campagne, à la fin de sa conservation (campagnes.conservation)."""
+    await acces.exiger_editeur(session, ctx)
+    profil = await _profil(session, ctx, profil_id, verrou=True)
+    if await session.scalar(
+        select(Affectation.id).where(Affectation.profil_id == profil.id).limit(1)
+    ):
+        raise conflit(
+            "Cette fiche porte des missions : elles s'effacent avec leur campagne, à la fin de "
+            "sa conservation. D'ici là, passez la fiche en « Refusée » et retirez son accès."
+        )
+    if await session.scalar(
+        select(Membre.id)
+        .where(Membre.profil_id == profil.id, Membre.statut == StatutMembre.ACTIF)
+        .limit(1)
+    ):
+        raise conflit("Cette fiche est liée à un accès actif : retirez-le d'abord, dans « Accès ».")
+    # Un accès déjà retiré ne retient pas la fiche : il en est détaché.
+    await session.execute(
+        update(Membre).where(Membre.profil_id == profil.id).values(profil_id=None)
+    )
+    await session.delete(profil)
+    await capacite.liberer(session, "profils")
+    acces.tracer(session, ctx, request, "profil.efface", "profil", profil.id)
+    await session.commit()
 
 
 # --- Missions de terrain -----------------------------------------------------------------------

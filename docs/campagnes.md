@@ -72,7 +72,8 @@ services de l'État (direction régionale de la santé, ministère).
 | Missions et terrain | Activités (prévu, observé avec preuve agrégée), missions de terrain, réponse du bénévole, présence et heures | Rapport de terrain détaillé, hors ligne |
 | Digital | Contenus validés par version, plan du jour, choix borné, relevés déclarés puis relus, cibles, synthèse | Supports en fichiers (aujourd'hui : lien public) |
 | Partenaires | Structures, espace partenaire en lecture (activités partagées, totaux relus) | Besoins chiffrés, propositions et accords, recherche dans les deux sens |
-| Suivi-évaluation | Bilan (prévu, déclaré, relu), export CSV | Rapports mi-parcours et final en PDF, alertes |
+| Suivi-évaluation | Bilan (prévu, déclaré, relu), export CSV ; bilan figé quand les données nominatives s'effacent | Rapports mi-parcours et final en PDF, alertes |
+| Données des bénévoles | Effacement à l'échéance, chaque nuit ; fiche effacée à la demande | Export de ses données par le bénévole |
 | Messagerie, médiathèque, vérification des structures | – | À faire |
 
 ## Les modules

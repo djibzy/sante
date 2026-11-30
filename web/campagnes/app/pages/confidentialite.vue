@@ -67,7 +67,8 @@ const valides = computed(() => String(config.public.textesJuridiquesValides) ===
     <h2>Combien de temps</h2>
     <ul>
       <li>Une demande refusée ou restée sans suite : 30 jours.</li>
-      <li>Les coordonnées et les missions d'une campagne : jusqu'à 30 jours après sa fin, sauf date fixée par la direction et annoncée. Passé cette date, plus rien de nominatif ne se modifie, puis ces données sont effacées ; seuls restent les totaux du bilan.</li>
+      <li>Un accès retiré : 30 jours, puis il est effacé avec la demande qui l'avait ouvert.</li>
+      <li>Les coordonnées et les missions d'une campagne : jusqu'à 30 jours après sa fin, sauf date fixée par la direction et annoncée. Passé cette date, les missions, les relevés, l'accès et la fiche des bénévoles qui n'ont pas d'autre campagne sont effacés, la nuit suivante ; seuls restent les totaux du bilan.</li>
       <li>Votre compte Yasal : jusqu'à ce que vous le supprimiez.</li>
     </ul>
 

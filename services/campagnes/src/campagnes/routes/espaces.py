@@ -11,7 +11,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
-from campagnes import acces, digital, horloge, vues
+from campagnes import acces, bilans, digital, horloge, vues
 from campagnes.acces import Contexte
 from campagnes.models import Activite, Affectation, Campagne, OffreDigitale, Profil, Structure
 from campagnes.referentiel import (
@@ -269,7 +269,7 @@ async def espace_partenaire(
             .where(Activite.campagne_id == campagne.id, Activite.partage_partenaire.is_(True))
             .order_by(Activite.jour.nulls_last(), Activite.id)
         )
-        synthese = await digital.synthese(session, campagne)
+        synthese = await bilans.synthese_digitale(session, campagne)
         campagnes.append(
             {
                 "reference": campagne.reference,

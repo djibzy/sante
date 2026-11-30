@@ -44,6 +44,7 @@ class Controle:
         self.erreurs: list[str] = []
         self.etape = ""
         self.captures = 0
+        self.tolere: tuple[str, ...] = ()  # refus attendus par l'étape en cours
 
     def contexte(self, largeur: int = 390) -> BrowserContext:
         contexte = self.navigateur.new_context(
@@ -59,7 +60,7 @@ class Controle:
         return contexte
 
     def noter(self, texte: str) -> None:
-        if not any(i in texte for i in IGNORES):
+        if not any(i in texte for i in (*IGNORES, *self.tolere)):
             self.erreurs.append(f"{self.etape} : {texte}")
 
     def verifier(self, page: Page, etape: str) -> None:
@@ -498,8 +499,24 @@ def main() -> int:
         expect(proprio.locator("article", has_text=f"Binta Koné{numero}")).to_contain_text(
             "week-end"
         )
+        # À sa demande, une fiche sans mission ni accès s'efface ; celle d'une bénévole en
+        # mission attend la fin de conservation de sa campagne.
+        proprio.locator("article", has_text=f"Binta Koné{numero}").get_by_role(
+            "button", name="Modifier"
+        ).click()
+        proprio.get_by_role("button", name="Effacer cette fiche").click()
+        proprio.get_by_role("button", name="Oui, effacer définitivement").click()
+        succes(proprio, f"Fiche de Binta Koné{numero} effacée")
+        expect(proprio.locator("article", has_text=f"Binta Koné{numero}")).to_have_count(0)
         proprio.get_by_label("Nom, zone ou équipe").fill(benevole)
         proprio.get_by_role("button", name="Chercher").click()
+        proprio.locator("article", has_text=benevole).get_by_role("button", name="Modifier").click()
+        proprio.get_by_role("button", name="Effacer cette fiche").click()
+        controle.tolere = ("409",)  # le refus est la réponse attendue
+        proprio.get_by_role("button", name="Oui, effacer définitivement").click()
+        expect(proprio.locator(".alerte-erreur")).to_contain_text("Cette fiche porte des missions")
+        controle.tolere = ()
+        proprio.get_by_role("button", name="Fermer").click()
         expect(proprio.locator("article", has_text=benevole)).to_be_visible()
         controle.verifier(proprio, "annuaire")
 

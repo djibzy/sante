@@ -27,6 +27,15 @@ async def reserver(
     return int(valeur)
 
 
+async def liberer(session: AsyncSession, cle: str, nombre: int = 1) -> None:
+    """Rend `nombre` places quand des fiches sont effacées, dans la même transaction."""
+    if nombre > 0:
+        await session.execute(
+            text("UPDATE compteurs SET valeur = GREATEST(valeur - :nombre, 0) WHERE cle = :cle"),
+            {"cle": cle, "nombre": nombre},
+        )
+
+
 async def valeur(session: AsyncSession, cle: str) -> int:
     resultat = await session.execute(
         text("SELECT valeur FROM compteurs WHERE cle = :cle"), {"cle": cle}

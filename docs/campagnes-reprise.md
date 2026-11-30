@@ -141,7 +141,8 @@ reste gelé : sa méthode n'est pas validée.
 | 2 | Campagnes, activités, contenus validés, annuaire, missions | Fait (30 novembre) |
 | 3 | Missions digitales, espaces bénévole et partenaire, bilan | Fait (30 novembre) |
 | 4 | Interface Nuxt par rôle, parcours de bout en bout dans un navigateur | Fait (30 novembre) |
-| 5 | Effacement à l'échéance (demandes refusées après 30 jours, données nominatives d'une campagne après sa conservation, avec un bilan figé), export d'une campagne, supports en fichiers | **À faire avant le 30 décembre 2026** : la notice promet ces effacements, aucun traitement automatique ne les fait encore |
+| 5 | Effacement à l'échéance, chaque nuit (demandes refusées ou sans suite après 30 jours ; missions, relevés, accès et fiches des bénévoles d'une campagne à la fin de sa conservation, avec un bilan figé) ; effacement d'une fiche à la demande | Fait (30 novembre) |
+| 5 bis | Export complet d'une campagne, supports en fichiers | À faire |
 | 6 | Plan d'action, budget, partenariats, livrables, clôture | À faire |
 | 7 | Recherche de partenaires et de campagnes à soutenir (demande du fondateur du 15 novembre) | À faire, après le pilote |
 | 8 | Hors ligne, puis montée en charge mesurée | À faire |

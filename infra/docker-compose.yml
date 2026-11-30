@@ -167,6 +167,22 @@ services:
     depends_on:
       postgres: { condition: service_healthy }
 
+  # Durées de conservation de Campagnes, chaque nuit : demandes refusées ou sans suite effacées
+  # après 30 jours ; missions, relevés et accès des bénévoles effacés à la fin de la conservation
+  # de leur campagne (le bilan est figé juste avant) ; adresses IP du journal après un an.
+  campagnes-entretien:
+    build:
+      context: ..
+      dockerfile: infra/python.Dockerfile
+      args: { SERVICE: campagnes }
+    restart: unless-stopped
+    command: ["sh", "-c", "while true; do python -m campagnes.entretien; sleep 86400; done"]
+    environment:
+      CAMPAGNES_ENVIRONNEMENT: production
+      CAMPAGNES_DATABASE_URL: postgresql+asyncpg://campagnes:${CAMPAGNES_DB_MOT_DE_PASSE}@postgres:5432/campagnes
+    depends_on:
+      campagnes: { condition: service_started }
+
   web-boutique:
     build:
       context: ../web

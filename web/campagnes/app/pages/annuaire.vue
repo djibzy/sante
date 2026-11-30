@@ -13,6 +13,7 @@ const erreur = ref('')
 const message = ref('')
 const envoi = ref(false)
 const edite = ref<string | null>(null) // id, « nouvelle » ou rien
+const efface = ref(false)
 
 const DISPONIBILITES = [
   { cle: 'matin', libelle: 'Matin' }, { cle: 'apres_midi', libelle: 'Après-midi' },
@@ -44,6 +45,7 @@ async function lister(suite = false) {
 
 function editer(p: Profil | null) {
   erreur.value = message.value = ''
+  efface.value = false
   edite.value = p?.id ?? 'nouvelle'
   Object.assign(fiche, p
     ? {
@@ -80,6 +82,27 @@ async function enregistrer() {
     }
   } finally {
     envoi.value = false
+  }
+}
+
+/** À la demande de la personne : possible tant qu'elle n'a ni mission ni accès actif. */
+async function effacer(p: Profil) {
+  if (!efface.value) {
+    efface.value = true
+    return
+  }
+  erreur.value = message.value = ''
+  envoi.value = true
+  try {
+    await appeler(`/api/v1/profils/${p.id}`, { method: 'DELETE' })
+    message.value = `Fiche de ${p.prenom} ${p.nom} effacée.`
+    edite.value = null
+    await lister()
+  } catch (e) {
+    erreur.value = messageApi(e)
+  } finally {
+    envoi.value = false
+    efface.value = false
   }
 }
 
@@ -131,7 +154,12 @@ quandPret(() => lister(), COORDINATION)
         <div class="boutons">
           <button type="submit" class="bouton" :disabled="envoi">Enregistrer la fiche</button>
           <button type="button" class="bouton bouton-discret" @click="edite = null">Fermer</button>
+          <template v-if="courante">
+            <button type="button" class="bouton" :class="efface ? 'bouton-danger bouton-petit' : 'bouton-discret'" :disabled="envoi" @click="effacer(courante)">{{ efface ? 'Oui, effacer définitivement' : 'Effacer cette fiche' }}</button>
+            <button v-if="efface" type="button" class="bouton bouton-discret" @click="efface = false">Non</button>
+          </template>
         </div>
+        <p v-if="courante" class="aide">Une personne peut demander l'effacement de sa fiche. Avec des missions ou un accès actif, la fiche s'efface avec sa campagne, à la fin de sa conservation.</p>
       </form>
 
       <form class="filtres" role="search" @submit.prevent="lister()">

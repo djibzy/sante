@@ -77,9 +77,19 @@ Trois règles que l'outil applique seul :
 et le relu. **Bilan** rassemble le terrain (activités, participations prévues et observées), les
 bénévoles (missions, heures) et le digital ; il s'imprime et son tableau digital s'exporte en CSV.
 
-« Clôturer la campagne » arrête toute modification ; « Archiver » la range. Les fiches, missions
-et relevés restent modifiables jusqu'à la fin de conservation (30 jours après la fin de la
-campagne, ou la date fixée dans le cadrage), puis plus du tout.
+« Clôturer la campagne » arrête toute modification ; « Archiver » la range. Les missions et les
+relevés restent modifiables jusqu'à la fin de conservation (30 jours après la fin de la
+campagne, ou la date fixée dans le cadrage). Le lendemain, la nuit, l'outil efface ce qui
+désigne des bénévoles dans cette campagne : missions, relevés, accès des bénévoles qui n'avaient
+qu'elle (avec leur demande), fiches de ceux qui n'ont plus ni mission ni accès ailleurs. Le bilan
+est figé juste avant et reste lisible ; la direction, le responsable et le partenaire gardent
+leur accès à la campagne close. Une campagne sans date de fin n'est jamais effacée : donnez-lui
+des dates.
+
+Une demande refusée, ou restée sans décision, est effacée 30 jours plus tard ; un accès retiré
+aussi, avec sa demande. Une personne peut
+aussi demander l'effacement de sa fiche : **Bénévoles → Modifier → Effacer cette fiche** (possible
+tant qu'elle n'a ni mission ni accès actif ; sinon sa fiche part avec sa campagne).
 
 ## 6. Ce que l'équipe doit savoir
 
@@ -96,9 +106,9 @@ campagne, ou la date fixée dans le cadrage), puis plus du tout.
 
 | Manque | En attendant |
 |---|---|
-| Effacement automatique à l'échéance (promis par la notice) | À construire **avant le 30 décembre 2026** ; d'ici là, une demande se retire par la personne elle-même, un accès se retire dans « Accès » |
 | Notifications (SMS, messages) | Prévenir les bénévoles par votre canal habituel |
 | Supports en fichiers (visuels, vidéos) | Un lien public dans le contenu ou dans l'offre |
-| Suppression d'une fiche de l'annuaire depuis l'écran | La passer en « Refusée » ; l'effacement se fait sur demande, dans la base |
+| Effacer la fiche d'un bénévole qui a déjà des missions, avant la fin de sa campagne | Retirer son accès, passer sa fiche en « Refusée » ; elle s'efface avec la campagne |
+| Export complet d'une campagne (archive) | Le bilan et son export CSV |
 | Plan d'action, budget, partenariats, attestations, hors ligne | Outils habituels ; lots suivants (`docs/campagnes-reprise.md`) |
 | Notice validée par un juriste, déclaration à l'APDP | La notice se présente comme un projet : essais seulement, pas de collecte réelle à grande échelle |

@@ -47,7 +47,10 @@ quandPret(async () => {
       </div>
       <div v-if="erreur" class="alerte alerte-erreur" role="alert">{{ erreur }}</div>
       <template v-if="bilan">
-        <p class="rappel">{{ bilan.lecture }}</p>
+        <p class="rappel">
+          <template v-if="bilan.fige_le">Bilan figé le {{ formaterDate(bilan.fige_le) }}, avant l'effacement des données nominatives. </template>
+          {{ bilan.lecture }}
+        </p>
         <h3>Terrain</h3>
         <div class="tuiles">
           <div class="carte tuile"><span class="chiffre">{{ bilan.activites.realisees }} / {{ bilan.activites.nombre }}</span><span>activité{{ bilan.activites.nombre > 1 ? 's' : '' }} réalisée{{ bilan.activites.nombre > 1 ? 's' : '' }}<template v-if="bilan.activites.annulees"> ({{ bilan.activites.annulees }} annulée{{ bilan.activites.annulees > 1 ? 's' : '' }})</template></span></div>

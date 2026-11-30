@@ -8,7 +8,7 @@ from fastapi import APIRouter, Depends, Query, Request, status
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from campagnes import acces, digital, vues
+from campagnes import acces, bilans, digital, vues
 from campagnes.acces import Contexte
 from campagnes.models import (
     Affectation,
@@ -60,7 +60,7 @@ async def tableau_digital(
             if vues.contenu_approuve(c, campagne)
         ],
         "objectifs": [vues.objectif(o) for o in objectifs],
-        "synthese": await digital.synthese(session, campagne),
+        "synthese": await bilans.synthese_digitale(session, campagne),
     }
 
 

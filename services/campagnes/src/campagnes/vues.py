@@ -82,6 +82,8 @@ def campagne_resume(c: Campagne) -> dict[str, Any]:
         "region": c.region,
         "commune": c.commune,
         "ouverte": c.cycle not in FERMEES,
+        # Missions, relevés et accès effacés à la fin de la conservation ; le bilan est figé.
+        "nominatif_efface_le": c.nominatif_efface_le,
         "revision": c.revision,
     }
 
