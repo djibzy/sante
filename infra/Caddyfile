@@ -56,3 +56,17 @@ prestations.{$DOMAINE} {
 		reverse_proxy web-prestations:3000
 	}
 }
+
+campagnes.{$DOMAINE} {
+	import securite
+	handle /sante {
+		reverse_proxy campagnes:8000
+	}
+
+	handle /api/* {
+		reverse_proxy campagnes:8000
+	}
+	handle {
+		reverse_proxy web-campagnes:3000
+	}
+}

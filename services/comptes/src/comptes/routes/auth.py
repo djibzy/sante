@@ -116,7 +116,10 @@ async def _emettre_jetons(
     "/inscription",
     status_code=status.HTTP_201_CREATED,
     summary="Créer un compte",
-    dependencies=[Depends(LimiteDebit("inscription", nombre=30, secondes=600))],
+    # Par adresse IP. Large : au lancement d'une campagne, des dizaines de bénévoles créent leur
+    # compte en même temps derrière la même connexion (Wi-Fi de la salle, adresse partagée de
+    # l'opérateur mobile).
+    dependencies=[Depends(LimiteDebit("inscription", nombre=120, secondes=600))],
 )
 async def inscription(
     donnees: Inscription,

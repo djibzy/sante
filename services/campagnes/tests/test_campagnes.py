@@ -33,8 +33,21 @@ async def test_cadrage_et_perimetre(app: FastAPI, client: AsyncClient) -> None:
     ca = await campagne(client)
     autre = await campagne(client, nom="Novembre bleu")
     assert (ca["reference"], autre["reference"]) == ("CA-101", "CA-102")
+    # Sans date fixée : fin de campagne + 30 jours. Fixée, elle ne précède pas la fin.
     assert ca["cycle"] == "brouillon" and ca["conservation_jusqu_au"] == "2027-01-30"
-    assert ca["prerequis"]["pret"] is False
+    assert ca["conservation_fixee"] is None and ca["prerequis"]["pret"] is False
+    trop_tot = _cadrage(ca, conservation_jusqu_au="2026-12-15")
+    assert (
+        await client.patch(f"{API}/campagnes/CA-101", json=trop_tot, headers=PROPRIETAIRE)
+    ).status_code == 422
+    ca = await ok(
+        await client.patch(
+            f"{API}/campagnes/CA-101",
+            json=_cadrage(ca, conservation_jusqu_au="2027-03-01"),
+            headers=PROPRIETAIRE,
+        )
+    )
+    assert ca["conservation_jusqu_au"] == ca["conservation_fixee"] == "2027-03-01"
 
     mariam, direction = compte(2, "Mariam"), compte(3, "Direction limitée")
     await habiliter(client, mariam, "responsable_benevoles", campagnes=["CA-101"])
@@ -75,7 +88,7 @@ async def test_cadrage_et_perimetre(app: FastAPI, client: AsyncClient) -> None:
     assert (
         perimee.status_code == 409 and perimee.json()["detail"]["revision"] == corrigee["revision"]
     )
-    assert (await journal(app)).count("campagne.modifiee") == 1
+    assert (await journal(app)).count("campagne.modifiee") == 2  # la conservation, le public
 
 
 async def test_schemas_fermes(client: AsyncClient) -> None:
@@ -216,8 +229,26 @@ async def test_activites_et_comptages(app: FastAPI, client: AsyncClient) -> None
     # Le responsable des bénévoles tient les activités de ses campagnes, pas celles des autres.
     mariam = compte(2, "Mariam")
     await habiliter(client, mariam, "responsable_benevoles", campagnes=[ca["reference"]])
-    sienne = await client.post(url, json={"titre": "Stand au marché"}, headers=mariam)
-    assert sienne.status_code == 201
+    stand = {"titre": "Stand au marché", "partage_partenaire": True}
+    sienne = await ok(await client.post(url, json=stand, headers=mariam), 201)
+    # Ce que voient les partenaires se décide au pilotage : sa case reste sans effet.
+    assert sienne["partage_partenaire"] is False
+    partagee = await ok(
+        await client.patch(
+            f"{API}/activites/{sienne['id']}",
+            json={**stand, "revision_attendue": sienne["revision"]},
+            headers=PROPRIETAIRE,
+        )
+    )
+    assert partagee["partage_partenaire"] is True
+    gardee_ = await ok(
+        await client.patch(
+            f"{API}/activites/{sienne['id']}",
+            json={"titre": "Stand au grand marché", "revision_attendue": partagee["revision"]},
+            headers=mariam,
+        )
+    )
+    assert gardee_["partage_partenaire"] is True and gardee_["titre"] == "Stand au grand marché"
     autre = await campagne(client, nom="Autre campagne")
     ailleurs = await activite(client, autre["reference"])
     hors = await client.patch(

@@ -2,8 +2,9 @@
 
 Information, formation et équipement de santé, en produits séparés reliés par un socle commun.
 Ce dépôt contient, pour commencer, le socle, le service de comptes, **Bibou**, la boutique
-(tenues brodées, imprimés, kits et matériel), et les **prestations** aux structures de santé, à
-commencer par l'entretien du linge avec des blanchisseries partenaires. Marque et logos :
+(tenues brodées, imprimés, kits et matériel), les **prestations** aux structures de santé, à
+commencer par l'entretien du linge avec des blanchisseries partenaires, et **Campagnes**, l'outil
+des campagnes de sensibilisation (bénévoles, missions, partenaires, bilan). Marque et logos :
 [docs/marque.md](docs/marque.md).
 
 | Dossier | Contenu | Port local |
@@ -12,19 +13,23 @@ commencer par l'entretien du linge avec des blanchisseries partenaires. Marque e
 | `services/comptes/` | Compte unique : inscription et connexion par téléphone, organisations | 8001 |
 | `services/boutique/` | Catalogue, panier, commandes, devis PDF, paiements, zones de livraison | 8002 |
 | `services/prestations/` | Services aux structures : demandes, contrats, tournée, collectes comptées, relevés | 8003 |
+| `services/campagnes/` | Campagnes de sensibilisation : accès par rôle, cadrage, annuaire des bénévoles, missions, relevés digitaux, bilan | 8004 |
 | `web/boutique/` | Interface de Bibou (Nuxt), avec la charte commune de `web/charte/` | 3000 |
 | `web/prestations/` | Offre aux structures et espace de l'équipe des prestations (Nuxt) | 3001 |
+| `web/campagnes/` | Campagnes : espaces de la coordination, du bénévole et du partenaire (Nuxt) | 3002 |
 | `infra/` | Mise en production : Docker Compose, Caddy, PostgreSQL | |
 
 Documents de référence : [dossier de projet](https://claude.ai/artifact/1RG4A9vTti9ycmD12kiJ98),
 [plan d'action et financier](https://claude.ai/artifact/PLemzatgVRdtA53zMcZqDS),
 [dossier d'architecture](https://claude.ai/artifact/3uiNEZJkPX172JFeHChgWb),
-[décisions](docs/decisions.md), [sécurité](docs/securite.md).
+[décisions](docs/decisions.md), [sécurité](docs/securite.md). Campagnes :
+[mode d'emploi du pilote](docs/campagnes-guide.md), [reprise de l'outil existant](docs/campagnes-reprise.md),
+[vision](docs/campagnes.md).
 
 ## Lancer en local
 
 Prérequis : [uv](https://docs.astral.sh/uv/), PostgreSQL 16 (utilisateur `postgres` sans mot de
-passe sur localhost, bases `comptes`, `boutique` et `prestations`), Node.js 22.
+passe sur localhost, bases `comptes`, `boutique`, `prestations` et `campagnes`), Node.js 22.
 
 ```bash
 uv sync
@@ -32,43 +37,49 @@ uv run python -m comptes.outils generer-cles        # copier les lignes dans un 
 (cd services/comptes && uv run alembic upgrade head)
 (cd services/boutique && uv run alembic upgrade head)
 (cd services/prestations && uv run alembic upgrade head)
+(cd services/campagnes && uv run alembic upgrade head)
 uv run python -m boutique.donnees_demo               # catalogue de démonstration
 uv run python -m prestations.donnees_demo            # partenaires et contrats fictifs
 
 uv run uvicorn comptes.main:creer_app --factory --port 8001
 uv run uvicorn boutique.main:creer_app --factory --port 8002
 uv run uvicorn prestations.main:creer_app --factory --port 8003
+uv run uvicorn campagnes.main:creer_app --factory --port 8004
 cd web/boutique && npm install && npm run dev        # http://localhost:3000
 cd web/prestations && npm install && npm run dev     # http://localhost:3001
+cd web/campagnes && npm ci && npm run dev            # http://localhost:3002
 ```
 
 Pour que les interfaces parlent aux API en local, ajouter au `.env` :
 `COMPTES_COOKIE_SECURISE=false`,
-`COMPTES_CORS_ORIGINES=["http://localhost:3000", "http://localhost:3001"]`,
-`BOUTIQUE_CORS_ORIGINES=["http://localhost:3000"]`, `PRESTATIONS_CORS_ORIGINES=["http://localhost:3001"]`
-et la clé publique de Comptes dans `BOUTIQUE_JWT_CLE_PUBLIQUE` et `PRESTATIONS_JWT_CLE_PUBLIQUE`.
+`COMPTES_CORS_ORIGINES=["http://localhost:3000", "http://localhost:3001", "http://localhost:3002"]`,
+`BOUTIQUE_CORS_ORIGINES=["http://localhost:3000"]`, `PRESTATIONS_CORS_ORIGINES=["http://localhost:3001"]`,
+`CAMPAGNES_CORS_ORIGINES=["http://localhost:3002"]` et la clé publique de Comptes dans
+`BOUTIQUE_JWT_CLE_PUBLIQUE`, `PRESTATIONS_JWT_CLE_PUBLIQUE` et `CAMPAGNES_JWT_CLE_PUBLIQUE`.
 
-Documentation des API : http://localhost:8001/docs, http://localhost:8002/docs et
-http://localhost:8003/docs.
+Documentation des API : http://localhost:8001/docs, http://localhost:8002/docs,
+http://localhost:8003/docs et http://localhost:8004/docs.
 
 ## Vérifier
 
 ```bash
 uv run ruff check . && uv run ruff format --check .
-uv run mypy socle/src services/comptes/src services/boutique/src services/prestations/src
+uv run mypy socle/src services/comptes/src services/boutique/src services/prestations/src \
+  services/campagnes/src
 uv run pytest services/comptes
 uv run pytest services/boutique
 uv run pytest services/prestations
+uv run pytest services/campagnes
 ```
 
-Les tests utilisent les bases `comptes_test`, `boutique_test` et `prestations_test`.
-L'intégration continue (GitHub Actions) lance tout cela à chaque envoi, parcourt les deux
-interfaces dans un vrai navigateur (`web/*/essais/`), puis construit les images Docker.
+Les tests utilisent les bases `comptes_test`, `boutique_test`, `prestations_test` et
+`campagnes_test`. L'intégration continue (GitHub Actions) lance tout cela à chaque envoi, parcourt
+les trois interfaces dans un vrai navigateur (`web/*/essais/`), puis construit les images Docker.
 
 ## Mettre en production
 
-Sur un serveur avec Docker, et les sous-domaines `comptes.`, `boutique.` et `prestations.`
-pointés vers lui :
+Sur un serveur avec Docker, et les sous-domaines `comptes.`, `boutique.`, `prestations.` et
+`campagnes.` pointés vers lui :
 
 ```bash
 cd infra
@@ -82,15 +93,26 @@ docker compose exec comptes python -m comptes.outils attribuer-role --telephone 
 # Prestations : la gestion (demandes, contrats, partenaires, relevés) et les agents de collecte.
 docker compose exec comptes python -m comptes.outils attribuer-role --telephone "76…" --role prestations:admin
 docker compose exec comptes python -m comptes.outils attribuer-role --telephone "77…" --role prestations:terrain
+# Campagnes : le propriétaire seulement (son compte doit déjà exister ; il se reconnecte ensuite).
+# Direction, responsables, bénévoles et partenaires reçoivent leur accès dans Campagnes même.
+docker compose exec comptes python -m comptes.outils attribuer-role --telephone "76…" --role campagnes:proprietaire
 ```
 
-Un serveur déjà installé avant l'arrivée des prestations n'a pas encore leur base : la créer une
-fois (`PRESTATIONS_DB_MOT_DE_PASSE` ajouté au `.env`), puis relancer `docker compose up -d` :
+Un serveur déjà installé avant l'arrivée d'un produit n'a pas encore sa base : la créer une fois
+(`PRESTATIONS_DB_MOT_DE_PASSE` ou `CAMPAGNES_DB_MOT_DE_PASSE` ajouté au `.env`), puis relancer
+`docker compose up -d --build` :
 
 ```bash
 docker compose exec postgres psql -U postgres \
   -c "CREATE ROLE prestations LOGIN PASSWORD '…'" -c "CREATE DATABASE prestations OWNER prestations"
+docker compose exec postgres psql -U postgres \
+  -c "CREATE ROLE campagnes LOGIN PASSWORD '…'" -c "CREATE DATABASE campagnes OWNER campagnes"
 ```
+
+Campagnes : la notice lue par chaque bénévole cite le responsable du traitement et le contact
+« données » (`CAMPAGNES_RESPONSABLE_TRAITEMENT`, `CAMPAGNES_CONTACT_DONNEES`) ; tant qu'ils sont
+vides, elle se présente comme un projet réservé aux essais. Premiers pas dans l'outil :
+[docs/campagnes-guide.md](docs/campagnes-guide.md).
 
 Avant le premier devis, renseigner dans `.env` l'adresse de la boutique (`BOUTIQUE_COORDONNEES`)
 et les mentions légales (`BOUTIQUE_MENTIONS_LEGALES` : RCCM, NIF, régime fiscal).
@@ -129,7 +151,8 @@ boutique depuis 3 puis 7 jours (`BOUTIQUE_RELANCES_RETRAIT_JOURS`).
 - [x] Messagerie de Bibou : un fil sécurisé par commande ou devis (messages, images privées, propositions à accepter), voir D26
 - [x] Préparation du pilote : préproduction, alerte de panne par SMS, vérification des types du front en CI (docs/exploitation.md, D27)
 - [x] Messagerie de Prestations : un fil par contrat, lien de suivi secret par SMS (D28)
-- [ ] Campagnes (D29) : dossier rédigé (docs/campagnes.md), construction par phases après l'analyse de l'import
+- [x] Campagnes (D29, D30) : l'outil existant analysé puis reconstruit sur le socle ; accès par rôle et par campagne (propriétaire, direction, responsable des bénévoles, bénévole, partenaire) sur demande acceptée, cadrage et accords avant lancement, annuaire à huit champs, missions de terrain et réponse du bénévole, contenus validés par version, plan du jour et relevés digitaux déclarés puis relus, espaces du bénévole et du partenaire, bilan ; aucune donnée de santé, jamais un nombre de 0 à 4
+- [ ] Campagnes, suite : effacement à l'échéance (avant le 30 décembre 2026), supports en fichiers, plan d'action, budget, partenariats, recherche de partenaires et de campagnes, hors ligne
 - [x] Tableau de bord de l'équipe : ventes, encaissements, délais, devis, avis, meilleures ventes, alertes du jour
 - [x] Durées de conservation appliquées chaque nuit (anonymisation, effacement), alertes SMS à l'équipe
 - [x] Droits des personnes : téléchargement de ses données et suppression du compte

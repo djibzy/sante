@@ -1,0 +1,64 @@
+<script setup lang="ts">
+// En-tête : les liens dépendent du rôle donné dans Campagnes (l'API vérifie chaque droit).
+const { utilisateur, deconnexion } = useSession()
+const { moi, charger, coordonne } = useMoi()
+
+// Connexion, déconnexion ou changement de compte : mon contexte est relu.
+onMounted(() => charger())
+watch(() => utilisateur.value?.id, () => charger(true))
+
+async function sortir() {
+  await deconnexion()
+  await charger(true)
+  await navigateTo('/')
+}
+</script>
+
+<template>
+  <div class="page">
+    <header class="entete">
+      <div class="conteneur entete-contenu">
+        <NuxtLink to="/" class="marque">
+          <CharteLogo nom="Yasal Campagnes" sous-titre="Sensibilisation, bénévoles, partenaires" />
+        </NuxtLink>
+        <nav class="liens" aria-label="Navigation principale">
+          <template v-if="coordonne">
+            <NuxtLink to="/campagnes">Campagnes</NuxtLink>
+            <NuxtLink to="/annuaire">Bénévoles</NuxtLink>
+            <NuxtLink v-if="moi?.gere_les_acces" to="/acces">Accès</NuxtLink>
+          </template>
+          <template v-else-if="moi?.role === 'benevole'">
+            <NuxtLink to="/benevole">Mes missions</NuxtLink>
+            <NuxtLink to="/benevole/digital">Missions digitales</NuxtLink>
+          </template>
+          <NuxtLink v-else-if="moi?.role === 'partenaire'" to="/partenaire">Espace partenaire</NuxtLink>
+          <NuxtLink v-else-if="utilisateur" to="/demande">Ma demande</NuxtLink>
+          <button v-if="utilisateur" type="button" class="sortie" @click="sortir">Se déconnecter</button>
+          <NuxtLink v-else to="/connexion">Se connecter</NuxtLink>
+        </nav>
+      </div>
+    </header>
+    <main>
+      <slot />
+    </main>
+    <ChartePied nom="Yasal Campagnes">
+      <p>
+        Aucune donnée de santé n'est demandée ni gardée, pour personne.
+        <NuxtLink to="/confidentialite">Ce que l'outil garde sur vous</NuxtLink>.
+      </p>
+    </ChartePied>
+  </div>
+</template>
+
+<style scoped>
+.page { min-height: 100vh; display: flex; flex-direction: column; }
+main { flex: 1; padding: 24px 0 8px; }
+.entete { border-bottom: 1px solid var(--bordure); background: var(--surface); position: sticky; top: 0; z-index: 10; }
+.entete-contenu { display: flex; align-items: center; justify-content: space-between; gap: 6px 12px; min-height: 64px; flex-wrap: wrap; padding-block: 8px; }
+.marque { text-decoration: none; }
+.liens { display: flex; gap: 2px; flex-wrap: wrap; align-items: center; }
+.liens a, .sortie { padding: 8px 10px; border-radius: 8px; font: inherit; font-weight: 650; text-decoration: none; color: var(--texte); background: none; border: 0; cursor: pointer; }
+.liens a:hover, .liens a.router-link-active, .sortie:hover { background: var(--primaire-clair); color: var(--primaire-fonce); }
+.sortie { color: var(--texte-doux); font-weight: 500; }
+@media print { .entete, .pied { display: none; } }
+</style>

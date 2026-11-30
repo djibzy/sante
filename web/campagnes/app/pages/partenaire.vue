@@ -1,0 +1,77 @@
+<script setup lang="ts">
+import type { EspacePartenaire } from '~/types/campagnes'
+
+// L'espace du partenaire : seulement ce que la direction partage avec sa structure. Des
+// activités sans le nom du responsable, des totaux relus, jamais un bénévole ni un lien.
+useSeoMeta({ title: 'Espace partenaire', robots: 'noindex' })
+const { appeler } = useApiCampagnes()
+const { quandPret } = useMoi()
+const espace = ref<EspacePartenaire | null>(null)
+const erreur = ref('')
+
+quandPret(async () => {
+  try {
+    espace.value = await appeler<EspacePartenaire>('/api/v1/espace-partenaire')
+  } catch (e) {
+    erreur.value = messageApi(e)
+  }
+}, ['partenaire'])
+</script>
+
+<template>
+  <section class="conteneur">
+    <AccesRole :roles="['partenaire']">
+      <h1>Espace partenaire</h1>
+      <div v-if="erreur" class="alerte alerte-erreur" role="alert">{{ erreur }}</div>
+      <template v-if="espace">
+        <p class="rappel">{{ espace.structure }} · {{ espace.note }}</p>
+        <p v-if="!espace.campagnes.length" class="aide">Aucune campagne n'est partagée avec votre structure pour le moment.</p>
+        <article v-for="c in espace.campagnes" :key="c.reference" class="carte fiche">
+          <div class="entete-page">
+            <h2>{{ c.nom }}</h2>
+            <span class="pastille">{{ c.libelle_cycle }}</span>
+          </div>
+          <p>{{ c.theme }}<template v-if="c.theme"> · </template>{{ periode(c.debut_le, c.fin_le) }}<template v-if="c.commune"> · {{ c.commune }}</template></p>
+          <p v-if="c.objectif_partenaire"><strong>Ce qui est attendu de vous :</strong> {{ c.objectif_partenaire }}</p>
+
+          <h3>Activités partagées</h3>
+          <p v-if="!c.activites.length" class="aide">Aucune activité partagée pour le moment.</p>
+          <ul v-else class="activites">
+            <li v-for="(a, i) in c.activites" :key="i">
+              <p><strong>{{ a.titre }}</strong> · {{ a.libelle_statut.toLowerCase() }}</p>
+              <p>{{ jourLong(a.jour) }} {{ creneau(a.heure_debut, a.heure_fin) }}<template v-if="a.lieu"> · {{ a.lieu }}</template></p>
+              <p class="aide">Participation prévue : {{ a.prevu === null ? '–' : nombre(a.prevu) }} · observée : {{ lireComptage(a.observe) }}</p>
+            </li>
+          </ul>
+
+          <h3>Diffusion digitale, relue par la direction</h3>
+          <p v-if="!c.digital.length" class="aide">Aucun total relu pour le moment.</p>
+          <div v-else class="tableau-defilant" tabindex="0" role="region" :aria-label="`Totaux relus de ${c.nom}`">
+            <table class="tableau">
+              <caption class="visuellement-cache">Totaux relus de {{ c.nom }}</caption>
+              <thead><tr><th scope="col">Réseau et format</th><th scope="col">Compteur</th><th scope="col" class="nombre">Relu</th></tr></thead>
+              <tbody>
+                <tr v-for="(d, i) in c.digital.filter(x => x.relu.parts > x.relu.non_mesures)" :key="i">
+                  <th scope="row">{{ d.nom_reseau }} · {{ d.nom_format }}</th>
+                  <td>{{ d.libelle }}</td>
+                  <td class="nombre">{{ lireCumul(d.relu) }}</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          <p class="aide">Ce sont des compteurs déclarés par des bénévoles puis relus. Une vue n'est pas une personne ; les réseaux ne s'additionnent pas.</p>
+        </article>
+      </template>
+    </AccesRole>
+  </section>
+</template>
+
+<style scoped>
+h1 { font-size: 1.6rem; }
+.fiche .entete-page { margin: 0; }
+h3 { font-size: 1.05rem; margin: 1rem 0 0.3rem; }
+th[scope=row] { font-weight: 600; }
+.activites { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.activites li { padding: 10px 12px; border: 1px solid var(--bordure); border-radius: 10px; }
+.activites p { margin: 0; }
+</style>

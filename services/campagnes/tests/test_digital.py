@@ -416,6 +416,25 @@ async def test_relecture_et_synthese(client: AsyncClient) -> None:
         "choisies": 3, "annulees": 0, "declarees": 3, "a_relire": 0, "relues": 2, "non_retenues": 1,
     }  # fmt: skip
 
+    # Une déclaration non retenue ne compte plus dans le « déclaré » (celle de Carine), et ne
+    # retire pas ce qui avait été relu avant elle pour la même publication (celle d'Awa).
+    relu_awa = (await ok(await client.get(f"{url}/releves?statut=relu", headers=PROPRIETAIRE)))[
+        "releves"
+    ]
+    relu_awa = next(r for r in relu_awa if r["benevole"] == "Awa Koné")
+    trop = _releve(
+        mission_awa,
+        relu_awa["revision"],
+        lien_publication="https://facebook.com/awa/posts/1",
+        observe_le=f"{JOUR}T11:30:00Z",
+        mesures={"vues": 90000},
+    )
+    ecarte = await ok(await _relire(client, await ok(await _declarer(client, awa, trop)), "rejete"))
+    assert ecarte["statut"] == "rejete" and ecarte["approuve"]["mesures"] == {"vues": 500}
+    vues_ = await ligne()
+    assert vues_["declare"]["valeur"] == vues_["relu"]["valeur"] == 580
+    assert vues_["declare"]["parts"] == 2 and vues_["declare"]["exact"]
+
     # Le bénévole ne relit pas, la direction limitée à une autre campagne non plus.
     assert (
         await client.post(

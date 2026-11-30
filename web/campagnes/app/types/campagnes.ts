@@ -1,0 +1,458 @@
+// Ce que rend l'API Campagnes (services/campagnes/src/campagnes/vues.py), champ pour champ.
+
+export type Role = 'proprietaire' | 'direction' | 'responsable_benevoles' | 'benevole' | 'partenaire'
+export type Cycle = 'brouillon' | 'pret' | 'en_cours' | 'cloturee' | 'archivee'
+export type StatutDemande = 'en_attente' | 'approuvee' | 'refusee'
+/** Un nombre d'au moins 5, « moins de 5 », ou rien (non mesuré). */
+export type Comptage = number | 'moins de 5' | null
+
+export interface Choix { cle: string; libelle: string }
+
+export interface Demande {
+  id: string
+  compte_id?: string
+  nom: string
+  type: 'equipe' | 'benevole' | 'partenaire'
+  libelle_type: string
+  localite: string
+  statut: StatutDemande
+  libelle_statut: string
+  revision: number
+  tentative: number
+  envoyee_le: string
+  modifiee_le: string
+  accord: { notice_version: string; notice_empreinte: string; le: string | null }
+  decidee_le: string | null
+  note_decision: string
+}
+
+export interface Moi {
+  nom: string
+  role: Role | null
+  libelle_role: string
+  toutes_campagnes: boolean
+  campagnes: string[]
+  gere_les_acces: boolean
+  editeur_annuaire: boolean
+  annuaire_sans_editeur: boolean | null
+  demande: Demande | null
+  avertissement: string
+}
+
+export interface Notice {
+  version: string
+  titre: string
+  paragraphes: string[]
+  texte_accord: string
+  a_valider: boolean
+  empreinte: string
+}
+
+export interface MaDemande { notice: Notice; demande: Demande | null; peut_demander: boolean; motif: string }
+
+export interface Membre {
+  id: string
+  nom: string
+  role: Exclude<Role, 'proprietaire'>
+  libelle_role: string
+  toutes_campagnes: boolean
+  campagnes: string[]
+  structure: { id: string; nom: string } | null
+  profil_id: string | null
+  statut: 'actif' | 'retire'
+  expire_le: string | null
+  expire: boolean
+}
+
+export interface Editeur { defini: boolean; nom: string; moi: boolean }
+
+/** Ce qu'une décision accorde : un rôle, des campagnes, et le rattachement qui va avec. */
+export interface Habilitation {
+  role: Exclude<Role, 'proprietaire'>
+  toutes_campagnes: boolean
+  campagnes: string[]
+  structure_id: string | null
+  profil_id: string | null
+  expire_le: string | null
+}
+
+export interface NouvelleFiche { prenom: string; nom: string; telephone: string; zone: string }
+
+export interface Structure {
+  id: string
+  nom: string
+  type: string
+  region: string
+  commune: string
+  contact_nom: string
+  contact_canal: string
+  revision: number
+}
+
+export interface CampagneResume {
+  reference: string
+  nom: string
+  theme: string
+  mode: 'physique' | 'digitale' | 'mixte'
+  cycle: Cycle
+  libelle_cycle: string
+  debut_le: string | null
+  fin_le: string | null
+  region: string
+  commune: string
+  ouverte: boolean
+  revision: number
+}
+
+export interface Prerequis {
+  controles: { cle: string; libelle: string; ok: boolean }[]
+  pret: boolean
+  manquants: string[]
+}
+
+export interface Campagne extends CampagneResume {
+  structure: { id: string; nom: string } | null
+  lieux: string
+  public: string
+  taille_audience: number | null
+  langues: string
+  objectif: string
+  changement: string
+  canaux: string[]
+  relecture_clinique_requise: boolean
+  conservation_jusqu_au: string | null
+  conservation_fixee: string | null
+  // Pilotage seulement.
+  validation_medicale?: boolean
+  validation_direction?: boolean
+  validation_structure?: boolean
+  relecteur_clinique?: string
+  reference_validations?: string
+  portail_partenaire?: boolean
+  objectif_partenaire?: string
+  prerequis?: Prerequis
+}
+
+export interface Activite {
+  id: string
+  titre: string
+  jour: string | null
+  heure_debut: string | null
+  heure_fin: string | null
+  lieu: string
+  responsable: string
+  prevu: number | null
+  observe: Comptage
+  preuve: string
+  statut: 'a_preparer' | 'confirmee' | 'realisee' | 'reportee' | 'annulee'
+  libelle_statut: string
+  partage_partenaire: boolean
+  revision: number
+}
+
+export interface Contenu {
+  id: string
+  titre: string
+  format: string
+  canal: string
+  statut: 'idee' | 'script' | 'a_valider' | 'pret' | 'publie'
+  libelle_statut: string
+  texte_publication: string
+  lien: string
+  valide_direction: boolean
+  valide_medical: boolean
+  relecteur: string
+  reference: string
+  version: number
+  version_approuvee: number | null
+  approuve: boolean
+  approuve_le: string | null
+  revision: number
+}
+
+export interface Profil {
+  id: string
+  prenom: string
+  nom: string
+  telephone: string
+  zone: string
+  equipe: string
+  disponibilites: string[]
+  role: string
+  statut_demande: StatutDemande
+  libelle_statut: string
+  revision: number
+}
+
+export interface PageProfils {
+  profils: Profil[]
+  suivant: string | null
+  total: number | null
+  plafond: number
+  editeur: boolean
+}
+
+export type StatutMission = 'proposee' | 'acceptee' | 'briefee' | 'realisee' | 'annulee'
+
+export interface Affectation {
+  id: string
+  profil_id: string
+  genre: 'physique' | 'digitale'
+  activite_id: string | null
+  plan_id: string | null
+  offre_id: string | null
+  titre: string
+  jour: string | null
+  heure_debut: string | null
+  heure_fin: string | null
+  referent: string
+  statut: StatutMission
+  libelle_statut: string
+  presence: 'a_confirmer' | 'present' | 'absent'
+  libelle_presence: string
+  heures: number | null
+  reponse: '' | 'acceptee' | 'refusee'
+  repondu_le: string | null
+  revision: number
+  benevole?: string
+}
+
+export interface PageAffectations { affectations: Affectation[]; suivant: string | null }
+
+export interface Offre {
+  id: string
+  titre: string
+  reseau: string
+  nom_reseau: string
+  format: string
+  nom_format: string
+  consignes: string
+  lien_ressource: string
+  texte_publication: string
+  mesures: Choix[]
+  lien_possible: boolean
+  // Coordination.
+  contenu_id?: string
+  contenu_version?: number
+  contenu_titre?: string
+  contenu_valide?: boolean
+  // Bénévole.
+  choisie?: boolean
+  mission_id?: string | null
+}
+
+export interface Plan {
+  id: string
+  jour: string
+  mode_choix: 'unique' | 'multiple'
+  max_choix: number
+  statut: 'brouillon' | 'publie' | 'ferme'
+  libelle_statut: string
+  revision: number
+  offres: Offre[]
+  // Bénévole.
+  ouvert?: boolean
+  restants?: number
+}
+
+export interface Objectif {
+  reseau: string
+  format: string
+  mesure: string
+  cible: number | null
+  source: 'hypothese' | 'approuve'
+}
+
+/** Somme de comptages : exacte seulement si aucune part n'est « moins de 5 » ou absente. */
+export interface Cumul {
+  valeur: number | null
+  minimum_connu: number
+  petits: number
+  non_mesures: number
+  parts: number
+  exact: boolean
+  affichage: string
+}
+
+export interface LigneSynthese {
+  reseau: string
+  nom_reseau: string
+  format: string
+  nom_format: string
+  mesure: string
+  libelle: string
+  declare: Cumul
+  relu: Cumul
+  cible: number | null
+  source_cible: 'hypothese' | 'approuve' | null
+}
+
+export interface Synthese {
+  missions: {
+    choisies: number
+    annulees: number
+    declarees: number
+    a_relire: number
+    relues: number
+    non_retenues: number
+  }
+  lignes: LigneSynthese[]
+  petit_nombre: string
+  avertissement: string
+}
+
+export interface ContenuValide { id: string; titre: string; version: number; texte: string }
+
+export interface TableauDigital {
+  pilotage: boolean
+  plans: Plan[]
+  contenus_valides?: ContenuValide[]
+  objectifs?: Objectif[]
+  synthese?: Synthese
+}
+
+export interface Releve {
+  id: string
+  affectation_id: string
+  publie_le: string
+  observe_le: string
+  lien_publication: string
+  mesures: Record<string, Comptage>
+  statut: 'soumis' | 'relu' | 'rejete'
+  libelle_statut: string
+  motif_revue: string
+  libelle_motif: string
+  revision: number
+  soumis_le: string
+  relu_le: string | null
+  // Coordination.
+  approuve?: { mesures: Record<string, Comptage> } | null
+  benevole?: string
+  titre?: string
+  jour?: string
+  nom_reseau?: string
+  nom_format?: string
+  mission_annulee?: boolean
+}
+
+export interface PageReleves { releves: Releve[]; suivant: string | null }
+
+export interface Mission {
+  id: string
+  campagne: string
+  nom_campagne: string
+  titre: string
+  jour: string | null
+  heure_debut: string | null
+  heure_fin: string | null
+  lieu: string
+  referent: string
+  statut: StatutMission
+  libelle_statut: string
+  libelle_presence: string
+  reponse: '' | 'acceptee' | 'refusee'
+  peut_repondre: boolean
+  revision: number
+}
+
+export interface EspaceBenevole {
+  profil: {
+    prenom: string
+    nom: string
+    telephone: string
+    zone: string
+    equipe: string
+    disponibilites: Choix[]
+    role: string
+  }
+  campagnes: { reference: string; nom: string; ouverte: boolean }[]
+  missions: Mission[]
+  avertissement: string
+}
+
+export interface MissionDigitale {
+  id: string
+  plan_id: string
+  offre_id: string
+  titre: string
+  jour: string
+  statut: StatutMission
+  libelle_statut: string
+  nom_reseau: string
+  nom_format: string
+  mesures: Choix[]
+  lien_possible: boolean
+  releve: Releve | null
+}
+
+export interface EspaceDigital {
+  campagnes: {
+    reference: string
+    nom: string
+    ouverte: boolean
+    plans: Plan[]
+    missions: MissionDigitale[]
+  }[]
+  petit_nombre: string
+  avertissement: string
+}
+
+export interface EspacePartenaire {
+  structure: string
+  campagnes: {
+    reference: string
+    nom: string
+    theme: string
+    libelle_cycle: string
+    debut_le: string | null
+    fin_le: string | null
+    commune: string
+    objectif_partenaire: string
+    activites: {
+      titre: string
+      jour: string | null
+      heure_debut: string | null
+      heure_fin: string | null
+      lieu: string
+      prevu: number | null
+      observe: Comptage
+      libelle_statut: string
+    }[]
+    digital: { nom_reseau: string; nom_format: string; libelle: string; relu: Cumul }[]
+  }[]
+  note: string
+}
+
+export interface Bilan {
+  campagne: CampagneResume
+  activites: {
+    nombre: number
+    realisees: number
+    annulees: number
+    participations_prevues: number
+    participations_observees: Cumul
+  }
+  missions: Record<'physique' | 'digitale', { statut: StatutMission; libelle: string; nombre: number }[]>
+  benevoles_mobilises: number
+  heures_declarees: number
+  digital: Synthese
+  lecture: string
+}
+
+export interface Referentiel {
+  modes: string[]
+  cycles: Choix[]
+  statuts_activite: Choix[]
+  statuts_contenu: Choix[]
+  disponibilites: Choix[]
+  statuts_mission: Choix[]
+  presences: Choix[]
+  types_demande: Choix[]
+  roles: Choix[]
+  motifs_revue: Choix[]
+  formats: Record<string, string>
+  mesures: Record<string, string>
+  reseaux: { cle: string; nom: string; formats: Record<string, string[]> }[]
+  petit_nombre: string
+  avertissement: string
+}

@@ -1,0 +1,555 @@
+"""Parcours de contrôle de Campagnes, dans un vrai navigateur : chaque page s'affiche et s'hydrate
+sans erreur, passe les règles WCAG 2.1 A et AA vérifiées par axe-core (défauts graves et
+critiques), ne déborde pas d'un écran de téléphone, et l'outil marche de bout en bout :
+
+le propriétaire tient l'annuaire, ouvre une campagne, consigne les accords et la lance, fait
+valider un contenu, compose le plan du jour ; une bénévole crée son compte, lit la notice et
+demande son espace ; le propriétaire l'accepte en créant sa fiche et lui confie une mission ;
+elle confirme, prend une publication et déclare ses compteurs ; le propriétaire relit, corrige le
+cadrage, fixe une cible, ferme le plan ; une responsable des bénévoles, refusée puis acceptée, lit
+sans pouvoir valider, puis perd son accès ; un partenaire, accepté pour sa structure, ne voit que
+ce qui est partagé et relu.
+
+Les services Comptes et Campagnes, l'interface construite et le compte du propriétaire (rôle
+campagnes:proprietaire) doivent exister (voir .github/workflows/ci.yml).
+
+    python essais/parcours.py        # CAMPAGNES_ADRESSE=http://localhost:3002 par défaut
+
+Avec CAMPAGNES_CAPTURES=un/dossier, chaque écran vérifié est aussi photographié.
+"""
+
+import os
+import random
+import re
+import sys
+from datetime import UTC, datetime, timedelta
+from pathlib import Path
+
+from playwright.sync_api import Browser, BrowserContext, Page, expect, sync_playwright
+
+ADRESSE = os.environ.get("CAMPAGNES_ADRESSE", "http://localhost:3002")
+PROPRIETAIRE = os.environ.get("CAMPAGNES_PROPRIETAIRE_TELEPHONE", "70 00 00 10")
+MOT_DE_PASSE = os.environ.get("CAMPAGNES_MOT_DE_PASSE", "campagnes-equipe-2026")
+MOT_DE_PASSE_PUBLIC = "benevole-2026"
+CAPTURES = os.environ.get("CAMPAGNES_CAPTURES", "")
+AXE = (Path(__file__).resolve().parents[1] / "node_modules" / "axe-core" / "axe.min.js").read_text()
+REGLES = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]
+# 401 : session absente avant connexion. NUXT_E5002 : manifeste interrompu par la navigation.
+IGNORES = ("401", "NUXT_E5002")
+
+
+class Controle:
+    def __init__(self, navigateur: Browser) -> None:
+        self.navigateur = navigateur
+        self.erreurs: list[str] = []
+        self.etape = ""
+        self.captures = 0
+
+    def contexte(self, largeur: int = 390) -> BrowserContext:
+        contexte = self.navigateur.new_context(
+            viewport={"width": largeur, "height": 844},
+            accept_downloads=True,
+            locale="fr-FR",
+            timezone_id="Africa/Bamako",
+        )
+        contexte.on("console", lambda m: self.noter(m.text) if m.type == "error" else None)
+        contexte.on(
+            "page", lambda page: page.on("pageerror", lambda e: self.noter(f"exception : {e}"))
+        )
+        return contexte
+
+    def noter(self, texte: str) -> None:
+        if not any(i in texte for i in IGNORES):
+            self.erreurs.append(f"{self.etape} : {texte}")
+
+    def verifier(self, page: Page, etape: str) -> None:
+        """Accessibilité et largeur, sur la page telle qu'elle est affichée."""
+        self.etape = etape
+        page.evaluate(AXE)
+        defauts = page.evaluate(
+            """async (regles) => (await axe.run(document, { runOnly: { type: 'tag', values: regles } }))
+              .violations.filter(v => ['serious', 'critical'].includes(v.impact))
+              .map(v => `${v.id} (${v.nodes.length}) : ${v.nodes[0].target.join(' ')}`)""",
+            REGLES,
+        )
+        self.erreurs.extend(f"{etape} : accessibilité, {d}" for d in defauts)
+        largeur = page.viewport_size["width"] if page.viewport_size else 390
+        if page.evaluate("document.documentElement.scrollWidth") > largeur + 1:
+            self.erreurs.append(f"{etape} : la page déborde de l'écran")
+        if CAPTURES:
+            self.captures += 1
+            nom = re.sub(r"[^a-z0-9]+", "-", etape.lower()).strip("-")
+            page.screenshot(path=f"{CAPTURES}/{self.captures:02d}-{nom}.png", full_page=True)
+
+    def aller(self, page: Page, chemin: str, etape: str = "") -> None:
+        self.etape = etape or chemin
+        page.goto(f"{ADRESSE}{chemin}", wait_until="networkidle")
+
+
+def connecter(controle: Controle, telephone: str, largeur: int = 390) -> Page:
+    page = controle.contexte(largeur).new_page()
+    controle.aller(page, "/connexion", "connexion")
+    page.get_by_label("Numéro de téléphone").fill(telephone)
+    page.get_by_label("Mot de passe").fill(MOT_DE_PASSE)
+    page.get_by_role("button", name="Se connecter").click()
+    page.wait_for_url(f"{ADRESSE}/")
+    page.wait_for_load_state("networkidle")
+    return page
+
+
+def inscrire(controle: Controle, nom: str, telephone: str) -> Page:
+    """Une personne crée son compte : elle arrive sur la demande d'espace, avec la notice."""
+    page = controle.contexte().new_page()
+    controle.aller(page, "/inscription", "inscription")
+    page.get_by_label("Prénom et nom").fill(nom)
+    page.get_by_label("Numéro de téléphone").fill(telephone)
+    page.get_by_label("Mot de passe").fill(MOT_DE_PASSE_PUBLIC)
+    page.get_by_label(re.compile("J'accepte les")).check()
+    controle.verifier(page, "inscription")
+    page.get_by_role("button", name="Créer mon compte").click()
+    page.wait_for_url(f"{ADRESSE}/demande")
+    expect(page.get_by_role("heading", name="Avant de demander votre espace")).to_be_visible()
+    return page
+
+
+def demander(controle: Controle, page: Page, type_: str, etape: str) -> None:
+    bouton = page.get_by_role("button", name="Envoyer ma demande")
+    expect(page.get_by_label(re.compile("J'ai lu cette information"))).not_to_be_checked()
+    page.get_by_label(type_, exact=True).check()
+    page.get_by_label("Quartier ou zone (facultatif)").fill("Lafiabougou")
+    page.get_by_label(re.compile("J'ai lu cette information")).check()
+    controle.verifier(page, etape)
+    bouton.click()
+    expect(page.locator(".alerte-succes")).to_contain_text("Votre demande est envoyée")
+    expect(page.locator(".pastille", has_text="En attente")).to_be_visible()
+
+
+def succes(page: Page, texte: str) -> None:
+    expect(page.locator(".alerte-succes")).to_contain_text(texte)
+
+
+def telephone_au_hasard() -> str:
+    return f"7{random.randint(1, 9)} {random.randint(10, 99)} {random.randint(10, 99)} {random.randint(10, 99)}"
+
+
+def main() -> int:
+    numero = random.randint(1000, 9999)
+    aujourd_hui = datetime.now(UTC).date()
+    nom_campagne = f"Parlons VIH {numero}"
+    benevole, partenaire = f"Awa Parcours{numero}", f"Moussa Fondation{numero}"
+    responsable = f"Mariam Coordination{numero}"
+    structure = f"Fondation Parcours {numero}"
+    with sync_playwright() as p:
+        controle = Controle(p.chromium.launch())
+
+        # Un visiteur : la présentation, ce que l'outil garde, les formulaires d'entrée.
+        visiteur = controle.contexte().new_page()
+        for chemin in ("/", "/confidentialite", "/connexion", "/mot-de-passe-oublie"):
+            controle.aller(visiteur, chemin)
+            controle.verifier(visiteur, f"visiteur {chemin}")
+        controle.aller(visiteur, "/campagnes")
+        expect(visiteur.get_by_role("heading", name="Connectez-vous")).to_be_visible()
+        robots = visiteur.request.get(f"{ADRESSE}/robots.txt").text()
+        if "Disallow: /" not in robots:
+            controle.erreurs.append("robots.txt : l'outil n'est pas fermé aux moteurs")
+
+        # Le propriétaire tient l'annuaire puis ouvre la campagne.
+        proprio = connecter(controle, PROPRIETAIRE, largeur=1280)
+        expect(proprio.get_by_role("heading", name=re.compile("Bonjour"))).to_be_visible()
+        tenir = proprio.get_by_role("button", name="Je tiens l'annuaire")
+        if tenir.count():
+            tenir.click()
+            succes(proprio, "Vous tenez l'annuaire")
+        controle.verifier(proprio, "accueil du propriétaire")
+
+        controle.aller(proprio, "/campagnes/nouvelle", "ouvrir une campagne")
+        proprio.get_by_label("Nom de la campagne").fill(nom_campagne)
+        proprio.get_by_label("Thème").fill("Comprendre, se protéger, respecter")
+        proprio.get_by_label("Début", exact=True).fill(aujourd_hui.isoformat())
+        proprio.get_by_label("Fin", exact=True).fill((aujourd_hui + timedelta(days=30)).isoformat())
+        proprio.get_by_label("Commune").fill("Bamako")
+        proprio.get_by_label("Lieux de terrain").fill("Lafiabougou, Hamdallaye")
+        proprio.get_by_label("Public visé").fill("Jeunes de 18 à 30 ans")
+        proprio.get_by_label("Objectif", exact=True).fill("Faire connaître les lieux de dépistage")
+        proprio.get_by_label("Changement attendu").fill("Savoir où se faire dépister")
+        proprio.get_by_label("Canaux de diffusion").fill("Facebook, WhatsApp")
+        proprio.get_by_label(re.compile("Ouvrir l'espace partenaire")).check()
+        proprio.get_by_label("Ce qui est attendu des partenaires").fill("Soutenir six causeries")
+        controle.verifier(proprio, "ouvrir une campagne")
+        proprio.get_by_role("button", name="Créer la campagne").click()
+        proprio.wait_for_url(re.compile(r"/campagnes/CA-\d+$"))
+        reference = proprio.url.rsplit("/", 1)[1]
+        base = f"/campagnes/{reference}"
+        expect(proprio.locator(".pastille", has_text="Brouillon")).to_be_visible()
+        expect(proprio.get_by_role("button", name="Déclarer la campagne prête")).to_be_disabled()
+
+        # Une activité de terrain, partagée avec les partenaires.
+        controle.aller(proprio, f"{base}/activites", "activités")
+        proprio.get_by_role("button", name="Ajouter une activité").click()
+        proprio.get_by_label("Titre").fill("Causerie au lycée")
+        proprio.get_by_label("Jour").fill(aujourd_hui.isoformat())
+        proprio.get_by_label("Début", exact=True).fill("09:00")
+        proprio.get_by_label("Fin", exact=True).fill("11:00")
+        proprio.get_by_label("Lieu").fill("Lycée de Lafiabougou")
+        proprio.get_by_label("Responsable sur place").fill("Mariam Référente")
+        proprio.get_by_label("Participation prévue").fill("60")
+        proprio.get_by_label(re.compile("Montrer cette activité aux partenaires")).check()
+        controle.verifier(proprio, "activités")
+        proprio.get_by_role("button", name="Enregistrer").click()
+        succes(proprio, "« Causerie au lycée » enregistrée")
+
+        # Les accords consignés, puis le lancement : prêt, en cours.
+        controle.aller(proprio, base, "vue d'ensemble")
+        proprio.get_by_label("La direction approuve le lancement.").check()
+        proprio.get_by_label("Le fond a été relu par un professionnel désigné.").check()
+        proprio.get_by_label("Nom du relecteur").fill("Dr Keïta")
+        proprio.get_by_label("Référence des décisions").fill("Compte rendu du 28 novembre")
+        proprio.get_by_role("button", name="Consigner les accords").click()
+        succes(proprio, "Accords consignés")
+        controle.verifier(proprio, "vue d'ensemble")
+        proprio.get_by_role("button", name="Déclarer la campagne prête").click()
+        proprio.get_by_role("button", name="Lancer la campagne").click()
+        expect(proprio.locator(".entete-page .pastille", has_text="En cours")).to_be_visible()
+
+        # Un contenu, validé pour sa version ; puis le plan du jour.
+        controle.aller(proprio, f"{base}/contenus", "contenus")
+        proprio.get_by_role("button", name="Ajouter un contenu").click()
+        proprio.get_by_label("Titre").fill("Où se faire dépister")
+        proprio.get_by_label("Format").fill("Visuel")
+        proprio.get_by_label("Canal").fill("Facebook")
+        proprio.get_by_label("Texte de publication").fill(
+            "Le dépistage est gratuit et confidentiel. Parlons-en."
+        )
+        controle.verifier(proprio, "contenus")
+        proprio.get_by_role("button", name="Enregistrer").click()
+        succes(proprio, "cette version reste à valider")
+        proprio.get_by_role("button", name="Valider cette version").click()
+        proprio.get_by_label("Un professionnel désigné a relu ce texte.").check()
+        proprio.get_by_label("Nom du relecteur").fill("Dr Keïta")
+        proprio.get_by_label("Référence de la décision").fill("Validation du 28 novembre")
+        proprio.get_by_role("button", name="Valider la version 1").click()
+        succes(proprio, "version 1 : validée")
+
+        controle.aller(proprio, f"{base}/digital", "digital")
+        proprio.get_by_role("button", name="Composer un plan").click()
+        proprio.get_by_label("État").select_option("publie")
+        proprio.get_by_label("Réseau").select_option("facebook")
+        proprio.get_by_label("Consignes").fill("Publiez le visuel avec le texte validé.")
+        controle.verifier(proprio, "composer un plan")
+        proprio.get_by_role("button", name="Enregistrer le plan").click()
+        succes(proprio, "Plan publié")
+
+        # La bénévole crée son compte, lit la notice, demande son espace.
+        awa = inscrire(controle, benevole, telephone_au_hasard())
+        demander(controle, awa, "Bénévole", "demande de la bénévole")
+        controle.aller(awa, "/benevole", "bénévole sans accès")
+        expect(
+            awa.get_by_role("heading", name="Votre espace n'est pas encore ouvert")
+        ).to_be_visible()
+
+        # Le propriétaire l'accepte : sa fiche est créée et liée, sur cette campagne seulement.
+        controle.aller(proprio, "/acces", "accès")
+        demande = proprio.locator("article", has_text=benevole)
+        demande.get_by_role("button", name="Examiner").click()
+        demande.get_by_label(re.compile(re.escape(reference))).check()
+        demande.get_by_label("Téléphone de coordination").fill(telephone_au_hasard())
+        controle.verifier(proprio, "examen d'une demande")
+        demande.get_by_role("button", name="Accepter et donner cet accès").click()
+        succes(proprio, f"{benevole} : accès donné")
+
+        # Il lui confie une mission de terrain.
+        controle.aller(proprio, f"{base}/missions", "missions")
+        proprio.get_by_role("button", name="Confier une mission").click()
+        proprio.get_by_label("Chercher un bénévole").fill(benevole)
+        proprio.get_by_label("Chercher un bénévole").press("Enter")
+        proprio.get_by_label("Bénévole", exact=True).select_option(
+            label=f"{benevole} – Lafiabougou"
+        )
+        proprio.get_by_label("Activité").select_option(index=1)
+        proprio.get_by_label("Ce que fait le bénévole").fill("Accueil des participants")
+        expect(proprio.get_by_label("Référent sur place")).to_have_value("Mariam Référente")
+        controle.verifier(proprio, "confier une mission")
+        proprio.get_by_role("button", name="Confier la mission").click()
+        succes(proprio, "Mission confiée")
+
+        # La bénévole retrouve son espace : elle confirme, prend une publication, déclare.
+        controle.aller(awa, "/", "espace de la bénévole")
+        awa.wait_for_url(f"{ADRESSE}/benevole")
+        mission = awa.locator("article", has_text="Accueil des participants")
+        expect(mission).to_contain_text("Lycée de Lafiabougou")
+        expect(mission).to_contain_text("Mariam Référente")
+        controle.verifier(awa, "espace de la bénévole")
+        mission.get_by_role("button", name="Je confirme ma présence").click()
+        succes(awa, "votre présence est confirmée")
+
+        controle.aller(awa, "/benevole/digital", "missions digitales")
+        offre = awa.locator("article", has_text="Publier sur Facebook")
+        expect(offre).to_contain_text("Le dépistage est gratuit et confidentiel")
+        controle.verifier(awa, "missions digitales")
+        offre.get_by_role("button", name="Je prends cette publication").click()
+        succes(awa, "est dans vos publications")
+        awa.get_by_role("button", name="J'ai publié : déclarer mes compteurs").click()
+        awa.get_by_label(re.compile("Heure de publication")).fill("00:00")
+        awa.get_by_label("Lien public de votre publication").fill(
+            f"https://www.facebook.com/parcours/posts/{numero}?fbclid=suivi"
+        )
+        awa.get_by_label("Vues", exact=True).fill("120")
+        reactions = awa.locator(
+            ".champ", has=awa.get_by_label("Réactions / mentions J'aime", exact=True)
+        )
+        reactions.get_by_label("moins de 5").check()
+        controle.verifier(awa, "relevé de la bénévole")
+        awa.get_by_role("button", name="Envoyer mon relevé").click()
+        succes(awa, "Relevé enregistré")
+        expect(awa.locator(".pastille", has_text="Déclaré, à relire")).to_be_visible()
+        for chemin in ("/annuaire", "/acces", base, f"{base}/bilan"):
+            controle.aller(awa, chemin, f"bénévole sur {chemin}")
+            expect(awa.get_by_role("heading", name="Écran réservé")).to_be_visible()
+
+        # Le propriétaire relit : le relevé entre dans les totaux relus.
+        controle.aller(proprio, f"{base}/releves", "relevés")
+        releve = proprio.locator("article", has_text=benevole)
+        expect(releve).to_contain_text("120")
+        expect(releve).to_contain_text("moins de 5")
+        controle.verifier(proprio, "relevés")
+        releve.get_by_role("button", name="Confirmer ce relevé").click()
+        succes(proprio, "relu, il entre dans les totaux relus")
+
+        # Elle met ses compteurs à jour ; cette fois la direction ne retient pas le relevé : la
+        # version confirmée reste comptée, dans le déclaré comme dans le relu.
+        controle.aller(awa, "/benevole/digital", "mise à jour du relevé")
+        expect(awa.locator(".pastille", has_text="Relu")).to_be_visible()
+        awa.get_by_role("button", name="Mettre à jour mes compteurs").click()
+        expect(awa.get_by_label(re.compile("Heure de publication"))).to_be_disabled()
+        awa.get_by_label("Vues", exact=True).fill("90000")
+        awa.get_by_role("button", name="Envoyer mon relevé").click()
+        succes(awa, "Relevé enregistré")
+        controle.aller(proprio, f"{base}/releves", "relevé non retenu")
+        releve = proprio.locator("article", has_text=benevole)
+        expect(releve).to_contain_text("90 000")
+        releve.get_by_role("button", name="Ne pas retenir…").click()
+        releve.get_by_label("Motif").select_option("incoherent")
+        controle.verifier(proprio, "relevé non retenu")
+        releve.get_by_role("button", name="Ne pas retenir", exact=True).click()
+        succes(proprio, "non retenu")
+        controle.aller(proprio, f"{base}/releves?statut=rejete", "relevés non retenus")
+        expect(proprio.locator("article", has_text=benevole)).to_contain_text(
+            "Dernière version relue, toujours comptée"
+        )
+        controle.aller(awa, "/benevole/digital", "relevé non retenu vu par la bénévole")
+        expect(awa.get_by_text("Non retenu : chiffres incohérents.")).to_be_visible()
+        controle.verifier(awa, "relevé non retenu vu par la bénévole")
+
+        controle.aller(proprio, f"{base}/digital", "synthèse digitale")
+        vues = proprio.locator("tr", has_text="Vues")
+        expect(vues).to_contain_text("120")
+        expect(vues).not_to_contain_text("90 000")
+        controle.verifier(proprio, "synthèse digitale")
+
+        # La mission est faite, l'activité comptée : le bilan.
+        controle.aller(proprio, f"{base}/missions", "présence")
+        faite = proprio.locator("article", has_text="Accueil des participants")
+        expect(faite).to_contain_text("le bénévole a confirmé")
+        faite.get_by_role("button", name="Modifier, noter la présence").click()
+        proprio.get_by_label("État", exact=True).select_option("realisee")
+        proprio.get_by_label("Présence").select_option("present")
+        proprio.get_by_label("Heures faites").fill("2")
+        proprio.get_by_role("button", name="Enregistrer").click()
+        succes(proprio, "Mission corrigée")
+        controle.aller(proprio, f"{base}/activites", "comptage")
+        proprio.get_by_role("button", name="Modifier, saisir le comptage").click()
+        proprio.get_by_label("État").select_option("realisee")
+        proprio.get_by_label("Participation observée").fill("45")
+        proprio.get_by_label("Preuve du comptage").fill("Feuille de comptage n° 1")
+        proprio.get_by_role("button", name="Enregistrer").click()
+        succes(proprio, "enregistrée")
+        controle.aller(proprio, f"{base}/bilan", "bilan")
+        expect(proprio.locator(".tuile", has_text="participations observées")).to_contain_text("45")
+        expect(proprio.locator(".tuile", has_text="déclarées par la coordination")).to_contain_text(
+            "2 h"
+        )
+        controle.verifier(proprio, "bilan")
+        with proprio.expect_download() as telechargement:
+            proprio.get_by_role("button", name="Exporter le digital (CSV)").click()
+        if telechargement.value.suggested_filename != f"bilan-{reference}.csv":
+            controle.erreurs.append("bilan : nom du fichier exporté inattendu")
+
+        # Le cadrage se corrige, une cible se fixe, le plan s'enrichit puis se ferme.
+        controle.aller(proprio, f"{base}/cadrage", "cadrage")
+        proprio.get_by_label("Public visé").fill("Jeunes de 18 à 30 ans et leurs parents")
+        controle.verifier(proprio, "cadrage")
+        proprio.get_by_role("button", name="Enregistrer le cadrage").click()
+        proprio.wait_for_url(re.compile(rf"{base}$"))
+        expect(proprio.get_by_text("Jeunes de 18 à 30 ans et leurs parents")).to_be_visible()
+
+        controle.aller(proprio, f"{base}/digital", "cibles")
+        proprio.get_by_role("button", name="Fixer les cibles").click()
+        proprio.get_by_role("button", name="Ajouter une cible").click()
+        proprio.get_by_label("Cible", exact=True).fill("500")
+        controle.verifier(proprio, "cibles")
+        proprio.get_by_role("button", name="Enregistrer les cibles").click()
+        succes(proprio, "Cibles enregistrées")
+        expect(proprio.locator("tr", has_text="Vues")).to_contain_text("500")
+        plan = proprio.locator("article", has_text="Publier sur Facebook")
+        plan.get_by_role("button", name="Modifier").click()
+        proprio.get_by_label(re.compile("Un bénévole peut prendre plusieurs offres")).check()
+        proprio.get_by_role("button", name="Ajouter une offre").click()
+        seconde = proprio.locator("fieldset.offre").nth(1)
+        seconde.get_by_label("Réseau").select_option("whatsapp")
+        expect(seconde.get_by_label("Format")).to_have_value("statut")
+        expect(seconde.get_by_label("Titre de la mission")).to_have_value("Publier sur WhatsApp")
+        proprio.get_by_label("Nombre d'offres au plus par bénévole").fill("2")
+        controle.verifier(proprio, "modifier un plan")
+        proprio.get_by_role("button", name="Enregistrer le plan").click()
+        succes(proprio, "Plan publié")
+        plan = proprio.locator("article", has_text="Publier sur WhatsApp")
+        expect(plan).to_contain_text("Jusqu'à 2 offres par bénévole")
+        plan.get_by_role("button", name="Fermer aux nouveaux choix").click()
+        succes(proprio, "Plan fermé")
+        expect(plan.locator(".pastille", has_text="Fermé")).to_be_visible()
+
+        # Une responsable des bénévoles : refusée d'abord, elle corrige, puis est acceptée.
+        mariam = inscrire(controle, responsable, telephone_au_hasard())
+        demander(controle, mariam, "Membre de l'équipe", "demande de l'équipe")
+        controle.aller(proprio, "/acces", "refus d'une demande")
+        demande = proprio.locator("article", has_text=responsable)
+        demande.get_by_role("button", name="Refuser…").click()
+        demande.get_by_label("Mot pour la personne (facultatif)").fill("Précisez votre zone.")
+        controle.verifier(proprio, "refus d'une demande")
+        demande.get_by_role("button", name="Refuser la demande").click()
+        succes(proprio, f"{responsable} : demande refusée")
+        controle.aller(mariam, "/demande", "demande refusée")
+        expect(mariam.get_by_text("« Précisez votre zone. »")).to_be_visible()
+        controle.verifier(mariam, "demande refusée")
+        mariam.get_by_role("button", name="Corriger et renvoyer").click()
+        mariam.get_by_label("Quartier ou zone (facultatif)").fill("Hamdallaye")
+        mariam.get_by_label(re.compile("J'ai lu cette information")).check()
+        mariam.get_by_role("button", name="Envoyer ma demande").click()
+        succes(mariam, "Votre demande est envoyée")
+        controle.aller(proprio, "/acces", "accès de la responsable")
+        demande = proprio.locator("article", has_text=responsable)
+        expect(demande).to_contain_text("2ᵉ envoi")
+        demande.get_by_role("button", name="Examiner").click()
+        expect(demande.get_by_label("Rôle")).to_have_value("responsable_benevoles")
+        demande.get_by_label(re.compile(re.escape(reference))).check()
+        demande.get_by_role("button", name="Accepter et donner cet accès").click()
+        succes(proprio, f"{responsable} : accès donné")
+
+        # Elle lit le cadrage et l'annuaire de sa campagne ; ni accords, ni contenus, ni accès.
+        controle.aller(mariam, "/", "accueil de la responsable")
+        expect(mariam.get_by_role("link", name=re.compile(nom_campagne))).to_be_visible()
+        controle.verifier(mariam, "accueil de la responsable")
+        controle.aller(mariam, base, "campagne lue par la responsable")
+        expect(mariam.get_by_role("heading", name="Cadrage")).to_be_visible()
+        expect(mariam.get_by_role("heading", name="Accords obtenus")).to_have_count(0)
+        expect(mariam.get_by_role("link", name="Modifier le cadrage")).to_have_count(0)
+        controle.verifier(mariam, "campagne lue par la responsable")
+        controle.aller(mariam, f"{base}/digital", "digital lu par la responsable")
+        expect(mariam.get_by_text("Vous voyez les plans publiés.")).to_be_visible()
+        controle.aller(mariam, "/annuaire", "annuaire lu par la responsable")
+        expect(mariam.locator("article", has_text=benevole)).to_be_visible()
+        expect(mariam.get_by_role("button", name="Ajouter un bénévole")).to_have_count(0)
+        expect(mariam.get_by_role("button", name="Modifier")).to_have_count(0)
+        controle.verifier(mariam, "annuaire lu par la responsable")
+        for chemin in (
+            f"{base}/contenus",
+            f"{base}/releves",
+            f"{base}/bilan",
+            "/acces",
+            "/structures",
+        ):
+            controle.aller(mariam, chemin, f"responsable sur {chemin}")
+            expect(mariam.get_by_role("heading", name="Écran réservé")).to_be_visible()
+
+        # Son périmètre s'élargit, puis son accès est retiré : son espace se referme.
+        controle.aller(proprio, "/acces?onglet=membres", "modifier un accès")
+        acces = proprio.locator("article", has_text=responsable)
+        acces.get_by_role("button", name="Modifier").click()
+        acces.get_by_label("Toutes les campagnes, y compris les futures").check()
+        controle.verifier(proprio, "modifier un accès")
+        acces.get_by_role("button", name="Enregistrer cet accès").click()
+        succes(proprio, f"{responsable} : accès mis à jour")
+        expect(acces).to_contain_text("toutes les campagnes")
+        acces.get_by_role("button", name="Retirer l'accès").click()
+        acces.get_by_role("button", name="Oui, retirer cet accès").click()
+        succes(proprio, f"{responsable} : accès retiré")
+        expect(acces.locator(".pastille", has_text="Retiré")).to_be_visible()
+        controle.aller(mariam, "/campagnes", "accès retiré")
+        expect(
+            mariam.get_by_role("heading", name="Votre espace n'est pas encore ouvert")
+        ).to_be_visible()
+
+        # L'annuaire : une fiche de plus, « indisponible » ne se combine avec rien.
+        controle.aller(proprio, "/annuaire", "annuaire")
+        proprio.get_by_role("button", name="Ajouter un bénévole").click()
+        proprio.get_by_label("Prénom").fill("Binta")
+        proprio.get_by_label("Nom", exact=True).fill(f"Koné{numero}")
+        proprio.get_by_label("Téléphone de coordination").fill(telephone_au_hasard())
+        proprio.get_by_label("Matin").check()
+        proprio.get_by_label("Indisponible").check()
+        expect(proprio.get_by_label("Matin")).not_to_be_checked()
+        proprio.get_by_label("Week-end").check()
+        expect(proprio.get_by_label("Indisponible")).not_to_be_checked()
+        controle.verifier(proprio, "fiche de bénévole")
+        proprio.get_by_role("button", name="Enregistrer la fiche").click()
+        succes(proprio, f"Fiche de Binta Koné{numero} enregistrée")
+        proprio.get_by_label("Nom, zone ou équipe").fill(f"Koné{numero}")
+        proprio.get_by_role("button", name="Chercher").click()
+        expect(proprio.locator("article", has_text=f"Binta Koné{numero}")).to_contain_text(
+            "week-end"
+        )
+        proprio.get_by_label("Nom, zone ou équipe").fill(benevole)
+        proprio.get_by_role("button", name="Chercher").click()
+        expect(proprio.locator("article", has_text=benevole)).to_be_visible()
+        controle.verifier(proprio, "annuaire")
+
+        # Le partenaire : accepté pour sa structure, il ne voit que le partagé et le relu.
+        controle.aller(proprio, "/structures", "structures")
+        proprio.get_by_role("button", name="Ajouter une structure").click()
+        proprio.get_by_label("Nom", exact=True).fill(structure)
+        proprio.get_by_label("Type").fill("Fondation")
+        controle.verifier(proprio, "structures")
+        proprio.get_by_role("button", name="Enregistrer").click()
+        succes(proprio, f"{structure} enregistrée")
+        moussa = inscrire(controle, partenaire, telephone_au_hasard())
+        demander(controle, moussa, "Partenaire", "demande du partenaire")
+        controle.aller(proprio, "/acces", "accès du partenaire")
+        demande = proprio.locator("article", has_text=partenaire)
+        demande.get_by_role("button", name="Examiner").click()
+        expect(demande.get_by_label("Rôle")).to_have_value("partenaire")
+        demande.get_by_label(re.compile(re.escape(reference))).check()
+        demande.get_by_label("Structure du partenaire").select_option(label=structure)
+        demande.get_by_role("button", name="Accepter et donner cet accès").click()
+        succes(proprio, f"{partenaire} : accès donné")
+        controle.aller(proprio, "/acces?onglet=membres", "accès donnés")
+        expect(proprio.locator("article", has_text=partenaire)).to_contain_text(structure)
+        controle.verifier(proprio, "accès donnés")
+        controle.aller(proprio, "/acces?onglet=annuaire", "responsable de l'annuaire")
+        expect(proprio.get_by_text("Vous tenez l'annuaire.")).to_be_visible()
+        controle.verifier(proprio, "responsable de l'annuaire")
+
+        controle.aller(moussa, "/", "espace du partenaire")
+        moussa.wait_for_url(f"{ADRESSE}/partenaire")
+        partage = moussa.locator("article", has_text=nom_campagne)
+        expect(partage).to_contain_text("Soutenir six causeries")
+        expect(partage).to_contain_text("Causerie au lycée")
+        expect(partage.locator("tr", has_text="Vues")).to_contain_text("120")
+        texte = partage.inner_text()
+        for interdit in (benevole, "Mariam Référente", "facebook.com", "Feuille de comptage"):
+            if interdit in texte:
+                controle.erreurs.append(
+                    f"espace du partenaire : « {interdit} » ne devrait pas paraître"
+                )
+        controle.verifier(moussa, "espace du partenaire")
+        for chemin in ("/campagnes", "/annuaire", "/benevole", f"{base}/bilan"):
+            controle.aller(moussa, chemin, f"partenaire sur {chemin}")
+            expect(moussa.get_by_role("heading", name="Écran réservé")).to_be_visible()
+
+    for erreur in controle.erreurs:
+        print(f"✗ {erreur}")
+    print(f"Campagnes : {reference} lancée, bénévole acceptée, relevé relu, partenaire servi.")
+    return 1 if controle.erreurs else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

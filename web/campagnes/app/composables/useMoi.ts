@@ -1,0 +1,63 @@
+import type { Moi, Role } from '~/types/campagnes'
+
+/**
+ * Mon rôle et mon périmètre dans Campagnes. Le compte vient du service Comptes ; le rôle, lui,
+ * est donné dans Campagnes (ou « propriétaire » dans le jeton). L'interface s'en sert pour
+ * montrer les bons écrans : c'est l'API qui vérifie chaque droit.
+ */
+export const COORDINATION: Role[] = ['proprietaire', 'direction', 'responsable_benevoles']
+export const PILOTAGE: Role[] = ['proprietaire', 'direction']
+
+// Une seule lecture à la fois : l'en-tête, la page et son enveloppe la demandent ensemble.
+let lecture: Promise<void> | null = null
+
+export function useMoi() {
+  const { attendre, utilisateur } = useSession()
+  const { appeler } = useApiCampagnes()
+  const moi = useState<Moi | null>('moi', () => null)
+  const pret = useState('moi-pret', () => false)
+  const erreurMoi = useState('moi-erreur', () => '')
+  const pour = useState<string | null>('moi-compte', () => null)
+
+  /** Charge (ou recharge) mon contexte ; sans compte connecté, il est vide. */
+  async function charger(force = false) {
+    await attendre()
+    const compte = utilisateur.value?.id ?? null
+    if (!compte) {
+      moi.value = null
+      pour.value = null
+    } else if (force || pour.value !== compte || !moi.value?.role) {
+      // Sans rôle, on relit à chaque écran : une demande peut avoir été acceptée entre-temps.
+      lecture ??= appeler<Moi>('/api/v1/moi')
+        .then((recu) => {
+          moi.value = recu
+          pour.value = compte
+          erreurMoi.value = ''
+        })
+        .catch((e) => {
+          moi.value = null
+          erreurMoi.value = messageApi(e)
+        })
+        .finally(() => {
+          lecture = null
+        })
+      await lecture
+    }
+    pret.value = true
+  }
+
+  /** À l'affichage d'une page : attend mon contexte, puis lance le chargement si j'ai un rôle admis. */
+  function quandPret(action: () => unknown, roles?: Role[]) {
+    onMounted(async () => {
+      await charger()
+      const role = moi.value?.role
+      if (role && (!roles || roles.includes(role))) await action()
+    })
+  }
+
+  const a = (...roles: Role[]) => !!moi.value?.role && roles.includes(moi.value.role)
+  const pilote = computed(() => a(...PILOTAGE))
+  const coordonne = computed(() => a(...COORDINATION))
+
+  return { moi, pret, erreurMoi, charger, quandPret, a, pilote, coordonne, utilisateur }
+}

@@ -2,7 +2,7 @@ from pydantic_settings import SettingsConfigDict
 
 from socle.settings import ParametresService
 
-# Donné dans Comptes (comptes.outils donner-role) : le propriétaire de Campagnes. Le rôle
+# Donné dans Comptes (comptes.outils attribuer-role) : le propriétaire de Campagnes. Le rôle
 # « admin » du socle ne le remplace pas : administrer les serveurs ne donne pas accès à
 # l'annuaire des bénévoles. Les autres rôles sont des habilitations locales (table membres).
 ROLE_PROPRIETAIRE = "campagnes:proprietaire"

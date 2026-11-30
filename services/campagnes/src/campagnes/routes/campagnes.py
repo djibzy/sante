@@ -284,13 +284,17 @@ def _controler_activite(donnees: ActiviteEntree) -> None:
         raise invalide("Une activité réalisée a un comptage observé, même « moins de 5 ».")
 
 
-def _remplir_activite(activite: Activite, donnees: ActiviteEntree) -> None:
+def _remplir_activite(activite: Activite, donnees: ActiviteEntree, ctx: Contexte) -> None:
     for champ in (
         "titre", "jour", "heure_debut", "heure_fin", "lieu", "responsable", "prevu", "preuve",
-        "statut", "partage_partenaire",
+        "statut",
     ):  # fmt: skip
         setattr(activite, champ, getattr(donnees, champ))
     activite.observe, activite.observe_petit = decomposer(donnees.observe)
+    # Ce que voient les partenaires se décide au pilotage : le responsable des bénévoles tient
+    # les activités sans changer ce partage.
+    if ctx.a(*PILOTAGE):
+        activite.partage_partenaire = donnees.partage_partenaire
 
 
 @routeur.get("/campagnes/{reference}/activites", summary="Activités de terrain de la campagne")
@@ -323,8 +327,8 @@ async def creer_une_activite(
     )
     if (nombre or 0) >= parametres(request).activites_max_par_campagne:
         raise conflit("Cette campagne a atteint son nombre maximal d'activités.")
-    activite = Activite(campagne_id=campagne.id)
-    _remplir_activite(activite, donnees)
+    activite = Activite(campagne_id=campagne.id, partage_partenaire=False)
+    _remplir_activite(activite, donnees, ctx)
     session.add(activite)
     await session.flush()
     acces.tracer(
@@ -349,7 +353,7 @@ async def modifier_une_activite(
     acces.verifier_revision(activite, donnees.revision_attendue)
     acces.ouverte(campagne)
     _controler_activite(donnees)
-    _remplir_activite(activite, donnees)
+    _remplir_activite(activite, donnees, ctx)
     if campagne.cycle in (Cycle.PRET, Cycle.EN_COURS) and not activite.lieu:
         raise conflit("Une campagne lancée garde un lieu pour chaque activité.")
     activite.revision += 1

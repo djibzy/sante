@@ -1,0 +1,173 @@
+<script setup lang="ts">
+import type { PageProfils, Profil } from '~/types/campagnes'
+
+// L'annuaire de coordination : huit champs par bénévole, rien d'autre. Un seul compte, nommé par
+// le propriétaire, ajoute et corrige les fiches ; les autres les lisent, dans leur périmètre.
+useSeoMeta({ title: 'Bénévoles', robots: 'noindex' })
+const { appeler } = useApiCampagnes()
+const { moi, quandPret } = useMoi()
+const profils = ref<Profil[]>([])
+const page = ref<PageProfils | null>(null)
+const filtre = reactive({ q: '', statut: '' })
+const erreur = ref('')
+const message = ref('')
+const envoi = ref(false)
+const edite = ref<string | null>(null) // id, « nouvelle » ou rien
+
+const DISPONIBILITES = [
+  { cle: 'matin', libelle: 'Matin' }, { cle: 'apres_midi', libelle: 'Après-midi' },
+  { cle: 'soir', libelle: 'Soir' }, { cle: 'week_end', libelle: 'Week-end' },
+  { cle: 'indisponible', libelle: 'Indisponible' },
+]
+const libelleDisponibilite = (cle: string) => DISPONIBILITES.find(d => d.cle === cle)?.libelle ?? cle
+const VIDE = {
+  prenom: '', nom: '', telephone: '', zone: '', equipe: '', role: '',
+  disponibilites: [] as string[], statut_demande: 'approuvee',
+}
+const fiche = reactive({ ...VIDE })
+const courante = computed(() => profils.value.find(p => p.id === edite.value) ?? null)
+
+async function lister(suite = false) {
+  try {
+    const recue = await appeler<PageProfils>('/api/v1/profils', {
+      query: {
+        ...Object.fromEntries(Object.entries(filtre).filter(([, v]) => v)),
+        ...(suite && page.value?.suivant ? { apres: page.value.suivant } : {}),
+      },
+    })
+    profils.value = suite ? [...profils.value, ...recue.profils] : recue.profils
+    page.value = recue
+  } catch (e) {
+    erreur.value = messageApi(e)
+  }
+}
+
+function editer(p: Profil | null) {
+  erreur.value = message.value = ''
+  edite.value = p?.id ?? 'nouvelle'
+  Object.assign(fiche, p
+    ? {
+        prenom: p.prenom, nom: p.nom, telephone: p.telephone ? formaterTelephone(p.telephone) : '', zone: p.zone,
+        equipe: p.equipe, role: p.role, disponibilites: [...p.disponibilites], statut_demande: p.statut_demande,
+      }
+    : { ...VIDE, disponibilites: [] })
+}
+
+/** « Indisponible » ne se combine avec aucun autre créneau. */
+function cocher(cle: string) {
+  const choisies = new Set(fiche.disponibilites)
+  if (choisies.has(cle)) choisies.delete(cle)
+  else if (cle === 'indisponible') choisies.clear(), choisies.add(cle)
+  else choisies.delete('indisponible'), choisies.add(cle)
+  fiche.disponibilites = DISPONIBILITES.map(d => d.cle).filter(d => choisies.has(d))
+}
+
+async function enregistrer() {
+  erreur.value = message.value = ''
+  envoi.value = true
+  try {
+    const enregistree = courante.value
+      ? await appeler<Profil>(`/api/v1/profils/${courante.value.id}`, { method: 'PATCH', body: { ...fiche, revision_attendue: courante.value.revision } })
+      : await appeler<Profil>('/api/v1/profils', { method: 'POST', body: { ...fiche } })
+    message.value = `Fiche de ${enregistree.prenom} ${enregistree.nom} enregistrée.`
+    edite.value = null
+    await lister()
+  } catch (e) {
+    erreur.value = messageApi(e)
+    if (estConflit(e)) {
+      edite.value = null
+      await lister()
+    }
+  } finally {
+    envoi.value = false
+  }
+}
+
+quandPret(() => lister(), COORDINATION)
+</script>
+
+<template>
+  <section class="conteneur">
+    <AccesRole :roles="COORDINATION">
+      <div class="entete-page">
+        <h1>Bénévoles</h1>
+        <button v-if="page?.editeur && edite !== 'nouvelle'" type="button" class="bouton" @click="editer(null)">Ajouter un bénévole</button>
+      </div>
+      <p class="rappel">
+        <template v-if="page?.total !== null && page?.total !== undefined">{{ page.total }} fiche{{ page.total > 1 ? 's' : '' }} sur {{ nombre(page.plafond) }} au plus. </template>
+        <template v-if="page?.editeur">Vous tenez l'annuaire : vous seul ajoutez et corrigez les fiches.</template>
+        <template v-else-if="moi?.annuaire_sans_editeur">Personne ne tient encore l'annuaire : le propriétaire doit nommer son responsable (page d'accueil ou « Accès »).</template>
+        <template v-else>Seul le responsable nommé de l'annuaire ajoute et corrige les fiches.</template>
+      </p>
+      <div v-if="erreur" class="alerte alerte-erreur" role="alert">{{ erreur }}</div>
+      <div v-if="message" class="alerte alerte-succes" role="status">{{ message }}</div>
+
+      <form v-if="edite" class="carte fiche" @submit.prevent="enregistrer">
+        <h2>{{ courante ? `${courante.prenom} ${courante.nom}` : 'Nouvelle fiche' }}</h2>
+        <p class="rappel">Huit informations de coordination, pas une de plus. Aucune information de santé, même si le bénévole vous en parle.</p>
+        <div class="grille-champs">
+          <div class="champ"><label for="prenom">Prénom</label><input id="prenom" v-model="fiche.prenom" required maxlength="80"></div>
+          <div class="champ"><label for="nom">Nom</label><input id="nom" v-model="fiche.nom" required maxlength="80"></div>
+          <div class="champ"><label for="telephone">Téléphone de coordination</label><input id="telephone" v-model="fiche.telephone" type="tel" inputmode="tel" maxlength="40" placeholder="76 12 34 56"></div>
+          <div class="champ"><label for="zone">Zone ou quartier</label><input id="zone" v-model="fiche.zone" maxlength="100"></div>
+          <div class="champ"><label for="equipe">Équipe</label><input id="equipe" v-model="fiche.equipe" maxlength="100"></div>
+          <div class="champ"><label for="role">Rôle dans l'équipe</label><input id="role" v-model="fiche.role" maxlength="80" placeholder="Animation, accueil, digital"></div>
+          <div class="champ">
+            <label for="statut">Candidature</label>
+            <select id="statut" v-model="fiche.statut_demande">
+              <option value="en_attente">En attente</option><option value="approuvee">Approuvée</option><option value="refusee">Refusée</option>
+            </select>
+            <span class="aide">Seule une fiche approuvée reçoit des missions.</span>
+          </div>
+        </div>
+        <fieldset>
+          <legend>Disponibilités</legend>
+          <div class="choix">
+            <label v-for="d in DISPONIBILITES" :key="d.cle">
+              <input type="checkbox" :checked="fiche.disponibilites.includes(d.cle)" @change="cocher(d.cle)"> {{ d.libelle }}
+            </label>
+          </div>
+        </fieldset>
+        <div class="boutons">
+          <button type="submit" class="bouton" :disabled="envoi">Enregistrer la fiche</button>
+          <button type="button" class="bouton bouton-discret" @click="edite = null">Fermer</button>
+        </div>
+      </form>
+
+      <form class="filtres" role="search" @submit.prevent="lister()">
+        <div class="champ"><label for="q">Nom, zone ou équipe</label><input id="q" v-model="filtre.q" type="search" maxlength="80"></div>
+        <div class="champ">
+          <label for="filtre-statut">Candidatures affichées</label>
+          <select id="filtre-statut" v-model="filtre.statut">
+            <option value="">Toutes</option><option value="approuvee">Approuvées</option><option value="en_attente">En attente</option><option value="refusee">Refusées</option>
+          </select>
+        </div>
+        <button type="submit" class="bouton bouton-secondaire">Chercher</button>
+      </form>
+
+      <p v-if="page && !profils.length" class="aide">Aucune fiche ici.</p>
+      <div class="liste-cartes">
+        <article v-for="p in profils" :key="p.id" class="carte ligne">
+          <header>
+            <h2>{{ p.prenom }} {{ p.nom }}</h2>
+            <span class="pastille" :class="{ 'pastille-succes': p.statut_demande === 'approuvee', 'pastille-attente': p.statut_demande === 'en_attente', 'pastille-danger': p.statut_demande === 'refusee' }">{{ p.libelle_statut }}</span>
+          </header>
+          <p>
+            <a v-if="p.telephone" :href="`tel:${p.telephone}`">{{ formaterTelephone(p.telephone) }}</a>
+            <span v-else class="aide">Sans téléphone</span>
+            <template v-for="info in [p.zone, p.equipe, p.role].filter(Boolean)" :key="info"> · {{ info }}</template>
+          </p>
+          <p v-if="p.disponibilites.length" class="aide">Disponible : {{ p.disponibilites.map(libelleDisponibilite).join(', ').toLowerCase() }}</p>
+          <div v-if="page?.editeur" class="boutons"><button type="button" class="bouton bouton-discret" @click="editer(p)">Modifier</button></div>
+        </article>
+      </div>
+      <div v-if="page?.suivant" class="boutons suite"><button type="button" class="bouton bouton-secondaire" @click="lister(true)">Afficher la suite</button></div>
+    </AccesRole>
+  </section>
+</template>
+
+<style scoped>
+.filtres { display: grid; gap: 0 12px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr)); align-items: end; margin-bottom: 8px; }
+.filtres .bouton { margin-bottom: 1rem; }
+.suite { justify-content: center; margin-top: 14px; }
+</style>

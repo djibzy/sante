@@ -1,0 +1,86 @@
+<script setup lang="ts">
+import type { Bilan } from '~/types/campagnes'
+
+// Le bilan : ce qui était prévu, ce qui est déclaré, ce qui est relu. Des totaux seulement.
+const { reference, campagne, chargerCampagne, erreurCampagne } = useCampagne()
+useSeoMeta({ title: 'Bilan', robots: 'noindex' })
+const { appeler, telecharger } = useApiCampagnes()
+const { quandPret } = useMoi()
+const bilan = ref<Bilan | null>(null)
+const erreur = ref('')
+
+const total = (genre: 'physique' | 'digitale') =>
+  (bilan.value?.missions[genre] ?? []).filter(m => m.statut !== 'annulee').reduce((somme, m) => somme + m.nombre, 0)
+const compte = (genre: 'physique' | 'digitale', statut: string) =>
+  bilan.value?.missions[genre].find(m => m.statut === statut)?.nombre ?? 0
+
+const imprimer = () => window.print()
+
+async function exporter() {
+  try {
+    await telecharger(`/api/v1/campagnes/${reference.value}/bilan.csv`, `bilan-${reference.value}.csv`)
+  } catch (e) {
+    erreur.value = messageApi(e)
+  }
+}
+
+quandPret(async () => {
+  await chargerCampagne()
+  try {
+    bilan.value = await appeler<Bilan>(`/api/v1/campagnes/${reference.value}/bilan`)
+  } catch (e) {
+    erreur.value = messageApi(e)
+  }
+}, PILOTAGE)
+</script>
+
+<template>
+  <section class="conteneur">
+    <AccesRole :roles="PILOTAGE">
+      <EnteteCampagne :campagne="campagne" :reference="reference" :erreur="erreurCampagne" />
+      <div class="entete-page">
+        <h2>Bilan</h2>
+        <div class="boutons actions">
+          <button type="button" class="bouton bouton-secondaire bouton-petit" @click="exporter">Exporter le digital (CSV)</button>
+          <button type="button" class="bouton bouton-discret" @click="imprimer">Imprimer</button>
+        </div>
+      </div>
+      <div v-if="erreur" class="alerte alerte-erreur" role="alert">{{ erreur }}</div>
+      <template v-if="bilan">
+        <p class="rappel">{{ bilan.lecture }}</p>
+        <h3>Terrain</h3>
+        <div class="tuiles">
+          <div class="carte tuile"><span class="chiffre">{{ bilan.activites.realisees }} / {{ bilan.activites.nombre }}</span><span>activité{{ bilan.activites.nombre > 1 ? 's' : '' }} réalisée{{ bilan.activites.nombre > 1 ? 's' : '' }}<template v-if="bilan.activites.annulees"> ({{ bilan.activites.annulees }} annulée{{ bilan.activites.annulees > 1 ? 's' : '' }})</template></span></div>
+          <div class="carte tuile"><span class="chiffre">{{ nombre(bilan.activites.participations_prevues) }}</span><span>participations prévues</span></div>
+          <div class="carte tuile">
+            <span class="chiffre">{{ lireCumul(bilan.activites.participations_observees) }}</span>
+            <span>participations observées<template v-if="reserveCumul(bilan.activites.participations_observees)"> ({{ reserveCumul(bilan.activites.participations_observees) }})</template></span>
+          </div>
+        </div>
+        <h3>Bénévoles</h3>
+        <div class="tuiles">
+          <div class="carte tuile"><span class="chiffre">{{ bilan.benevoles_mobilises }}</span><span>bénévole{{ bilan.benevoles_mobilises > 1 ? 's' : '' }} avec au moins une mission</span></div>
+          <div class="carte tuile"><span class="chiffre">{{ compte('physique', 'realisee') }} / {{ total('physique') }}</span><span>mission{{ total('physique') > 1 ? 's' : '' }} de terrain réalisée{{ total('physique') > 1 ? 's' : '' }}</span></div>
+          <div class="carte tuile"><span class="chiffre">{{ String(bilan.heures_declarees).replace('.', ',') }} h</span><span>déclarées par la coordination</span></div>
+          <div class="carte tuile"><span class="chiffre">{{ total('digitale') }}</span><span>mission{{ total('digitale') > 1 ? 's' : '' }} digitale{{ total('digitale') > 1 ? 's' : '' }} choisie{{ total('digitale') > 1 ? 's' : '' }}</span></div>
+        </div>
+        <h3>Digital</h3>
+        <div class="carte fiche">
+          <TableauSynthese :lignes="bilan.digital.lignes" legende="Compteurs digitaux : cible, déclaré, relu" />
+          <p class="aide">
+            {{ bilan.digital.missions.declarees }} relevé(s) déclaré(s), dont {{ bilan.digital.missions.relues }} relu(s),
+            {{ bilan.digital.missions.a_relire }} à relire et {{ bilan.digital.missions.non_retenues }} non retenu(s).
+            {{ bilan.digital.avertissement }}
+          </p>
+        </div>
+      </template>
+    </AccesRole>
+  </section>
+</template>
+
+<style scoped>
+h2 { margin: 0; }
+h3 { margin: 1.2rem 0 0.6rem; font-size: 1.1rem; }
+.tuile .chiffre { font-size: 1.6rem; }
+@media print { .actions, .onglets { display: none; } }
+</style>

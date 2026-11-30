@@ -1,0 +1,43 @@
+<script setup lang="ts">
+import type { Role } from '~/types/campagnes'
+
+// Enveloppe des écrans protégés : attend la session et mon rôle, puis affiche le contenu ou dit
+// pourquoi il ne s'affiche pas. Ce n'est qu'un guide : l'API refuse elle-même ce qui n'est pas permis.
+const props = defineProps<{ roles: Role[] }>()
+const route = useRoute()
+const { moi, pret, erreurMoi, charger, utilisateur } = useMoi()
+onMounted(() => charger())
+const permis = computed(() => !!moi.value?.role && props.roles.includes(moi.value.role))
+</script>
+
+<template>
+  <p v-if="!pret" class="aide" role="status">Chargement…</p>
+  <slot v-else-if="permis" />
+  <div v-else class="carte refus">
+    <template v-if="!utilisateur">
+      <h1>Connectez-vous</h1>
+      <p>Cet écran demande un compte Yasal et un accès donné par la direction de la campagne.</p>
+      <NuxtLink :to="{ path: '/connexion', query: { retour: route.fullPath } }" class="bouton">Se connecter</NuxtLink>
+    </template>
+    <template v-else-if="erreurMoi">
+      <h1>Service indisponible</h1>
+      <p>{{ erreurMoi }}</p>
+      <button type="button" class="bouton" @click="charger(true)">Réessayer</button>
+    </template>
+    <template v-else-if="!moi?.role">
+      <h1>Votre espace n'est pas encore ouvert</h1>
+      <p>Un compte ne donne aucun accès à lui seul : la direction de la campagne répond à votre demande.</p>
+      <NuxtLink to="/demande" class="bouton">Voir ma demande</NuxtLink>
+    </template>
+    <template v-else>
+      <h1>Écran réservé</h1>
+      <p>Votre niveau d'accès ({{ moi.libelle_role }}) ne permet pas cet écran.</p>
+      <NuxtLink to="/" class="bouton">Retour à l'accueil</NuxtLink>
+    </template>
+  </div>
+</template>
+
+<style scoped>
+.refus { padding: 24px; max-width: 540px; display: grid; justify-items: start; gap: 4px; }
+.refus h1 { font-size: 1.5rem; }
+</style>

@@ -101,6 +101,8 @@ notice et son reçu d'accord ; les conflits de révision explicites.
 | Identité ChatGPT Sites | Compte commun YASAL | Des bénévoles sans compte ChatGPT ; un seul compte pour tous les produits |
 | Propriétaire fixé dans la base du Site | Rôle `campagnes:proprietaire` donné dans Comptes | Reprise possible sans le compte personnel du fondateur |
 | Session propre de 15 minutes sans activité et 8 heures | Session du compte commun (jeton de 15 minutes, renouvelé) | Une seule connexion pour tous les produits ; un verrou d'inactivité pour les rôles de pilotage reste à ajouter |
+| Un relevé non retenu efface ce qui était approuvé | La dernière version relue d'une publication reste comptée ; la déclaration écartée sort du « déclaré » | Écarter une nouvelle déclaration ne doit pas retirer ce que la direction avait déjà confirmé ; un doublon écarté ne gonfle pas le « déclaré » |
+| Le responsable des bénévoles partage une activité avec les partenaires | Seul le pilotage décide de ce que voient les partenaires | Ce qui sort vers un tiers est une décision de direction |
 | Document JSON et « époques » | Tables et transactions PostgreSQL | Capacité, simplicité, sauvegardes standard |
 | Recomptage par insertion | Compteur transactionnel | La panne constatée |
 | Plafonds 30 / 100 / 3 du pilote | Plafonds configurables (défaut 1 000 profils, 20 000 missions) | Le pilote de décembre choisit ses limites |
@@ -135,11 +137,11 @@ reste gelé : sa méthode n'est pas validée.
 | Lot | Contenu | État |
 |---|---|---|
 | 0 | Analyse, décisions, correspondances | Fait (ce document) |
-| 1 | Service séparé, identité du compte commun, cinq rôles, demandes d'accès, habilitations | Voir `docs/campagnes.md` |
-| 2 | Campagnes, activités, contenus validés, annuaire, missions | idem |
-| 3 | Missions digitales, espaces bénévole et partenaire, bilan | idem |
-| 4 | Interface Nuxt par rôle | idem |
-| 5 | Conservation et purge, export d'une campagne, supports en fichiers | À faire avant la fin d'une campagne réelle |
+| 1 | Service séparé, identité du compte commun, cinq rôles, demandes d'accès, habilitations | Fait (30 novembre) |
+| 2 | Campagnes, activités, contenus validés, annuaire, missions | Fait (30 novembre) |
+| 3 | Missions digitales, espaces bénévole et partenaire, bilan | Fait (30 novembre) |
+| 4 | Interface Nuxt par rôle, parcours de bout en bout dans un navigateur | Fait (30 novembre) |
+| 5 | Effacement à l'échéance (demandes refusées après 30 jours, données nominatives d'une campagne après sa conservation, avec un bilan figé), export d'une campagne, supports en fichiers | **À faire avant le 30 décembre 2026** : la notice promet ces effacements, aucun traitement automatique ne les fait encore |
 | 6 | Plan d'action, budget, partenariats, livrables, clôture | À faire |
 | 7 | Recherche de partenaires et de campagnes à soutenir (demande du fondateur du 15 novembre) | À faire, après le pilote |
 | 8 | Hors ligne, puis montée en charge mesurée | À faire |

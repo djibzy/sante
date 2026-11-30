@@ -1,0 +1,168 @@
+<script setup lang="ts">
+import type { Objectif, Plan, TableauDigital } from '~/types/campagnes'
+
+// Missions digitales : le plan du jour (les publications proposées), les cibles et la synthèse.
+// Ce sont des déclarations de bénévoles sur leurs propres publications : aucune connexion aux
+// réseaux. « Déclaré » n'est pas « relu ».
+const { reference, campagne, chargerCampagne, erreurCampagne } = useCampagne()
+useSeoMeta({ title: 'Digital', robots: 'noindex' })
+const { appeler } = useApiCampagnes()
+const { quandPret, pilote } = useMoi()
+const { referentiel, chargerReferentiel } = useReferentiel()
+const tableau = ref<TableauDigital | null>(null)
+const erreur = ref('')
+const message = ref('')
+const envoi = ref(false)
+const edite = ref<string | null>(null) // id du plan, « nouveau » ou rien
+const cibles = ref(false)
+
+async function charger() {
+  try {
+    tableau.value = await appeler<TableauDigital>(`/api/v1/campagnes/${reference.value}/digital`)
+  } catch (e) {
+    erreur.value = messageApi(e)
+  }
+}
+
+async function ecrire(action: () => Promise<unknown>, fait: string) {
+  erreur.value = message.value = ''
+  envoi.value = true
+  try {
+    await action()
+    message.value = fait
+    edite.value = null
+    cibles.value = false
+    await charger()
+  } catch (e) {
+    erreur.value = messageApi(e)
+    if (estConflit(e)) {
+      edite.value = null
+      await charger()
+    }
+  } finally {
+    envoi.value = false
+  }
+}
+
+const enregistrerPlan = (corps: Record<string, unknown>) => ecrire(
+  () => edite.value === 'nouveau'
+    ? appeler(`/api/v1/campagnes/${reference.value}/digital/plans`, { method: 'POST', body: corps })
+    : appeler(`/api/v1/plans-digitaux/${edite.value}`, { method: 'PUT', body: corps }),
+  corps.statut === 'publie' ? 'Plan publié : les bénévoles peuvent choisir.' : 'Plan enregistré.',
+)
+
+/** Publier ou fermer un plan tel qu'il est. */
+const changerStatut = (p: Plan, statut: Plan['statut']) => ecrire(
+  () => appeler(`/api/v1/plans-digitaux/${p.id}`, {
+    method: 'PUT',
+    body: {
+      jour: p.jour, mode_choix: p.mode_choix, max_choix: p.max_choix, statut, revision_attendue: p.revision,
+      offres: p.offres.map(o => ({
+        id: o.id, titre: o.titre, reseau: o.reseau, format: o.format, consignes: o.consignes,
+        lien_ressource: o.lien_ressource, contenu_id: o.contenu_id, contenu_version: o.contenu_version,
+      })),
+    },
+  }),
+  statut === 'publie' ? 'Plan publié : les bénévoles peuvent choisir.' : 'Plan fermé : plus de nouveau choix.',
+)
+
+const enregistrerCibles = (objectifs: Objectif[]) => ecrire(
+  () => appeler(`/api/v1/campagnes/${reference.value}/digital/objectifs`, { method: 'PUT', body: { objectifs } }),
+  'Cibles enregistrées.',
+)
+
+function ouvrir(plan: string) {
+  erreur.value = message.value = ''
+  cibles.value = false
+  edite.value = plan
+}
+
+quandPret(async () => {
+  await Promise.all([chargerCampagne(), charger()])
+  try {
+    await chargerReferentiel()
+  } catch (e) {
+    erreur.value = messageApi(e)
+  }
+}, COORDINATION)
+</script>
+
+<template>
+  <section class="conteneur">
+    <AccesRole :roles="COORDINATION">
+      <EnteteCampagne :campagne="campagne" :reference="reference" :erreur="erreurCampagne" />
+      <div v-if="erreur" class="alerte alerte-erreur" role="alert">{{ erreur }}</div>
+      <div v-if="message" class="alerte alerte-succes" role="status">{{ message }}</div>
+
+      <template v-if="tableau?.synthese">
+        <h2>Synthèse</h2>
+        <div class="tuiles">
+          <div class="carte tuile"><span class="chiffre">{{ tableau.synthese.missions.choisies }}</span><span>mission{{ tableau.synthese.missions.choisies > 1 ? 's' : '' }} choisie{{ tableau.synthese.missions.choisies > 1 ? 's' : '' }}</span></div>
+          <div class="carte tuile"><span class="chiffre">{{ tableau.synthese.missions.declarees }}</span><span>relevé{{ tableau.synthese.missions.declarees > 1 ? 's' : '' }} déclaré{{ tableau.synthese.missions.declarees > 1 ? 's' : '' }}</span></div>
+          <NuxtLink :to="`/campagnes/${reference}/releves`" class="carte tuile">
+            <span class="chiffre">{{ tableau.synthese.missions.a_relire }}</span><span>à relire</span>
+          </NuxtLink>
+          <div class="carte tuile"><span class="chiffre">{{ tableau.synthese.missions.relues }}</span><span>relu{{ tableau.synthese.missions.relues > 1 ? 's' : '' }}</span></div>
+        </div>
+        <div class="carte fiche">
+          <TableauSynthese :lignes="tableau.synthese.lignes" legende="Compteurs digitaux : cible, déclaré, relu" />
+          <p class="aide">{{ tableau.synthese.avertissement }}</p>
+          <div v-if="campagne?.ouverte && !cibles" class="boutons">
+            <button type="button" class="bouton bouton-discret" @click="cibles = true; edite = null">Fixer les cibles</button>
+          </div>
+        </div>
+        <FormulaireObjectifs v-if="cibles && referentiel" :objectifs="tableau.objectifs ?? []" :referentiel="referentiel" :envoi="envoi" @enregistrer="enregistrerCibles" />
+      </template>
+
+      <div class="entete-page">
+        <h2>Plans du jour</h2>
+        <button v-if="pilote && campagne?.ouverte && edite !== 'nouveau'" type="button" class="bouton" @click="ouvrir('nouveau')">Composer un plan</button>
+      </div>
+      <p v-if="tableau && !tableau.pilotage" class="rappel">Vous voyez les plans publiés. La direction compose les plans et relit les relevés.</p>
+      <FormulairePlan
+        v-if="edite === 'nouveau' && referentiel && tableau" :plan="null" :referentiel="referentiel"
+        :contenus="tableau.contenus_valides ?? []" :debut="campagne?.debut_le ?? null" :fin="campagne?.fin_le ?? null"
+        :envoi="envoi" @enregistrer="enregistrerPlan" @fermer="edite = null"
+      />
+      <p v-if="tableau && !tableau.plans.length" class="aide">Aucun plan{{ tableau.pilotage ? '' : ' publié' }} pour le moment.</p>
+      <div class="liste-cartes">
+        <template v-for="p in tableau?.plans ?? []" :key="p.id">
+          <FormulairePlan
+            v-if="edite === p.id && referentiel && tableau" :plan="p" :referentiel="referentiel"
+            :contenus="tableau.contenus_valides ?? []" :debut="campagne?.debut_le ?? null" :fin="campagne?.fin_le ?? null"
+            :envoi="envoi" @enregistrer="enregistrerPlan" @fermer="edite = null"
+          />
+          <article v-else class="carte ligne">
+            <header>
+              <h3>{{ jourLong(p.jour) }}</h3>
+              <span class="pastille" :class="{ 'pastille-succes': p.statut === 'publie', 'pastille-attente': p.statut !== 'publie' }">{{ p.libelle_statut }}</span>
+            </header>
+            <p class="aide">{{ p.mode_choix === 'unique' ? 'Une offre par bénévole' : `Jusqu'à ${p.max_choix} offres par bénévole` }}</p>
+            <ul class="offres">
+              <li v-for="o in p.offres" :key="o.id">
+                <strong>{{ o.nom_reseau }} · {{ o.nom_format }}</strong> – {{ o.titre }}
+                <span v-if="tableau?.pilotage" class="aide"> · {{ o.contenu_titre }}<template v-if="!o.contenu_valide"> (texte à revalider : il n'est plus remis)</template></span>
+                <blockquote v-if="o.texte_publication">{{ o.texte_publication }}</blockquote>
+              </li>
+            </ul>
+            <div v-if="pilote && campagne?.ouverte" class="boutons">
+              <button type="button" class="bouton bouton-discret" @click="ouvrir(p.id)">Modifier</button>
+              <button v-if="p.statut === 'brouillon'" type="button" class="bouton bouton-secondaire bouton-petit" :disabled="envoi" @click="changerStatut(p, 'publie')">Publier</button>
+              <button v-if="p.statut === 'publie'" type="button" class="bouton bouton-discret" :disabled="envoi" @click="changerStatut(p, 'ferme')">Fermer aux nouveaux choix</button>
+              <button v-if="p.statut === 'ferme'" type="button" class="bouton bouton-discret" :disabled="envoi" @click="changerStatut(p, 'publie')">Rouvrir</button>
+            </div>
+          </article>
+        </template>
+      </div>
+    </AccesRole>
+  </section>
+</template>
+
+<style scoped>
+h2 { margin-top: 1.2rem; }
+.entete-page h2 { margin: 0; }
+.entete-page { margin-top: 1.4rem; }
+.offres { margin: 4px 0 0; padding-left: 1.1em; display: grid; gap: 6px; }
+blockquote { margin: 4px 0 0; padding: 6px 10px; border-left: 3px solid var(--primaire); background: var(--fond-doux); border-radius: 0 8px 8px 0; }
+.tuile .chiffre { font-size: 1.6rem; }
+</style>

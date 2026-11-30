@@ -1,0 +1,66 @@
+<script setup lang="ts">
+import type { Campagne, Structure } from '~/types/campagnes'
+import type { Cadrage } from '~/utils/cadrage'
+
+// Corriger le cadrage. Sur une campagne lancée, une correction ne peut pas retirer un prérequis.
+const { reference, campagne, chargerCampagne, erreurCampagne } = useCampagne()
+useSeoMeta({ title: 'Cadrage', robots: 'noindex' })
+const { appeler } = useApiCampagnes()
+const { quandPret } = useMoi()
+const structures = ref<Structure[]>([])
+const initial = ref<Cadrage | null>(null)
+const erreur = ref('')
+const envoi = ref(false)
+
+quandPret(async () => {
+  await chargerCampagne()
+  if (campagne.value) initial.value = cadrageDe(campagne.value)
+  try {
+    structures.value = await appeler<Structure[]>('/api/v1/structures')
+  } catch (e) {
+    erreur.value = messageApi(e)
+  }
+}, PILOTAGE)
+
+async function enregistrer(cadrage: Cadrage) {
+  if (!campagne.value) return
+  erreur.value = ''
+  envoi.value = true
+  try {
+    campagne.value = await appeler<Campagne>(`/api/v1/campagnes/${reference.value}`, {
+      method: 'PATCH', body: corpsCadrage(cadrage, campagne.value.revision),
+    })
+    await navigateTo(`/campagnes/${reference.value}`)
+  } catch (e) {
+    erreur.value = messageApi(e)
+    if (estConflit(e)) {
+      // Quelqu'un a modifié la campagne entre-temps : le formulaire repart de sa version.
+      await chargerCampagne()
+      initial.value = campagne.value ? cadrageDe(campagne.value) : cadrage
+    } else {
+      initial.value = cadrage
+    }
+  } finally {
+    envoi.value = false
+  }
+}
+</script>
+
+<template>
+  <section class="conteneur etroit">
+    <AccesRole :roles="PILOTAGE">
+      <EnteteCampagne :campagne="campagne" :reference="reference" :erreur="erreurCampagne" />
+      <h2>Modifier le cadrage</h2>
+      <div v-if="erreur" class="alerte alerte-erreur" role="alert">{{ erreur }}</div>
+      <p v-if="campagne && !campagne.ouverte" class="alerte alerte-info" role="note">Cette campagne est clôturée : son cadrage ne se modifie plus.</p>
+      <FormulaireCadrage v-else-if="initial" :initial="initial" :structures="structures" libelle="Enregistrer le cadrage" :envoi="envoi" @enregistrer="enregistrer">
+        <NuxtLink :to="`/campagnes/${reference}`" class="bouton bouton-discret">Annuler</NuxtLink>
+      </FormulaireCadrage>
+    </AccesRole>
+  </section>
+</template>
+
+<style scoped>
+.etroit { max-width: 820px; }
+h2 { margin-top: 0; }
+</style>

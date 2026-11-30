@@ -23,6 +23,7 @@ semaine 4. Elle sera refaite avant l'ouverture au public, puis à chaque nouveau
 | Serveur | Seul Caddy est exposé (ports 80 et 443) ; une base et un rôle PostgreSQL par produit ; conteneurs sans droits root ; aucun secret dans le dépôt |
 | Sauvegardes | `pg_dump` de chaque base et archive des photos chaque nuit, 14 jours gardés (service `sauvegarde`) ; copie chiffrée (age) hors du serveur avec rclone, 90 jours, dès qu'un stockage est renseigné ; essai de restauration outillé |
 | Photos | Format vérifié, image réencodée en WebP (aucune métadonnée, ni position GPS), 8 Mo et 8 photos par produit au plus |
+| Campagnes | Cinq rôles vérifiés par l'API à chaque appel, par campagne : le propriétaire (`campagnes:proprietaire`, donné dans Comptes ; le rôle `admin` ne le remplace pas), et quatre habilitations locales données sur une demande acceptée (notice lue, accord daté, version et empreinte gardées). Une campagne hors périmètre est « inconnue ». Le bénévole ne reçoit que sa fiche et ses missions, le partenaire que les activités partagées et les totaux relus (réponses écrites champ par champ). Fiche de bénévole : huit champs, un seul compte nommé pour l'écrire. Schémas fermés, textes de 200 caractères, aucun nombre de 0 à 4 (« moins de 5 », en base aussi), liens publics sans jeton ni paramètre de suivi. Révision par fiche (conflit dit, rien n'est écrasé). Journal d'audit sans le contenu des fiches. Aucune réponse mise en cache (`no-store`) |
 | Intégration continue | Style, types, tests sur une vraie base PostgreSQL, construction des images ; audit des dépendances (informatif) |
 
 ## Corrigé pendant cette revue
@@ -60,6 +61,16 @@ semaine 4. Elle sera refaite avant l'ouverture au public, puis à chaque nouveau
    aucune donnée de santé (rappel sur chaque champ d'observation). Le linge souillé des
    structures relève de leur protocole d'hygiène : à décrire dans chaque contrat avec la
    blanchisserie partenaire (tri, sacs, température de lavage).
+9. **Campagnes** : (a) **avant le 30 décembre 2026**, l'effacement à l'échéance promis par la
+   notice (demandes refusées ou sans suite après 30 jours ; données nominatives d'une campagne
+   après sa conservation, avec un bilan figé) : aujourd'hui l'écriture se ferme à l'échéance,
+   mais rien n'est encore effacé ; (b) notice et page « Vos données » à faire valider par un
+   juriste, traitement à déclarer à l'APDP, responsable et contact à renseigner
+   (`CAMPAGNES_RESPONSABLE_TRAITEMENT`, `CAMPAGNES_CONTACT_DONNEES`) ; (c) verrou d'inactivité
+   pour le propriétaire et la direction (l'outil d'origine fermait la session après 15 minutes) ;
+   (d) essai sur de vrais téléphones sous chaque rôle ; (e) écran de lecture du journal d'audit
+   (il se lit aujourd'hui dans la base) ; (f) second facteur pour le propriétaire, avec celui
+   des comptes de l'équipe.
 6. **Limites partagées** : les limites de débit vivent dans chaque processus ; à passer dans
    PostgreSQL ou Redis si l'on fait tourner plusieurs copies d'un service.
 7. **Rotation des clés** : procédure écrite pour changer la clé de signature des jetons

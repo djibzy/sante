@@ -53,7 +53,7 @@ jobs:
     runs-on: ubuntu-24.04
     strategy:
       matrix:
-        app: [boutique, prestations]
+        app: [boutique, prestations, campagnes]
     defaults:
       run:
         working-directory: web/${{ matrix.app }}
@@ -84,10 +84,12 @@ jobs:
       COMPTES_DATABASE_URL: postgresql+asyncpg://postgres:postgres@localhost:5432/comptes
       BOUTIQUE_DATABASE_URL: postgresql+asyncpg://postgres:postgres@localhost:5432/boutique
       PRESTATIONS_DATABASE_URL: postgresql+asyncpg://postgres:postgres@localhost:5432/prestations
+      CAMPAGNES_DATABASE_URL: postgresql+asyncpg://postgres:postgres@localhost:5432/campagnes
       COMPTES_COOKIE_SECURISE: "false"
-      COMPTES_CORS_ORIGINES: '["http://localhost:3000", "http://localhost:3001"]'
+      COMPTES_CORS_ORIGINES: '["http://localhost:3000", "http://localhost:3001", "http://localhost:3002"]'
       BOUTIQUE_CORS_ORIGINES: '["http://localhost:3000"]'
       PRESTATIONS_CORS_ORIGINES: '["http://localhost:3001"]'
+      CAMPAGNES_CORS_ORIGINES: '["http://localhost:3002"]'
       PRESTATIONS_URL_PUBLIQUE: http://localhost:3001
       BOUTIQUE_PAIEMENT_MOBILE: simulation
       NUXT_PUBLIC_WHATSAPP: "22376000000"
@@ -104,18 +106,22 @@ jobs:
           cache-dependency-path: |
             web/boutique/package-lock.json
             web/prestations/package-lock.json
+            web/campagnes/package-lock.json
       - name: Interfaces construites
         run: |
           (cd web/boutique && npm ci && npm run build)
           (cd web/prestations && npm ci && npm run build)
+          (cd web/campagnes && npm ci && npm run build)
       - name: Bases, clés de signature, migrations, données de démonstration
         run: |
           PGPASSWORD=postgres psql -h localhost -U postgres -c "CREATE DATABASE comptes" \
-            -c "CREATE DATABASE boutique" -c "CREATE DATABASE prestations"
+            -c "CREATE DATABASE boutique" -c "CREATE DATABASE prestations" \
+            -c "CREATE DATABASE campagnes"
           uv run python essais/cles_ci.py >> "$GITHUB_ENV"
           (cd services/comptes && uv run alembic upgrade head)
           (cd services/boutique && uv run alembic upgrade head)
           (cd services/prestations && uv run alembic upgrade head)
+          (cd services/campagnes && uv run alembic upgrade head)
           uv run python -m boutique.donnees_demo
           uv run python -m prestations.donnees_demo
       - name: Services et interfaces lancés
@@ -123,12 +129,15 @@ jobs:
           nohup uv run uvicorn comptes.main:creer_app --factory --port 8001 > comptes.log 2>&1 &
           nohup uv run uvicorn boutique.main:creer_app --factory --port 8002 > boutique.log 2>&1 &
           nohup uv run uvicorn prestations.main:creer_app --factory --port 8003 > prestations.log 2>&1 &
+          nohup uv run uvicorn campagnes.main:creer_app --factory --port 8004 > campagnes.log 2>&1 &
           (cd web/boutique && nohup node .output/server/index.mjs > ../../web.log 2>&1 &)
           (cd web/prestations && PORT=3001 nohup node .output/server/index.mjs > ../../web-prestations.log 2>&1 &)
+          (cd web/campagnes && PORT=3002 nohup node .output/server/index.mjs > ../../web-campagnes.log 2>&1 &)
           for _ in $(seq 60); do
             curl -sf localhost:8001/sante > /dev/null && curl -sf localhost:8002/sante > /dev/null \
-              && curl -sf localhost:8003/sante > /dev/null && curl -sf localhost:3000/ > /dev/null \
-              && curl -sf localhost:3001/ > /dev/null && break
+              && curl -sf localhost:8003/sante > /dev/null && curl -sf localhost:8004/sante > /dev/null \
+              && curl -sf localhost:3000/ > /dev/null && curl -sf localhost:3001/ > /dev/null \
+              && curl -sf localhost:3002/ > /dev/null && break
             sleep 1
           done
       - name: Comptes de l'équipe
@@ -140,18 +149,24 @@ jobs:
           inscrire "70 00 00 01" "Équipe Bibou" "bibou-equipe-2026"
           inscrire "70 00 00 03" "Gestion Prestations" "prestations-equipe-2026"
           inscrire "70 00 00 04" "Agent Terrain" "prestations-equipe-2026"
+          inscrire "70 00 00 10" "Fatoumata Propriétaire" "campagnes-equipe-2026"
           uv run python -m comptes.outils attribuer-role --telephone "70 00 00 01" --role boutique:admin
           uv run python -m comptes.outils attribuer-role --telephone "70 00 00 03" --role prestations:admin
           uv run python -m comptes.outils attribuer-role --telephone "70 00 00 04" --role prestations:terrain
+          uv run python -m comptes.outils attribuer-role --telephone "70 00 00 10" --role campagnes:proprietaire
       - name: Navigateur
         run: uvx --from playwright==1.49.1 playwright install --with-deps chromium
       - name: Balayage des pages et gestes essentiels
         run: uv run --with playwright==1.49.1 python web/boutique/essais/balayage.py
       - name: Entretien du linge de bout en bout
         run: uv run --with playwright==1.49.1 python web/prestations/essais/parcours.py
+      - name: Campagne de bout en bout, sous chaque rôle
+        run: uv run --with playwright==1.49.1 python web/campagnes/essais/parcours.py
       - name: Journaux des services
         if: failure()
-        run: tail -n 80 comptes.log boutique.log prestations.log web.log web-prestations.log
+        run: >-
+          tail -n 80 comptes.log boutique.log prestations.log campagnes.log web.log
+          web-prestations.log web-campagnes.log
 
   images:
     name: Images Docker
@@ -162,8 +177,10 @@ jobs:
       - run: docker build -f infra/python.Dockerfile --build-arg SERVICE=comptes -t sante-comptes .
       - run: docker build -f infra/python.Dockerfile --build-arg SERVICE=boutique -t sante-boutique .
       - run: docker build -f infra/python.Dockerfile --build-arg SERVICE=prestations -t sante-prestations .
+      - run: docker build -f infra/python.Dockerfile --build-arg SERVICE=campagnes -t sante-campagnes .
       - run: docker build -f infra/web.Dockerfile --build-arg APP=boutique -t sante-web-boutique web
       - run: docker build -f infra/web.Dockerfile --build-arg APP=prestations -t sante-web-prestations web
+      - run: docker build -f infra/web.Dockerfile --build-arg APP=campagnes -t sante-web-campagnes web
 
   audit:
     name: Audit des dépendances (vulnérabilités connues)
@@ -183,4 +200,7 @@ jobs:
         run: npm audit --omit=dev --audit-level=high
       - name: Interface des prestations
         working-directory: web/prestations
+        run: npm audit --omit=dev --audit-level=high
+      - name: Interface de Campagnes
+        working-directory: web/campagnes
         run: npm audit --omit=dev --audit-level=high

@@ -28,9 +28,13 @@ INTERNES = ("/campagnes", "/profils", "/structures", "/admin/membres", "/admin/d
 
 
 async def test_sans_jeton_ou_sans_role_rien_ne_s_ouvre(client: AsyncClient) -> None:
-    assert (await client.get(f"{API}/moi")).status_code == 401
+    refus = await client.get(f"{API}/moi")
+    assert refus.status_code == 401
     inconnu = compte(50)
-    moi = await ok(await client.get(f"{API}/moi", headers=inconnu))
+    reponse = await client.get(f"{API}/moi", headers=inconnu)
+    # Aucune réponse ne se garde en cache : chacune dépend de qui la demande.
+    assert refus.headers["cache-control"] == reponse.headers["cache-control"] == "no-store"
+    moi = await ok(reponse)
     assert moi["role"] is None and moi["campagnes"] == [] and moi["demande"] is None
     for chemin in (*INTERNES, "/espace-benevole", "/espace-partenaire"):
         assert (await client.get(f"{API}{chemin}", headers=inconnu)).status_code == 403, chemin

@@ -1,6 +1,8 @@
 """Point d'entrée : uvicorn campagnes.main:creer_app --factory"""
 
-from fastapi import FastAPI
+from collections.abc import Awaitable, Callable
+
+from fastapi import FastAPI, Request, Response
 
 from campagnes.config import ParametresCampagnes
 from campagnes.routes import (
@@ -15,7 +17,7 @@ from socle.application import creer_application
 
 
 def creer_app(parametres: ParametresCampagnes | None = None) -> FastAPI:
-    return creer_application(
+    app = creer_application(
         service="campagnes",
         titre="Campagnes : préparer, coordonner et évaluer une campagne de sensibilisation",
         parametres=parametres or ParametresCampagnes(),
@@ -28,3 +30,15 @@ def creer_app(parametres: ParametresCampagnes | None = None) -> FastAPI:
             bilan.routeur,
         ],
     )
+
+    @app.middleware("http")
+    async def sans_cache(
+        request: Request, call_next: Callable[[Request], Awaitable[Response]]
+    ) -> Response:
+        """Fiches, missions, relevés : chaque réponse dépend de qui la demande. Ni le
+        navigateur d'un téléphone partagé ni un relais ne doit en garder une copie."""
+        reponse = await call_next(request)
+        reponse.headers["Cache-Control"] = "no-store"
+        return reponse
+
+    return app

@@ -16,7 +16,9 @@ campagnes, puis orientation médicale) sur un socle commun. Références :
 - `services/campagnes/` : campagnes de sensibilisation (cadrage, annuaire des bénévoles, missions
   de terrain et digitales, espaces bénévole et partenaire, bilan ; port 8004)
 - `web/` : interfaces Nuxt ; `web/charte/` est la couche commune (styles, session, client des
-  API, CSP), `web/boutique/` l'application Bibou, `web/prestations/` celle des prestations
+  API, CSP), `web/boutique/` l'application Bibou, `web/prestations/` celle des prestations,
+  `web/campagnes/` celle de Campagnes (port 3002 ; son `package-lock.json` reprend celui de
+  `web/prestations/` : installer avec `npm ci`)
 - `infra/` : Docker Compose, Caddy ; `docs/` : décisions d'architecture, marque (`docs/marque.md`)
 
 La boutique s'appelle **Bibou**, « par Yasal Santé » (marque mère). Couleurs de Bibou dans

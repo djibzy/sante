@@ -1,0 +1,63 @@
+/*
+ * Écrans de Campagnes : formulaires au pouce pour le terrain, listes en cartes, tableaux de
+ * synthèse. Les couleurs viennent de la charte commune (Yasal Santé).
+ */
+.entete-page { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 12px; }
+.entete-page h1 { margin: 0; font-size: 1.6rem; }
+.sur-titre { margin: 0 0 2px; color: var(--texte-doux); font-size: 0.9rem; font-weight: 600; }
+
+.grille-champs { display: grid; gap: 0 12px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 210px), 1fr)); }
+.grille-champs .large { grid-column: 1 / -1; }
+.boutons { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+/* Dans une grille, un champ garde sa hauteur même si son voisin porte une ligne d'aide. */
+.champ { align-content: start; }
+
+.fiche { padding: 18px; margin-bottom: 16px; display: grid; gap: 6px; }
+.fiche h2, .fiche h3 { margin: 0 0 6px; font-size: 1.15rem; }
+.fiche > p { margin: 0; }
+
+.choix { display: flex; flex-wrap: wrap; gap: 6px 16px; margin: 4px 0 10px; }
+.choix label { display: inline-flex; align-items: center; gap: 8px; font-weight: 600; min-height: 40px; }
+.choix input, .case input { width: 20px; height: 20px; flex-shrink: 0; accent-color: var(--primaire); }
+.case { display: flex; gap: 10px; align-items: flex-start; margin: 4px 0 12px; }
+.case input { margin-top: 3px; }
+fieldset { border: 0; padding: 0; margin: 0 0 8px; min-width: 0; }
+legend { font-weight: 600; font-size: 0.95rem; padding: 0; margin-bottom: 4px; }
+
+.onglets { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 14px; }
+.onglets a, .onglets button {
+  padding: 6px 12px; border-radius: 999px; border: 1.5px solid var(--bordure); background: var(--surface);
+  color: var(--texte); text-decoration: none; font: inherit; font-weight: 600; cursor: pointer;
+}
+.onglets a.actif, .onglets button.actif { background: var(--primaire); border-color: var(--primaire); color: #fff; }
+
+.liste-cartes { display: grid; gap: 12px; }
+.ligne { padding: 14px 16px; display: grid; gap: 4px; }
+.ligne header { display: flex; gap: 10px; align-items: flex-start; justify-content: space-between; }
+.ligne h2, .ligne h3 { margin: 0; font-size: 1.08rem; }
+.ligne p { margin: 0; }
+.ligne .boutons { margin-top: 6px; }
+
+.tableau-defilant { overflow-x: auto; }
+.tableau { width: 100%; border-collapse: collapse; font-size: 0.95rem; }
+.tableau th, .tableau td { padding: 8px 6px; border-bottom: 1px solid var(--bordure); text-align: left; vertical-align: top; }
+.tableau thead th { font-size: 0.85rem; color: var(--texte-doux); }
+.tableau .nombre { text-align: right; white-space: nowrap; }
+
+.definitions { display: grid; gap: 10px 20px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr)); margin: 0; }
+.definitions dt { color: var(--texte-doux); font-size: 0.88rem; }
+.definitions dd { margin: 0; font-weight: 600; overflow-wrap: anywhere; }
+
+.tuiles { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr)); margin-bottom: 20px; }
+.tuile { padding: 16px; display: grid; gap: 4px; text-decoration: none; color: var(--texte); align-content: start; }
+a.tuile:hover { border-color: var(--primaire); }
+.chiffre { font-size: 1.9rem; font-weight: 800; line-height: 1.05; color: var(--primaire-fonce); }
+
+/* Une pastille d'état ne se coupe jamais en deux lignes. */
+.pastille { white-space: nowrap; flex-shrink: 0; }
+/* Une information n'a pas la couleur d'une erreur : le rouge de la marque reste à l'accent. */
+.alerte-info { background: var(--primaire-clair); color: var(--primaire-fonce); }
+.rappel { color: var(--texte-doux); font-size: 0.88rem; margin: 0 0 12px; }
+.bouton-danger { background: var(--danger); }
+.bouton-danger:hover { background: #8f1b12; }
+.bouton-petit { min-height: 38px; padding: 0 1em; font-size: 0.95rem; }

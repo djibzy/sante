@@ -1,0 +1,98 @@
+<script setup lang="ts">
+// Ce que Campagnes garde, pour quoi faire, combien de temps. Projet à faire valider par un
+// juriste : tant que NUXT_PUBLIC_TEXTES_JURIDIQUES_VALIDES n'est pas « true », la page le dit.
+useSeoMeta({ title: 'Vos données dans Campagnes' })
+const config = useRuntimeConfig()
+const valides = computed(() => String(config.public.textesJuridiquesValides) === 'true')
+</script>
+
+<template>
+  <article class="conteneur juridique">
+    <h1>Vos données dans Campagnes</h1>
+    <p class="aide">Mise à jour le 30 novembre 2026.</p>
+    <p v-if="!valides" class="alerte alerte-info" role="note">
+      Projet de texte, fidèle au fonctionnement de l'outil, à faire valider par un juriste avant
+      toute collecte réelle (responsable du traitement, formalités auprès de l'APDP, hébergement).
+    </p>
+
+    <h2>Ce qui n'est jamais demandé</h2>
+    <p>
+      Aucune information de santé, pour personne : ni statut, ni résultat de test ou de dépistage,
+      ni diagnostic, ni traitement, ni orientation sexuelle, ni appartenance à un groupe exposé.
+      Cette règle vaut pour le public des campagnes comme pour les bénévoles et l'équipe. Les
+      personnes touchées par une campagne ne sont comptées que par des nombres ; un nombre de 0 à 4
+      s'écrit « moins de 5 ». Les champs de texte sont courts (200 caractères) et les formulaires
+      refusent tout champ qui n'est pas prévu.
+    </p>
+
+    <h2>Ce qui est gardé</h2>
+    <div class="tableau-defilant" tabindex="0" role="region" aria-label="Données gardées par Campagnes">
+      <table class="tableau">
+        <thead><tr><th scope="col">Donnée</th><th scope="col">Pour quoi faire</th><th scope="col">Qui la voit</th></tr></thead>
+        <tbody>
+          <tr>
+            <th scope="row">Votre compte Yasal : nom, téléphone, mot de passe chiffré</th>
+            <td>Vous connecter. Il est commun à tous les services Yasal.</td>
+            <td>Vous. Campagnes ne reçoit que votre nom et un identifiant, pas votre téléphone.</td>
+          </tr>
+          <tr>
+            <th scope="row">Votre demande d'espace : nom, type de participation, quartier, date de votre accord et version de la notice lue</th>
+            <td>Décider de votre accès.</td>
+            <td>Le propriétaire et la direction.</td>
+          </tr>
+          <tr>
+            <th scope="row">Votre fiche de bénévole : prénom, nom, téléphone de coordination, zone, équipe, disponibilités, rôle dans l'équipe</th>
+            <td>Vous confier des missions et vous joindre.</td>
+            <td>Le propriétaire, la direction et le responsable des bénévoles de vos campagnes. Vous voyez votre fiche.</td>
+          </tr>
+          <tr>
+            <th scope="row">Vos missions, vos réponses, vos présences et heures déclarées</th>
+            <td>Organiser la campagne et en faire le bilan.</td>
+            <td>La coordination de la campagne, et vous.</td>
+          </tr>
+          <tr>
+            <th scope="row">Vos relevés digitaux : lien public de votre publication, heures, compteurs que vous déclarez</th>
+            <td>Mesurer la diffusion. Aucun accès à vos comptes, aucun mot de passe, aucune capture d'écran.</td>
+            <td>La direction, et vous. Les partenaires ne voient que des totaux relus.</td>
+          </tr>
+          <tr>
+            <th scope="row">Le journal des actions : qui a fait quoi, quand, depuis quelle adresse</th>
+            <td>Sécurité et preuve en cas d'erreur. Il ne contient pas le contenu des fiches.</td>
+            <td>L'équipe technique, à la demande du propriétaire.</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <h2>Combien de temps</h2>
+    <ul>
+      <li>Une demande refusée ou restée sans suite : 30 jours.</li>
+      <li>Les coordonnées et les missions d'une campagne : jusqu'à 30 jours après sa fin, sauf date fixée par la direction et annoncée. Passé cette date, plus rien de nominatif ne se modifie, puis ces données sont effacées ; seuls restent les totaux du bilan.</li>
+      <li>Votre compte Yasal : jusqu'à ce que vous le supprimiez.</li>
+    </ul>
+
+    <h2>Vos droits</h2>
+    <p>
+      Vous pouvez consulter, faire corriger ou faire supprimer vos données de coordination, et
+      retirer votre demande (depuis la page « Ma demande », ou auprès de la direction de votre
+      campagne). Vous pouvez refuser de participer : aucun soin ni aucun service ne dépend de
+      votre inscription.
+    </p>
+
+    <h2>Qui est responsable</h2>
+    <p>
+      La structure qui organise la campagne décide de ce qui est demandé aux bénévoles et aux
+      partenaires ; Yasal Santé fournit et héberge l'outil. [Nom et adresse du responsable du
+      traitement, contact pour exercer vos droits, lieu d'hébergement : à compléter.]
+    </p>
+  </article>
+</template>
+
+<style scoped>
+.juridique { max-width: 820px; padding-bottom: 24px; }
+.juridique h1 { font-size: 1.7rem; }
+.juridique h2 { font-size: 1.2rem; margin: 28px 0 8px; }
+.juridique p, .juridique li { line-height: 1.6; }
+.juridique ul { padding-left: 1.2em; }
+.juridique th[scope=row] { font-weight: 600; min-width: 13ch; }
+</style>

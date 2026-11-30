@@ -424,17 +424,16 @@ async def relire(
     releve.motif_revue = donnees.motif
     releve.relu_par, releve.relu_le = ctx.compte_id, maintenant
     releve.revision += 1
-    releve.approuve = (
-        {
+    if donnees.decision == "relu":
+        releve.approuve = {
             "mesures": dict(releve.mesures),
             "publie_le": releve.publie_le.isoformat(),
             "observe_le": releve.observe_le.isoformat(),
             "relu_le": maintenant.isoformat(),
             "revision": releve.revision,
         }
-        if donnees.decision == "relu"
-        else None
-    )
+    # Non retenu : c'est cette déclaration qui est écartée. Ce qui avait été relu avant elle, pour
+    # la même publication, reste compté (« approuve » n'est pas effacé).
     acces.tracer(
         session,
         ctx,
@@ -463,11 +462,19 @@ CROSS JOIN LATERAL jsonb_each({source}) AS m(key, value)
 WHERE r.campagne_id = :campagne AND {filtre}
 GROUP BY o.reseau, o.format, m.key
 """
-_DECLARE = text(_SOMMES.format(source="r.mesures", filtre="TRUE"))
+# Déclaré : la déclaration en cours ; si elle n'a pas été retenue, la dernière version relue de la
+# même publication, sinon rien. Un doublon écarté ne gonfle donc pas le « déclaré ».
+_COMPTE = "(r.statut <> 'rejete' OR r.approuve IS NOT NULL)"
+_DECLARE = text(
+    _SOMMES.format(
+        source="CASE WHEN r.statut = 'rejete' THEN r.approuve -> 'mesures' ELSE r.mesures END",
+        filtre=_COMPTE,
+    )
+)
 _RELU = text(_SOMMES.format(source="r.approuve -> 'mesures'", filtre="r.approuve IS NOT NULL"))
 _PARTS = text(
-    """
-SELECT o.reseau, o.format, COUNT(*) AS releves,
+    f"""
+SELECT o.reseau, o.format, COUNT(*) FILTER (WHERE {_COMPTE}) AS releves,
        COUNT(*) FILTER (WHERE r.approuve IS NOT NULL) AS relus
 FROM releves_digitaux r
 JOIN affectations a ON a.id = r.affectation_id AND a.statut <> 'annulee'

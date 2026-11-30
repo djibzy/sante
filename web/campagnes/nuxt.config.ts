@@ -1,0 +1,42 @@
+// Interface de Campagnes : préparer, coordonner et mesurer une campagne de sensibilisation.
+// Une page d'accueil publique ; tout le reste demande le compte commun et un rôle donné dans
+// Campagnes (propriétaire, direction, responsable des bénévoles, bénévole, partenaire). Aux
+// couleurs de Yasal Santé : la charte commune s'applique telle quelle.
+import { fileURLToPath } from 'node:url'
+
+export default defineNuxtConfig({
+  compatibilityDate: '2026-11-01',
+  extends: ['../charte'],
+  devtools: { enabled: false },
+  css: [fileURLToPath(new URL('./app/assets/css/campagnes.css', import.meta.url))],
+  runtimeConfig: {
+    public: {
+      nomMarque: 'Yasal Santé',
+      apiCampagnes: 'http://localhost:8004',
+      apiComptes: 'http://localhost:8001',
+      // La boutique Bibou porte les conditions du compte commun.
+      siteBoutique: 'http://localhost:3000',
+      // « true » une fois la notice et la page de confidentialité validées par un juriste.
+      textesJuridiquesValides: '',
+    },
+  },
+  app: {
+    head: {
+      htmlAttrs: { lang: 'fr' },
+      titleTemplate: '%s – Yasal Campagnes',
+      meta: [
+        { name: 'viewport', content: 'width=device-width, initial-scale=1' },
+        { name: 'theme-color', content: '#177a4a' },
+        {
+          name: 'description',
+          content: 'Yasal Campagnes : préparer une campagne de sensibilisation, mobiliser des bénévoles, travailler avec des partenaires et mesurer ce qui a été fait, sans aucune donnée de santé.',
+        },
+        { property: 'og:site_name', content: 'Yasal Campagnes' },
+      ],
+      link: [
+        { rel: 'icon', href: '/favicon.ico', sizes: '48x48' },
+        { rel: 'apple-touch-icon', href: '/marque/yasal-sante-icone.png' },
+      ],
+    },
+  },
+})

@@ -1,0 +1,163 @@
+<script setup lang="ts">
+import type { ContenuValide, Plan, Referentiel } from '~/types/campagnes'
+
+// Le plan d'un jour : les publications proposées aux bénévoles, par réseau et par format, chacune
+// avec un contenu dont le texte est validé. Un plan par jour ; une offre par réseau et format.
+interface OffreSaisie {
+  id?: string
+  titre: string
+  reseau: string
+  format: string
+  consignes: string
+  contenu: string // « identifiant|version »
+  lien_ressource: string
+}
+
+const props = defineProps<{
+  plan: Plan | null
+  referentiel: Referentiel
+  contenus: ContenuValide[]
+  debut: string | null
+  fin: string | null
+  envoi: boolean
+}>()
+const emit = defineEmits<{ enregistrer: [corps: Record<string, unknown>]; fermer: [] }>()
+
+const cle = (id: string, version: number) => `${id}|${version}`
+const offreVide = (): OffreSaisie => ({
+  titre: '', reseau: '', format: '', consignes: '', lien_ressource: '',
+  contenu: props.contenus.length === 1 ? cle(props.contenus[0]!.id, props.contenus[0]!.version) : '',
+})
+const fiche = reactive({
+  jour: props.plan?.jour ?? (props.debut && props.debut > aujourdHui() ? props.debut : aujourdHui()),
+  multiple: props.plan?.mode_choix === 'multiple',
+  max_choix: props.plan?.max_choix ?? 1,
+  statut: props.plan?.statut ?? 'brouillon',
+  offres: (props.plan?.offres ?? []).map((o): OffreSaisie => ({
+    id: o.id, titre: o.titre, reseau: o.reseau, format: o.format, consignes: o.consignes,
+    contenu: cle(o.contenu_id ?? '', o.contenu_version ?? 0), lien_ressource: o.lien_ressource,
+  })),
+})
+if (!fiche.offres.length) fiche.offres.push(offreVide())
+
+// Les contenus validés, plus ceux que citent déjà les offres (une version peut attendre sa revalidation).
+const choixContenus = computed(() => {
+  const choix = props.contenus.map(c => ({ valeur: cle(c.id, c.version), libelle: `${c.titre} (version ${c.version})` }))
+  for (const o of props.plan?.offres ?? []) {
+    const valeur = cle(o.contenu_id ?? '', o.contenu_version ?? 0)
+    if (!choix.some(c => c.valeur === valeur)) {
+      choix.push({ valeur, libelle: `${o.contenu_titre} (version ${o.contenu_version}, à revalider)` })
+    }
+  }
+  return choix
+})
+const formats = (reseau: string) => Object.keys(props.referentiel.reseaux.find(r => r.cle === reseau)?.formats ?? {})
+
+function choisirReseau(offre: OffreSaisie) {
+  const possibles = formats(offre.reseau)
+  if (!possibles.includes(offre.format)) offre.format = possibles[0] ?? ''
+  const nom = props.referentiel.reseaux.find(r => r.cle === offre.reseau)?.nom ?? ''
+  if (!offre.titre || offre.titre.startsWith('Publier sur ')) offre.titre = `Publier sur ${nom}`
+}
+
+function envoyer() {
+  emit('enregistrer', {
+    jour: fiche.jour,
+    mode_choix: fiche.multiple ? 'multiple' : 'unique',
+    max_choix: fiche.multiple ? fiche.max_choix : 1,
+    statut: fiche.statut,
+    offres: fiche.offres.map((o) => {
+      const [contenu_id, version] = o.contenu.split('|')
+      return {
+        ...(o.id ? { id: o.id } : {}), titre: o.titre, reseau: o.reseau, format: o.format,
+        consignes: o.consignes, lien_ressource: o.lien_ressource, contenu_id, contenu_version: Number(version),
+      }
+    }),
+    ...(props.plan ? { revision_attendue: props.plan.revision } : {}),
+  })
+}
+</script>
+
+<template>
+  <form class="carte fiche" @submit.prevent="envoyer">
+    <h3>{{ plan ? `Plan du ${jourLong(plan.jour)}` : 'Nouveau plan' }}</h3>
+    <p v-if="!contenus.length" class="alerte alerte-info" role="note">
+      Aucun contenu validé : un plan ne se publie qu'avec des textes validés. Passez par « Contenus ».
+    </p>
+    <div class="grille-champs">
+      <div class="champ">
+        <label for="plan-jour">Jour de publication</label>
+        <input id="plan-jour" v-model="fiche.jour" type="date" required :min="debut ?? undefined" :max="fin ?? undefined">
+      </div>
+      <div class="champ">
+        <label for="plan-statut">État</label>
+        <select id="plan-statut" v-model="fiche.statut">
+          <option value="brouillon">Brouillon (invisible des bénévoles)</option>
+          <option value="publie">Publié (les bénévoles choisissent)</option>
+          <option value="ferme">Fermé (plus de nouveau choix)</option>
+        </select>
+      </div>
+    </div>
+    <label class="case">
+      <input v-model="fiche.multiple" type="checkbox">
+      <span>Un bénévole peut prendre plusieurs offres ce jour-là.</span>
+    </label>
+    <div v-if="fiche.multiple" class="champ court">
+      <label for="plan-max">Nombre d'offres au plus par bénévole</label>
+      <input id="plan-max" v-model.number="fiche.max_choix" type="number" inputmode="numeric" min="1" :max="Math.min(7, fiche.offres.length)" required>
+    </div>
+
+    <fieldset v-for="(o, i) in fiche.offres" :key="i" class="offre">
+      <legend>Offre {{ i + 1 }}</legend>
+      <div class="grille-champs">
+        <div class="champ">
+          <label :for="`reseau-${i}`">Réseau</label>
+          <select :id="`reseau-${i}`" v-model="o.reseau" required @change="choisirReseau(o)">
+            <option value="" disabled>Choisir…</option>
+            <option v-for="r in referentiel.reseaux" :key="r.cle" :value="r.cle">{{ r.nom }}</option>
+          </select>
+        </div>
+        <div class="champ">
+          <label :for="`format-${i}`">Format</label>
+          <select :id="`format-${i}`" v-model="o.format" required :disabled="!o.reseau">
+            <option v-for="f in formats(o.reseau)" :key="f" :value="f">{{ referentiel.formats[f] ?? f }}</option>
+          </select>
+        </div>
+        <div class="champ large">
+          <label :for="`contenu-${i}`">Contenu à publier</label>
+          <select :id="`contenu-${i}`" v-model="o.contenu" required>
+            <option value="" disabled>Choisir…</option>
+            <option v-for="c in choixContenus" :key="c.valeur" :value="c.valeur">{{ c.libelle }}</option>
+          </select>
+        </div>
+        <div class="champ large">
+          <label :for="`titre-offre-${i}`">Titre de la mission</label>
+          <input :id="`titre-offre-${i}`" v-model="o.titre" required minlength="2" maxlength="200">
+        </div>
+        <div class="champ large">
+          <label :for="`consignes-${i}`">Consignes</label>
+          <input :id="`consignes-${i}`" v-model="o.consignes" maxlength="200" placeholder="Publiez le visuel avec le texte validé, sans le modifier.">
+        </div>
+        <div class="champ large">
+          <label :for="`ressource-${i}`">Lien public du visuel ou de la vidéo</label>
+          <input :id="`ressource-${i}`" v-model="o.lien_ressource" type="url" maxlength="1500" placeholder="https://…">
+        </div>
+      </div>
+      <button v-if="fiche.offres.length > 1" type="button" class="bouton bouton-discret" @click="fiche.offres.splice(i, 1)">Retirer cette offre</button>
+    </fieldset>
+    <div class="boutons">
+      <button v-if="fiche.offres.length < 14" type="button" class="bouton bouton-secondaire bouton-petit" @click="fiche.offres.push(offreVide())">Ajouter une offre</button>
+    </div>
+    <div class="boutons">
+      <button type="submit" class="bouton" :disabled="envoi">Enregistrer le plan</button>
+      <button type="button" class="bouton bouton-discret" @click="emit('fermer')">Fermer</button>
+    </div>
+  </form>
+</template>
+
+<style scoped>
+.offre { border-top: 1px dashed var(--bordure); padding-top: 12px; margin-top: 4px; }
+.offre legend { float: left; width: 100%; margin-bottom: 8px; }
+.offre .grille-champs { clear: both; }
+.court { max-width: 320px; }
+</style>

@@ -12,6 +12,7 @@ services:
       COMPTES_DB_MOT_DE_PASSE: ${COMPTES_DB_MOT_DE_PASSE:?}
       BOUTIQUE_DB_MOT_DE_PASSE: ${BOUTIQUE_DB_MOT_DE_PASSE:?}
       PRESTATIONS_DB_MOT_DE_PASSE: ${PRESTATIONS_DB_MOT_DE_PASSE:?}
+      CAMPAGNES_DB_MOT_DE_PASSE: ${CAMPAGNES_DB_MOT_DE_PASSE:?}
     volumes:
       - donnees-postgres:/var/lib/postgresql/data
       - ./postgres-init.sh:/docker-entrypoint-initdb.d/init.sh:ro
@@ -31,7 +32,7 @@ services:
       COMPTES_DATABASE_URL: postgresql+asyncpg://comptes:${COMPTES_DB_MOT_DE_PASSE}@postgres:5432/comptes
       COMPTES_JWT_CLE_PRIVEE: ${COMPTES_JWT_CLE_PRIVEE:?générer avec comptes.outils generer-cles}
       COMPTES_COOKIE_DOMAINE: .${DOMAINE}
-      COMPTES_CORS_ORIGINES: '["https://boutique.${DOMAINE}", "https://prestations.${DOMAINE}"]'
+      COMPTES_CORS_ORIGINES: '["https://boutique.${DOMAINE}", "https://prestations.${DOMAINE}", "https://campagnes.${DOMAINE}"]'
       # Codes « mot de passe oublié » : même compte SMS que la boutique.
       COMPTES_SMS_FOURNISSEUR: ${SMS_FOURNISSEUR:-journal}
       COMPTES_SMS_EXPEDITEUR: ${SMS_EXPEDITEUR:-}
@@ -144,6 +145,28 @@ services:
     depends_on:
       prestations: { condition: service_started }
 
+  # Campagnes de sensibilisation : cadrage, bénévoles, missions, espaces bénévole et partenaire.
+  # Aucune donnée de santé. Même clé publique que les autres produits (jetons du service Comptes).
+  campagnes:
+    build:
+      context: ..
+      dockerfile: infra/python.Dockerfile
+      args: { SERVICE: campagnes }
+    restart: unless-stopped
+    environment:
+      CAMPAGNES_ENVIRONNEMENT: production
+      CAMPAGNES_DATABASE_URL: postgresql+asyncpg://campagnes:${CAMPAGNES_DB_MOT_DE_PASSE}@postgres:5432/campagnes
+      CAMPAGNES_JWT_CLE_PUBLIQUE: ${BOUTIQUE_JWT_CLE_PUBLIQUE:?}
+      CAMPAGNES_CORS_ORIGINES: '["https://campagnes.${DOMAINE}"]'
+      # Cités dans la notice lue avant toute demande d'espace ; vides, la notice se dit « projet ».
+      CAMPAGNES_NOM_SERVICE: ${CAMPAGNES_NOM_SERVICE:-Yasal Santé}
+      CAMPAGNES_RESPONSABLE_TRAITEMENT: ${CAMPAGNES_RESPONSABLE_TRAITEMENT:-}
+      CAMPAGNES_CONTACT_DONNEES: ${CAMPAGNES_CONTACT_DONNEES:-}
+      CAMPAGNES_PROFILS_MAX: ${CAMPAGNES_PROFILS_MAX:-1000}
+      CAMPAGNES_AFFECTATIONS_MAX: ${CAMPAGNES_AFFECTATIONS_MAX:-20000}
+    depends_on:
+      postgres: { condition: service_healthy }
+
   web-boutique:
     build:
       context: ../web
@@ -176,6 +199,19 @@ services:
       NUXT_PUBLIC_WHATSAPP: ${WHATSAPP:-}
     depends_on: [prestations]
 
+  web-campagnes:
+    build:
+      context: ../web
+      dockerfile: ../infra/web.Dockerfile
+      args: { APP: campagnes }
+    restart: unless-stopped
+    environment:
+      NUXT_PUBLIC_API_CAMPAGNES: https://campagnes.${DOMAINE}
+      NUXT_PUBLIC_API_COMPTES: https://comptes.${DOMAINE}
+      NUXT_PUBLIC_SITE_BOUTIQUE: https://boutique.${DOMAINE}
+      NUXT_PUBLIC_TEXTES_JURIDIQUES_VALIDES: ${TEXTES_JURIDIQUES_VALIDES:-}
+    depends_on: [campagnes]
+
   # Sauvegarde de chaque base, chaque nuit, gardée 14 jours dans le volume « sauvegardes ».
   # À recopier régulièrement hors du serveur (voir docs/securite.md).
   sauvegarde:
@@ -187,7 +223,7 @@ services:
       PGHOST: postgres
       PGUSER: postgres
       PGPASSWORD: ${POSTGRES_PASSWORD:?}
-      BASES: comptes boutique prestations
+      BASES: comptes boutique prestations campagnes
       JOURS_CONSERVES: 14
       # Copie chiffrée hors du serveur (vide : sauvegardes seulement sur le serveur).
       COPIE_DISTANTE: ${SAUVEGARDE_COPIE_DISTANTE:-}
@@ -220,7 +256,7 @@ services:
     restart: unless-stopped
     command: ["python", "-m", "socle.surveillance"]
     environment:
-      SURVEILLANCE_ADRESSES: https://comptes.${DOMAINE}/sante,https://boutique.${DOMAINE}/sante,https://prestations.${DOMAINE}/sante
+      SURVEILLANCE_ADRESSES: https://comptes.${DOMAINE}/sante,https://boutique.${DOMAINE}/sante,https://prestations.${DOMAINE}/sante,https://campagnes.${DOMAINE}/sante
       SURVEILLANCE_DESTINATAIRES: ${SURVEILLANCE_DESTINATAIRES:?numéros E.164 à prévenir, séparés par des virgules}
       SURVEILLANCE_SMS_FOURNISSEUR: ${SMS_FOURNISSEUR:-journal}
       SURVEILLANCE_SMS_EXPEDITEUR: ${SMS_EXPEDITEUR:-}
@@ -239,7 +275,7 @@ services:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
       - caddy-donnees:/data
       - caddy-config:/config
-    depends_on: [comptes, boutique, web-boutique, prestations, web-prestations]
+    depends_on: [comptes, boutique, web-boutique, prestations, web-prestations, campagnes, web-campagnes]
 
 volumes:
   sauvegardes:

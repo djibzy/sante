@@ -1,0 +1,118 @@
+<script setup lang="ts">
+import type { EspaceDigital, Offre, Plan } from '~/types/campagnes'
+
+// Missions digitales du bénévole : les publications proposées par la direction (texte validé),
+// celles qu'il a prises, et ses compteurs. Il publie sur son propre compte, s'il le veut bien.
+useSeoMeta({ title: 'Missions digitales', robots: 'noindex' })
+const { appeler } = useApiCampagnes()
+const { quandPret } = useMoi()
+const espace = ref<EspaceDigital | null>(null)
+const erreur = ref('')
+const message = ref('')
+const envoi = ref(false)
+
+async function charger() {
+  try {
+    espace.value = await appeler<EspaceDigital>('/api/v1/espace-benevole/digital')
+  } catch (e) {
+    erreur.value = messageApi(e)
+  }
+}
+
+/** L'offre d'une mission, pour remettre le texte et les consignes. */
+function offreDe(plans: Plan[], offreId: string): Offre | null {
+  for (const plan of plans) {
+    const offre = plan.offres.find(o => o.id === offreId)
+    if (offre) return offre
+  }
+  return null
+}
+
+const aProposer = (plan: Plan) => plan.offres.filter(o => !o.choisie && !o.mission_id)
+
+async function prendre(plan: Plan, offre: Offre) {
+  erreur.value = message.value = ''
+  envoi.value = true
+  try {
+    await appeler('/api/v1/espace-benevole/digital/choix', {
+      method: 'POST', body: { plan_id: plan.id, offres: [offre.id] },
+    })
+    message.value = `C'est noté : « ${offre.titre} » est dans vos publications. Publiez, puis déclarez vos compteurs.`
+  } catch (e) {
+    erreur.value = messageApi(e)
+  } finally {
+    envoi.value = false
+    await charger()
+  }
+}
+
+/** Un relevé vient d'être envoyé : la carte de la mission le dit, la page se relit. */
+async function apresReleve() {
+  message.value = ''
+  await charger()
+}
+
+quandPret(charger, ['benevole'])
+</script>
+
+<template>
+  <section class="conteneur">
+    <AccesRole :roles="['benevole']">
+      <h1>Missions digitales</h1>
+      <p class="rappel">
+        Vous publiez sur votre propre compte, avec le texte validé. Personne ne vous demande votre mot de passe ni une capture d'écran.
+        <NuxtLink to="/benevole">Missions de terrain</NuxtLink>
+      </p>
+      <div v-if="erreur" class="alerte alerte-erreur" role="alert">{{ erreur }}</div>
+      <div v-if="message" class="alerte alerte-succes" role="status">{{ message }}</div>
+      <p v-if="espace && !espace.campagnes.length" class="aide">Aucune campagne ne vous est confiée pour le moment.</p>
+
+      <section v-for="c in espace?.campagnes ?? []" :key="c.reference" class="campagne">
+        <h2>{{ c.nom }}</h2>
+        <p v-if="!c.ouverte" class="aide">Cette campagne est clôturée.</p>
+
+        <template v-for="p in c.plans.filter(x => x.ouvert && aProposer(x).length)" :key="p.id">
+          <h3>Proposé pour {{ jourLong(p.jour) }}</h3>
+          <p class="aide">
+            <template v-if="!p.restants">Vous avez pris tout ce que ce plan permet.</template>
+            <template v-else-if="p.max_choix === 1">Choisissez une publication.</template>
+            <template v-else>Vous pouvez encore en prendre {{ p.restants }}.</template>
+          </p>
+          <div class="liste-cartes">
+            <article v-for="o in aProposer(p)" :key="o.id" class="carte ligne">
+              <header><h4>{{ o.nom_reseau }} · {{ o.nom_format }}</h4></header>
+              <p>{{ o.titre }}</p>
+              <p v-if="o.consignes" class="aide">{{ o.consignes }}</p>
+              <blockquote v-if="o.texte_publication">{{ o.texte_publication }}</blockquote>
+              <div class="boutons">
+                <button type="button" class="bouton bouton-petit" :disabled="envoi || !p.restants" @click="prendre(p, o)">Je prends cette publication</button>
+              </div>
+            </article>
+          </div>
+        </template>
+
+        <h3>Mes publications</h3>
+        <p v-if="!c.missions.length" class="aide">
+          Vous n'avez encore pris aucune publication.
+          <template v-if="!c.plans.some(x => x.ouvert)">La direction n'en propose pas pour le moment : revenez le jour de la campagne.</template>
+        </p>
+        <div class="liste-cartes">
+          <ReleveMission
+            v-for="m in c.missions" :key="m.id" :mission="m" :offre="offreDe(c.plans, m.offre_id)"
+            :ouverte="c.ouverte" @enregistre="apresReleve"
+          />
+        </div>
+      </section>
+      <p v-if="espace" class="aide bas">Un compteur de 0 à 4 se déclare « {{ espace.petit_nombre }} ». {{ espace.avertissement }}</p>
+    </AccesRole>
+  </section>
+</template>
+
+<style scoped>
+h1 { font-size: 1.6rem; }
+h2 { font-size: 1.3rem; margin: 1.4rem 0 0.4rem; }
+h3 { font-size: 1.08rem; margin: 1.2rem 0 0.4rem; }
+h4 { margin: 0; font-size: 1.02rem; }
+blockquote { margin: 4px 0; padding: 8px 12px; border-left: 3px solid var(--primaire); background: var(--fond-doux); border-radius: 0 8px 8px 0; }
+.bas { margin-top: 20px; }
+</style>

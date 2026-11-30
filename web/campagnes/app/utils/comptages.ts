@@ -1,0 +1,39 @@
+import type { Comptage, Cumul } from '~/types/campagnes'
+
+export const PETIT = 'moins de 5'
+
+/** Un comptage tel qu'il s'affiche : « 45 », « moins de 5 », ou un tiret quand rien n'est mesuré. */
+export function lireComptage(valeur: Comptage | undefined): string {
+  if (valeur === null || valeur === undefined) return '–'
+  return typeof valeur === 'number' ? nombre(valeur) : valeur
+}
+
+/** « 12500 » : « 12 500 ». */
+export function nombre(valeur: number): string {
+  return new Intl.NumberFormat('fr-FR').format(valeur).replace(/[  ]/g, ' ')
+}
+
+/**
+ * Une somme telle qu'elle peut se dire : exacte, ou « au moins N » quand une part est
+ * « moins de 5 » ou n'a pas été mesurée. Jamais un total inventé.
+ */
+export function lireCumul(cumul: Cumul): string {
+  if (cumul.exact && cumul.valeur !== null) return nombre(cumul.valeur)
+  if (cumul.parts === 0 || cumul.parts === cumul.non_mesures) return 'Non mesuré'
+  if (cumul.minimum_connu > 0) return `au moins ${nombre(cumul.minimum_connu)}`
+  return `moins de ${5 * Math.max(cumul.petits, 1)}`
+}
+
+/** Pourquoi le total n'est pas exact, en clair. */
+export function reserveCumul(cumul: Cumul): string {
+  if (cumul.exact || cumul.parts === 0) return ''
+  const raisons: string[] = []
+  // « moins de 5 » affiché tel quel se passe d'explication ; « au moins 200 » en demande une.
+  if (cumul.petits && cumul.minimum_connu > 0) {
+    raisons.push(`dont ${cumul.petits} « moins de 5 »`)
+  }
+  if (cumul.non_mesures && cumul.non_mesures < cumul.parts) {
+    raisons.push(`${cumul.non_mesures} sans ce compteur`)
+  }
+  return raisons.join(', ')
+}

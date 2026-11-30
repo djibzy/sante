@@ -1,0 +1,41 @@
+<script setup lang="ts">
+import type { Campagne } from '~/types/campagnes'
+
+// Titre d'une campagne et ses onglets, selon le mode (terrain, digital) et mon rôle.
+const props = defineProps<{ campagne: Campagne | null; reference: string; erreur?: string }>()
+const { pilote } = useMoi()
+const base = computed(() => `/campagnes/${props.reference}`)
+const terrain = computed(() => props.campagne?.mode !== 'digitale')
+const digital = computed(() => props.campagne?.mode !== 'physique')
+const couleur = computed(() => ({
+  'pastille-attente': props.campagne?.cycle === 'brouillon' || props.campagne?.cycle === 'archivee',
+  'pastille-accent': props.campagne?.cycle === 'pret',
+  'pastille-succes': props.campagne?.cycle === 'en_cours',
+}))
+</script>
+
+<template>
+  <div>
+    <div v-if="erreur" class="alerte alerte-erreur" role="alert">{{ erreur }}</div>
+    <p class="sur-titre"><NuxtLink to="/campagnes">Campagnes</NuxtLink> · {{ reference }}</p>
+    <div class="entete-page">
+      <h1>{{ campagne?.nom ?? 'Campagne' }}</h1>
+      <span v-if="campagne" class="pastille" :class="couleur">{{ campagne.libelle_cycle }}</span>
+    </div>
+    <p v-if="campagne" class="rappel">
+      {{ periode(campagne.debut_le, campagne.fin_le) }}<template v-if="campagne.commune"> · {{ campagne.commune }}</template>
+      <template v-if="!campagne.ouverte"> · clôturée : plus de modification</template>
+    </p>
+    <nav v-if="campagne" class="onglets" aria-label="Rubriques de la campagne">
+      <NuxtLink :to="base" :class="{ actif: $route.path.toUpperCase() === base.toUpperCase() }">Vue d'ensemble</NuxtLink>
+      <template v-if="terrain">
+        <NuxtLink :to="`${base}/activites`" active-class="actif">Activités</NuxtLink>
+        <NuxtLink :to="`${base}/missions`" active-class="actif">Missions</NuxtLink>
+      </template>
+      <NuxtLink v-if="pilote" :to="`${base}/contenus`" active-class="actif">Contenus</NuxtLink>
+      <NuxtLink v-if="digital" :to="`${base}/digital`" active-class="actif">Digital</NuxtLink>
+      <NuxtLink v-if="pilote && digital" :to="`${base}/releves`" active-class="actif">Relevés</NuxtLink>
+      <NuxtLink v-if="pilote" :to="`${base}/bilan`" active-class="actif">Bilan</NuxtLink>
+    </nav>
+  </div>
+</template>

@@ -1,0 +1,150 @@
+<script setup lang="ts">
+import type { Comptage, MissionDigitale, Offre, Releve } from '~/types/campagnes'
+
+// Une mission digitale du bénévole : ce qu'il publie (texte validé, consignes), puis ses
+// compteurs. Les compteurs sont cumulatifs : un nouveau relevé remplace le précédent, pour la
+// même publication. Aucune capture d'écran, aucun accès au compte.
+const props = defineProps<{ mission: MissionDigitale; offre: Offre | null; ouverte: boolean }>()
+const emit = defineEmits<{ enregistre: [] }>()
+const { appeler } = useApiCampagnes()
+const saisit = ref(false)
+const erreur = ref('')
+const message = ref('')
+const envoi = ref(false)
+const copie = ref(false)
+const saisie = reactive({ heure: '', observe: '', lien: '', mesures: {} as Record<string, Comptage> })
+
+const releve = computed(() => props.mission.releve)
+const jourVenu = computed(() => props.mission.jour <= aujourdHui())
+const active = computed(() => props.ouverte && props.mission.statut !== 'annulee')
+const id = (suffixe: string) => `${props.mission.id}-${suffixe}`
+
+function ouvrir() {
+  erreur.value = message.value = ''
+  const r = releve.value
+  Object.assign(saisie, {
+    heure: r ? new Date(r.publie_le).toISOString().slice(11, 16) : '',
+    observe: maintenantLocal(),
+    lien: r?.lien_publication ?? '',
+    mesures: Object.fromEntries(props.mission.mesures.map(m => [m.cle, r?.mesures[m.cle] ?? null])),
+  })
+  saisit.value = true
+}
+
+async function copier() {
+  try {
+    await navigator.clipboard.writeText(props.offre?.texte_publication ?? '')
+    copie.value = true
+    setTimeout(() => (copie.value = false), 4000)
+  } catch {
+    erreur.value = 'La copie automatique est bloquée sur ce téléphone : sélectionnez le texte à la main.'
+  }
+}
+
+async function declarer() {
+  erreur.value = message.value = ''
+  envoi.value = true
+  try {
+    await appeler<Releve>('/api/v1/espace-benevole/digital/releves', {
+      method: 'POST',
+      body: {
+        affectation_id: props.mission.id,
+        publie_le: `${props.mission.jour}T${saisie.heure}:00Z`,
+        observe_le: instant(saisie.observe),
+        lien_publication: props.mission.lien_possible ? saisie.lien.trim() : '',
+        mesures: Object.fromEntries(Object.entries(saisie.mesures).filter(([, valeur]) => valeur !== null)),
+        revision_attendue: releve.value?.revision ?? 0,
+      },
+    })
+    saisit.value = false
+    message.value = 'Relevé enregistré. La direction le relira.'
+    emit('enregistre')
+  } catch (e) {
+    erreur.value = messageApi(e)
+    if (estConflit(e)) {
+      saisit.value = false
+      emit('enregistre')
+    }
+  } finally {
+    envoi.value = false
+  }
+}
+</script>
+
+<template>
+  <article class="carte ligne" :class="{ annulee: mission.statut === 'annulee' }">
+    <header>
+      <h3>{{ mission.nom_reseau }} · {{ mission.nom_format }}</h3>
+      <span v-if="mission.statut === 'annulee'" class="pastille pastille-danger">Annulée</span>
+      <span v-else-if="releve" class="pastille" :class="{ 'pastille-attente': releve.statut === 'soumis', 'pastille-succes': releve.statut === 'relu', 'pastille-danger': releve.statut === 'rejete' }">{{ releve.libelle_statut }}</span>
+      <span v-else class="pastille pastille-accent">À publier</span>
+    </header>
+    <p>{{ mission.titre }} · {{ jourLong(mission.jour) }}</p>
+    <div v-if="erreur" class="alerte alerte-erreur" role="alert">{{ erreur }}</div>
+    <div v-if="message" class="alerte alerte-succes" role="status">{{ message }}</div>
+
+    <template v-if="offre && active">
+      <p v-if="offre.consignes" class="aide">{{ offre.consignes }}</p>
+      <template v-if="offre.texte_publication">
+        <blockquote>{{ offre.texte_publication }}</blockquote>
+        <div class="boutons">
+          <button type="button" class="bouton bouton-secondaire bouton-petit" @click="copier">{{ copie ? 'Texte copié' : 'Copier le texte' }}</button>
+          <a v-if="offre.lien_ressource" :href="offre.lien_ressource" target="_blank" rel="noopener noreferrer">Ouvrir le visuel</a>
+        </div>
+      </template>
+      <p v-else class="alerte alerte-info" role="note">Le texte est en cours de nouvelle validation : attendez avant de publier.</p>
+    </template>
+
+    <template v-if="releve">
+      <dl class="definitions">
+        <div v-for="m in mission.mesures.filter(x => releve?.mesures[x.cle] !== undefined)" :key="m.cle">
+          <dt>{{ m.libelle }}</dt><dd>{{ lireComptage(releve.mesures[m.cle]) }}</dd>
+        </div>
+      </dl>
+      <p class="aide">
+        Compteurs observés le {{ formaterDateHeure(releve.observe_le) }}.
+        <template v-if="releve.statut === 'rejete'">Non retenu : {{ releve.libelle_motif.toLowerCase() }}. Vous pouvez le corriger.</template>
+        <template v-else-if="releve.statut === 'relu'">Relu par la direction.</template>
+      </p>
+    </template>
+
+    <template v-if="active">
+      <p v-if="!jourVenu" class="aide">Vous déclarerez vos compteurs après avoir publié, {{ jourLong(mission.jour) }}.</p>
+      <div v-else-if="!saisit" class="boutons">
+        <button type="button" class="bouton bouton-petit" @click="ouvrir">{{ releve ? 'Mettre à jour mes compteurs' : 'J\'ai publié : déclarer mes compteurs' }}</button>
+      </div>
+      <form v-else class="releve" @submit.prevent="declarer">
+        <p class="rappel">Recopiez les compteurs affichés par {{ mission.nom_reseau }} pour cette publication. Laissez vide ce que vous ne voyez pas. N'écrivez rien sur la santé de quiconque.</p>
+        <div class="grille-champs">
+          <div class="champ">
+            <label :for="id('heure')">Heure de publication ({{ jourLong(mission.jour) }})</label>
+            <input :id="id('heure')" v-model="saisie.heure" type="time" required :disabled="!!releve">
+          </div>
+          <div class="champ">
+            <label :for="id('observe')">Compteurs relevés le</label>
+            <input :id="id('observe')" v-model="saisie.observe" type="datetime-local" required>
+          </div>
+          <div v-if="mission.lien_possible" class="champ large">
+            <label :for="id('lien')">Lien public de votre publication</label>
+            <input :id="id('lien')" v-model="saisie.lien" type="url" maxlength="1500" placeholder="https://…" :disabled="!!releve?.lien_publication">
+            <span class="aide">Le lien que tout le monde peut ouvrir, sans votre mot de passe. Il évite de compter deux fois la même publication.</span>
+          </div>
+        </div>
+        <div class="grille-champs">
+          <ChampComptage v-for="m in mission.mesures" :key="m.cle" v-model="saisie.mesures[m.cle]" :identifiant="id(m.cle)" :libelle="m.libelle" />
+        </div>
+        <div class="boutons">
+          <button type="submit" class="bouton" :disabled="envoi">Envoyer mon relevé</button>
+          <button type="button" class="bouton bouton-discret" @click="saisit = false">Fermer</button>
+        </div>
+      </form>
+    </template>
+  </article>
+</template>
+
+<style scoped>
+blockquote { margin: 4px 0; padding: 8px 12px; border-left: 3px solid var(--primaire); background: var(--fond-doux); border-radius: 0 8px 8px 0; user-select: all; }
+.releve { border-top: 1px dashed var(--bordure); margin-top: 8px; padding-top: 12px; }
+.definitions { grid-template-columns: repeat(auto-fit, minmax(min(100%, 150px), 1fr)); margin: 4px 0; }
+.annulee { background: var(--fond-doux); box-shadow: none; }
+</style>

@@ -1,8 +1,13 @@
 # Campagnes : concevoir, mobiliser et évaluer une campagne de sensibilisation
 
 Produit à part (service `campagnes`, base `campagnes`, port 8004, sous-domaine `campagnes.`),
-sur le socle commun. **Pas prévu pour le lancement de Bibou** : il se construit ensuite, par
-phases, à partir de l'import du fondateur (à analyser avant de coder). Décision D29.
+sur le socle commun. Décision D29 pour la vision, D30 pour la reprise de l'outil existant.
+
+**État au 30 novembre 2026** : les lots 1 à 4 sont construits (accès par rôle, campagnes,
+annuaire, missions de terrain et digitales, espaces du bénévole et du partenaire, bilan,
+interface). Ce qui est repris, changé ou laissé de côté : [campagnes-reprise.md](campagnes-reprise.md).
+Mode d'emploi du pilote : [campagnes-guide.md](campagnes-guide.md). Ce document garde la vision
+d'ensemble ; tout ce qu'il décrit n'est pas encore construit (voir « Où en est-on » plus bas).
 
 ## Pour qui
 
@@ -58,6 +63,18 @@ services de l'État (direction régionale de la santé, ministère).
    d'activité du terrain, corrections.
 5. **Évaluer et faire évoluer** : bilan à mi-parcours et final, rapport (PDF), leçons, suite.
 
+## Où en est-on
+
+| Module de la vision | Construit | Reste |
+|---|---|---|
+| Fiche de campagne | Cadrage, accords consignés, prérequis de lancement, cycle de vie | Cadre logique complet (indicateurs, référence, cible), pièces jointes |
+| Bénévoles | Compte commun, demande d'espace avec notice et accord, fiche à huit champs, habilitation par campagne | Appel public, charte et code de conduite, formation, attestation |
+| Missions et terrain | Activités (prévu, observé avec preuve agrégée), missions de terrain, réponse du bénévole, présence et heures | Rapport de terrain détaillé, hors ligne |
+| Digital | Contenus validés par version, plan du jour, choix borné, relevés déclarés puis relus, cibles, synthèse | Supports en fichiers (aujourd'hui : lien public) |
+| Partenaires | Structures, espace partenaire en lecture (activités partagées, totaux relus) | Besoins chiffrés, propositions et accords, recherche dans les deux sens |
+| Suivi-évaluation | Bilan (prévu, déclaré, relu), export CSV | Rapports mi-parcours et final en PDF, alertes |
+| Messagerie, médiathèque, vérification des structures | – | À faire |
+
 ## Les modules
 
 1. **Fiche de campagne et cadre logique** : l'étape en cours, les indicateurs (référence, cible,
@@ -112,9 +129,9 @@ services de l'État (direction régionale de la santé, ministère).
    dès le départ multi-structures, mais l'inscription reste fermée (structures ajoutées par
    l'équipe, sur invitation). L'ouverture à d'autres structures vient après le test, une fois la
    vérification rodée.
-2. **Vérification et relecture : l'équipe de la plateforme** (rôle `campagnes:admin`). Elle vérifie
-   le récépissé d'une structure avant qu'elle ne publie, et relit chaque campagne avant sa
-   publication. Pour le test, c'est le fondateur.
+2. **Vérification et relecture : l'équipe de la plateforme.** Elle vérifie le récépissé d'une
+   structure avant qu'elle ne publie, et relit chaque campagne avant sa publication. Pour le test,
+   c'est le fondateur, propriétaire de Campagnes (rôle `campagnes:proprietaire`, D30).
 3. **Référent santé : un professionnel de santé nommé par la structure**, enregistré dans la
    campagne (nom, fonction, date de validation de chaque message). Un message de santé sans
    validation datée ne peut pas être publié. **À désigner par le fondateur** : c'est une personne
@@ -141,6 +158,9 @@ pour quoi. Les prix et les seuils se décident avec ces chiffres, pas avant.
 
 ## Reste à préciser avec le fondateur
 
-- Le sujet et les dates de la campagne de décembre 2026 (l'outil se règle sur elle).
-- Le nom du référent santé.
-- Le contenu de l'import : ce qui est repris tel quel, ce qui est reconstruit.
+- Le nom du référent santé (le professionnel qui relit les messages) : l'outil demande son nom à
+  chaque validation et ne lance pas une campagne de santé sans lui.
+- Le responsable du traitement et le contact « données » à écrire dans la notice
+  (`CAMPAGNES_RESPONSABLE_TRAITEMENT`, `CAMPAGNES_CONTACT_DONNEES`), après avis d'un juriste et
+  déclaration à l'APDP : tant qu'ils manquent, la notice se présente comme un projet.
+- La durée de conservation (30 jours après la fin d'une campagne par défaut).

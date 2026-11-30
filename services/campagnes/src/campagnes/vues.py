@@ -147,7 +147,9 @@ def campagne_detail(
         "changement": c.changement,
         "canaux": c.canaux,
         "relecture_clinique_requise": c.relecture_clinique_requise,
+        # La date appliquée, et celle que la direction a fixée (rien : fin + durée par défaut).
         "conservation_jusqu_au": acces.fin_de_conservation(c, parametres),
+        "conservation_fixee": c.conservation_jusqu_au,
     }
     if complet:
         vue |= {
