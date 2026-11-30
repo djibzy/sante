@@ -9,7 +9,7 @@ export const COORDINATION: Role[] = ['proprietaire', 'direction', 'responsable_b
 export const PILOTAGE: Role[] = ['proprietaire', 'direction']
 
 // Une seule lecture à la fois : l'en-tête, la page et son enveloppe la demandent ensemble.
-let lecture: Promise<void> | null = null
+let lecture: { compte: string; fin: Promise<void> } | null = null
 
 export function useMoi() {
   const { attendre, utilisateur } = useSession()
@@ -19,6 +19,24 @@ export function useMoi() {
   const erreurMoi = useState('moi-erreur', () => '')
   const pour = useState<string | null>('moi-compte', () => null)
 
+  function lire(compte: string): Promise<void> {
+    const fin = appeler<Moi>('/api/v1/moi')
+      .then((recu) => {
+        moi.value = recu
+        pour.value = compte
+        erreurMoi.value = ''
+      })
+      .catch((e) => {
+        moi.value = null
+        erreurMoi.value = messageApi(e)
+      })
+      .finally(() => {
+        lecture = null
+      })
+    lecture = { compte, fin }
+    return fin
+  }
+
   /** Charge (ou recharge) mon contexte ; sans compte connecté, il est vide. */
   async function charger(force = false) {
     await attendre()
@@ -26,22 +44,19 @@ export function useMoi() {
     if (!compte) {
       moi.value = null
       pour.value = null
-    } else if (force || pour.value !== compte || !moi.value?.role) {
-      // Sans rôle, on relit à chaque écran : une demande peut avoir été acceptée entre-temps.
-      lecture ??= appeler<Moi>('/api/v1/moi')
-        .then((recu) => {
-          moi.value = recu
-          pour.value = compte
-          erreurMoi.value = ''
-        })
-        .catch((e) => {
-          moi.value = null
-          erreurMoi.value = messageApi(e)
-        })
-        .finally(() => {
-          lecture = null
-        })
-      await lecture
+      pret.value = true
+      return
+    }
+    // Sans rôle, on relit à chaque écran : une demande peut avoir été acceptée entre-temps.
+    if (force || pour.value !== compte || !moi.value?.role) {
+      // Un autre compte vient de se connecter : rien de l'ancien ne s'affiche en attendant.
+      if (pour.value !== compte) {
+        moi.value = null
+        pret.value = false
+      }
+      // La lecture en cours est celle d'un compte précédent : elle s'achève, puis on relit.
+      if (lecture && lecture.compte !== compte) await lecture.fin
+      await (lecture?.fin ?? lire(compte))
     }
     pret.value = true
   }

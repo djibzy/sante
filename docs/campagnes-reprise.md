@@ -145,7 +145,7 @@ reste gelé : sa méthode n'est pas validée.
 | 5 bis | Export complet d'une campagne, supports en fichiers | À faire |
 | 6 | Plan d'action, budget, partenariats, livrables, clôture | À faire |
 | 7 | Recherche de partenaires et de campagnes à soutenir (demande du fondateur du 15 novembre) | À faire, après le pilote |
-| 8 | Hors ligne, puis montée en charge mesurée | À faire |
+| 8 | Hors ligne, puis montée en charge mesurée (la liste des accès donnés et celle des demandes ne sont pas encore paginées : à faire avant quelques centaines de bénévoles) | À faire |
 
 La reprise des données réelles (campagnes et bénévoles du pilote de novembre) est un travail
 séparé, par un circuit privé : inventaire, accords, rapprochement des comptes à la main, import en

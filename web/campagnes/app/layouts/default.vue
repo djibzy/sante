@@ -60,5 +60,8 @@ main { flex: 1; padding: 24px 0 8px; }
 .liens a, .sortie { padding: 8px 10px; border-radius: 8px; font: inherit; font-weight: 650; text-decoration: none; color: var(--texte); background: none; border: 0; cursor: pointer; }
 .liens a:hover, .liens a.router-link-active, .sortie:hover { background: var(--primaire-clair); color: var(--primaire-fonce); }
 .sortie { color: var(--texte-doux); font-weight: 500; }
+/* Sur un téléphone, l'en-tête et ses liens tiennent sur plusieurs lignes : il défile avec la
+   page au lieu d'en occuper le haut en permanence. */
+@media (max-width: 719px) { .entete { position: static; } }
 @media print { .entete, .pied { display: none; } }
 </style>

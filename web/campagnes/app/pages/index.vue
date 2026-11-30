@@ -118,6 +118,9 @@ watch(() => utilisateur.value?.id, ouvrir)
       </div>
     </template>
 
+    <!-- Connecté, espace en cours de lecture -->
+    <p v-else-if="utilisateur" class="aide" role="status">Chargement de votre espace…</p>
+
     <!-- Visiteur -->
     <template v-else>
       <div class="accroche">

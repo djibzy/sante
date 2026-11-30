@@ -24,10 +24,11 @@ sur `boutique.votre-domaine.ml`, le tunnel amène la demande à votre ordinateur
    (`DOMAINE=votre-domaine.ml`, mots de passe, clés : `uv run python -m comptes.outils generer-cles`).
 2. `docker compose up -d --build`.
 3. Créer les comptes de l'équipe (README, « Créer l'équipe »).
-4. Installer le tunnel et lui indiquer les trois adresses (`comptes.`, `boutique.`,
-   `prestations.`) vers le port 80 de l'ordinateur. Suivre la documentation du fournisseur du
+4. Installer le tunnel et lui indiquer les quatre adresses (`comptes.`, `boutique.`,
+   `prestations.`, `campagnes.`) vers le port 80 de l'ordinateur. Suivre la documentation du fournisseur du
    tunnel : ses écrans changent.
-5. Sur un téléphone, ouvrir `https://boutique.votre-domaine.ml`.
+5. Sur un téléphone, ouvrir `https://boutique.votre-domaine.ml` (Bibou) ou
+   `https://campagnes.votre-domaine.ml` (Campagnes, voir [campagnes-guide.md](campagnes-guide.md)).
 
 Variante pour une toute première démonstration, sans domaine : même réseau Wi-Fi, adresse
 `http://<adresse de l'ordinateur>:3000`. Le site s'affiche, mais pas l'installation de

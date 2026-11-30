@@ -157,6 +157,8 @@ def main() -> int:
         # Le propriétaire tient l'annuaire puis ouvre la campagne.
         proprio = connecter(controle, PROPRIETAIRE, largeur=1280)
         expect(proprio.get_by_role("heading", name=re.compile("Bonjour"))).to_be_visible()
+        # Le tableau de bord du propriétaire, pas un état d'attente : ses tuiles sont là.
+        expect(proprio.locator(".tuile", has_text="en cours")).to_be_visible()
         tenir = proprio.get_by_role("button", name="Je tiens l'annuaire")
         if tenir.count():
             tenir.click()
