@@ -1,0 +1,63 @@
+"""La notice lue avant toute demande d'accès. Son texte porte une version ; l'accord garde la
+version et l'empreinte de ce qui a été lu. Tout changement de texte change la version.
+
+Projet à faire valider par un juriste (responsable de traitement, formalités, hébergement) avant
+toute collecte réelle : tant que le responsable et le contact ne sont pas réglés, la notice le dit.
+"""
+
+import hashlib
+import json
+from typing import Any
+
+from campagnes.config import ParametresCampagnes
+
+VERSION = "2026-11-30.1"
+TITRE = "Avant de demander votre espace"
+
+
+def notice(parametres: ParametresCampagnes) -> dict[str, Any]:
+    nom = parametres.nom_service
+    a_valider = not (parametres.responsable_traitement and parametres.contact_donnees)
+    contact = parametres.contact_donnees or "le propriétaire ou la direction de la campagne"
+    paragraphes = [
+        f"{nom} utilise votre nom, votre compte YASAL, le type de participation demandé et, si "
+        "vous l'indiquez, votre quartier ou votre zone, pour examiner votre demande et organiser "
+        "les campagnes qui vous seront confiées.",
+        "Le propriétaire et la direction examinent cette demande. Une acceptation donne seulement "
+        "le rôle et les campagnes décidés. Aucun soin ni aucun service ne dépend de votre "
+        "inscription.",
+        "N'écrivez jamais de statut VIH, de résultat de test ou de dépistage, de diagnostic, de "
+        "traitement, d'orientation sexuelle, d'appartenance à une population clé, ni "
+        "d'information sur une personne sensibilisée. Cette règle vaut aussi pour vous-même. Les "
+        "personnes touchées par une campagne ne sont suivies que par des nombres anonymes.",
+        f"Une demande refusée ou restée sans suite n'est plus gardée après "
+        f"{parametres.demandes_conservation_jours} jours. Les coordonnées et les missions d'une "
+        f"campagne ne sont plus modifiables {parametres.conservation_jours} jours après sa fin, "
+        "puis sont effacées.",
+        f"Vous pouvez consulter, faire corriger ou faire supprimer vos données de coordination, "
+        f"ou retirer votre demande, auprès de : {contact}.",
+    ]
+    if a_valider:
+        paragraphes.append(
+            "Projet de notice : le responsable du traitement, les formalités et l'hébergement "
+            "restent à faire valider avant toute collecte réelle. Cette version sert aux essais."
+        )
+    contenu: dict[str, Any] = {
+        "version": VERSION,
+        "titre": TITRE,
+        "paragraphes": paragraphes,
+        "responsable": parametres.responsable_traitement,
+        "contact": parametres.contact_donnees,
+        "texte_accord": (
+            "J'ai lu cette information, ou elle m'a été expliquée. Je demande cet espace et "
+            f"j'accepte que {nom} utilise mes seules données de coordination décrites ci-dessus."
+        ),
+        "audio": (
+            "Version audio en bambara à faire enregistrer par une personne compétente ; aucune "
+            "traduction automatique."
+        ),
+    }
+    empreinte = hashlib.sha256(
+        json.dumps(contenu, ensure_ascii=False, sort_keys=True).encode()
+    ).hexdigest()
+    return {**contenu, "a_valider": a_valider, "empreinte": empreinte}

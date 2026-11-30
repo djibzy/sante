@@ -1,0 +1,470 @@
+"""Missions digitales : le plan et ses offres, le choix borné, le relevé cumulatif, la relecture,
+la synthèse sans petits nombres — et qui voit quoi."""
+
+from typing import Any
+
+from fastapi import FastAPI
+from httpx import AsyncClient
+from sqlalchemy import text
+
+from .aides import (
+    API,
+    JOUR,
+    PROPRIETAIRE,
+    benevole,
+    campagne,
+    compte,
+    contenu_valide,
+    habiliter,
+    journal,
+    lancer,
+    nommer_editeur,
+    offre,
+    ok,
+    plan,
+)
+
+ESPACE = f"{API}/espace-benevole/digital"
+LIEN = "https://www.facebook.com/awa/posts/123"
+
+
+async def _choisir(
+    client: AsyncClient, entetes: dict[str, str], plan_: dict[str, Any], *indices: int
+) -> Any:
+    return await client.post(
+        f"{ESPACE}/choix",
+        headers=entetes,
+        json={"plan_id": plan_["id"], "offres": [plan_["offres"][i]["id"] for i in indices]},
+    )
+
+
+async def _missions(client: AsyncClient, entetes: dict[str, str]) -> list[dict[str, Any]]:
+    espace = await ok(await client.get(ESPACE, headers=entetes))
+    return [m for c in espace["campagnes"] for m in c["missions"]]
+
+
+def _releve(mission: dict[str, Any], revision: int = 0, **autres: Any) -> dict[str, Any]:
+    return {
+        "affectation_id": mission["id"],
+        "publie_le": f"{JOUR}T08:00:00Z",
+        "observe_le": f"{JOUR}T10:00:00Z",
+        "lien_publication": LIEN,
+        "mesures": {"vues": 120, "reactions": 14},
+        "revision_attendue": revision,
+        **autres,
+    }
+
+
+async def _declarer(client: AsyncClient, entetes: dict[str, str], corps: dict[str, Any]) -> Any:
+    return await client.post(f"{ESPACE}/releves", json=corps, headers=entetes)
+
+
+async def _relire(
+    client: AsyncClient, releve: dict[str, Any], decision: str = "relu", motif: str = ""
+) -> Any:
+    motif = motif or ("declaration_confirmee" if decision == "relu" else "incoherent")
+    return await client.post(
+        f"{API}/releves-digitaux/{releve['id']}/revue",
+        headers=PROPRIETAIRE,
+        json={"decision": decision, "motif": motif, "revision_attendue": releve["revision"]},
+    )
+
+
+async def _decor(client: AsyncClient) -> tuple[dict[str, Any], dict[str, Any]]:
+    await nommer_editeur(client)
+    ca = await lancer(client, await campagne(client))
+    return ca, await contenu_valide(client, ca["reference"])
+
+
+async def test_le_plan_cite_des_contenus_valides(client: AsyncClient) -> None:
+    ca, contenu = await _decor(client)
+    reference = ca["reference"]
+    facebook, statut = offre(contenu), offre(contenu, "whatsapp", "statut")
+    refus = [
+        {"offres": [offre(contenu, "myspace", "publication")]},
+        {"offres": [offre(contenu, "whatsapp", "reel")]},  # format inconnu de ce réseau
+        {"offres": [facebook, facebook]},  # une offre par réseau et format
+        {"offres": [facebook], "mode_choix": "unique", "max_choix": 2},
+        {"offres": [facebook], "mode_choix": "multiple", "max_choix": 3},
+        {"offres": [facebook], "jour": "2027-03-01"},  # hors campagne
+        {"offres": [{**facebook, "contenu_version": 7}]},  # version jamais validée
+        {"offres": [{**facebook, "lien_ressource": "http://exemple.ml/kit"}]},
+        {"offres": [{**facebook, "contenu_id": "00000000-0000-7000-8000-000000000000"}]},
+        {"offres": []},
+    ]
+    for corps in refus:
+        await plan(client, reference, attendu=422, **corps)
+
+    brouillon = await ok(
+        await client.post(
+            f"{API}/campagnes/{reference}/contenus",
+            json={"titre": "Pas encore relu", "texte_publication": "Texte en préparation."},
+            headers=PROPRIETAIRE,
+        ),
+        201,
+    )
+    await plan(client, reference, [offre(brouillon)], attendu=422)  # publier exige la validation
+    en_preparation = await plan(
+        client, reference, [offre(brouillon)], statut="brouillon", jour="2026-12-02"
+    )
+    assert en_preparation["offres"][0]["contenu_valide"] is False
+
+    publie = await plan(client, reference, [facebook, statut], mode_choix="multiple", max_choix=2)
+    assert [o["nom_reseau"] for o in publie["offres"]] == ["Facebook", "WhatsApp"]
+    assert publie["offres"][1]["lien_possible"] is False
+    assert [m["cle"] for m in publie["offres"][1]["mesures"]] == ["vues"]
+    await plan(client, reference, [facebook], attendu=409)  # un seul plan par jour
+
+    # Le responsable des bénévoles voit les plans publiés, sans synthèse ni objectifs.
+    mariam = compte(2, "Mariam")
+    await habiliter(client, mariam, "responsable_benevoles", campagnes=[reference])
+    vue = await ok(await client.get(f"{API}/campagnes/{reference}/digital", headers=mariam))
+    assert vue["pilotage"] is False and set(vue) == {"pilotage", "plans"}
+    assert [p["jour"] for p in vue["plans"]] == [JOUR]
+    assert "contenu_id" not in vue["plans"][0]["offres"][0]
+    ecrire = await client.post(
+        f"{API}/campagnes/{reference}/digital/plans",
+        json={"jour": "2026-12-05", "offres": [facebook]},
+        headers=mariam,
+    )
+    assert ecrire.status_code == 403
+    tableau = await ok(
+        await client.get(f"{API}/campagnes/{reference}/digital", headers=PROPRIETAIRE)
+    )
+    assert tableau["pilotage"] and len(tableau["plans"]) == 2
+    assert [c["titre"] for c in tableau["contenus_valides"]] == ["Où se faire dépister"]
+
+
+async def test_le_choix_est_borne(app: FastAPI, client: AsyncClient) -> None:
+    ca, contenu = await _decor(client)
+    reference = ca["reference"]
+    awa, _ = await benevole(client, 10, [reference])
+    binta, _ = await benevole(client, 11, [reference], prenom="Binta", nom="Koné")
+    unique = await plan(client, reference, [offre(contenu), offre(contenu, "tiktok", "video")])
+
+    espace = await ok(await client.get(ESPACE, headers=awa))
+    vu = espace["campagnes"][0]["plans"][0]
+    assert vu["restants"] == 1 and vu["ouvert"] and len(vu["offres"]) == 2
+    assert vu["offres"][0]["texte_publication"].startswith("Le dépistage est gratuit")
+    assert "contenu_id" not in vu["offres"][0]
+
+    assert (await _choisir(client, awa, unique, 0, 1)).status_code == 409  # un seul choix
+    assert (await _choisir(client, awa, unique, 0, 0)).status_code == 422
+    premier = await ok(await _choisir(client, awa, unique, 0), 201)
+    assert len(premier["missions"]) == 1
+    encore = await ok(await _choisir(client, awa, unique, 0), 201)
+    assert encore == {"missions": [], "deja_choisies": True}  # redemander ne double rien
+    assert (await _choisir(client, awa, unique, 1)).status_code == 409
+    missions = await _missions(client, awa)
+    assert [(m["nom_reseau"], m["statut"]) for m in missions] == [("Facebook", "acceptee")]
+    assert await _missions(client, binta) == []
+
+    # Annulée par le référent, la mission ne se reprend pas seule.
+    liste = await ok(
+        await client.get(
+            f"{API}/campagnes/{reference}/affectations?genre=digitale", headers=PROPRIETAIRE
+        )
+    )
+    mission = liste["affectations"][0]
+    corps = {
+        "profil_id": mission["profil_id"],
+        "activite_id": mission["profil_id"],  # elle n'a pas d'activité : peu importe laquelle
+        "titre": "Changer",
+        "referent": "Mariam",
+        "revision_attendue": mission["revision"],
+    }
+    circuit = await client.patch(
+        f"{API}/affectations/{mission['id']}", json=corps, headers=PROPRIETAIRE
+    )
+    assert circuit.status_code == 409  # une mission digitale ne se corrige pas comme une présence
+    await ok(
+        await client.post(
+            f"{API}/affectations/{mission['id']}/annulation",
+            json={"revision_attendue": mission["revision"]},
+            headers=PROPRIETAIRE,
+        )
+    )
+    assert (await _choisir(client, awa, unique, 0)).status_code == 409
+
+    # Plan fermé : plus de nouveaux choix, les missions prises restent visibles de leur auteur.
+    assert (await ok(await _choisir(client, binta, unique, 1), 201))["missions"]
+    ferme = {
+        "jour": JOUR,
+        "statut": "ferme",
+        "offres": [{**o, "id": u["id"]} for o, u in zip(
+            [offre(contenu), offre(contenu, "tiktok", "video")], unique["offres"], strict=True
+        )],
+        "revision_attendue": unique["revision"],
+    }  # fmt: skip
+    url = f"{API}/plans-digitaux/{unique['id']}"
+    retirer = {**ferme, "offres": ferme["offres"][:1]}
+    assert (await client.put(url, json=retirer, headers=PROPRIETAIRE)).status_code == 409
+    changer = {
+        **ferme,
+        "offres": [{**ferme["offres"][0], "reseau": "instagram"}, ferme["offres"][1]],
+    }
+    assert (await client.put(url, json=changer, headers=PROPRIETAIRE)).status_code == 409
+    assert (
+        await client.put(url, json={**ferme, "statut": "brouillon"}, headers=PROPRIETAIRE)
+    ).status_code == 409
+    await ok(await client.put(url, json=ferme, headers=PROPRIETAIRE))
+    assert (await client.put(url, json=ferme, headers=PROPRIETAIRE)).status_code == 409  # révision
+    carine, _ = await benevole(client, 12, [reference], prenom="Carine", nom="Sidibé")
+    assert (await _choisir(client, carine, unique, 1)).status_code == 409
+    assert (await ok(await client.get(ESPACE, headers=carine)))["campagnes"][0]["plans"] == []
+    vu_binta = (await ok(await client.get(ESPACE, headers=binta)))["campagnes"][0]["plans"][0]
+    assert [o["nom_reseau"] for o in vu_binta["offres"]] == ["TikTok"] and not vu_binta["ouvert"]
+    assert "digital.choix" in await journal(app)
+
+
+async def test_choix_multiple_perimetre_et_plafond(app: FastAPI, client: AsyncClient) -> None:
+    ca, contenu = await _decor(client)
+    autre = await lancer(client, await campagne(client, nom="Autre campagne"))
+    ailleurs = await plan(
+        client, autre["reference"], [offre(await contenu_valide(client, autre["reference"]))]
+    )
+    awa, _ = await benevole(client, 10, [ca["reference"]])
+    offres = [
+        offre(contenu),
+        offre(contenu, "instagram", "story"),
+        offre(contenu, "x", "publication"),
+    ]
+    multiple = await plan(client, ca["reference"], offres, mode_choix="multiple", max_choix=2)
+
+    assert (
+        await _choisir(client, awa, ailleurs, 0)
+    ).status_code == 409  # plan d'une autre campagne
+    assert (await _choisir(client, awa, multiple, 0, 1, 2)).status_code == 409
+    assert len((await ok(await _choisir(client, awa, multiple, 0), 201))["missions"]) == 1
+    app.state.parametres.affectations_max = 1
+    assert (await _choisir(client, awa, multiple, 1)).status_code == 409  # plafond de missions
+    app.state.parametres.affectations_max = 20000
+    assert len((await ok(await _choisir(client, awa, multiple, 0, 1), 201))["missions"]) == 1
+    assert (await _choisir(client, awa, multiple, 2)).status_code == 409
+    vu = (await ok(await client.get(ESPACE, headers=awa)))["campagnes"][0]["plans"][0]
+    assert vu["restants"] == 0 and [o["choisie"] for o in vu["offres"]] == [True, True, False]
+
+    # Le texte corrigé n'est plus remis tant qu'il n'est pas revalidé ; l'offre non choisie
+    # disparaît.
+    await ok(
+        await client.patch(
+            f"{API}/contenus/{contenu['id']}",
+            json={"titre": contenu["titre"], "texte_publication": "Nouveau texte, pas encore relu.",
+                  "statut": "a_valider", "revision_attendue": contenu["revision"]},
+            headers=PROPRIETAIRE,
+        )
+    )  # fmt: skip
+    vu = (await ok(await client.get(ESPACE, headers=awa)))["campagnes"][0]["plans"][0]
+    assert [o["texte_publication"] for o in vu["offres"]] == ["", ""]
+    binta, _ = await benevole(client, 11, [ca["reference"]], prenom="Binta", nom="Koné")
+    assert (await ok(await client.get(ESPACE, headers=binta)))["campagnes"][0]["plans"] == []
+    assert (await _choisir(client, binta, multiple, 2)).status_code == 409
+
+
+async def test_le_releve_du_benevole(app: FastAPI, client: AsyncClient) -> None:
+    ca, contenu = await _decor(client)
+    awa, _ = await benevole(client, 10, [ca["reference"]])
+    binta, _ = await benevole(client, 11, [ca["reference"]], prenom="Binta", nom="Koné")
+    offres = [offre(contenu), offre(contenu, "whatsapp", "statut")]
+    plan_ = await plan(client, ca["reference"], offres, mode_choix="multiple", max_choix=2)
+    await ok(await _choisir(client, awa, plan_, 0, 1), 201)
+    await ok(await _choisir(client, binta, plan_, 0), 201)
+    facebook, whatsapp = await _missions(client, awa)
+    (de_binta,) = await _missions(client, binta)
+
+    refus = [
+        _releve(facebook, publie_le="2026-11-30T08:00:00Z"),  # pas le jour du plan
+        _releve(facebook, observe_le=f"{JOUR}T07:00:00Z"),  # observé avant publication
+        _releve(facebook, observe_le=f"{JOUR}T18:00:00Z"),  # dans le futur (il est midi)
+        _releve(facebook, lien_publication="https://tiktok.com/@awa/video/1"),  # autre réseau
+        _releve(facebook, lien_publication="http://facebook.com/awa/posts/1"),
+        _releve(facebook, lien_publication="https://facebook.com/login?next=x"),
+        _releve(facebook, lien_publication="https://facebook.com/p/1?token=abc"),
+        _releve(facebook, mesures={"vues": 3}),  # jamais de 0 à 4
+        _releve(facebook, mesures={"vues": 0}),
+        _releve(facebook, mesures={"abonnes": 900}),  # compteur inconnu
+        _releve(facebook, mesures={"vues_engagees": 50}),  # pas pour ce format
+        _releve(facebook, mesures={"vues": None}),  # rien de mesuré
+        _releve(facebook, mesures={"vues": "beaucoup"}),
+        {**_releve(facebook), "commentaire": "Une amie m'a parlé de son test"},  # champ en trop
+    ]
+    for corps in refus:
+        reponse = await _declarer(client, awa, corps)
+        assert reponse.status_code == 422, corps
+    assert (await _declarer(client, binta, _releve(facebook))).status_code == 404  # pas sa mission
+    assert (await _declarer(client, awa, _releve(facebook, revision=3))).status_code == 409
+
+    releve = await ok(await _declarer(client, awa, _releve(facebook)))
+    assert releve["statut"] == "soumis" and releve["revision"] == 1 and "approuve" not in releve
+    # Les compteurs sont cumulatifs : le nouveau relevé remplace l'ancien, sur la même publication.
+    suite = _releve(
+        facebook,
+        1,
+        observe_le=f"{JOUR}T11:30:00Z",
+        mesures={"vues": 300, "reactions": "moins de 5"},
+    )
+    assert (await _declarer(client, awa, {**suite, "revision_attendue": 0})).status_code == 409
+    autre_publication = {**suite, "lien_publication": "https://facebook.com/awa/posts/999"}
+    assert (await _declarer(client, awa, autre_publication)).status_code == 422
+    assert (
+        await _declarer(client, awa, {**suite, "publie_le": f"{JOUR}T09:00:00Z"})
+    ).status_code == 422
+    assert (
+        await _declarer(client, awa, {**suite, "observe_le": f"{JOUR}T09:00:00Z"})
+    ).status_code == 422
+    releve = await ok(await _declarer(client, awa, suite))
+    assert releve["revision"] == 2 and releve["mesures"] == {"vues": 300, "reactions": "moins de 5"}
+
+    # La même publication, écrite autrement, ne se compte pas deux fois.
+    meme = _releve(
+        de_binta, lien_publication="https://m.facebook.com/awa/posts/123/?utm_source=wa&fbclid=x"
+    )
+    doublon = await _declarer(client, binta, meme)
+    assert doublon.status_code == 409 and "déjà déclarée" in doublon.json()["detail"]
+    await ok(
+        await _declarer(client, binta, _releve(de_binta, lien_publication="", mesures={"vues": 80}))
+    )
+
+    # WhatsApp : pas de lien, un seul compteur.
+    sans_lien = _releve(whatsapp, lien_publication="", mesures={"vues": "moins de 5"})
+    assert (await ok(await _declarer(client, awa, sans_lien)))["lien_publication"] == ""
+    trop = _releve(whatsapp, 1, lien_publication="", mesures={"vues": 9, "partages": 9})
+    assert (await _declarer(client, awa, trop)).status_code == 422
+
+    mienne = next(m for m in await _missions(client, awa) if m["id"] == facebook["id"])
+    assert mienne["releve"]["mesures"]["vues"] == 300
+    async with app.state.sessions() as session:
+        stockees = (await session.execute(text("SELECT mesures FROM releves_digitaux"))).scalars()
+        valeurs = [v for mesures in stockees for v in mesures.values()]
+        # En base aussi : un entier d'au moins 5, ou le libellé « moins de 5 », jamais 0 à 4.
+        assert valeurs and all(
+            v == "moins de 5" or (isinstance(v, int) and v >= 5) for v in valeurs
+        )
+    assert (await journal(app)).count("digital.releve") == 4
+
+
+async def test_relecture_et_synthese(client: AsyncClient) -> None:
+    ca, contenu = await _decor(client)
+    reference = ca["reference"]
+    plan_ = await plan(client, reference, [offre(contenu)])
+    comptes = []
+    for numero, (prenom, vues_) in enumerate(
+        (("Awa", 120), ("Binta", 80), ("Carine", "moins de 5"))
+    ):
+        entetes, _ = await benevole(client, 10 + numero, [reference], prenom=prenom, nom="Koné")
+        await ok(await _choisir(client, entetes, plan_, 0), 201)
+        (mission,) = await _missions(client, entetes)
+        lien = f"https://facebook.com/{prenom.lower()}/posts/1"
+        corps = _releve(mission, lien_publication=lien, mesures={"vues": vues_})
+        comptes.append((entetes, mission, await ok(await _declarer(client, entetes, corps))))
+    tiktok = {"reseau": "tiktok", "format": "video", "mesure": "vues", "cible": 1000}
+    objectifs = {"objectifs": [
+        {"reseau": "facebook", "format": "publication", "mesure": "vues", "cible": 500},
+        {**tiktok, "source": "approuve"},
+    ]}  # fmt: skip
+    url = f"{API}/campagnes/{reference}/digital"
+    await ok(await client.put(f"{url}/objectifs", json=objectifs, headers=PROPRIETAIRE))
+    inconnu = {"objectifs": [{"reseau": "whatsapp", "format": "statut", "mesure": "clics"}]}
+    assert (
+        await client.put(f"{url}/objectifs", json=inconnu, headers=PROPRIETAIRE)
+    ).status_code == 422
+
+    async def ligne(mesure: str = "vues", reseau: str = "facebook") -> dict[str, Any]:
+        synthese = (await ok(await client.get(url, headers=PROPRIETAIRE)))["synthese"]
+        return next(x for x in synthese["lignes"] if (x["reseau"], x["mesure"]) == (reseau, mesure))
+
+    vues_ = await ligne()
+    # Un « moins de 5 » dans la somme : pas de total exact, seulement un minimum connu.
+    assert vues_["declare"] == {
+        "valeur": None, "minimum_connu": 200, "petits": 1, "non_mesures": 0, "parts": 3,
+        "exact": False, "affichage": "Total exact indisponible",
+    }  # fmt: skip
+    assert vues_["relu"]["affichage"] == "Non mesuré" and vues_["cible"] == 500
+    assert (await ligne("reactions"))["declare"]["affichage"] == "Non mesuré"
+    assert (await ligne(reseau="tiktok"))["source_cible"] == "approuve"
+
+    a_relire = await ok(
+        await client.get(f"{url}/releves?statut=soumis&limite=2", headers=PROPRIETAIRE)
+    )
+    assert len(a_relire["releves"]) == 2 and a_relire["suivant"]
+    assert a_relire["releves"][0]["benevole"] == "Awa Koné"
+    (awa, mission_awa, releve_awa), (_, _, releve_binta), (_, _, releve_carine) = comptes
+    assert (await _relire(client, releve_awa, "relu", "incoherent")).status_code == 422
+    assert (await _relire(client, {**releve_awa, "revision": 9})).status_code == 409
+    relu = await ok(await _relire(client, releve_awa))
+    assert relu["statut"] == "relu" and relu["approuve"]["mesures"] == {"vues": 120}
+    assert (await _relire(client, relu)).status_code == 409  # déjà relu
+    await ok(await _relire(client, releve_binta))
+    rejete = await ok(await _relire(client, releve_carine, "rejete"))
+    assert rejete["libelle_statut"] == "Non retenu" and rejete["approuve"] is None
+    assert (await ligne())["relu"] == {
+        "valeur": 200, "minimum_connu": 200, "petits": 0, "non_mesures": 0, "parts": 2,
+        "exact": True, "affichage": "200",
+    }  # fmt: skip
+
+    # Une nouvelle déclaration ne remplace pas ce qui a été relu tant qu'elle n'est pas relue.
+    plus = _releve(mission_awa, relu["revision"], lien_publication="https://facebook.com/awa/posts/1",
+                   observe_le=f"{JOUR}T11:00:00Z", mesures={"vues": 500})  # fmt: skip
+    nouveau = await ok(await _declarer(client, awa, plus))
+    assert nouveau["statut"] == "soumis"
+    vues_ = await ligne()
+    assert vues_["declare"]["minimum_connu"] == 580 and vues_["relu"]["valeur"] == 200
+    await ok(await _relire(client, nouveau))
+    assert (await ligne())["relu"]["valeur"] == 580
+    missions = (await ok(await client.get(url, headers=PROPRIETAIRE)))["synthese"]["missions"]
+    assert missions == {
+        "choisies": 3, "annulees": 0, "declarees": 3, "a_relire": 0, "relues": 2, "non_retenues": 1,
+    }  # fmt: skip
+
+    # Le bénévole ne relit pas, la direction limitée à une autre campagne non plus.
+    assert (
+        await client.post(
+            f"{API}/releves-digitaux/{relu['id']}/revue",
+            json={"decision": "relu", "motif": "declaration_confirmee", "revision_attendue": 1},
+            headers=awa,
+        )
+    ).status_code == 403
+    autre = await campagne(client, nom="Autre campagne")
+    ailleurs = compte(40, "Direction d'ailleurs")
+    await habiliter(client, ailleurs, "direction", campagnes=[autre["reference"]])
+    assert (await _relire(client, nouveau)).status_code == 409
+    hors = await client.post(
+        f"{API}/releves-digitaux/{relu['id']}/revue",
+        json={"decision": "relu", "motif": "declaration_confirmee", "revision_attendue": 1},
+        headers=ailleurs,
+    )
+    assert hors.status_code == 404
+
+
+async def test_le_partenaire_ne_recoit_que_le_relu(client: AsyncClient) -> None:
+    await nommer_editeur(client)
+    ca = await lancer(client, await campagne(client, portail_partenaire=True))
+    reference = ca["reference"]
+    contenu = await contenu_valide(client, reference)
+    plan_ = await plan(client, reference, [offre(contenu)])
+    awa, _ = await benevole(client, 10, [reference])
+    await ok(await _choisir(client, awa, plan_, 0), 201)
+    (mission,) = await _missions(client, awa)
+    releve = await ok(await _declarer(client, awa, _releve(mission)))
+    structure = await ok(
+        await client.post(
+            f"{API}/structures", json={"nom": "Fondation Santé"}, headers=PROPRIETAIRE
+        ),
+        201,
+    )
+    fondation = compte(20, "Fondation")
+    await habiliter(
+        client, fondation, "partenaire", campagnes=[reference], structure_id=structure["id"]
+    )
+
+    avant = await ok(await client.get(f"{API}/espace-partenaire", headers=fondation))
+    assert avant["campagnes"][0]["digital"] == []  # déclaré, pas encore relu : rien
+    await ok(await _relire(client, releve))
+    apres = await ok(await client.get(f"{API}/espace-partenaire", headers=fondation))
+    digital = apres["campagnes"][0]["digital"]
+    assert {(d["libelle"], d["relu"]["affichage"]) for d in digital if d["relu"]["valeur"]} == {
+        ("Vues", "120"),
+        ("Réactions / mentions J'aime", "14"),
+    }
+    texte = str(apres)
+    assert "facebook.com" not in texte and "Diallo" not in texte and "declare" not in texte

@@ -1,0 +1,213 @@
+"""Qui agit, avec quel rôle et sur quelles campagnes. Tout se vérifie ici, sur le serveur :
+masquer un bouton ne protège rien.
+
+Le compte et la connexion viennent du service Comptes (jeton signé). Le propriétaire porte le rôle
+`campagnes:proprietaire` dans son jeton ; les quatre autres rôles sont des habilitations locales
+(table membres), limitées à des campagnes. Un compte sans habilitation ne voit que la notice et
+sa propre demande.
+"""
+
+import re
+from collections.abc import Awaitable, Callable
+from dataclasses import dataclass
+from datetime import date, timedelta
+from typing import Any
+from uuid import UUID
+
+from fastapi import Depends, HTTPException, Request, status
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import selectinload
+
+from campagnes import horloge
+from campagnes.config import ROLE_PROPRIETAIRE, ParametresCampagnes
+from campagnes.models import Campagne, JournalAudit, Membre, Reglage
+from campagnes.referentiel import COORDINATION, FERMEES, Role, StatutMembre
+from socle.audit import journaliser
+from socle.db import session_db
+from socle.security import Principal, principal_requis
+
+REFUS = "Votre niveau d'accès ne permet pas cette action."
+INCONNUE = "Campagne inconnue"
+EDITEUR = "editeur_annuaire"
+
+
+@dataclass(frozen=True)
+class Contexte:
+    compte_id: UUID
+    nom: str
+    role: Role | None = None
+    toutes_campagnes: bool = False
+    campagnes: frozenset[UUID] = frozenset()
+    membre_id: UUID | None = None
+    structure_id: UUID | None = None
+    profil_id: UUID | None = None
+
+    def a(self, *roles: Role) -> bool:
+        return self.role in roles
+
+    def couvre(self, campagne_id: UUID) -> bool:
+        return self.toutes_campagnes or campagne_id in self.campagnes
+
+    @property
+    def gere_les_acces(self) -> bool:
+        """Le propriétaire, ou une direction habilitée sur toutes les campagnes."""
+        return self.role == Role.PROPRIETAIRE or (
+            self.role == Role.DIRECTION and self.toutes_campagnes
+        )
+
+
+async def contexte(
+    principal: Principal = Depends(principal_requis),
+    session: AsyncSession = Depends(session_db),
+) -> Contexte:
+    nom = principal.nom or ""
+    # Rôle explicite : `a_role` accepterait aussi l'administrateur du socle, qui n'a pas à lire
+    # l'annuaire des bénévoles.
+    if ROLE_PROPRIETAIRE in principal.roles:
+        return Contexte(principal.id, nom, Role.PROPRIETAIRE, toutes_campagnes=True)
+    membre = await session.scalar(
+        select(Membre)
+        .where(Membre.compte_id == principal.id, Membre.statut == StatutMembre.ACTIF)
+        .options(selectinload(Membre.campagnes))
+    )
+    if membre is None or (membre.expire_le and membre.expire_le <= horloge.maintenant()):
+        return Contexte(principal.id, nom)
+    return Contexte(
+        principal.id,
+        membre.nom or nom,
+        Role(membre.role),
+        membre.toutes_campagnes,
+        frozenset(c.id for c in membre.campagnes),
+        membre.id,
+        membre.structure_id,
+        membre.profil_id,
+    )
+
+
+def exiger(*roles: Role) -> Callable[..., Awaitable[Contexte]]:
+    """Dépendance : le compte doit porter l'un de ces rôles."""
+
+    async def dependance(ctx: Contexte = Depends(contexte)) -> Contexte:
+        if ctx.role not in roles:
+            raise HTTPException(status.HTTP_403_FORBIDDEN, REFUS)
+        return ctx
+
+    return dependance
+
+
+def refuser(message: str = REFUS) -> HTTPException:
+    return HTTPException(status.HTTP_403_FORBIDDEN, message)
+
+
+def numero(reference: str) -> int:
+    """« CA-101 », « ca 101 » ou « 101 » : 101."""
+    trouve = re.fullmatch(r"(?:CA[-\s]?)?(\d{1,9})", reference.strip(), re.IGNORECASE)
+    if not trouve:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, INCONNUE)
+    return int(trouve.group(1))
+
+
+async def campagne(
+    session: AsyncSession, ctx: Contexte, reference: str, *, verrou: bool = False
+) -> Campagne:
+    """La campagne, si elle est dans le périmètre ; sinon « inconnue », sans dire si elle existe."""
+    requete = select(Campagne).where(Campagne.numero == numero(reference))
+    if verrou:
+        requete = requete.with_for_update()
+    trouvee = await session.scalar(requete)
+    if trouvee is None or not ctx.couvre(trouvee.id):
+        raise HTTPException(status.HTTP_404_NOT_FOUND, INCONNUE)
+    return trouvee
+
+
+async def campagne_par_id(
+    session: AsyncSession, ctx: Contexte, campagne_id: UUID, *, verrou: bool = False
+) -> Campagne:
+    if not ctx.couvre(campagne_id):
+        raise HTTPException(status.HTTP_404_NOT_FOUND, INCONNUE)
+    trouvee = await session.get(Campagne, campagne_id, with_for_update=verrou)
+    if trouvee is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, INCONNUE)
+    return trouvee
+
+
+def ouverte(campagne_: Campagne) -> None:
+    if campagne_.cycle in FERMEES:
+        raise HTTPException(
+            status.HTTP_409_CONFLICT,
+            "Cette campagne est clôturée : elle ne reçoit plus de modifications.",
+        )
+
+
+def fin_de_conservation(campagne_: Campagne, parametres: ParametresCampagnes) -> date | None:
+    """Dernier jour où les données nominatives de la campagne se modifient."""
+    if campagne_.conservation_jusqu_au:
+        return campagne_.conservation_jusqu_au
+    if campagne_.fin_le:
+        return campagne_.fin_le + timedelta(days=parametres.conservation_jours)
+    return None
+
+
+def nominatif_ouvert(campagne_: Campagne, parametres: ParametresCampagnes) -> None:
+    fin = fin_de_conservation(campagne_, parametres)
+    if fin and horloge.aujourd_hui() > fin:
+        raise refuser("La conservation nominative de cette campagne est terminée.")
+
+
+def verifier_revision(objet: Any, attendue: int | None) -> None:
+    """Une ancienne saisie n'écrase jamais une version plus récente : le conflit est dit."""
+    if attendue is None or objet.revision != attendue:
+        raise HTTPException(
+            status.HTTP_409_CONFLICT,
+            {
+                "code": "conflit",
+                "message": (
+                    "Cette fiche a changé depuis votre lecture. Rien n'a été enregistré : "
+                    "rechargez-la, puis reprenez votre saisie."
+                ),
+                "revision": objet.revision,
+            },
+        )
+
+
+async def editeur_annuaire(session: AsyncSession) -> UUID | None:
+    reglage = await session.get(Reglage, EDITEUR)
+    valeur = reglage.valeur.get("compte_id") if reglage else None
+    return UUID(valeur) if valeur else None
+
+
+async def exiger_editeur(session: AsyncSession, ctx: Contexte) -> None:
+    """Un seul compte modifie l'annuaire ; un suppléant attend une relève explicite."""
+    if ctx.role not in COORDINATION:
+        raise refuser()
+    editeur = await editeur_annuaire(session)
+    if editeur is None:
+        raise refuser(
+            "Le propriétaire doit nommer le responsable de l'annuaire avant toute modification."
+        )
+    if editeur != ctx.compte_id:
+        raise refuser("Seul le responsable nommé de l'annuaire peut modifier les fiches.")
+
+
+def tracer(
+    session: AsyncSession,
+    ctx: Contexte,
+    request: Request,
+    action: str,
+    objet_type: str,
+    objet_id: object,
+    details: dict[str, Any] | None = None,
+) -> None:
+    """Journal d'audit, dans la transaction de l'action : qui, quoi, sur quelle fiche — jamais le
+    contenu de la fiche."""
+    journaliser(
+        session,
+        JournalAudit,
+        action=action,
+        acteur_id=ctx.compte_id,
+        objet_type=objet_type,
+        objet_id=objet_id,
+        details={"role": ctx.role.value if ctx.role else "", **(details or {})},
+        adresse_ip=request.client.host if request.client else None,
+    )

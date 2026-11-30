@@ -1,0 +1,187 @@
+"""Missions digitales, côté coordination : la direction compose le plan du jour, fixe les
+objectifs et relit les relevés ; le responsable des bénévoles voit les plans publiés."""
+
+from typing import Annotated, Any
+from uuid import UUID
+
+from fastapi import APIRouter, Depends, Query, Request, status
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from campagnes import acces, digital, vues
+from campagnes.acces import Contexte
+from campagnes.models import (
+    Affectation,
+    Contenu,
+    ObjectifDigital,
+    OffreDigitale,
+    PlanDigital,
+    Profil,
+    ReleveDigital,
+)
+from campagnes.referentiel import FORMATS, PILOTAGE, StatutPlan, StatutReleve, nom_reseau
+from campagnes.routes import COORDINATEUR, PILOTE, introuvable, parametres
+from campagnes.schemas import ObjectifsEntree, PlanEntree, RevueEntree
+from socle.db import session_db
+
+routeur = APIRouter(prefix="/api/v1", tags=["missions digitales"])
+
+
+@routeur.get("/campagnes/{reference}/digital", summary="Plans, objectifs et synthèse digitale")
+async def tableau_digital(
+    reference: str,
+    ctx: Contexte = Depends(COORDINATEUR),
+    session: AsyncSession = Depends(session_db),
+) -> dict[str, Any]:
+    campagne = await acces.campagne(session, ctx, reference)
+    if not ctx.a(*PILOTAGE):
+        publies = await digital.plans(session, campagne.id, StatutPlan.PUBLIE)
+        return {
+            "pilotage": False,
+            "plans": [digital.vue_plan(p, campagne, equipe=False) for p in publies],
+        }
+    contenus = await session.scalars(
+        select(Contenu).where(Contenu.campagne_id == campagne.id).order_by(Contenu.id)
+    )
+    objectifs = await session.scalars(
+        select(ObjectifDigital)
+        .where(ObjectifDigital.campagne_id == campagne.id)
+        .order_by(ObjectifDigital.reseau, ObjectifDigital.format, ObjectifDigital.mesure)
+    )
+    return {
+        "pilotage": True,
+        "plans": [
+            digital.vue_plan(p, campagne, equipe=True)
+            for p in await digital.plans(session, campagne.id)
+        ],
+        "contenus_valides": [
+            {"id": c.id, "titre": c.titre, "version": c.version, "texte": c.texte_publication}
+            for c in contenus
+            if vues.contenu_approuve(c, campagne)
+        ],
+        "objectifs": [vues.objectif(o) for o in objectifs],
+        "synthese": await digital.synthese(session, campagne),
+    }
+
+
+@routeur.post(
+    "/campagnes/{reference}/digital/plans",
+    status_code=status.HTTP_201_CREATED,
+    summary="Composer le plan d'un jour",
+)
+async def creer_un_plan(
+    reference: str,
+    donnees: PlanEntree,
+    request: Request,
+    ctx: Contexte = Depends(PILOTE),
+    session: AsyncSession = Depends(session_db),
+) -> dict[str, Any]:
+    campagne = await acces.campagne(session, ctx, reference, verrou=True)
+    acces.ouverte(campagne)
+    plan = await digital.enregistrer_plan(session, campagne, None, donnees)
+    acces.tracer(
+        session, ctx, request, "digital.plan_cree", "plan", plan.id,
+        {"campagne": campagne.reference, "statut": plan.statut},
+    )  # fmt: skip
+    await session.commit()
+    return digital.vue_plan(plan, campagne, equipe=True)
+
+
+@routeur.put("/plans-digitaux/{plan_id}", summary="Corriger, publier ou fermer un plan")
+async def modifier_un_plan(
+    plan_id: UUID,
+    donnees: PlanEntree,
+    request: Request,
+    ctx: Contexte = Depends(PILOTE),
+    session: AsyncSession = Depends(session_db),
+) -> dict[str, Any]:
+    plan = await session.scalar(
+        select(PlanDigital)
+        .where(PlanDigital.id == plan_id)
+        .options(digital.AVEC_OFFRES)
+        .with_for_update(of=PlanDigital)
+    )
+    if plan is None or not ctx.couvre(plan.campagne_id):
+        raise introuvable("Plan inconnu")
+    campagne = await acces.campagne_par_id(session, ctx, plan.campagne_id)
+    acces.ouverte(campagne)
+    plan = await digital.enregistrer_plan(session, campagne, plan, donnees)
+    acces.tracer(
+        session, ctx, request, "digital.plan_modifie", "plan", plan.id,
+        {"campagne": campagne.reference, "statut": plan.statut},
+    )  # fmt: skip
+    await session.commit()
+    return digital.vue_plan(plan, campagne, equipe=True)
+
+
+@routeur.put("/campagnes/{reference}/digital/objectifs", summary="Fixer les cibles digitales")
+async def fixer_les_objectifs(
+    reference: str,
+    donnees: ObjectifsEntree,
+    request: Request,
+    ctx: Contexte = Depends(PILOTE),
+    session: AsyncSession = Depends(session_db),
+) -> list[dict[str, Any]]:
+    campagne = await acces.campagne(session, ctx, reference, verrou=True)
+    acces.ouverte(campagne)
+    objectifs = await digital.enregistrer_objectifs(session, campagne, donnees)
+    acces.tracer(
+        session, ctx, request, "digital.objectifs", "campagne", campagne.reference,
+        {"nombre": len(objectifs)},
+    )  # fmt: skip
+    await session.commit()
+    return [vues.objectif(o) for o in objectifs]
+
+
+@routeur.get("/campagnes/{reference}/digital/releves", summary="Relevés déclarés, par page")
+async def lister_les_releves(
+    reference: str,
+    statut: StatutReleve | None = None,
+    apres: UUID | None = None,
+    limite: Annotated[int, Query(ge=1, le=50)] = 25,
+    ctx: Contexte = Depends(PILOTE),
+    session: AsyncSession = Depends(session_db),
+) -> dict[str, Any]:
+    campagne = await acces.campagne(session, ctx, reference)
+    requete = (
+        select(ReleveDigital, Affectation, Profil, OffreDigitale)
+        .join(Affectation, Affectation.id == ReleveDigital.affectation_id)
+        .join(Profil, Profil.id == Affectation.profil_id)
+        .join(OffreDigitale, OffreDigitale.id == Affectation.offre_id)
+        .where(ReleveDigital.campagne_id == campagne.id)
+        .order_by(ReleveDigital.id)
+        .limit(limite + 1)
+    )
+    if statut:
+        requete = requete.where(ReleveDigital.statut == statut)
+    if apres:
+        requete = requete.where(ReleveDigital.id > apres)
+    lignes = (await session.execute(requete)).all()
+    page = lignes[:limite]
+    return {
+        "releves": [
+            {
+                **vues.releve(releve, equipe=True),
+                "benevole": f"{profil.prenom} {profil.nom}",
+                "titre": offre.titre,
+                "jour": mission.jour,
+                "nom_reseau": nom_reseau(offre.reseau),
+                "nom_format": FORMATS.get(offre.format, offre.format),
+                "mission_annulee": mission.statut == "annulee",
+            }
+            for releve, mission, profil, offre in page
+        ],
+        "suivant": page[-1][0].id if len(lignes) > limite else None,
+    }
+
+
+@routeur.post("/releves-digitaux/{releve_id}/revue", summary="Relire un relevé déclaré")
+async def relire_un_releve(
+    releve_id: UUID,
+    donnees: RevueEntree,
+    request: Request,
+    ctx: Contexte = Depends(PILOTE),
+    session: AsyncSession = Depends(session_db),
+) -> dict[str, Any]:
+    releve = await digital.relire(session, ctx, parametres(request), request, releve_id, donnees)
+    return vues.releve(releve, equipe=True)

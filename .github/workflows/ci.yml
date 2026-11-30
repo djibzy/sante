@@ -21,6 +21,7 @@ jobs:
       COMPTES_TEST_DATABASE_URL: postgresql+asyncpg://postgres:postgres@localhost:5432/comptes_test
       BOUTIQUE_TEST_DATABASE_URL: postgresql+asyncpg://postgres:postgres@localhost:5432/boutique_test
       PRESTATIONS_TEST_DATABASE_URL: postgresql+asyncpg://postgres:postgres@localhost:5432/prestations_test
+      CAMPAGNES_TEST_DATABASE_URL: postgresql+asyncpg://postgres:postgres@localhost:5432/campagnes_test
     steps:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v6
@@ -30,18 +31,22 @@ jobs:
       - name: Style
         run: uv run ruff check . && uv run ruff format --check .
       - name: Types
-        run: uv run mypy socle/src services/comptes/src services/boutique/src services/prestations/src
+        run: >-
+          uv run mypy socle/src services/comptes/src services/boutique/src
+          services/prestations/src services/campagnes/src
       - name: Bases de test
         run: >-
           PGPASSWORD=postgres psql -h localhost -U postgres
           -c "CREATE DATABASE comptes_test" -c "CREATE DATABASE boutique_test"
-          -c "CREATE DATABASE prestations_test"
+          -c "CREATE DATABASE prestations_test" -c "CREATE DATABASE campagnes_test"
       - name: Tests du service Comptes
         run: uv run pytest services/comptes
       - name: Tests du service Boutique
         run: uv run pytest services/boutique
       - name: Tests du service Prestations
         run: uv run pytest services/prestations
+      - name: Tests du service Campagnes
+        run: uv run pytest services/campagnes
 
   web:
     name: Interface ${{ matrix.app }}

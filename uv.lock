@@ -10,6 +10,7 @@ resolution-markers = [
 [manifest]
 members = [
     "boutique",
+    "campagnes",
     "comptes",
     "prestations",
     "sante",
@@ -263,6 +264,23 @@ requires-dist = [
     { name = "httpx", specifier = ">=0.27" },
     { name = "pillow", specifier = ">=11" },
     { name = "python-multipart", specifier = ">=0.0.18" },
+    { name = "socle", editable = "socle" },
+    { name = "uvicorn", extras = ["standard"], specifier = ">=0.32" },
+]
+
+[[package]]
+name = "campagnes"
+version = "0.1.0"
+source = { editable = "services/campagnes" }
+dependencies = [
+    { name = "alembic" },
+    { name = "socle" },
+    { name = "uvicorn", extra = ["standard"] },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "alembic", specifier = ">=1.14" },
     { name = "socle", editable = "socle" },
     { name = "uvicorn", extras = ["standard"], specifier = ">=0.32" },
 ]
@@ -1500,6 +1518,7 @@ version = "0.1.0"
 source = { virtual = "." }
 dependencies = [
     { name = "boutique" },
+    { name = "campagnes" },
     { name = "comptes" },
     { name = "prestations" },
     { name = "socle" },
@@ -1518,6 +1537,7 @@ dev = [
 [package.metadata]
 requires-dist = [
     { name = "boutique", editable = "services/boutique" },
+    { name = "campagnes", editable = "services/campagnes" },
     { name = "comptes", editable = "services/comptes" },
     { name = "prestations", editable = "services/prestations" },
     { name = "socle", editable = "socle" },

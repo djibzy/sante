@@ -13,6 +13,8 @@ campagnes, puis orientation médicale) sur un socle commun. Références :
 - `services/boutique/` : catalogue, puis commandes et atelier (port 8002)
 - `services/prestations/` : services aux structures avec des partenaires, d'abord l'entretien du
   linge (demandes, contrats, tournée, collectes comptées, relevés ; port 8003)
+- `services/campagnes/` : campagnes de sensibilisation (cadrage, annuaire des bénévoles, missions
+  de terrain et digitales, espaces bénévole et partenaire, bilan ; port 8004)
 - `web/` : interfaces Nuxt ; `web/charte/` est la couche commune (styles, session, client des
   API, CSP), `web/boutique/` l'application Bibou, `web/prestations/` celle des prestations
 - `infra/` : Docker Compose, Caddy ; `docs/` : décisions d'architecture, marque (`docs/marque.md`)
@@ -25,16 +27,19 @@ La boutique s'appelle **Bibou**, « par Yasal Santé » (marque mère). Couleurs
 ```bash
 uv sync                                   # installe tout l'espace de travail
 uv run ruff check . && uv run ruff format --check .
-uv run mypy socle/src services/comptes/src services/boutique/src services/prestations/src
+uv run mypy socle/src services/comptes/src services/boutique/src services/prestations/src \
+  services/campagnes/src
 uv run pytest services/comptes            # un service à la fois
 uv run pytest services/boutique
 uv run pytest services/prestations
+uv run pytest services/campagnes
 cd services/<service> && uv run alembic revision --autogenerate -m "..."   # puis relire
 ```
 
 Les tests utilisent une vraie base PostgreSQL 16 (`comptes_test`, `boutique_test`,
-`prestations_test` sur localhost, utilisateur `postgres`) ; les URL se changent avec
-`COMPTES_TEST_DATABASE_URL`, `BOUTIQUE_TEST_DATABASE_URL` et `PRESTATIONS_TEST_DATABASE_URL`.
+`prestations_test`, `campagnes_test` sur localhost, utilisateur `postgres`) ; les URL se changent
+avec `COMPTES_TEST_DATABASE_URL`, `BOUTIQUE_TEST_DATABASE_URL`, `PRESTATIONS_TEST_DATABASE_URL`
+et `CAMPAGNES_TEST_DATABASE_URL`.
 
 ## Règles
 
@@ -48,6 +53,10 @@ Les tests utilisent une vraie base PostgreSQL 16 (`comptes_test`, `boutique_test
   séparée, hébergée au Mali, après autorisation de l'APDP).
 - **Boutique** : un produit de catégorie « pharmaceutique » (décret n° 04-557) n'est jamais
   vendu en ligne ni affiché avec un prix ; il passe par le pharmacien partenaire.
+- **Campagnes** : aucune donnée de santé, même pour un bénévole ; une fiche de bénévole a huit
+  champs de coordination ; un comptage de 0 à 4 s'écrit « moins de 5 » ; tout droit se vérifie
+  sur le serveur, par rôle et par campagne (`campagnes.acces`) ; une réponse d'API est une
+  projection écrite à la main (`campagnes.vues`). Voir `docs/campagnes-reprise.md`.
 - **Asynchrone** : relations SQLAlchemy en `lazy="raise"`, chargées explicitement
   (`selectinload`, `contains_eager`).
 - **Chaque changement arrive avec ses tests** ; ruff, mypy et pytest doivent passer.

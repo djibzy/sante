@@ -1,0 +1,267 @@
+"""Ce que l'API accepte : des schémas fermés. Un champ inconnu est refusé, les textes sont
+courts, les choix viennent de listes. Les réponses sont des projections écrites à la main
+(campagnes.vues), par rôle : rien ne sort qui n'y soit nommé.
+"""
+
+from datetime import date, datetime, time
+from typing import Annotated, Literal
+from uuid import UUID
+
+from pydantic import AfterValidator, BaseModel, ConfigDict, Field, StringConstraints
+
+from campagnes.comptages import Comptage
+from campagnes.referentiel import (
+    Cycle,
+    Disponibilite,
+    Mode,
+    ModeChoix,
+    MotifRevue,
+    Presence,
+    Role,
+    SourceObjectif,
+    StatutActivite,
+    StatutContenu,
+    StatutDemande,
+    StatutMission,
+    StatutPlan,
+    TypeDemande,
+)
+
+AVERTISSEMENT = "N'écrivez jamais d'information de santé, ni sur vous, ni sur une autre personne."
+
+
+def _propre(valeur: str) -> str:
+    if any(ord(c) < 32 for c in valeur):
+        raise ValueError("Caractère non autorisé")
+    return valeur
+
+
+Court = Annotated[str, StringConstraints(max_length=200), AfterValidator(_propre)]
+Titre = Annotated[str, StringConstraints(min_length=2, max_length=200), AfterValidator(_propre)]
+Nom = Annotated[str, StringConstraints(max_length=120), AfterValidator(_propre)]
+Mot = Annotated[str, StringConstraints(max_length=100), AfterValidator(_propre)]
+Lien = Annotated[str, StringConstraints(max_length=1500)]
+Revision = Annotated[int, Field(ge=0, le=2_000_000_000)]
+
+
+class Entree(BaseModel):
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+
+
+# --- Accès ------------------------------------------------------------------------------------
+
+
+class DemandeEntree(Entree):
+    nom: Annotated[str, StringConstraints(min_length=2, max_length=120), AfterValidator(_propre)]
+    type: TypeDemande
+    localite: Mot = ""
+    accord: Literal[True] = Field(description="Case d'accord, décochée au départ")
+    notice_version: Annotated[str, StringConstraints(max_length=40)]
+    notice_empreinte: Annotated[str, StringConstraints(pattern=r"^[a-f0-9]{64}$")]
+    revision_attendue: Revision | None = None
+
+
+class Habilitation(Entree):
+    role: Role
+    toutes_campagnes: bool = False
+    campagnes: list[Annotated[str, StringConstraints(max_length=20)]] = Field(
+        default_factory=list, max_length=200
+    )
+    structure_id: UUID | None = None
+    profil_id: UUID | None = None
+    expire_le: datetime | None = None
+
+
+class DecisionEntree(Entree):
+    action: Literal["approuver", "refuser"]
+    revision_attendue: Revision
+    note: Court = ""
+    habilitation: Habilitation | None = None
+
+
+class MembreModif(Habilitation):
+    pass
+
+
+class EditeurEntree(Entree):
+    membre_id: UUID | None = Field(None, description="Vide : le propriétaire lui-même")
+
+
+class StructureEntree(Entree):
+    nom: Titre
+    type: Annotated[str, StringConstraints(max_length=80), AfterValidator(_propre)] = ""
+    region: Mot = ""
+    commune: Mot = ""
+    contact_nom: Nom = ""
+    contact_canal: Court = ""
+    revision_attendue: Revision | None = None
+
+
+# --- Campagnes --------------------------------------------------------------------------------
+
+
+class CampagneEntree(Entree):
+    nom: Titre
+    theme: Court = ""
+    mode: Mode = Mode.MIXTE
+    structure_id: UUID | None = None
+    region: Mot = ""
+    commune: Mot = ""
+    lieux: Court = ""
+    public: Court = ""
+    taille_audience: Annotated[int, Field(ge=0, le=30_000_000)] | None = None
+    langues: Court = ""
+    debut_le: date | None = None
+    fin_le: date | None = None
+    objectif: Court = ""
+    changement: Court = ""
+    canaux: list[Annotated[str, StringConstraints(min_length=1, max_length=60)]] = Field(
+        default_factory=list, max_length=20
+    )
+    relecture_clinique_requise: bool = True
+    portail_partenaire: bool = False
+    objectif_partenaire: Court = ""
+    conservation_jusqu_au: date | None = None
+    revision_attendue: Revision | None = None
+
+
+class ValidationsEntree(Entree):
+    validation_medicale: bool
+    validation_direction: bool
+    validation_structure: bool
+    relecteur_clinique: Nom = ""
+    reference_validations: Court = ""
+    revision_attendue: Revision
+
+
+class CycleEntree(Entree):
+    cycle: Cycle
+    revision_attendue: Revision
+
+
+class ActiviteEntree(Entree):
+    titre: Titre
+    jour: date | None = None
+    heure_debut: time | None = None
+    heure_fin: time | None = None
+    lieu: Court = ""
+    responsable: Nom = ""
+    prevu: Annotated[int, Field(ge=0, le=1_000_000)] | None = None
+    observe: Comptage = None
+    preuve: Court = ""
+    statut: StatutActivite = StatutActivite.A_PREPARER
+    partage_partenaire: bool = False
+    revision_attendue: Revision | None = None
+
+
+class ContenuEntree(Entree):
+    titre: Titre
+    format: Annotated[str, StringConstraints(max_length=40), AfterValidator(_propre)] = ""
+    canal: Mot = ""
+    statut: StatutContenu = StatutContenu.IDEE
+    texte_publication: Court = ""
+    lien: Lien = ""
+    revision_attendue: Revision | None = None
+
+
+class ValidationContenu(Entree):
+    valide_direction: bool
+    valide_medical: bool = False
+    relecteur: Nom = ""
+    reference: Court = ""
+    revision_attendue: Revision
+
+
+# --- Annuaire et missions -----------------------------------------------------------------------
+
+
+class ProfilEntree(Entree):
+    prenom: Annotated[str, StringConstraints(min_length=1, max_length=80), AfterValidator(_propre)]
+    nom: Annotated[str, StringConstraints(min_length=1, max_length=80), AfterValidator(_propre)]
+    telephone: Annotated[str, StringConstraints(max_length=40)] = ""
+    zone: Mot = ""
+    equipe: Mot = ""
+    disponibilites: list[Disponibilite] = Field(default_factory=list, max_length=5)
+    role: Annotated[str, StringConstraints(max_length=80), AfterValidator(_propre)] = ""
+    statut_demande: StatutDemande = StatutDemande.EN_ATTENTE
+    revision_attendue: Revision | None = None
+
+
+class AffectationEntree(Entree):
+    profil_id: UUID
+    activite_id: UUID
+    titre: Titre
+    jour: date | None = None
+    heure_debut: time | None = None
+    heure_fin: time | None = None
+    referent: Annotated[
+        str, StringConstraints(min_length=2, max_length=120), AfterValidator(_propre)
+    ]
+    statut: StatutMission = StatutMission.PROPOSEE
+    presence: Presence = Presence.A_CONFIRMER
+    heures: Annotated[float, Field(ge=0, le=24)] | None = None
+    revision_attendue: Revision | None = None
+
+
+class AnnulationEntree(Entree):
+    revision_attendue: Revision
+
+
+class ReponseEntree(Entree):
+    reponse: Literal["accepter", "decliner"]
+    revision_attendue: Revision
+
+
+# --- Digital ------------------------------------------------------------------------------------
+
+
+class OffreEntree(Entree):
+    id: UUID | None = None
+    titre: Titre
+    reseau: Annotated[str, StringConstraints(max_length=20)]
+    format: Annotated[str, StringConstraints(max_length=20)]
+    consignes: Court = ""
+    contenu_id: UUID
+    contenu_version: Annotated[int, Field(ge=1)]
+    lien_ressource: Lien = ""
+
+
+class PlanEntree(Entree):
+    jour: date
+    mode_choix: ModeChoix = ModeChoix.UNIQUE
+    max_choix: Annotated[int, Field(ge=1, le=7)] = 1
+    statut: StatutPlan = StatutPlan.BROUILLON
+    offres: list[OffreEntree] = Field(min_length=1, max_length=14)
+    revision_attendue: Revision | None = None
+
+
+class ObjectifEntree(Entree):
+    reseau: Annotated[str, StringConstraints(max_length=20)]
+    format: Annotated[str, StringConstraints(max_length=20)]
+    mesure: Annotated[str, StringConstraints(max_length=20)]
+    cible: Annotated[int, Field(ge=0, le=10**12)] | None = None
+    source: SourceObjectif = SourceObjectif.HYPOTHESE
+
+
+class ObjectifsEntree(Entree):
+    objectifs: list[ObjectifEntree] = Field(max_length=120)
+
+
+class ChoixEntree(Entree):
+    plan_id: UUID
+    offres: list[UUID] = Field(min_length=1, max_length=7)
+
+
+class ReleveEntree(Entree):
+    affectation_id: UUID
+    publie_le: datetime
+    observe_le: datetime
+    lien_publication: Lien = ""
+    mesures: dict[Annotated[str, StringConstraints(max_length=20)], Comptage] = Field(max_length=12)
+    revision_attendue: Revision = Field(description="0 pour un premier relevé")
+
+
+class RevueEntree(Entree):
+    decision: Literal["relu", "rejete"]
+    motif: MotifRevue
+    revision_attendue: Revision

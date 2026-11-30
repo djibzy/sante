@@ -1,0 +1,553 @@
+"""Missions digitales : le plan d'un jour, ses offres, le choix du bénévole, son relevé de
+compteurs et la relecture de la direction.
+
+Ce sont des déclarations de bénévoles sur leurs propres publications : aucune connexion aux
+réseaux, aucun mot de passe, aucune capture d'écran. « Déclaré » n'est pas « relu » ; un relevé
+remplace le précédent (les compteurs sont cumulatifs) ; une publication ne compte qu'une fois.
+"""
+
+from collections import defaultdict
+from datetime import UTC, datetime, timedelta
+from typing import Any
+from uuid import UUID
+
+from fastapi import HTTPException, Request, status
+from sqlalchemy import func, select, text
+from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import selectinload
+
+from campagnes import acces, capacite, horloge, liens, vues
+from campagnes.acces import Contexte
+from campagnes.comptages import PETIT, Cumul
+from campagnes.config import ParametresCampagnes
+from campagnes.models import (
+    Affectation,
+    Campagne,
+    Contenu,
+    ObjectifDigital,
+    OffreDigitale,
+    PlanDigital,
+    Profil,
+    ReleveDigital,
+)
+from campagnes.referentiel import (
+    FORMATS,
+    MESURES,
+    Genre,
+    ModeChoix,
+    MotifRevue,
+    Presence,
+    Reponse,
+    StatutMission,
+    StatutPlan,
+    StatutReleve,
+    mesures_admises,
+    nom_reseau,
+)
+from campagnes.schemas import ChoixEntree, ObjectifsEntree, PlanEntree, ReleveEntree, RevueEntree
+
+AVEC_OFFRES = selectinload(PlanDigital.offres).selectinload(OffreDigitale.contenu)
+INDISPONIBLE = "Ces offres ne sont plus disponibles."
+
+
+def _invalide(message: str) -> HTTPException:
+    return HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, message)
+
+
+def _conflit(message: str) -> HTTPException:
+    return HTTPException(status.HTTP_409_CONFLICT, message)
+
+
+def _utc(instant: datetime) -> datetime:
+    """Une heure sans fuseau est lue à l'heure du Mali, qui est l'heure UTC."""
+    return instant.replace(tzinfo=UTC) if instant.tzinfo is None else instant.astimezone(UTC)
+
+
+async def plans(
+    session: AsyncSession, campagne_id: UUID, *statuts: StatutPlan
+) -> list[PlanDigital]:
+    requete = (
+        select(PlanDigital)
+        .where(PlanDigital.campagne_id == campagne_id)
+        .options(AVEC_OFFRES)
+        .order_by(PlanDigital.jour)
+    )
+    if statuts:
+        requete = requete.where(PlanDigital.statut.in_(statuts))
+    return list(await session.scalars(requete))
+
+
+def vue_plan(plan: PlanDigital, campagne: Campagne, *, equipe: bool) -> dict[str, Any]:
+    offres = [vues.offre(o, o.contenu, campagne, equipe=equipe) for o in plan.offres]
+    return vues.plan(plan, offres)
+
+
+# --- Le plan et ses offres (direction) ----------------------------------------------------------
+
+
+async def enregistrer_plan(
+    session: AsyncSession, campagne: Campagne, plan: PlanDigital | None, donnees: PlanEntree
+) -> PlanDigital:
+    debut, fin = campagne.debut_le, campagne.fin_le
+    if debut and fin and not debut <= donnees.jour <= fin:
+        raise _invalide("Le jour du plan est hors des dates de la campagne.")
+    if donnees.mode_choix == ModeChoix.UNIQUE and donnees.max_choix != 1:
+        raise _invalide("Un choix unique laisse une seule offre par bénévole.")
+    if donnees.max_choix > len(donnees.offres):
+        raise _invalide("Le nombre de choix dépasse le nombre d'offres.")
+    couples = [(o.reseau, o.format) for o in donnees.offres]
+    if any(not mesures_admises(reseau, format_) for reseau, format_ in couples):
+        raise _invalide("Réseau ou format non reconnu.")
+    if len(set(couples)) != len(couples):
+        raise _invalide("Une seule offre par réseau et par format dans un plan.")
+    contenus = {
+        c.id: c
+        for c in await session.scalars(
+            select(Contenu).where(
+                Contenu.campagne_id == campagne.id,
+                Contenu.id.in_({o.contenu_id for o in donnees.offres}),
+            )
+        )
+    }
+    for entree in donnees.offres:
+        contenu = contenus.get(entree.contenu_id)
+        if contenu is None:
+            raise _invalide("Une offre cite un contenu qui n'est pas dans cette campagne.")
+        try:
+            entree.lien_ressource = liens.lien_public(entree.lien_ressource)
+        except liens.LienInvalide as exc:
+            raise _invalide(str(exc)) from exc
+        valide = vues.contenu_approuve(contenu, campagne)
+        if donnees.statut == StatutPlan.PUBLIE and not (
+            valide and contenu.version == entree.contenu_version
+        ):
+            raise _invalide(
+                f"« {entree.titre} » : le texte de publication doit être validé pour cette "
+                "version avant diffusion."
+            )
+    meme_jour = select(PlanDigital.id).where(
+        PlanDigital.campagne_id == campagne.id, PlanDigital.jour == donnees.jour
+    )
+    if plan is not None:
+        meme_jour = meme_jour.where(PlanDigital.id != plan.id)
+    if await session.scalar(meme_jour):
+        raise _conflit("Un plan existe déjà pour ce jour.")
+
+    choisies: dict[UUID, int] = {}
+    if plan is None:
+        plan = PlanDigital(campagne_id=campagne.id, revision=0, offres=[])
+        session.add(plan)
+    else:
+        acces.verifier_revision(plan, donnees.revision_attendue)
+        lignes = await session.execute(
+            select(Affectation.offre_id, func.count())
+            .where(Affectation.plan_id == plan.id)
+            .group_by(Affectation.offre_id)
+        )
+        choisies = {offre_id: nombre for offre_id, nombre in lignes if offre_id}
+        if choisies and donnees.jour != plan.jour:
+            raise _conflit("Des bénévoles ont déjà choisi : le jour du plan ne change plus.")
+        if choisies and donnees.statut == StatutPlan.BROUILLON:
+            raise _conflit("Des bénévoles ont déjà choisi : fermez le plan plutôt.")
+    plan.jour, plan.mode_choix = donnees.jour, donnees.mode_choix
+    plan.max_choix, plan.statut = donnees.max_choix, donnees.statut
+    plan.revision += 1
+
+    anciennes = {o.id: o for o in plan.offres}
+    gardees: list[OffreDigitale] = []
+    for position, entree in enumerate(donnees.offres):
+        offre = anciennes.get(entree.id) if entree.id else None
+        if offre is None:
+            offre = OffreDigitale()
+        elif offre.id in choisies and (offre.reseau, offre.format) != (
+            entree.reseau,
+            entree.format,
+        ):
+            raise _conflit("Une offre déjà choisie garde son réseau et son format.")
+        offre.position, offre.titre = position, entree.titre
+        offre.reseau, offre.format = entree.reseau, entree.format
+        offre.consignes, offre.lien_ressource = entree.consignes, entree.lien_ressource
+        offre.contenu_id, offre.contenu_version = entree.contenu_id, entree.contenu_version
+        offre.contenu = contenus[entree.contenu_id]
+        gardees.append(offre)
+    if any(o.id in choisies for o in anciennes.values() if o not in gardees):
+        raise _conflit("Une offre déjà choisie par un bénévole ne se retire pas.")
+    plan.offres = gardees  # les offres retirées sont supprimées (delete-orphan)
+    await session.flush()
+    return plan
+
+
+async def enregistrer_objectifs(
+    session: AsyncSession, campagne: Campagne, donnees: ObjectifsEntree
+) -> list[ObjectifDigital]:
+    cles = [(o.reseau, o.format, o.mesure) for o in donnees.objectifs]
+    if len(set(cles)) != len(cles):
+        raise _invalide("Un seul objectif par réseau, format et compteur.")
+    for reseau, format_, mesure in cles:
+        if mesure not in mesures_admises(reseau, format_):
+            raise _invalide("Ce compteur n'existe pas pour ce réseau et ce format.")
+    for ancien in await session.scalars(
+        select(ObjectifDigital).where(ObjectifDigital.campagne_id == campagne.id)
+    ):
+        await session.delete(ancien)
+    await session.flush()
+    objectifs = [
+        ObjectifDigital(campagne_id=campagne.id, **o.model_dump()) for o in donnees.objectifs
+    ]
+    session.add_all(objectifs)
+    await session.flush()
+    return objectifs
+
+
+# --- Le choix du bénévole ---------------------------------------------------------------------
+
+
+async def choisir(
+    session: AsyncSession,
+    ctx: Contexte,
+    parametres: ParametresCampagnes,
+    request: Request,
+    donnees: ChoixEntree,
+) -> list[Affectation]:
+    assert ctx.profil_id is not None
+    if len(set(donnees.offres)) != len(donnees.offres):
+        raise _invalide("Choisissez des offres différentes.")
+    # Verrou sur la fiche du bénévole : deux choix simultanés du même bénévole se suivent.
+    await session.execute(select(Profil.id).where(Profil.id == ctx.profil_id).with_for_update())
+    plan = await session.scalar(
+        select(PlanDigital).where(PlanDigital.id == donnees.plan_id).options(AVEC_OFFRES)
+    )
+    if plan is None or not ctx.couvre(plan.campagne_id) or plan.statut != StatutPlan.PUBLIE:
+        raise _conflit(INDISPONIBLE)
+    campagne = await acces.campagne_par_id(session, ctx, plan.campagne_id)
+    acces.ouverte(campagne)
+    acces.nominatif_ouvert(campagne, parametres)
+    offres = {o.id: o for o in plan.offres}
+    for offre_id in donnees.offres:
+        offre = offres.get(offre_id)
+        if offre is None:
+            raise _conflit(INDISPONIBLE)
+        if not (
+            vues.contenu_approuve(offre.contenu, campagne)
+            and offre.contenu.version == offre.contenu_version
+        ):
+            raise _conflit("Cette offre attend une nouvelle validation de son texte.")
+    deja = {
+        a.offre_id: a
+        for a in await session.scalars(
+            select(Affectation).where(
+                Affectation.plan_id == plan.id,
+                Affectation.profil_id == ctx.profil_id,
+                Affectation.genre == Genre.DIGITALE,
+            )
+        )
+    }
+    if any(o in deja and deja[o].statut == StatutMission.ANNULEE for o in donnees.offres):
+        raise _conflit("Une mission annulée doit être revue par votre référent.")
+    total = set(deja) | set(donnees.offres)
+    if len(total) > plan.max_choix or (plan.mode_choix == ModeChoix.UNIQUE and len(total) > 1):
+        raise _conflit("Le nombre de choix dépasse la limite de ce plan.")
+    nouvelles = [o for o in donnees.offres if o not in deja]
+    creees: list[Affectation] = []
+    if nouvelles:
+        await capacite.reserver(
+            session,
+            "affectations",
+            parametres.affectations_max,
+            "Le nombre maximal de missions est atteint : prévenez votre référent.",
+            len(nouvelles),
+        )
+        maintenant = horloge.maintenant()
+        for offre_id in nouvelles:
+            mission = Affectation(
+                campagne_id=campagne.id,
+                profil_id=ctx.profil_id,
+                genre=Genre.DIGITALE,
+                plan_id=plan.id,
+                offre_id=offre_id,
+                titre=offres[offre_id].titre,
+                jour=plan.jour,
+                statut=StatutMission.ACCEPTEE,
+                presence=Presence.A_CONFIRMER,
+                reponse=Reponse.ACCEPTEE,
+                repondu_le=maintenant,
+                cree_par=ctx.compte_id,
+            )
+            session.add(mission)
+            creees.append(mission)
+        await session.flush()
+        acces.tracer(
+            session,
+            ctx,
+            request,
+            "digital.choix",
+            "plan",
+            plan.id,
+            {"campagne": campagne.reference, "missions": [str(m.id) for m in creees]},
+        )
+    await session.commit()
+    return creees
+
+
+# --- Le relevé du bénévole ----------------------------------------------------------------------
+
+
+async def declarer(
+    session: AsyncSession,
+    ctx: Contexte,
+    parametres: ParametresCampagnes,
+    request: Request,
+    donnees: ReleveEntree,
+) -> ReleveDigital:
+    mission = await session.scalar(
+        select(Affectation)
+        .where(Affectation.id == donnees.affectation_id)
+        .options(selectinload(Affectation.offre), selectinload(Affectation.releve))
+        .with_for_update(of=Affectation)
+    )
+    if (
+        mission is None
+        or mission.profil_id != ctx.profil_id
+        or mission.genre != Genre.DIGITALE
+        or mission.offre is None
+        or not ctx.couvre(mission.campagne_id)
+    ):
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Cette mission ne vous est pas confiée.")
+    campagne = await acces.campagne_par_id(session, ctx, mission.campagne_id)
+    acces.ouverte(campagne)
+    acces.nominatif_ouvert(campagne, parametres)
+    if mission.statut == StatutMission.ANNULEE:
+        raise _conflit("Cette mission est annulée : voyez votre référent.")
+    ancien = mission.releve
+    if (ancien.revision if ancien else 0) != donnees.revision_attendue:
+        raise HTTPException(
+            status.HTTP_409_CONFLICT,
+            {
+                "code": "conflit",
+                "message": (
+                    "Un relevé plus récent existe déjà. Rien n'a été enregistré : rechargez, "
+                    "puis reprenez votre saisie."
+                ),
+                "revision": ancien.revision if ancien else 0,
+            },
+        )
+    maintenant = horloge.maintenant()
+    publie, observe = _utc(donnees.publie_le), _utc(donnees.observe_le)
+    if publie.date() != mission.jour:
+        raise _invalide("La publication est datée du jour prévu par le plan.")
+    if observe < publie or observe > maintenant + timedelta(minutes=1):
+        raise _invalide("L'observation suit la publication et n'est pas dans le futur.")
+    if ancien and (publie != ancien.publie_le or observe < ancien.observe_le):
+        raise _invalide(
+            "Un nouveau relevé garde la date de publication et une observation plus récente."
+        )
+    offre = mission.offre
+    try:
+        lien = liens.lien_public(donnees.lien_publication, offre.reseau)
+    except liens.LienInvalide as exc:
+        raise _invalide(str(exc)) from exc
+    cle = liens.cle_publication(lien)
+    if ancien and ancien.cle_publication and cle != ancien.cle_publication:
+        raise _invalide("Le lien ne peut pas être remplacé par celui d'une autre publication.")
+    admises = mesures_admises(offre.reseau, offre.format)
+    if any(mesure not in admises for mesure in donnees.mesures):
+        raise _invalide("Un compteur n'existe pas pour ce réseau et ce format.")
+    mesures = {m: v for m, v in donnees.mesures.items() if v is not None}
+    if not mesures:
+        raise _invalide("Renseignez au moins un compteur ; laissez vide ce qui n'est pas mesuré.")
+    if cle:
+        doublon = await session.scalar(
+            select(ReleveDigital.id).where(
+                ReleveDigital.campagne_id == campagne.id,
+                ReleveDigital.cle_publication == cle,
+                ReleveDigital.affectation_id != mission.id,
+            )
+        )
+        if doublon:
+            raise _conflit("Cette publication est déjà déclarée pour une autre mission.")
+    releve = ancien
+    if releve is None:
+        releve = ReleveDigital(
+            affectation_id=mission.id, campagne_id=campagne.id, revision=0, soumis_par=ctx.compte_id
+        )
+        session.add(releve)
+    releve.publie_le, releve.observe_le = publie, observe
+    releve.lien_publication, releve.cle_publication = lien, cle
+    releve.mesures = mesures
+    releve.statut, releve.motif_revue = StatutReleve.SOUMIS, MotifRevue.A_VERIFIER
+    releve.soumis_par, releve.soumis_le = ctx.compte_id, maintenant
+    releve.relu_par = releve.relu_le = None  # « approuve » garde la dernière version relue
+    releve.revision += 1
+    await session.flush()
+    acces.tracer(
+        session,
+        ctx,
+        request,
+        "digital.releve",
+        "releve",
+        releve.id,
+        {"campagne": campagne.reference, "revision": releve.revision},
+    )
+    await session.commit()
+    return releve
+
+
+# --- La relecture de la direction ---------------------------------------------------------------
+
+MOTIFS = {
+    "relu": (MotifRevue.DECLARATION_CONFIRMEE,),
+    "rejete": (MotifRevue.INCOMPLET, MotifRevue.DOUBLON, MotifRevue.INCOHERENT),
+}
+
+
+async def relire(
+    session: AsyncSession,
+    ctx: Contexte,
+    parametres: ParametresCampagnes,
+    request: Request,
+    releve_id: UUID,
+    donnees: RevueEntree,
+) -> ReleveDigital:
+    releve = await session.get(ReleveDigital, releve_id, with_for_update=True)
+    if releve is None or not ctx.couvre(releve.campagne_id):
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Relevé inconnu")
+    campagne = await acces.campagne_par_id(session, ctx, releve.campagne_id)
+    acces.ouverte(campagne)
+    acces.nominatif_ouvert(campagne, parametres)
+    acces.verifier_revision(releve, donnees.revision_attendue)
+    if releve.statut != StatutReleve.SOUMIS:
+        raise _conflit("Ce relevé a déjà été relu : attendez une nouvelle déclaration.")
+    if donnees.motif not in MOTIFS[donnees.decision]:
+        raise _invalide("Ce motif ne correspond pas à la décision.")
+    maintenant = horloge.maintenant()
+    releve.statut = StatutReleve.RELU if donnees.decision == "relu" else StatutReleve.REJETE
+    releve.motif_revue = donnees.motif
+    releve.relu_par, releve.relu_le = ctx.compte_id, maintenant
+    releve.revision += 1
+    releve.approuve = (
+        {
+            "mesures": dict(releve.mesures),
+            "publie_le": releve.publie_le.isoformat(),
+            "observe_le": releve.observe_le.isoformat(),
+            "relu_le": maintenant.isoformat(),
+            "revision": releve.revision,
+        }
+        if donnees.decision == "relu"
+        else None
+    )
+    acces.tracer(
+        session,
+        ctx,
+        request,
+        f"digital.{releve.statut}",
+        "releve",
+        releve.id,
+        {"campagne": campagne.reference, "motif": releve.motif_revue},
+    )
+    await session.commit()
+    return releve
+
+
+# --- La synthèse --------------------------------------------------------------------------------
+
+_SOMMES = """
+SELECT o.reseau, o.format, m.key AS mesure,
+       COALESCE(SUM(CASE WHEN jsonb_typeof(m.value) = 'number'
+                         THEN (m.value #>> '{{}}')::bigint END), 0) AS somme,
+       COUNT(*) FILTER (WHERE jsonb_typeof(m.value) = 'string') AS petits,
+       COUNT(*) AS connus
+FROM releves_digitaux r
+JOIN affectations a ON a.id = r.affectation_id AND a.statut <> 'annulee'
+JOIN offres_digitales o ON o.id = a.offre_id
+CROSS JOIN LATERAL jsonb_each({source}) AS m(key, value)
+WHERE r.campagne_id = :campagne AND {filtre}
+GROUP BY o.reseau, o.format, m.key
+"""
+_DECLARE = text(_SOMMES.format(source="r.mesures", filtre="TRUE"))
+_RELU = text(_SOMMES.format(source="r.approuve -> 'mesures'", filtre="r.approuve IS NOT NULL"))
+_PARTS = text(
+    """
+SELECT o.reseau, o.format, COUNT(*) AS releves,
+       COUNT(*) FILTER (WHERE r.approuve IS NOT NULL) AS relus
+FROM releves_digitaux r
+JOIN affectations a ON a.id = r.affectation_id AND a.statut <> 'annulee'
+JOIN offres_digitales o ON o.id = a.offre_id
+WHERE r.campagne_id = :campagne
+GROUP BY o.reseau, o.format
+"""
+)
+
+
+async def synthese(session: AsyncSession, campagne: Campagne) -> dict[str, Any]:
+    """Par réseau, format et compteur : ce qui est déclaré, ce qui est relu, la cible. Les sommes
+    se font dans la base ; un total n'est exact que si aucune part n'est « moins de 5 »."""
+    parametres = {"campagne": campagne.id}
+    parts = {
+        (reseau, format_): (releves, relus)
+        for reseau, format_, releves, relus in await session.execute(_PARTS, parametres)
+    }
+    cumuls: dict[str, dict[tuple[str, str, str], Cumul]] = {"declare": {}, "relu": {}}
+    for nom, requete, indice in (("declare", _DECLARE, 0), ("relu", _RELU, 1)):
+        for reseau, format_, mesure, somme, petits, connus in await session.execute(
+            requete, parametres
+        ):
+            cumuls[nom][(reseau, format_, mesure)] = Cumul(
+                int(somme), int(petits), int(connus), parts.get((reseau, format_), (0, 0))[indice]
+            )
+    objectifs = {
+        (o.reseau, o.format, o.mesure): o
+        for o in await session.scalars(
+            select(ObjectifDigital).where(ObjectifDigital.campagne_id == campagne.id)
+        )
+    }
+    couples = sorted(set(parts) | {(r, f) for r, f, _ in objectifs})
+    lignes = []
+    for reseau, format_ in couples:
+        releves, relus = parts.get((reseau, format_), (0, 0))
+        for mesure in mesures_admises(reseau, format_):
+            cle = (reseau, format_, mesure)
+            objectif = objectifs.get(cle)
+            lignes.append(
+                {
+                    "reseau": reseau,
+                    "nom_reseau": nom_reseau(reseau),
+                    "format": format_,
+                    "nom_format": FORMATS.get(format_, format_),
+                    "mesure": mesure,
+                    "libelle": MESURES[mesure],
+                    "declare": cumuls["declare"].get(cle, Cumul(attendus=releves)).vue(),
+                    "relu": cumuls["relu"].get(cle, Cumul(attendus=relus)).vue(),
+                    "cible": objectif.cible if objectif else None,
+                    "source_cible": objectif.source if objectif else None,
+                }
+            )
+    missions: dict[str, int] = defaultdict(int)
+    for statut, nombre in await session.execute(
+        select(Affectation.statut, func.count())
+        .where(Affectation.campagne_id == campagne.id, Affectation.genre == Genre.DIGITALE)
+        .group_by(Affectation.statut)
+    ):
+        missions[statut] = nombre
+    releves_par_statut: dict[str, int] = defaultdict(int)
+    for statut, nombre in await session.execute(
+        select(ReleveDigital.statut, func.count())
+        .where(ReleveDigital.campagne_id == campagne.id)
+        .group_by(ReleveDigital.statut)
+    ):
+        releves_par_statut[statut] = nombre
+    return {
+        "missions": {
+            "choisies": sum(n for s, n in missions.items() if s != StatutMission.ANNULEE),
+            "annulees": missions[StatutMission.ANNULEE],
+            "declarees": sum(releves_par_statut.values()),
+            "a_relire": releves_par_statut[StatutReleve.SOUMIS],
+            "relues": releves_par_statut[StatutReleve.RELU],
+            "non_retenues": releves_par_statut[StatutReleve.REJETE],
+        },
+        "lignes": lignes,
+        "petit_nombre": PETIT,
+        "avertissement": (
+            "Déclarations de bénévoles, sans connexion aux réseaux. Les vues ne sont pas des "
+            "personnes ; les totaux de réseaux différents ne s'additionnent pas."
+        ),
+    }

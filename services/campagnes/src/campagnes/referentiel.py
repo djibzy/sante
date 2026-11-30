@@ -1,0 +1,335 @@
+"""Listes fermées du produit : rôles, états, disponibilités, catalogue digital.
+
+Tout ce qu'une personne peut choisir vient d'ici ; rien d'autre n'est accepté par l'API.
+"""
+
+from enum import StrEnum
+
+
+class Role(StrEnum):
+    PROPRIETAIRE = "proprietaire"
+    DIRECTION = "direction"
+    RESPONSABLE = "responsable_benevoles"
+    BENEVOLE = "benevole"
+    PARTENAIRE = "partenaire"
+
+
+LIBELLES_ROLE = {
+    Role.PROPRIETAIRE: "Propriétaire",
+    Role.DIRECTION: "Direction",
+    Role.RESPONSABLE: "Responsable bénévoles",
+    Role.BENEVOLE: "Bénévole",
+    Role.PARTENAIRE: "Partenaire",
+}
+# Rôles qu'une habilitation locale peut porter (le propriétaire vient du service Comptes).
+ROLES_LOCAUX = (Role.DIRECTION, Role.RESPONSABLE, Role.BENEVOLE, Role.PARTENAIRE)
+PILOTAGE = (Role.PROPRIETAIRE, Role.DIRECTION)
+COORDINATION = (Role.PROPRIETAIRE, Role.DIRECTION, Role.RESPONSABLE)
+
+
+class Mode(StrEnum):
+    PHYSIQUE = "physique"
+    DIGITALE = "digitale"
+    MIXTE = "mixte"
+
+
+class Cycle(StrEnum):
+    BROUILLON = "brouillon"
+    PRET = "pret"
+    EN_COURS = "en_cours"
+    CLOTUREE = "cloturee"
+    ARCHIVEE = "archivee"
+
+
+LIBELLES_CYCLE = {
+    Cycle.BROUILLON: "Brouillon",
+    Cycle.PRET: "Prêt",
+    Cycle.EN_COURS: "En cours",
+    Cycle.CLOTUREE: "Clôturée",
+    Cycle.ARCHIVEE: "Archivée",
+}
+FERMEES = (Cycle.CLOTUREE, Cycle.ARCHIVEE)
+
+
+class StatutActivite(StrEnum):
+    A_PREPARER = "a_preparer"
+    CONFIRMEE = "confirmee"
+    REALISEE = "realisee"
+    REPORTEE = "reportee"
+    ANNULEE = "annulee"
+
+
+LIBELLES_ACTIVITE = {
+    StatutActivite.A_PREPARER: "À préparer",
+    StatutActivite.CONFIRMEE: "Confirmée",
+    StatutActivite.REALISEE: "Réalisée",
+    StatutActivite.REPORTEE: "Reportée",
+    StatutActivite.ANNULEE: "Annulée",
+}
+
+
+class StatutContenu(StrEnum):
+    IDEE = "idee"
+    SCRIPT = "script"
+    A_VALIDER = "a_valider"
+    PRET = "pret"
+    PUBLIE = "publie"
+
+
+LIBELLES_CONTENU = {
+    StatutContenu.IDEE: "Idée",
+    StatutContenu.SCRIPT: "Script",
+    StatutContenu.A_VALIDER: "À valider",
+    StatutContenu.PRET: "Prêt",
+    StatutContenu.PUBLIE: "Publié",
+}
+
+
+class Disponibilite(StrEnum):
+    MATIN = "matin"
+    APRES_MIDI = "apres_midi"
+    SOIR = "soir"
+    WEEK_END = "week_end"
+    INDISPONIBLE = "indisponible"
+
+
+LIBELLES_DISPONIBILITE = {
+    Disponibilite.MATIN: "Matin",
+    Disponibilite.APRES_MIDI: "Après-midi",
+    Disponibilite.SOIR: "Soir",
+    Disponibilite.WEEK_END: "Week-end",
+    Disponibilite.INDISPONIBLE: "Indisponible",
+}
+
+
+class StatutDemande(StrEnum):
+    EN_ATTENTE = "en_attente"
+    APPROUVEE = "approuvee"
+    REFUSEE = "refusee"
+
+
+LIBELLES_DEMANDE = {
+    StatutDemande.EN_ATTENTE: "En attente",
+    StatutDemande.APPROUVEE: "Approuvée",
+    StatutDemande.REFUSEE: "Refusée",
+}
+
+
+class TypeDemande(StrEnum):
+    EQUIPE = "equipe"
+    BENEVOLE = "benevole"
+    PARTENAIRE = "partenaire"
+
+
+LIBELLES_TYPE_DEMANDE = {
+    TypeDemande.EQUIPE: "Équipe",
+    TypeDemande.BENEVOLE: "Bénévolat",
+    TypeDemande.PARTENAIRE: "Partenariat",
+}
+
+
+class StatutMembre(StrEnum):
+    ACTIF = "actif"
+    RETIRE = "retire"
+
+
+class Genre(StrEnum):
+    PHYSIQUE = "physique"
+    DIGITALE = "digitale"
+
+
+class StatutMission(StrEnum):
+    PROPOSEE = "proposee"
+    ACCEPTEE = "acceptee"
+    BRIEFEE = "briefee"
+    REALISEE = "realisee"
+    ANNULEE = "annulee"
+
+
+LIBELLES_MISSION = {
+    StatutMission.PROPOSEE: "Proposée",
+    StatutMission.ACCEPTEE: "Acceptée",
+    StatutMission.BRIEFEE: "Briefée",
+    StatutMission.REALISEE: "Réalisée",
+    StatutMission.ANNULEE: "Annulée",
+}
+
+
+class Presence(StrEnum):
+    A_CONFIRMER = "a_confirmer"
+    PRESENT = "present"
+    ABSENT = "absent"
+
+
+LIBELLES_PRESENCE = {
+    Presence.A_CONFIRMER: "À confirmer",
+    Presence.PRESENT: "Présent",
+    Presence.ABSENT: "Absent",
+}
+
+
+class Reponse(StrEnum):
+    AUCUNE = ""
+    ACCEPTEE = "acceptee"
+    REFUSEE = "refusee"
+
+
+class ModeChoix(StrEnum):
+    UNIQUE = "unique"
+    MULTIPLE = "multiple"
+
+
+class StatutPlan(StrEnum):
+    BROUILLON = "brouillon"
+    PUBLIE = "publie"
+    FERME = "ferme"
+
+
+LIBELLES_PLAN = {
+    StatutPlan.BROUILLON: "Brouillon",
+    StatutPlan.PUBLIE: "Publié",
+    StatutPlan.FERME: "Fermé",
+}
+
+
+class StatutReleve(StrEnum):
+    SOUMIS = "soumis"
+    RELU = "relu"
+    REJETE = "rejete"
+
+
+LIBELLES_RELEVE = {
+    StatutReleve.SOUMIS: "Déclaré, à relire",
+    StatutReleve.RELU: "Relu",
+    StatutReleve.REJETE: "Non retenu",
+}
+
+
+class MotifRevue(StrEnum):
+    A_VERIFIER = "a_verifier"
+    DECLARATION_CONFIRMEE = "declaration_confirmee"
+    INCOMPLET = "incomplet"
+    DOUBLON = "doublon"
+    INCOHERENT = "incoherent"
+
+
+LIBELLES_MOTIF = {
+    MotifRevue.A_VERIFIER: "À vérifier",
+    MotifRevue.DECLARATION_CONFIRMEE: "Déclaration confirmée",
+    MotifRevue.INCOMPLET: "Relevé incomplet",
+    MotifRevue.DOUBLON: "Doublon",
+    MotifRevue.INCOHERENT: "Chiffres incohérents",
+}
+
+
+class SourceObjectif(StrEnum):
+    HYPOTHESE = "hypothese"
+    APPROUVE = "approuve"
+
+
+# --- Catalogue digital ------------------------------------------------------------------------
+# Par réseau et par format, les seuls compteurs qu'un bénévole peut déclarer. Une vue n'est pas
+# une personne ; les abonnés ne sont pas des personnes atteintes.
+
+FORMATS = {
+    "publication": "Publication",
+    "story": "Story",
+    "reel": "Reel",
+    "video": "Vidéo",
+    "statut": "Statut",
+    "spotlight": "Spotlight",
+    "short": "Short",
+}
+MESURES = {
+    "vues": "Vues",
+    "impressions": "Impressions",
+    "portee": "Comptes ou visiteurs touchés",
+    "reactions": "Réactions / mentions J'aime",
+    "partages": "Partages",
+    "commentaires": "Commentaires (nombre)",
+    "clics": "Clics",
+    "vues_engagees": "Vues engagées",
+    "republications": "Republications",
+}
+_INTERACTIONS = ["reactions", "partages", "commentaires"]
+RESEAUX: dict[str, dict[str, object]] = {
+    "facebook": {
+        "nom": "Facebook",
+        "hotes": ("facebook.com", "fb.watch"),
+        "formats": {
+            "publication": ["vues", "portee", *_INTERACTIONS, "clics"],
+            "story": ["vues", "portee", "reactions", "partages", "clics"],
+            "reel": ["vues", "portee", *_INTERACTIONS, "clics"],
+            "video": ["vues", "portee", *_INTERACTIONS, "clics"],
+        },
+    },
+    "instagram": {
+        "nom": "Instagram",
+        "hotes": ("instagram.com",),
+        "formats": {
+            "publication": ["vues", "portee", *_INTERACTIONS, "clics"],
+            "story": ["vues", "portee", "reactions", "partages", "clics"],
+            "reel": ["vues", "portee", *_INTERACTIONS, "clics"],
+        },
+    },
+    "whatsapp": {
+        "nom": "WhatsApp",
+        "hotes": ("whatsapp.com", "wa.me"),
+        "formats": {"statut": ["vues"]},
+    },
+    "snapchat": {
+        "nom": "Snapchat",
+        "hotes": ("snapchat.com",),
+        "formats": {
+            "story": ["vues", "portee", "partages", "clics"],
+            "spotlight": ["vues", "portee", "reactions", "partages"],
+        },
+    },
+    "tiktok": {
+        "nom": "TikTok",
+        "hotes": ("tiktok.com",),
+        "formats": {"video": ["vues", "portee", *_INTERACTIONS]},
+    },
+    "youtube": {
+        "nom": "YouTube",
+        "hotes": ("youtube.com", "youtu.be"),
+        "formats": {
+            "video": ["vues", "portee", *_INTERACTIONS, "clics"],
+            "short": ["vues", "vues_engagees", "portee", *_INTERACTIONS],
+        },
+    },
+    "x": {
+        "nom": "X",
+        "hotes": ("x.com", "twitter.com"),
+        "formats": {
+            "publication": ["impressions", "reactions", "republications", "commentaires", "clics"],
+            "video": [
+                "vues",
+                "impressions",
+                "reactions",
+                "republications",
+                "commentaires",
+                "clics",
+            ],
+        },
+    },
+}
+# Sans lien de publication possible : la mesure reste une déclaration visible du seul auteur.
+SANS_LIEN = {("whatsapp", "statut"), ("snapchat", "story")}
+
+
+def mesures_admises(reseau: str, format_: str) -> list[str]:
+    formats = RESEAUX.get(reseau, {}).get("formats", {})
+    assert isinstance(formats, dict)
+    valeur = formats.get(format_, [])
+    return list(valeur)
+
+
+def nom_reseau(reseau: str) -> str:
+    return str(RESEAUX.get(reseau, {}).get("nom", reseau))
+
+
+def hotes(reseau: str) -> tuple[str, ...]:
+    valeur = RESEAUX.get(reseau, {}).get("hotes", ())
+    assert isinstance(valeur, tuple)
+    return valeur

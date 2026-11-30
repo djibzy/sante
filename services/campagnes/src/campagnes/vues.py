@@ -1,0 +1,429 @@
+"""Ce que l'API rend : des projections écrites champ par champ. Un rôle ne reçoit que ce que sa
+vue nomme — le bénévole sa fiche et ses missions, le partenaire ce qui lui est partagé."""
+
+from collections.abc import Sequence
+from typing import Any
+
+from campagnes import acces, horloge
+from campagnes.comptages import composer
+from campagnes.config import ParametresCampagnes
+from campagnes.models import (
+    Activite,
+    Affectation,
+    Campagne,
+    Contenu,
+    DemandeAcces,
+    Membre,
+    ObjectifDigital,
+    OffreDigitale,
+    PlanDigital,
+    Profil,
+    ReleveDigital,
+    Structure,
+)
+from campagnes.referentiel import (
+    FERMEES,
+    FORMATS,
+    LIBELLES_ACTIVITE,
+    LIBELLES_CONTENU,
+    LIBELLES_CYCLE,
+    LIBELLES_DEMANDE,
+    LIBELLES_DISPONIBILITE,
+    LIBELLES_MISSION,
+    LIBELLES_MOTIF,
+    LIBELLES_PLAN,
+    LIBELLES_PRESENCE,
+    LIBELLES_RELEVE,
+    LIBELLES_ROLE,
+    LIBELLES_TYPE_DEMANDE,
+    MESURES,
+    SANS_LIEN,
+    Cycle,
+    Disponibilite,
+    Mode,
+    MotifRevue,
+    Presence,
+    Role,
+    StatutActivite,
+    StatutContenu,
+    StatutDemande,
+    StatutMission,
+    StatutPlan,
+    StatutReleve,
+    TypeDemande,
+    mesures_admises,
+    nom_reseau,
+)
+
+
+def structure(s: Structure) -> dict[str, Any]:
+    return {
+        "id": s.id,
+        "nom": s.nom,
+        "type": s.type,
+        "region": s.region,
+        "commune": s.commune,
+        "contact_nom": s.contact_nom,
+        "contact_canal": s.contact_canal,
+        "revision": s.revision,
+    }
+
+
+def campagne_resume(c: Campagne) -> dict[str, Any]:
+    return {
+        "reference": c.reference,
+        "nom": c.nom,
+        "theme": c.theme,
+        "mode": c.mode,
+        "cycle": c.cycle,
+        "libelle_cycle": LIBELLES_CYCLE[Cycle(c.cycle)],
+        "debut_le": c.debut_le,
+        "fin_le": c.fin_le,
+        "region": c.region,
+        "commune": c.commune,
+        "ouverte": c.cycle not in FERMEES,
+        "revision": c.revision,
+    }
+
+
+def prerequis(c: Campagne, activites: Sequence[Activite]) -> dict[str, Any]:
+    """Ce qui doit être réuni avant de passer à « Prêt » ou « En cours »."""
+    controles = [
+        ("cadrage", "Objectif et public précisés", bool(c.objectif.strip() and c.public.strip())),
+        (
+            "dates",
+            "Dates de début et de fin renseignées",
+            bool(c.debut_le and c.fin_le and c.fin_le >= c.debut_le),
+        ),
+        ("direction", "Lancement approuvé par la direction", c.validation_direction),
+        ("reference", "Référence des décisions de validation", bool(c.reference_validations)),
+    ]
+    if c.mode != Mode.DIGITALE:
+        controles.append(
+            (
+                "lieux",
+                "Lieux de terrain renseignés, au moins une activité avec son lieu",
+                bool(c.lieux.strip() and activites and all(a.lieu.strip() for a in activites)),
+            )
+        )
+    if c.mode != Mode.PHYSIQUE:
+        controles.append(("canaux", "Canaux de diffusion définis", bool(c.canaux)))
+    if c.relecture_clinique_requise:
+        controles.append(
+            (
+                "relecture",
+                "Fond relu par un professionnel désigné",
+                bool(c.validation_medicale and c.relecteur_clinique.strip()),
+            )
+        )
+    if c.structure_id:
+        controles.append(
+            ("structure", "Périmètre approuvé par la structure", c.validation_structure)
+        )
+    return {
+        "controles": [{"cle": k, "libelle": libelle, "ok": ok} for k, libelle, ok in controles],
+        "pret": all(ok for _, _, ok in controles),
+        "manquants": [libelle for _, libelle, ok in controles if not ok],
+    }
+
+
+def campagne_detail(
+    c: Campagne,
+    activites: Sequence[Activite],
+    structure_: Structure | None,
+    parametres: ParametresCampagnes,
+    *,
+    complet: bool,
+) -> dict[str, Any]:
+    """`complet` : pilotage (validations, portail partenaire). Sinon, le cadrage seul."""
+    vue = {
+        **campagne_resume(c),
+        "structure": {"id": structure_.id, "nom": structure_.nom} if structure_ else None,
+        "lieux": c.lieux,
+        "public": c.public,
+        "taille_audience": c.taille_audience,
+        "langues": c.langues,
+        "objectif": c.objectif,
+        "changement": c.changement,
+        "canaux": c.canaux,
+        "relecture_clinique_requise": c.relecture_clinique_requise,
+        "conservation_jusqu_au": acces.fin_de_conservation(c, parametres),
+    }
+    if complet:
+        vue |= {
+            "validation_medicale": c.validation_medicale,
+            "validation_direction": c.validation_direction,
+            "validation_structure": c.validation_structure,
+            "relecteur_clinique": c.relecteur_clinique,
+            "reference_validations": c.reference_validations,
+            "portail_partenaire": c.portail_partenaire,
+            "objectif_partenaire": c.objectif_partenaire,
+            "prerequis": prerequis(c, activites),
+        }
+    return vue
+
+
+def activite(a: Activite) -> dict[str, Any]:
+    return {
+        "id": a.id,
+        "titre": a.titre,
+        "jour": a.jour,
+        "heure_debut": a.heure_debut,
+        "heure_fin": a.heure_fin,
+        "lieu": a.lieu,
+        "responsable": a.responsable,
+        "prevu": a.prevu,
+        "observe": composer(a.observe, a.observe_petit),
+        "preuve": a.preuve,
+        "statut": a.statut,
+        "libelle_statut": LIBELLES_ACTIVITE[StatutActivite(a.statut)],
+        "partage_partenaire": a.partage_partenaire,
+        "revision": a.revision,
+    }
+
+
+def activite_partagee(a: Activite) -> dict[str, Any]:
+    """Pour le partenaire : ni le responsable, ni la preuve."""
+    return {
+        "titre": a.titre,
+        "jour": a.jour,
+        "heure_debut": a.heure_debut,
+        "heure_fin": a.heure_fin,
+        "lieu": a.lieu,
+        "prevu": a.prevu,
+        "observe": composer(a.observe, a.observe_petit),
+        "libelle_statut": LIBELLES_ACTIVITE[StatutActivite(a.statut)],
+    }
+
+
+def contenu_approuve(c: Contenu, campagne_: Campagne) -> bool:
+    """Le texte de cette version peut-il être remis aux bénévoles ?"""
+    return bool(
+        c.version_approuvee == c.version
+        and c.valide_direction
+        and (c.valide_medical or not campagne_.relecture_clinique_requise)
+        and c.texte_publication.strip()
+    )
+
+
+def contenu(c: Contenu, campagne_: Campagne) -> dict[str, Any]:
+    return {
+        "id": c.id,
+        "titre": c.titre,
+        "format": c.format,
+        "canal": c.canal,
+        "statut": c.statut,
+        "libelle_statut": LIBELLES_CONTENU[StatutContenu(c.statut)],
+        "texte_publication": c.texte_publication,
+        "lien": c.lien,
+        "valide_direction": c.valide_direction,
+        "valide_medical": c.valide_medical,
+        "relecteur": c.relecteur,
+        "reference": c.reference,
+        "version": c.version,
+        "version_approuvee": c.version_approuvee,
+        "approuve": contenu_approuve(c, campagne_),
+        "approuve_le": c.approuve_le,
+        "revision": c.revision,
+    }
+
+
+def disponibilites(valeurs: Sequence[str]) -> list[dict[str, str]]:
+    return [{"cle": v, "libelle": LIBELLES_DISPONIBILITE[Disponibilite(v)]} for v in valeurs]
+
+
+def profil(p: Profil) -> dict[str, Any]:
+    """Les huit champs de coordination, pour la coordination."""
+    return {
+        "id": p.id,
+        "prenom": p.prenom,
+        "nom": p.nom,
+        "telephone": p.telephone,
+        "zone": p.zone,
+        "equipe": p.equipe,
+        "disponibilites": list(p.disponibilites),
+        "role": p.role,
+        "statut_demande": p.statut_demande,
+        "libelle_statut": LIBELLES_DEMANDE[StatutDemande(p.statut_demande)],
+        "revision": p.revision,
+    }
+
+
+def profil_personnel(p: Profil) -> dict[str, Any]:
+    """Ce que le bénévole voit de sa propre fiche."""
+    return {
+        "prenom": p.prenom,
+        "nom": p.nom,
+        "telephone": p.telephone,
+        "zone": p.zone,
+        "equipe": p.equipe,
+        "disponibilites": disponibilites(p.disponibilites),
+        "role": p.role,
+    }
+
+
+def membre(m: Membre) -> dict[str, Any]:
+    return {
+        "id": m.id,
+        "nom": m.nom,
+        "role": m.role,
+        "libelle_role": LIBELLES_ROLE[Role(m.role)],
+        "toutes_campagnes": m.toutes_campagnes,
+        "campagnes": sorted(c.reference for c in m.campagnes),
+        "structure": {"id": m.structure.id, "nom": m.structure.nom} if m.structure else None,
+        "profil_id": m.profil_id,
+        "statut": m.statut,
+        "expire_le": m.expire_le,
+        "expire": bool(m.expire_le and m.expire_le <= horloge.maintenant()),
+    }
+
+
+def demande(d: DemandeAcces, *, propre: bool = False) -> dict[str, Any]:
+    vue = {
+        "id": d.id,
+        "nom": d.nom,
+        "type": d.type,
+        "libelle_type": LIBELLES_TYPE_DEMANDE[TypeDemande(d.type)],
+        "localite": d.localite,
+        "statut": d.statut,
+        "libelle_statut": LIBELLES_DEMANDE[StatutDemande(d.statut)],
+        "revision": d.revision,
+        "tentative": d.tentative,
+        "envoyee_le": d.cree_le,
+        "modifiee_le": d.modifie_le,
+        "accord": {
+            "notice_version": d.notice_version,
+            "notice_empreinte": d.notice_empreinte,
+            "le": d.consenti_le,
+        },
+        "decidee_le": d.decide_le,
+        "note_decision": d.note_decision,
+    }
+    if not propre:
+        vue["compte_id"] = d.compte_id
+    return vue
+
+
+def affectation(a: Affectation, p: Profil | None = None) -> dict[str, Any]:
+    vue = {
+        "id": a.id,
+        "profil_id": a.profil_id,
+        "genre": a.genre,
+        "activite_id": a.activite_id,
+        "plan_id": a.plan_id,
+        "offre_id": a.offre_id,
+        "titre": a.titre,
+        "jour": a.jour,
+        "heure_debut": a.heure_debut,
+        "heure_fin": a.heure_fin,
+        "referent": a.referent,
+        "statut": a.statut,
+        "libelle_statut": LIBELLES_MISSION[StatutMission(a.statut)],
+        "presence": a.presence,
+        "libelle_presence": LIBELLES_PRESENCE[Presence(a.presence)],
+        "heures": float(a.heures) if a.heures is not None else None,
+        "reponse": a.reponse,
+        "repondu_le": a.repondu_le,
+        "revision": a.revision,
+    }
+    if p is not None:
+        vue["benevole"] = f"{p.prenom} {p.nom}"
+    return vue
+
+
+def peut_repondre(a: Affectation, c: Campagne) -> bool:
+    return c.cycle not in FERMEES and a.statut in (
+        StatutMission.PROPOSEE,
+        StatutMission.ACCEPTEE,
+        StatutMission.BRIEFEE,
+    )
+
+
+def mission(a: Affectation, c: Campagne, lieu: str) -> dict[str, Any]:
+    """Mission de terrain, pour le bénévole à qui elle est confiée."""
+    return {
+        "id": a.id,
+        "campagne": c.reference,
+        "nom_campagne": c.nom,
+        "titre": a.titre,
+        "jour": a.jour,
+        "heure_debut": a.heure_debut,
+        "heure_fin": a.heure_fin,
+        "lieu": lieu,
+        "referent": a.referent,
+        "statut": a.statut,
+        "libelle_statut": LIBELLES_MISSION[StatutMission(a.statut)],
+        "libelle_presence": LIBELLES_PRESENCE[Presence(a.presence)],
+        "reponse": a.reponse,
+        "peut_repondre": peut_repondre(a, c),
+        "revision": a.revision,
+    }
+
+
+def offre(o: OffreDigitale, c: Contenu, campagne_: Campagne, *, equipe: bool) -> dict[str, Any]:
+    approuvee = contenu_approuve(c, campagne_) and c.version == o.contenu_version
+    vue = {
+        "id": o.id,
+        "titre": o.titre,
+        "reseau": o.reseau,
+        "nom_reseau": nom_reseau(o.reseau),
+        "format": o.format,
+        "nom_format": FORMATS.get(o.format, o.format),
+        "consignes": o.consignes,
+        "lien_ressource": o.lien_ressource,
+        "texte_publication": c.texte_publication if approuvee else "",
+        "mesures": [{"cle": m, "libelle": MESURES[m]} for m in mesures_admises(o.reseau, o.format)],
+        "lien_possible": (o.reseau, o.format) not in SANS_LIEN,
+    }
+    if equipe:
+        vue |= {
+            "contenu_id": o.contenu_id,
+            "contenu_version": o.contenu_version,
+            "contenu_titre": c.titre,
+            "contenu_valide": approuvee,
+        }
+    return vue
+
+
+def plan(p: PlanDigital, offres: list[dict[str, Any]]) -> dict[str, Any]:
+    return {
+        "id": p.id,
+        "jour": p.jour,
+        "mode_choix": p.mode_choix,
+        "max_choix": p.max_choix,
+        "statut": p.statut,
+        "libelle_statut": LIBELLES_PLAN[StatutPlan(p.statut)],
+        "revision": p.revision,
+        "offres": offres,
+    }
+
+
+def objectif(o: ObjectifDigital) -> dict[str, Any]:
+    return {
+        "reseau": o.reseau,
+        "format": o.format,
+        "mesure": o.mesure,
+        "cible": o.cible,
+        "source": o.source,
+    }
+
+
+def releve(r: ReleveDigital, *, equipe: bool) -> dict[str, Any]:
+    vue = {
+        "id": r.id,
+        "affectation_id": r.affectation_id,
+        "publie_le": r.publie_le,
+        "observe_le": r.observe_le,
+        "lien_publication": r.lien_publication,
+        "mesures": r.mesures,
+        "statut": r.statut,
+        "libelle_statut": LIBELLES_RELEVE[StatutReleve(r.statut)],
+        "motif_revue": r.motif_revue,
+        "libelle_motif": LIBELLES_MOTIF[MotifRevue(r.motif_revue)],
+        "revision": r.revision,
+        "soumis_le": r.soumis_le,
+        "relu_le": r.relu_le,
+    }
+    if equipe:
+        vue["approuve"] = r.approuve
+    return vue

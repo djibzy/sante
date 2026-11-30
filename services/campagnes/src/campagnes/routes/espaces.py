@@ -1,0 +1,301 @@
+"""Les espaces personnels : le bénévole voit sa fiche et ses missions, répond, choisit ses
+missions digitales et déclare ses compteurs ; le partenaire voit ce qui est partagé avec sa
+structure. Ni l'un ni l'autre ne reçoit l'annuaire, le cadrage interne ou les relevés d'autrui.
+"""
+
+from typing import Any
+from uuid import UUID
+
+from fastapi import APIRouter, Depends, Request, status
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import selectinload
+
+from campagnes import acces, digital, horloge, vues
+from campagnes.acces import Contexte
+from campagnes.models import Activite, Affectation, Campagne, OffreDigitale, Profil, Structure
+from campagnes.referentiel import (
+    FERMEES,
+    LIBELLES_MISSION,
+    Genre,
+    Reponse,
+    StatutDemande,
+    StatutMission,
+    StatutPlan,
+)
+from campagnes.routes import BENEVOLE, PARTENAIRE, conflit, introuvable, parametres
+from campagnes.schemas import AVERTISSEMENT, ChoixEntree, ReleveEntree, ReponseEntree
+from socle.db import session_db
+from socle.limites import LimiteDebit
+
+routeur = APIRouter(prefix="/api/v1", tags=["espaces"])
+# Par adresse IP ; large, car des bénévoles réunis partagent souvent la même connexion.
+LIMITE_SAISIES = Depends(LimiteDebit("saisies-benevole", nombre=600, secondes=600))
+PAS_A_MOI = "Cette mission ne vous est pas confiée."
+
+
+async def _profil(session: AsyncSession, ctx: Contexte) -> Profil:
+    profil = await session.get(Profil, ctx.profil_id) if ctx.profil_id else None
+    if profil is None or profil.statut_demande != StatutDemande.APPROUVEE:
+        raise acces.refuser("Votre fiche doit être approuvée par le responsable des bénévoles.")
+    return profil
+
+
+async def _campagnes(session: AsyncSession, ctx: Contexte) -> list[Campagne]:
+    return list(
+        await session.scalars(
+            select(Campagne).where(Campagne.id.in_(ctx.campagnes)).order_by(Campagne.numero)
+        )
+    )
+
+
+# --- Le bénévole ------------------------------------------------------------------------------
+
+
+@routeur.get("/espace-benevole", summary="Ma fiche et mes missions de terrain")
+async def espace_benevole(
+    ctx: Contexte = Depends(BENEVOLE), session: AsyncSession = Depends(session_db)
+) -> dict[str, Any]:
+    profil = await _profil(session, ctx)
+    campagnes = {c.id: c for c in await _campagnes(session, ctx)}
+    lignes = await session.execute(
+        select(Affectation, Activite.lieu)
+        .join(Activite, Activite.id == Affectation.activite_id)
+        .where(
+            Affectation.profil_id == profil.id,
+            Affectation.genre == Genre.PHYSIQUE,
+            Affectation.campagne_id.in_(ctx.campagnes),
+        )
+        .order_by(Affectation.jour.nulls_last(), Affectation.heure_debut.nulls_last())
+        .limit(200)
+    )
+    return {
+        "profil": vues.profil_personnel(profil),
+        "campagnes": [
+            {"reference": c.reference, "nom": c.nom, "ouverte": c.cycle not in FERMEES}
+            for c in campagnes.values()
+        ],
+        "missions": [vues.mission(a, campagnes[a.campagne_id], lieu) for a, lieu in lignes],
+        "avertissement": AVERTISSEMENT,
+    }
+
+
+@routeur.post(
+    "/espace-benevole/missions/{mission_id}/reponse",
+    summary="Confirmer ma présence, ou dire que je ne peux pas",
+    dependencies=[LIMITE_SAISIES],
+)
+async def repondre(
+    mission_id: UUID,
+    donnees: ReponseEntree,
+    request: Request,
+    ctx: Contexte = Depends(BENEVOLE),
+    session: AsyncSession = Depends(session_db),
+) -> dict[str, Any]:
+    profil = await _profil(session, ctx)
+    mission = await session.get(Affectation, mission_id, with_for_update=True)
+    if (
+        mission is None
+        or mission.profil_id != profil.id
+        or mission.genre != Genre.PHYSIQUE
+        or not ctx.couvre(mission.campagne_id)
+    ):
+        raise introuvable(PAS_A_MOI)
+    campagne = await acces.campagne_par_id(session, ctx, mission.campagne_id)
+    activite = await session.get(Activite, mission.activite_id)
+    lieu = activite.lieu if activite else ""
+    voulue = Reponse.ACCEPTEE if donnees.reponse == "accepter" else Reponse.REFUSEE
+    if mission.reponse == voulue:
+        return vues.mission(mission, campagne, lieu)  # déjà enregistrée : rien à refaire
+    acces.ouverte(campagne)
+    acces.nominatif_ouvert(campagne, parametres(request))
+    acces.verifier_revision(mission, donnees.revision_attendue)
+    if not vues.peut_repondre(mission, campagne):
+        raise conflit("Cette mission ne reçoit plus de réponse.")
+    if voulue == Reponse.ACCEPTEE and mission.jour is None:
+        raise conflit("Votre référent doit dater la mission avant votre confirmation.")
+    mission.reponse, mission.repondu_le = voulue, horloge.maintenant()
+    if voulue == Reponse.REFUSEE:
+        mission.statut = StatutMission.ANNULEE
+    elif mission.statut == StatutMission.PROPOSEE:
+        mission.statut = StatutMission.ACCEPTEE
+    mission.revision += 1
+    acces.tracer(
+        session, ctx, request, "affectation.reponse", "affectation", mission.id,
+        {"campagne": campagne.reference, "reponse": voulue},
+    )  # fmt: skip
+    await session.commit()
+    return vues.mission(mission, campagne, lieu)
+
+
+def _mission_digitale(mission: Affectation) -> dict[str, Any]:
+    offre = mission.offre
+    assert offre is not None
+    return {
+        "id": mission.id,
+        "plan_id": mission.plan_id,
+        "offre_id": mission.offre_id,
+        "titre": mission.titre,
+        "jour": mission.jour,
+        "statut": mission.statut,
+        "libelle_statut": LIBELLES_MISSION[StatutMission(mission.statut)],
+        "nom_reseau": vues.nom_reseau(offre.reseau),
+        "nom_format": vues.FORMATS.get(offre.format, offre.format),
+        "mesures": [
+            {"cle": m, "libelle": vues.MESURES[m]}
+            for m in vues.mesures_admises(offre.reseau, offre.format)
+        ],
+        "lien_possible": (offre.reseau, offre.format) not in vues.SANS_LIEN,
+        "releve": vues.releve(mission.releve, equipe=False) if mission.releve else None,
+    }
+
+
+@routeur.get("/espace-benevole/digital", summary="Les offres du jour et mes missions digitales")
+async def espace_digital(
+    ctx: Contexte = Depends(BENEVOLE), session: AsyncSession = Depends(session_db)
+) -> dict[str, Any]:
+    profil = await _profil(session, ctx)
+    missions = list(
+        await session.scalars(
+            select(Affectation)
+            .join(OffreDigitale, OffreDigitale.id == Affectation.offre_id)
+            .where(
+                Affectation.profil_id == profil.id,
+                Affectation.genre == Genre.DIGITALE,
+                Affectation.campagne_id.in_(ctx.campagnes),
+            )
+            .options(
+                selectinload(Affectation.releve),
+                selectinload(Affectation.offre).selectinload(OffreDigitale.contenu),
+            )
+            # Dans l'ordre du plan : deux missions prises ensemble ne s'échangent pas d'un écran
+            # à l'autre.
+            .order_by(Affectation.jour, OffreDigitale.position, Affectation.id)
+        )
+    )
+    resultat = []
+    for campagne in await _campagnes(session, ctx):
+        ouverte = campagne.cycle not in FERMEES
+        propres = {m.offre_id: m for m in missions if m.campagne_id == campagne.id}
+        plans = []
+        for plan in await digital.plans(session, campagne.id, StatutPlan.PUBLIE, StatutPlan.FERME):
+            ouvert = ouverte and plan.statut == StatutPlan.PUBLIE
+            offres = []
+            for offre in plan.offres:
+                propre = propres.get(offre.id)
+                valide = (
+                    vues.contenu_approuve(offre.contenu, campagne)
+                    and offre.contenu.version == offre.contenu_version
+                )
+                if not (propre or (ouvert and valide)):
+                    continue  # ni choisie par moi, ni proposable
+                offres.append(
+                    {
+                        **vues.offre(offre, offre.contenu, campagne, equipe=False),
+                        "choisie": propre is not None and propre.statut != StatutMission.ANNULEE,
+                        "mission_id": propre.id if propre else None,
+                    }
+                )
+            if offres:
+                prises = sum(1 for o in plan.offres if o.id in propres)
+                plans.append(
+                    {
+                        **vues.plan(plan, offres),
+                        "ouvert": ouvert,
+                        "restants": max(plan.max_choix - prises, 0) if ouvert else 0,
+                    }
+                )
+        resultat.append(
+            {
+                "reference": campagne.reference,
+                "nom": campagne.nom,
+                "ouverte": ouverte,
+                "plans": plans,
+                "missions": [_mission_digitale(m) for m in propres.values()],
+            }
+        )
+    return {"campagnes": resultat, "petit_nombre": "moins de 5", "avertissement": AVERTISSEMENT}
+
+
+@routeur.post(
+    "/espace-benevole/digital/choix",
+    status_code=status.HTTP_201_CREATED,
+    summary="Choisir mes missions digitales du jour",
+    dependencies=[LIMITE_SAISIES],
+)
+async def choisir(
+    donnees: ChoixEntree,
+    request: Request,
+    ctx: Contexte = Depends(BENEVOLE),
+    session: AsyncSession = Depends(session_db),
+) -> dict[str, Any]:
+    await _profil(session, ctx)
+    creees = await digital.choisir(session, ctx, parametres(request), request, donnees)
+    return {"missions": [m.id for m in creees], "deja_choisies": not creees}
+
+
+@routeur.post(
+    "/espace-benevole/digital/releves",
+    summary="Déclarer les compteurs de ma publication (le relevé remplace le précédent)",
+    dependencies=[LIMITE_SAISIES],
+)
+async def declarer(
+    donnees: ReleveEntree,
+    request: Request,
+    ctx: Contexte = Depends(BENEVOLE),
+    session: AsyncSession = Depends(session_db),
+) -> dict[str, Any]:
+    await _profil(session, ctx)
+    releve = await digital.declarer(session, ctx, parametres(request), request, donnees)
+    return vues.releve(releve, equipe=False)
+
+
+# --- Le partenaire ----------------------------------------------------------------------------
+
+
+@routeur.get("/espace-partenaire", summary="Ce que YASAL partage avec ma structure")
+async def espace_partenaire(
+    ctx: Contexte = Depends(PARTENAIRE), session: AsyncSession = Depends(session_db)
+) -> dict[str, Any]:
+    structure = await session.get(Structure, ctx.structure_id) if ctx.structure_id else None
+    if structure is None:
+        raise acces.refuser("Votre accès n'est rattaché à aucune structure.")
+    campagnes = []
+    for campagne in await _campagnes(session, ctx):
+        if not campagne.portail_partenaire:
+            continue
+        activites = await session.scalars(
+            select(Activite)
+            .where(Activite.campagne_id == campagne.id, Activite.partage_partenaire.is_(True))
+            .order_by(Activite.jour.nulls_last(), Activite.id)
+        )
+        synthese = await digital.synthese(session, campagne)
+        campagnes.append(
+            {
+                "reference": campagne.reference,
+                "nom": campagne.nom,
+                "theme": campagne.theme,
+                "libelle_cycle": vues.LIBELLES_CYCLE[vues.Cycle(campagne.cycle)],
+                "debut_le": campagne.debut_le,
+                "fin_le": campagne.fin_le,
+                "commune": campagne.commune,
+                "objectif_partenaire": campagne.objectif_partenaire,
+                "activites": [vues.activite_partagee(a) for a in activites],
+                # Seulement ce que la direction a relu, en totaux : ni noms, ni liens.
+                "digital": [
+                    {
+                        "nom_reseau": ligne["nom_reseau"],
+                        "nom_format": ligne["nom_format"],
+                        "libelle": ligne["libelle"],
+                        "relu": ligne["relu"],
+                    }
+                    for ligne in synthese["lignes"]
+                    if ligne["relu"]["parts"]
+                ],
+            }
+        )
+    return {
+        "structure": structure.nom,
+        "campagnes": campagnes,
+        "note": "Vous voyez uniquement ce que la direction partage avec votre structure.",
+    }

@@ -69,6 +69,8 @@ ROLES_CONNUS = frozenset(
         "boutique:pro",
         "prestations:admin",
         "prestations:terrain",
+        # Le propriétaire de Campagnes ; les autres rôles se donnent dans Campagnes même.
+        "campagnes:proprietaire",
     }
 )
 

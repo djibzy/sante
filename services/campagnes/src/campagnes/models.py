@@ -1,0 +1,510 @@
+"""Campagnes de sensibilisation : cadrage, activités, contenus, annuaire de coordination,
+missions, relevés digitaux, habilitations.
+
+Aucune donnée de santé individuelle : ni statut, ni résultat de test, ni diagnostic, ni
+traitement, ni personne sensibilisée nominative, y compris pour les bénévoles. Un profil décrit
+quelqu'un qui tient une mission. Les personnes touchées ne sont que des nombres, et un nombre de
+0 à 4 n'est jamais gardé : seulement « moins de 5 ».
+"""
+
+from datetime import date, datetime, time
+from decimal import Decimal
+from enum import StrEnum
+from typing import Any
+from uuid import UUID
+
+from sqlalchemy import (
+    BigInteger,
+    CheckConstraint,
+    Column,
+    Date,
+    DateTime,
+    ForeignKey,
+    Identity,
+    Index,
+    Integer,
+    MetaData,
+    Numeric,
+    SmallInteger,
+    String,
+    Table,
+    Time,
+    UniqueConstraint,
+    Uuid,
+    false,
+    func,
+    text,
+    true,
+)
+from sqlalchemy.dialects.postgresql import JSONB
+from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
+
+from campagnes.referentiel import (
+    Cycle,
+    Genre,
+    Mode,
+    ModeChoix,
+    Presence,
+    Role,
+    SourceObjectif,
+    StatutActivite,
+    StatutContenu,
+    StatutDemande,
+    StatutMembre,
+    StatutMission,
+    StatutPlan,
+    StatutReleve,
+    TypeDemande,
+)
+from socle.audit import JournalAuditMixin
+from socle.db import CONVENTION_NOMMAGE, HorodatageMixin, IdMixin
+
+TEXTE = 200  # tout texte libre : court, pour ne pas devenir un dossier
+NOM = 120
+
+
+def _dans(colonne: str, valeurs: type[StrEnum]) -> str:
+    return f"{colonne} IN ({', '.join(repr(v.value) for v in valeurs)})"
+
+
+class Base(DeclarativeBase):
+    metadata = MetaData(naming_convention=CONVENTION_NOMMAGE)
+
+
+class Structure(IdMixin, HorodatageMixin, Base):
+    """Organisation qui demande, accueille ou soutient une campagne. Le contact est celui de
+    l'organisation, pas une fiche de personne."""
+
+    __tablename__ = "structures"
+
+    nom: Mapped[str] = mapped_column(String(TEXTE), nullable=False)
+    type: Mapped[str] = mapped_column(String(80), nullable=False, default="")
+    region: Mapped[str] = mapped_column(String(100), nullable=False, default="")
+    commune: Mapped[str] = mapped_column(String(100), nullable=False, default="")
+    contact_nom: Mapped[str] = mapped_column(String(NOM), nullable=False, default="")
+    contact_canal: Mapped[str] = mapped_column(String(TEXTE), nullable=False, default="")
+    revision: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
+
+
+class Campagne(IdMixin, HorodatageMixin, Base):
+    __tablename__ = "campagnes"
+    __table_args__ = (
+        CheckConstraint(_dans("mode", Mode), name="mode_valide"),
+        CheckConstraint(_dans("cycle", Cycle), name="cycle_valide"),
+        CheckConstraint("fin_le IS NULL OR debut_le IS NULL OR fin_le >= debut_le", name="dates"),
+    )
+
+    numero: Mapped[int] = mapped_column(Integer, Identity(start=101), unique=True, nullable=False)
+    nom: Mapped[str] = mapped_column(String(TEXTE), nullable=False)
+    theme: Mapped[str] = mapped_column(String(TEXTE), nullable=False, default="")
+    mode: Mapped[str] = mapped_column(String(10), nullable=False, default=Mode.MIXTE)
+    structure_id: Mapped[UUID | None] = mapped_column(
+        ForeignKey("structures.id", ondelete="RESTRICT")
+    )  # vide : campagne de l'organisation elle-même
+    region: Mapped[str] = mapped_column(String(100), nullable=False, default="")
+    commune: Mapped[str] = mapped_column(String(100), nullable=False, default="")
+    lieux: Mapped[str] = mapped_column(String(TEXTE), nullable=False, default="")
+    public: Mapped[str] = mapped_column(String(TEXTE), nullable=False, default="")
+    taille_audience: Mapped[int | None] = mapped_column(Integer)
+    langues: Mapped[str] = mapped_column(String(TEXTE), nullable=False, default="")
+    debut_le: Mapped[date | None] = mapped_column(Date)
+    fin_le: Mapped[date | None] = mapped_column(Date)
+    objectif: Mapped[str] = mapped_column(String(TEXTE), nullable=False, default="")
+    changement: Mapped[str] = mapped_column(String(TEXTE), nullable=False, default="")
+    canaux: Mapped[list[str]] = mapped_column(JSONB, nullable=False, default=list)
+    cycle: Mapped[str] = mapped_column(String(10), nullable=False, default=Cycle.BROUILLON)
+    # Validations consignées : l'accord lui-même se donne hors de l'outil, on en garde la trace.
+    relecture_clinique_requise: Mapped[bool] = mapped_column(
+        nullable=False, default=True, server_default=true()
+    )
+    validation_medicale: Mapped[bool] = mapped_column(
+        nullable=False, default=False, server_default=false()
+    )
+    validation_direction: Mapped[bool] = mapped_column(
+        nullable=False, default=False, server_default=false()
+    )
+    validation_structure: Mapped[bool] = mapped_column(
+        nullable=False, default=False, server_default=false()
+    )
+    relecteur_clinique: Mapped[str] = mapped_column(String(NOM), nullable=False, default="")
+    reference_validations: Mapped[str] = mapped_column(String(TEXTE), nullable=False, default="")
+    portail_partenaire: Mapped[bool] = mapped_column(
+        nullable=False, default=False, server_default=false()
+    )
+    objectif_partenaire: Mapped[str] = mapped_column(String(TEXTE), nullable=False, default="")
+    # Fin de conservation des données nominatives ; vide : fin de campagne + délai réglé.
+    conservation_jusqu_au: Mapped[date | None] = mapped_column(Date)
+    revision: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
+    cree_par: Mapped[UUID | None] = mapped_column(Uuid)
+
+    structure: Mapped[Structure | None] = relationship(lazy="raise")
+
+    @property
+    def reference(self) -> str:
+        return f"CA-{self.numero}"
+
+
+class Activite(IdMixin, HorodatageMixin, Base):
+    """Activité de terrain : causerie, stand, séance. « observe » compte des participations, pas
+    des personnes ; de 0 à 4, seul « observe_petit » est gardé."""
+
+    __tablename__ = "activites"
+    __table_args__ = (
+        CheckConstraint(_dans("statut", StatutActivite), name="statut_valide"),
+        CheckConstraint("observe IS NULL OR observe >= 5", name="pas_de_petit_nombre"),
+        CheckConstraint("NOT (observe_petit AND observe IS NOT NULL)", name="observe_coherent"),
+        Index("ix_activites_campagne", "campagne_id", "jour"),
+    )
+
+    campagne_id: Mapped[UUID] = mapped_column(
+        ForeignKey("campagnes.id", ondelete="CASCADE"), nullable=False
+    )
+    titre: Mapped[str] = mapped_column(String(TEXTE), nullable=False)
+    jour: Mapped[date | None] = mapped_column(Date)
+    heure_debut: Mapped[time | None] = mapped_column(Time)
+    heure_fin: Mapped[time | None] = mapped_column(Time)
+    lieu: Mapped[str] = mapped_column(String(TEXTE), nullable=False, default="")
+    responsable: Mapped[str] = mapped_column(String(NOM), nullable=False, default="")
+    prevu: Mapped[int | None] = mapped_column(Integer)
+    observe: Mapped[int | None] = mapped_column(Integer)
+    observe_petit: Mapped[bool] = mapped_column(
+        nullable=False, default=False, server_default=false()
+    )
+    preuve: Mapped[str] = mapped_column(String(TEXTE), nullable=False, default="")
+    statut: Mapped[str] = mapped_column(
+        String(12), nullable=False, default=StatutActivite.A_PREPARER
+    )
+    partage_partenaire: Mapped[bool] = mapped_column(
+        nullable=False, default=False, server_default=false()
+    )
+    revision: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
+
+
+class Contenu(IdMixin, HorodatageMixin, Base):
+    """Message de la campagne. Une offre digitale ne peut citer qu'une version validée : toute
+    correction du texte crée une version, qui doit être validée de nouveau."""
+
+    __tablename__ = "contenus"
+    __table_args__ = (
+        CheckConstraint(_dans("statut", StatutContenu), name="statut_valide"),
+        Index("ix_contenus_campagne", "campagne_id"),
+    )
+
+    campagne_id: Mapped[UUID] = mapped_column(
+        ForeignKey("campagnes.id", ondelete="CASCADE"), nullable=False
+    )
+    titre: Mapped[str] = mapped_column(String(TEXTE), nullable=False)
+    format: Mapped[str] = mapped_column(String(40), nullable=False, default="")
+    canal: Mapped[str] = mapped_column(String(100), nullable=False, default="")
+    statut: Mapped[str] = mapped_column(String(10), nullable=False, default=StatutContenu.IDEE)
+    texte_publication: Mapped[str] = mapped_column(String(TEXTE), nullable=False, default="")
+    lien: Mapped[str] = mapped_column(String(1500), nullable=False, default="")
+    valide_direction: Mapped[bool] = mapped_column(
+        nullable=False, default=False, server_default=false()
+    )
+    valide_medical: Mapped[bool] = mapped_column(
+        nullable=False, default=False, server_default=false()
+    )
+    relecteur: Mapped[str] = mapped_column(String(NOM), nullable=False, default="")
+    reference: Mapped[str] = mapped_column(String(TEXTE), nullable=False, default="")
+    version: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
+    version_approuvee: Mapped[int | None] = mapped_column(Integer)
+    approuve_le: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    approuve_par: Mapped[UUID | None] = mapped_column(Uuid)
+    revision: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
+
+
+class Profil(IdMixin, HorodatageMixin, Base):
+    """Fiche de coordination d'un bénévole : huit champs, pas un de plus."""
+
+    __tablename__ = "profils"
+    __table_args__ = (CheckConstraint(_dans("statut_demande", StatutDemande), name="statut"),)
+
+    prenom: Mapped[str] = mapped_column(String(80), nullable=False)
+    nom: Mapped[str] = mapped_column(String(80), nullable=False)
+    telephone: Mapped[str] = mapped_column(String(20), nullable=False, default="")  # E.164
+    zone: Mapped[str] = mapped_column(String(100), nullable=False, default="")
+    equipe: Mapped[str] = mapped_column(String(100), nullable=False, default="")
+    disponibilites: Mapped[list[str]] = mapped_column(JSONB, nullable=False, default=list)
+    role: Mapped[str] = mapped_column(String(80), nullable=False, default="")
+    statut_demande: Mapped[str] = mapped_column(
+        String(12), nullable=False, default=StatutDemande.EN_ATTENTE
+    )
+    revision: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
+    cree_par: Mapped[UUID | None] = mapped_column(Uuid)
+
+
+membres_campagnes = Table(
+    "membres_campagnes",
+    Base.metadata,
+    Column("membre_id", ForeignKey("membres.id", ondelete="CASCADE"), primary_key=True),
+    Column("campagne_id", ForeignKey("campagnes.id", ondelete="CASCADE"), primary_key=True),
+)
+
+
+class Membre(IdMixin, HorodatageMixin, Base):
+    """Habilitation locale d'un compte YASAL : son rôle dans Campagnes et son périmètre. Le
+    compte et sa connexion appartiennent au service Comptes."""
+
+    __tablename__ = "membres"
+    __table_args__ = (
+        CheckConstraint(
+            f"role IN ({', '.join(repr(r.value) for r in Role if r != Role.PROPRIETAIRE)})",
+            name="role_local",
+        ),
+        CheckConstraint(_dans("statut", StatutMembre), name="statut_valide"),
+        Index(
+            "uq_membres_profil_actif",
+            "profil_id",
+            unique=True,
+            postgresql_where=text("profil_id IS NOT NULL AND statut = 'actif'"),
+        ),
+    )
+
+    compte_id: Mapped[UUID] = mapped_column(Uuid, nullable=False, unique=True)
+    nom: Mapped[str] = mapped_column(String(NOM), nullable=False, default="")
+    role: Mapped[str] = mapped_column(String(24), nullable=False)
+    toutes_campagnes: Mapped[bool] = mapped_column(
+        nullable=False, default=False, server_default=false()
+    )
+    structure_id: Mapped[UUID | None] = mapped_column(
+        ForeignKey("structures.id", ondelete="RESTRICT")
+    )
+    profil_id: Mapped[UUID | None] = mapped_column(ForeignKey("profils.id", ondelete="RESTRICT"))
+    statut: Mapped[str] = mapped_column(String(8), nullable=False, default=StatutMembre.ACTIF)
+    expire_le: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    cree_par: Mapped[UUID | None] = mapped_column(Uuid)
+
+    campagnes: Mapped[list[Campagne]] = relationship(secondary=membres_campagnes, lazy="raise")
+    structure: Mapped[Structure | None] = relationship(lazy="raise")
+
+
+class DemandeAcces(IdMixin, HorodatageMixin, Base):
+    """Demande d'espace d'un compte. Elle ne donne aucun droit avant une décision ; l'accord à
+    la notice est gardé avec la version et l'empreinte du texte lu."""
+
+    __tablename__ = "demandes_acces"
+    __table_args__ = (
+        CheckConstraint(_dans("statut", StatutDemande), name="statut_valide"),
+        CheckConstraint(_dans("type", TypeDemande), name="type_valide"),
+        Index("ix_demandes_acces_statut", "statut", "modifie_le"),
+    )
+
+    compte_id: Mapped[UUID] = mapped_column(Uuid, nullable=False, unique=True)
+    nom: Mapped[str] = mapped_column(String(NOM), nullable=False)
+    type: Mapped[str] = mapped_column(String(12), nullable=False)
+    localite: Mapped[str] = mapped_column(String(100), nullable=False, default="")
+    statut: Mapped[str] = mapped_column(
+        String(12), nullable=False, default=StatutDemande.EN_ATTENTE
+    )
+    revision: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
+    tentative: Mapped[int] = mapped_column(SmallInteger, nullable=False, default=1)
+    notice_version: Mapped[str] = mapped_column(String(40), nullable=False)
+    notice_empreinte: Mapped[str] = mapped_column(String(64), nullable=False)
+    consenti_le: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    decide_par: Mapped[UUID | None] = mapped_column(Uuid)
+    decide_le: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    note_decision: Mapped[str] = mapped_column(String(TEXTE), nullable=False, default="")
+    membre_id: Mapped[UUID | None] = mapped_column(ForeignKey("membres.id", ondelete="SET NULL"))
+
+
+class PlanDigital(IdMixin, HorodatageMixin, Base):
+    """Le plan d'un jour : les offres parmi lesquelles un bénévole choisit."""
+
+    __tablename__ = "plans_digitaux"
+    __table_args__ = (
+        CheckConstraint(_dans("statut", StatutPlan), name="statut_valide"),
+        CheckConstraint(_dans("mode_choix", ModeChoix), name="mode_valide"),
+        CheckConstraint("max_choix BETWEEN 1 AND 7", name="max_choix"),
+        UniqueConstraint("campagne_id", "jour", name="uq_plans_digitaux_jour"),
+    )
+
+    campagne_id: Mapped[UUID] = mapped_column(
+        ForeignKey("campagnes.id", ondelete="CASCADE"), nullable=False
+    )
+    jour: Mapped[date] = mapped_column(Date, nullable=False)
+    mode_choix: Mapped[str] = mapped_column(String(8), nullable=False, default=ModeChoix.UNIQUE)
+    max_choix: Mapped[int] = mapped_column(SmallInteger, nullable=False, default=1)
+    statut: Mapped[str] = mapped_column(String(10), nullable=False, default=StatutPlan.BROUILLON)
+    revision: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
+
+    offres: Mapped[list["OffreDigitale"]] = relationship(
+        lazy="raise",
+        order_by="OffreDigitale.position",
+        back_populates="plan",
+        cascade="all, delete-orphan",
+    )
+
+
+class OffreDigitale(IdMixin, Base):
+    __tablename__ = "offres_digitales"
+    __table_args__ = (
+        UniqueConstraint("plan_id", "reseau", "format", name="uq_offres_digitales_reseau_format"),
+    )
+
+    plan_id: Mapped[UUID] = mapped_column(
+        ForeignKey("plans_digitaux.id", ondelete="CASCADE"), nullable=False
+    )
+    position: Mapped[int] = mapped_column(SmallInteger, nullable=False, default=0)
+    titre: Mapped[str] = mapped_column(String(TEXTE), nullable=False)
+    reseau: Mapped[str] = mapped_column(String(20), nullable=False)
+    format: Mapped[str] = mapped_column(String(20), nullable=False)
+    consignes: Mapped[str] = mapped_column(String(TEXTE), nullable=False, default="")
+    contenu_id: Mapped[UUID] = mapped_column(
+        ForeignKey("contenus.id", ondelete="RESTRICT"), nullable=False
+    )
+    contenu_version: Mapped[int] = mapped_column(Integer, nullable=False)
+    lien_ressource: Mapped[str] = mapped_column(String(1500), nullable=False, default="")
+
+    plan: Mapped[PlanDigital] = relationship(lazy="raise", back_populates="offres")
+    contenu: Mapped[Contenu] = relationship(lazy="raise")
+
+
+class ObjectifDigital(IdMixin, Base):
+    """Cible d'un compteur pour un réseau et un format : une hypothèse tant qu'elle n'est pas
+    approuvée, jamais une promesse."""
+
+    __tablename__ = "objectifs_digitaux"
+    __table_args__ = (
+        CheckConstraint(_dans("source", SourceObjectif), name="source_valide"),
+        CheckConstraint("cible IS NULL OR cible >= 0", name="cible_positive"),
+        UniqueConstraint("campagne_id", "reseau", "format", "mesure", name="uq_objectifs_digitaux"),
+    )
+
+    campagne_id: Mapped[UUID] = mapped_column(
+        ForeignKey("campagnes.id", ondelete="CASCADE"), nullable=False
+    )
+    reseau: Mapped[str] = mapped_column(String(20), nullable=False)
+    format: Mapped[str] = mapped_column(String(20), nullable=False)
+    mesure: Mapped[str] = mapped_column(String(20), nullable=False)
+    cible: Mapped[int | None] = mapped_column(BigInteger)
+    source: Mapped[str] = mapped_column(
+        String(10), nullable=False, default=SourceObjectif.HYPOTHESE
+    )
+
+
+class Affectation(IdMixin, HorodatageMixin, Base):
+    """Mission d'un bénévole : présence à une activité (physique) ou offre digitale choisie.
+    Aucun texte libre : ni note, ni commentaire."""
+
+    __tablename__ = "affectations"
+    __table_args__ = (
+        CheckConstraint(_dans("genre", Genre), name="genre_valide"),
+        CheckConstraint(_dans("statut", StatutMission), name="statut_valide"),
+        CheckConstraint(_dans("presence", Presence), name="presence_valide"),
+        CheckConstraint("reponse IN ('', 'acceptee', 'refusee')", name="reponse_valide"),
+        CheckConstraint("heures IS NULL OR (heures >= 0 AND heures <= 24)", name="heures_valides"),
+        CheckConstraint(
+            "(genre = 'physique' AND activite_id IS NOT NULL AND offre_id IS NULL) OR "
+            "(genre = 'digitale' AND offre_id IS NOT NULL AND plan_id IS NOT NULL)",
+            name="rattachement",
+        ),
+        Index("ix_affectations_campagne", "campagne_id", "jour", "id"),
+        Index("ix_affectations_profil", "profil_id", "campagne_id", "jour"),
+        Index(
+            "uq_affectations_offre",
+            "campagne_id",
+            "profil_id",
+            "offre_id",
+            unique=True,
+            postgresql_where=text("genre = 'digitale'"),
+        ),
+    )
+
+    campagne_id: Mapped[UUID] = mapped_column(
+        ForeignKey("campagnes.id", ondelete="CASCADE"), nullable=False
+    )
+    profil_id: Mapped[UUID] = mapped_column(
+        ForeignKey("profils.id", ondelete="RESTRICT"), nullable=False
+    )
+    genre: Mapped[str] = mapped_column(String(8), nullable=False, default=Genre.PHYSIQUE)
+    activite_id: Mapped[UUID | None] = mapped_column(
+        ForeignKey("activites.id", ondelete="RESTRICT")
+    )
+    plan_id: Mapped[UUID | None] = mapped_column(
+        ForeignKey("plans_digitaux.id", ondelete="RESTRICT")
+    )
+    offre_id: Mapped[UUID | None] = mapped_column(
+        ForeignKey("offres_digitales.id", ondelete="RESTRICT")
+    )
+    titre: Mapped[str] = mapped_column(String(TEXTE), nullable=False)
+    jour: Mapped[date | None] = mapped_column(Date)
+    heure_debut: Mapped[time | None] = mapped_column(Time)
+    heure_fin: Mapped[time | None] = mapped_column(Time)
+    referent: Mapped[str] = mapped_column(String(NOM), nullable=False, default="")
+    statut: Mapped[str] = mapped_column(String(10), nullable=False, default=StatutMission.PROPOSEE)
+    presence: Mapped[str] = mapped_column(String(12), nullable=False, default=Presence.A_CONFIRMER)
+    heures: Mapped[Decimal | None] = mapped_column(Numeric(4, 1))
+    reponse: Mapped[str] = mapped_column(String(10), nullable=False, default="")
+    repondu_le: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    revision: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
+    cree_par: Mapped[UUID | None] = mapped_column(Uuid)
+
+    profil: Mapped[Profil] = relationship(lazy="raise")
+    activite: Mapped[Activite | None] = relationship(lazy="raise")
+    offre: Mapped[OffreDigitale | None] = relationship(lazy="raise")
+    releve: Mapped["ReleveDigital | None"] = relationship(
+        lazy="raise", back_populates="affectation", uselist=False
+    )
+
+
+class ReleveDigital(IdMixin, Base):
+    """Compteurs déclarés par le bénévole pour sa publication : cumulatifs, chaque relevé
+    remplace le précédent. « approuve » garde la dernière version relue par la direction."""
+
+    __tablename__ = "releves_digitaux"
+    __table_args__ = (
+        CheckConstraint(_dans("statut", StatutReleve), name="statut_valide"),
+        CheckConstraint("observe_le >= publie_le", name="observation_apres_publication"),
+        # Une publication ne compte qu'une fois dans une campagne.
+        UniqueConstraint("campagne_id", "cle_publication", name="uq_releves_digitaux_publication"),
+        Index("ix_releves_digitaux_campagne", "campagne_id", "statut", "soumis_le"),
+    )
+
+    affectation_id: Mapped[UUID] = mapped_column(
+        ForeignKey("affectations.id", ondelete="CASCADE"), nullable=False, unique=True
+    )
+    campagne_id: Mapped[UUID] = mapped_column(
+        ForeignKey("campagnes.id", ondelete="CASCADE"), nullable=False
+    )
+    publie_le: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    observe_le: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    lien_publication: Mapped[str] = mapped_column(String(1500), nullable=False, default="")
+    cle_publication: Mapped[str | None] = mapped_column(String(1500))
+    mesures: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False, default=dict)
+    revision: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
+    statut: Mapped[str] = mapped_column(String(8), nullable=False, default=StatutReleve.SOUMIS)
+    motif_revue: Mapped[str] = mapped_column(String(24), nullable=False, default="a_verifier")
+    soumis_par: Mapped[UUID] = mapped_column(Uuid, nullable=False)
+    soumis_le: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    relu_par: Mapped[UUID | None] = mapped_column(Uuid)
+    relu_le: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    approuve: Mapped[dict[str, Any] | None] = mapped_column(JSONB)
+
+    affectation: Mapped[Affectation] = relationship(lazy="raise", back_populates="releve")
+
+
+class Compteur(Base):
+    """Nombre de fiches d'un type, tenu dans la transaction qui les crée : le plafond se vérifie
+    sans recompter la table."""
+
+    __tablename__ = "compteurs"
+
+    cle: Mapped[str] = mapped_column(String(40), primary_key=True)
+    valeur: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+
+
+class Reglage(Base):
+    """Réglage de l'instance (l'éditeur unique de l'annuaire…) ; tout changement est journalisé."""
+
+    __tablename__ = "reglages"
+
+    cle: Mapped[str] = mapped_column(String(40), primary_key=True)
+    valeur: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False, default=dict)
+    modifie_le: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), onupdate=func.now(), nullable=False
+    )
+
+
+class JournalAudit(JournalAuditMixin, Base):
+    __tablename__ = "journal_audit"
