@@ -116,10 +116,10 @@ async def _emettre_jetons(
     "/inscription",
     status_code=status.HTTP_201_CREATED,
     summary="Créer un compte",
-    # Par adresse IP. Large : au lancement d'une campagne, des dizaines de bénévoles créent leur
-    # compte en même temps derrière la même connexion (Wi-Fi de la salle, adresse partagée de
-    # l'opérateur mobile).
-    dependencies=[Depends(LimiteDebit("inscription", nombre=120, secondes=600))],
+    # Par adresse IP. Large : au lancement d'une campagne, une salle entière crée son compte
+    # derrière la même connexion (Wi-Fi commun, adresse partagée de l'opérateur mobile). Mesuré
+    # le 30 novembre 2026 : à 120, la 121e personne d'une salle de 150 était refusée.
+    dependencies=[Depends(LimiteDebit("inscription", nombre=300, secondes=600))],
 )
 async def inscription(
     donnees: Inscription,
@@ -178,8 +178,9 @@ async def inscription(
 @routeur.post(
     "/connexion",
     summary="Se connecter avec son numéro et son mot de passe",
-    # En plus du verrouillage du compte après 5 échecs : freine les essais en masse.
-    dependencies=[Depends(LimiteDebit("connexion", nombre=60, secondes=60))],
+    # En plus du verrouillage du compte après 5 échecs : freine les essais en masse. Assez
+    # large pour une salle qui se connecte ensemble derrière la même adresse.
+    dependencies=[Depends(LimiteDebit("connexion", nombre=150, secondes=60))],
 )
 async def connexion(
     donnees: Connexion,

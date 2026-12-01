@@ -180,3 +180,12 @@ async def test_un_navigateur_ne_recoit_le_jeton_de_rafraichissement_que_par_cook
     cookie = reponse.headers["set-cookie"]
     assert "HttpOnly" in cookie
     assert "Path=/api/v1/auth" in cookie
+
+
+async def test_le_jeton_porte_le_numero_du_compte(client: AsyncClient) -> None:
+    """Un produit montre ce numéro à qui examine une demande (Campagnes), sans lire la base de
+    Comptes et sans le faire saisir une seconde fois."""
+    jetons = await inscrire(client, telephone="76 12 34 61", nom="Kadidia Maïga")
+    revendications = jwt.decode(jetons["jeton_acces"], options={"verify_signature": False})
+    assert revendications["phone_number"] == "+22376123461"
+    assert revendications["name"] == "Kadidia Maïga"

@@ -1,16 +1,26 @@
 """Fabrique d'application FastAPI commune à tous les services."""
 
+import logging
 from collections.abc import AsyncIterator, Awaitable, Callable
 from contextlib import asynccontextmanager
 
-from fastapi import APIRouter, FastAPI, Request, Response
+from fastapi import APIRouter, FastAPI, Request, Response, status
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
 from sqlalchemy import text
+from sqlalchemy.exc import IntegrityError
 
 from socle.db import creer_moteur, fabrique_sessions
 from socle.journaux import configurer_journaux
 from socle.security import VerificateurJetons
 from socle.settings import ParametresService
+
+journal = logging.getLogger("socle.application")
+
+CONFLIT = (
+    "Cette fiche vient d'être enregistrée ou modifiée par ailleurs. Rechargez la page, puis "
+    "reprenez si besoin."
+)
 
 EN_TETES_SECURITE = {
     "X-Content-Type-Options": "nosniff",
@@ -69,6 +79,20 @@ def creer_application(
         for nom, valeur in EN_TETES_SECURITE.items():
             reponse.headers.setdefault(nom, valeur)
         return reponse
+
+    @app.exception_handler(IntegrityError)
+    async def conflit_en_base(request: Request, exc: IntegrityError) -> JSONResponse:
+        """Deux écritures simultanées de la même fiche : la base en refuse une. La personne
+        reçoit un conflit clair, pas une « erreur interne » ; la donnée est restée juste. Seule
+        la première ligne de l'erreur est journalisée : elle nomme la contrainte, pas les
+        valeurs."""
+        journal.warning(
+            "Conflit en base sur %s %s : %s",
+            request.method,
+            request.url.path,
+            str(exc.orig).splitlines()[0] if exc.orig else "contrainte",
+        )
+        return JSONResponse({"detail": CONFLIT}, status_code=status.HTTP_409_CONFLICT)
 
     @app.get("/sante", tags=["supervision"], summary="État du service")
     async def sante() -> dict[str, str]:

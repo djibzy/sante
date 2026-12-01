@@ -25,6 +25,7 @@ class Principal:
     nom: str
     langue: str
     roles: frozenset[str]
+    telephone: str = ""  # celui du compte, au format E.164
 
     def a_role(self, role: str) -> bool:
         return role in self.roles or ROLE_ADMIN in self.roles
@@ -60,6 +61,7 @@ class VerificateurJetons:
             nom=donnees.get("name", ""),
             langue=donnees.get("lang", "fr"),
             roles=frozenset(donnees.get("roles", [])),
+            telephone=str(donnees.get("phone_number", "")),
         )
 
 

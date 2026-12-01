@@ -4,6 +4,7 @@ uv run python -m comptes.outils generer-cles
 uv run python -m comptes.outils creer-admin --telephone "76 12 34 56" --nom "Prénom Nom"
 uv run python -m comptes.outils attribuer-role --telephone "76 12 34 56" --role boutique:admin
 uv run python -m comptes.outils retirer-role --telephone "76 12 34 56" --role boutique:pro
+uv run python -m comptes.outils code-de-secours --telephone "76 12 34 56"
 uv run python -m comptes.outils entretien   (durées de conservation, chaque nuit)
 """
 
@@ -16,6 +17,7 @@ from argon2 import PasswordHasher
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 from sqlalchemy import select
 
+from comptes import codes
 from comptes.cles import pem_prive, pem_public
 from comptes.config import ParametresComptes
 from comptes.entretien import entretenir
@@ -106,6 +108,48 @@ async def changer_role(
         await moteur.dispose()
 
 
+SECOURS_MINUTES = 30
+
+
+async def code_de_secours(telephone_brut: str, *, database_url: str | None = None) -> str:
+    """Un code pour choisir un nouveau mot de passe, sans SMS : l'exploitant le lit à la
+    personne, qui le saisit sur « Mot de passe oublié » → « J'ai déjà un code ».
+
+    À n'utiliser qu'après avoir vérifié qui demande (rappel au numéro du compte, personne
+    connue de l'équipe) : ce code ouvre le compte. Chaque code est journalisé."""
+    p = ParametresComptes()
+    telephone = normaliser_telephone(telephone_brut, p.region_telephone)
+    moteur = creer_moteur(database_url or p.database_url, pool=False)
+    try:
+        async with fabrique_sessions(moteur)() as session:
+            utilisateur = await session.scalar(
+                select(Utilisateur).where(Utilisateur.telephone == telephone).with_for_update()
+            )
+            if utilisateur is None or not utilisateur.est_actif:
+                raise LookupError(f"Aucun compte actif pour {telephone}")
+            code = await codes.creer(
+                session,
+                utilisateur,
+                "mot_de_passe",
+                p,
+                validite_minutes=SECOURS_MINUTES,
+                sans_limite=True,
+            )
+            assert code is not None
+            journaliser(
+                session,
+                JournalAudit,
+                action="mot_de_passe.code_de_secours",
+                objet_type="utilisateur",
+                objet_id=utilisateur.id,
+                details={"par": "ligne de commande"},
+            )
+            await session.commit()
+            return code
+    finally:
+        await moteur.dispose()
+
+
 async def entretien(database_url: str | None = None) -> str:
     moteur = creer_moteur(database_url or ParametresComptes().database_url, pool=False)
     try:
@@ -133,6 +177,10 @@ def main(argv: list[str] | None = None) -> None:
         sous = commandes.add_parser(nom, help=aide)
         sous.add_argument("--telephone", required=True)
         sous.add_argument("--role", required=True, choices=sorted(ROLES_CONNUS))
+    secours = commandes.add_parser(
+        "code-de-secours", help="Code pour un mot de passe oublié, à lire à la personne (sans SMS)"
+    )
+    secours.add_argument("--telephone", required=True)
     arguments = analyseur.parse_args(argv)
     if arguments.commande == "generer-cles":
         generer_cles()
@@ -140,6 +188,14 @@ def main(argv: list[str] | None = None) -> None:
         print(asyncio.run(entretien()))
     elif arguments.commande == "creer-admin":
         asyncio.run(creer_admin(arguments.telephone, arguments.nom))
+    elif arguments.commande == "code-de-secours":
+        code = asyncio.run(code_de_secours(arguments.telephone))
+        print(
+            f"Code de secours pour {arguments.telephone} : {code}\n"
+            f"Valable {SECOURS_MINUTES} minutes, une seule fois. À lire à la personne après "
+            "avoir vérifié qui elle est ; elle le saisit sur « Mot de passe oublié », "
+            "« J'ai déjà un code »."
+        )
     else:
         retirer = arguments.commande == "retirer-role"
         roles = asyncio.run(changer_role(arguments.telephone, arguments.role, retirer=retirer))

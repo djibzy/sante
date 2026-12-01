@@ -34,6 +34,9 @@ class Signataire:
             "iat": maintenant,
             "exp": maintenant + self._duree,
             "name": utilisateur.nom,
+            # Le numéro du compte : un produit peut le montrer à qui examine une demande, sans
+            # lire la base de Comptes ni le faire saisir une seconde fois.
+            "phone_number": utilisateur.telephone,
             "lang": utilisateur.langue,
             "roles": list(utilisateur.roles),
         }

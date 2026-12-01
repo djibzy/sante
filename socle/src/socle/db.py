@@ -51,9 +51,11 @@ class HorodatageMixin:
 
 
 def creer_moteur(url: str, *, pool: bool = True) -> AsyncEngine:
+    """`hide_parameters` : une erreur de base ne recopie jamais les valeurs envoyées (un nom, un
+    numéro) dans le message, donc dans les journaux du serveur."""
     if pool:
-        return create_async_engine(url, pool_pre_ping=True)
-    return create_async_engine(url, poolclass=NullPool)
+        return create_async_engine(url, pool_pre_ping=True, hide_parameters=True)
+    return create_async_engine(url, poolclass=NullPool, hide_parameters=True)
 
 
 def fabrique_sessions(moteur: AsyncEngine) -> async_sessionmaker[AsyncSession]:

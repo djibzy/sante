@@ -25,9 +25,18 @@ def _empreinte(code_id: object, code: str) -> str:
 
 
 async def creer(
-    session: AsyncSession, utilisateur: Utilisateur, objet: str, parametres: ParametresComptes
+    session: AsyncSession,
+    utilisateur: Utilisateur,
+    objet: str,
+    parametres: ParametresComptes,
+    *,
+    validite_minutes: int | None = None,
+    sans_limite: bool = False,
 ) -> str | None:
-    """Nouveau code (les précédents ne valent plus), ou rien si la limite horaire est atteinte."""
+    """Nouveau code (les précédents ne valent plus), ou rien si la limite horaire est atteinte.
+
+    `sans_limite` et `validite_minutes` servent au code de secours, créé par l'exploitant
+    (comptes.outils) : il n'est pas envoyé par SMS, il est lu à la personne."""
     maintenant = datetime.now(UTC)
     recents = await session.scalar(
         select(func.count())
@@ -38,7 +47,7 @@ async def creer(
             CodeVerification.cree_le >= maintenant - timedelta(hours=1),
         )
     )
-    if (recents or 0) >= parametres.codes_par_heure:
+    if not sans_limite and (recents or 0) >= parametres.codes_par_heure:
         return None
     await session.execute(
         update(CodeVerification)
@@ -57,7 +66,8 @@ async def creer(
             utilisateur_id=utilisateur.id,
             objet=objet,
             empreinte=_empreinte(identifiant, code),
-            expire_le=maintenant + timedelta(minutes=parametres.code_validite_minutes),
+            expire_le=maintenant
+            + timedelta(minutes=validite_minutes or parametres.code_validite_minutes),
         )
     )
     return code

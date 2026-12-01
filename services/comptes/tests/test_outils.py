@@ -1,7 +1,10 @@
 import pytest
+from fastapi import FastAPI
 from httpx import AsyncClient
+from sqlalchemy import select
 
-from comptes.outils import changer_role
+from comptes.models import JournalAudit
+from comptes.outils import changer_role, code_de_secours
 
 from .conftest import MOT_DE_PASSE, URL, inscrire
 
@@ -61,3 +64,35 @@ async def test_role_inconnu_ou_compte_absent(client: AsyncClient) -> None:
         await changer_role("76 12 34 56", "boutique:admn", database_url=URL)
     with pytest.raises(LookupError):
         await changer_role("76 99 99 99", "boutique:pro", database_url=URL)
+
+
+async def test_code_de_secours_sans_sms(app: FastAPI, client: AsyncClient) -> None:
+    """Sans compte SMS, un mot de passe oublié a une issue : l'exploitant crée un code et le
+    lit à la personne, qui choisit son nouveau mot de passe."""
+    await inscrire(client, telephone="76 12 34 60", nom="Oumou Keïta")
+    code = await code_de_secours("76 12 34 60", database_url=URL)
+    assert len(code) == 6 and code.isdigit()
+
+    corps = {"telephone": "76 12 34 60", "mot_de_passe": "un-nouveau-mot-de-passe"}
+    faux = "000000" if code != "000000" else "111111"
+    assert (
+        await client.post("/api/v1/auth/reinitialisation", json={**corps, "code": faux})
+    ).status_code == 400
+    change = await client.post("/api/v1/auth/reinitialisation", json={**corps, "code": code})
+    assert change.status_code == 200, change.text
+    # Le code ne sert qu'une fois ; l'ancien mot de passe ne vaut plus.
+    assert (
+        await client.post("/api/v1/auth/reinitialisation", json={**corps, "code": code})
+    ).status_code == 400
+    for mot_de_passe, attendu in ((MOT_DE_PASSE, 401), ("un-nouveau-mot-de-passe", 200)):
+        connexion = await client.post(
+            "/api/v1/auth/connexion",
+            json={"telephone": "76 12 34 60", "mot_de_passe": mot_de_passe},
+        )
+        assert connexion.status_code == attendu
+    async with app.state.sessions() as session:
+        actions = list(await session.scalars(select(JournalAudit.action)))
+    assert "mot_de_passe.code_de_secours" in actions
+
+    with pytest.raises(LookupError, match="Aucun compte actif"):
+        await code_de_secours("76 99 99 99", database_url=URL)
