@@ -68,6 +68,22 @@ LIBELLES_ACTIVITE = {
 }
 
 
+class NatureActivite(StrEnum):
+    """Ce qu'est une activité : une séance avec le public, une formation des bénévoles, ou un
+    direct en ligne. Le bilan les compte séparément."""
+
+    TERRAIN = "terrain"
+    FORMATION = "formation"
+    DIRECT = "direct"
+
+
+LIBELLES_NATURE = {
+    NatureActivite.TERRAIN: "Activité de terrain",
+    NatureActivite.FORMATION: "Formation des bénévoles",
+    NatureActivite.DIRECT: "Direct en ligne",
+}
+
+
 class StatutContenu(StrEnum):
     IDEE = "idee"
     SCRIPT = "script"
@@ -333,3 +349,54 @@ def hotes(reseau: str) -> tuple[str, ...]:
     valeur = RESEAUX.get(reseau, {}).get("hotes", ())
     assert isinstance(valeur, tuple)
     return valeur
+
+
+class NatureSignalement(StrEnum):
+    SECURITE = "securite"
+    COMPORTEMENT = "comportement"
+    MATERIEL = "materiel"
+    ORGANISATION = "organisation"
+    AUTRE = "autre"
+
+
+LIBELLES_SIGNALEMENT = {
+    NatureSignalement.SECURITE: "Sécurité d'une personne",
+    NatureSignalement.COMPORTEMENT: "Comportement déplacé",
+    NatureSignalement.MATERIEL: "Matériel ou lieu",
+    NatureSignalement.ORGANISATION: "Organisation",
+    NatureSignalement.AUTRE: "Autre",
+}
+
+
+class StatutSignalement(StrEnum):
+    OUVERT = "ouvert"
+    EN_COURS = "en_cours"
+    CLOS = "clos"
+
+
+LIBELLES_SUIVI = {
+    StatutSignalement.OUVERT: "Reçu",
+    StatutSignalement.EN_COURS: "Pris en charge",
+    StatutSignalement.CLOS: "Clos",
+}
+
+
+# --- L'avis des bénévoles en fin de campagne --------------------------------------------------
+# Quatre questions fermées, quatre réponses : aucun texte libre. Seuls des totaux sont gardés,
+# et ils ne se lisent qu'à partir de cinq réponses.
+
+
+class QuestionAvis(StrEnum):
+    CLARTE = "clarte"
+    SOUTIEN = "soutien"
+    OUTIL = "outil"
+    SUITE = "suite"
+
+
+LIBELLES_AVIS = {
+    QuestionAvis.CLARTE: "J'ai su ce que j'avais à faire",
+    QuestionAvis.SOUTIEN: "J'ai trouvé de l'aide quand j'en avais besoin",
+    QuestionAvis.OUTIL: "L'outil a été facile à utiliser sur mon téléphone",
+    QuestionAvis.SUITE: "Je participerais à une prochaine campagne",
+}
+NOTES_AVIS = {1: "Pas du tout", 2: "Plutôt non", 3: "Plutôt oui", 4: "Tout à fait"}

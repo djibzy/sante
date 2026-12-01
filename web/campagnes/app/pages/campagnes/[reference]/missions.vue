@@ -6,7 +6,7 @@ import type { Activite, Affectation, PageAffectations, PageProfils, Profil } fro
 // l'activité lui redemande sa confirmation.
 const { reference, campagne, chargerCampagne, erreurCampagne } = useCampagne()
 useSeoMeta({ title: 'Missions', robots: 'noindex' })
-const { appeler } = useApiCampagnes()
+const { appeler, telecharger } = useApiCampagnes()
 const { quandPret } = useMoi()
 const missions = ref<Affectation[]>([])
 const suivant = ref<string | null>(null)
@@ -128,6 +128,16 @@ async function annuler(m: Affectation) {
   await lister()
 }
 
+/** L'attestation du bénévole, remise par la coordination (pour qui n'a pas de compte). */
+async function attestation(m: Affectation) {
+  erreur.value = message.value = ''
+  try {
+    await telecharger(`/api/v1/campagnes/${reference.value}/attestations/${m.profil_id}`, `attestation-${reference.value}.pdf`)
+  } catch (e) {
+    erreur.value = messageApi(e)
+  }
+}
+
 const reponse = (m: Affectation) => m.reponse === 'acceptee' ? 'a confirmé' : m.reponse === 'refusee' ? 'a décliné' : 'n\'a pas encore répondu'
 
 quandPret(async () => {
@@ -146,15 +156,18 @@ quandPret(async () => {
       <EnteteCampagne :campagne="campagne" :reference="reference" :erreur="erreurCampagne" />
       <div class="entete-page">
         <h2>Missions</h2>
-        <button v-if="campagne?.ouverte && edite !== 'nouvelle'" type="button" class="bouton" @click="editer(null)">Confier une mission</button>
+        <div class="boutons">
+          <NuxtLink class="bouton bouton-secondaire" :to="`/campagnes/${reference}/presences`">Équipe et présences</NuxtLink>
+          <button v-if="campagne?.ouverte && edite !== 'nouvelle'" type="button" class="bouton" @click="editer(null)">Confier une mission</button>
+        </div>
       </div>
       <div v-if="erreur" class="alerte alerte-erreur" role="alert">{{ erreur }}</div>
       <div v-if="message" class="alerte alerte-succes" role="status">{{ message }}</div>
 
       <form v-if="edite" class="carte fiche" @submit.prevent="enregistrer">
-        <h3>{{ courante ? `Mission de ${courante.benevole ?? 'ce bénévole'}` : 'Nouvelle mission de terrain' }}</h3>
+        <h3>{{ courante ? `Mission de ${courante.benevole ?? 'ce bénévole'}` : 'Nouvelle mission' }}</h3>
         <p v-if="!activites.length" class="alerte alerte-info" role="note">
-          Une mission de terrain se rattache à une activité.
+          Une mission se rattache à une activité (séance, formation, direct).
           <NuxtLink :to="`/campagnes/${reference}/activites`">Ajoutez d'abord une activité</NuxtLink>.
         </p>
         <div class="grille-champs">
@@ -177,7 +190,7 @@ quandPret(async () => {
             <label for="activite">Activité</label>
             <select id="activite" v-model="fiche.activite_id" required @change="reprendreActivite">
               <option value="" disabled>Choisir…</option>
-              <option v-for="a in utilisables" :key="a.id" :value="a.id">{{ a.titre }}<template v-if="a.jour"> – {{ jourLong(a.jour) }}</template></option>
+              <option v-for="a in utilisables" :key="a.id" :value="a.id">{{ a.titre }}<template v-if="a.nature !== 'terrain'"> ({{ a.libelle_nature.toLowerCase() }})</template><template v-if="a.jour"> – {{ jourLong(a.jour) }}</template></option>
             </select>
           </div>
           <div class="champ"><label for="titre">Ce que fait le bénévole</label><input id="titre" v-model="fiche.titre" required minlength="2" maxlength="200" placeholder="Accueil des participants"></div>
@@ -242,9 +255,11 @@ quandPret(async () => {
               <template v-if="m.statut === 'realisee'"> · {{ m.libelle_presence }}<template v-if="m.heures !== null">, {{ m.heures }} h</template></template>
             </template>
           </p>
-          <div v-if="campagne?.ouverte && m.statut !== 'annulee'" class="boutons">
-            <button v-if="m.genre === 'physique'" type="button" class="bouton bouton-discret" @click="editer(m)">Modifier, noter la présence</button>
-            <template v-if="m.statut !== 'realisee'">
+          <!-- L'attestation se remet aussi une fois la campagne clôturée. -->
+          <div v-if="m.statut !== 'annulee' && (campagne?.ouverte || m.statut === 'realisee')" class="boutons">
+            <button v-if="campagne?.ouverte && m.genre === 'physique'" type="button" class="bouton bouton-discret" @click="editer(m)">Modifier, noter la présence</button>
+            <button v-if="m.statut === 'realisee'" type="button" class="bouton bouton-discret" @click="attestation(m)">Attestation (PDF)</button>
+            <template v-if="campagne?.ouverte && m.statut !== 'realisee'">
               <button type="button" class="bouton" :class="annule === m.id ? 'bouton-danger bouton-petit' : 'bouton-discret'" @click="annuler(m)">{{ annule === m.id ? 'Oui, annuler cette mission' : 'Annuler' }}</button>
               <button v-if="annule === m.id" type="button" class="bouton bouton-discret" @click="annule = null">Non</button>
             </template>

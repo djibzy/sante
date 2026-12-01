@@ -10,15 +10,48 @@ from typing import Any
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from campagnes import digital, vues
+from campagnes import digital, engagements, vues
 from campagnes.comptages import Cumul, composer
-from campagnes.models import Activite, Affectation, Campagne
-from campagnes.referentiel import LIBELLES_MISSION, Genre, StatutActivite, StatutMission
+from campagnes.models import Activite, Affectation, Campagne, Contenu
+from campagnes.referentiel import (
+    LIBELLES_MISSION,
+    Genre,
+    NatureActivite,
+    Presence,
+    StatutActivite,
+    StatutContenu,
+    StatutMission,
+)
 
 LECTURE = (
     "Participations et vues ne sont pas des personnes différentes. Présences et heures sont "
     "déclarées par la coordination, sans contrôle indépendant."
 )
+
+
+# Un bilan figé avant ces rubriques ne les porte pas : elles se lisent alors « non mesurées ».
+RUBRIQUES_RECENTES: dict[str, Any] = {
+    "formations": None,
+    "directs": None,
+    "contenus": None,
+    "avis": None,
+}
+
+
+def _activites(activites: list[Activite]) -> dict[str, Any]:
+    """Les activités d'une nature : combien, combien tenues, combien de participations."""
+    tenues = [a for a in activites if a.statut != StatutActivite.ANNULEE]
+    observe = Cumul()
+    for activite in tenues:
+        if activite.statut == StatutActivite.REALISEE:
+            observe.ajouter(composer(activite.observe, activite.observe_petit))
+    return {
+        "nombre": len(tenues),
+        "realisees": sum(1 for a in tenues if a.statut == StatutActivite.REALISEE),
+        "annulees": len(activites) - len(tenues),
+        "participations_prevues": sum(a.prevu or 0 for a in tenues),
+        "participations_observees": observe.vue(),
+    }
 
 
 async def calculer(session: AsyncSession, campagne: Campagne) -> dict[str, Any]:
@@ -27,11 +60,24 @@ async def calculer(session: AsyncSession, campagne: Campagne) -> dict[str, Any]:
     activites = list(
         await session.scalars(select(Activite).where(Activite.campagne_id == campagne.id))
     )
-    tenues = [a for a in activites if a.statut != StatutActivite.ANNULEE]
-    observe = Cumul()
-    for activite in tenues:
-        if activite.statut == StatutActivite.REALISEE:
-            observe.ajouter(composer(activite.observe, activite.observe_petit))
+    par_nature = {nature: [a for a in activites if a.nature == nature] for nature in NatureActivite}
+    # Formé : présent à une formation, d'après la coordination.
+    formes = await session.scalar(
+        select(func.count(func.distinct(Affectation.profil_id)))
+        .join(Activite, Activite.id == Affectation.activite_id)
+        .where(
+            Affectation.campagne_id == campagne.id,
+            Activite.nature == NatureActivite.FORMATION,
+            Affectation.presence == Presence.PRESENT,
+        )
+    )
+    contenus: dict[str, int] = defaultdict(int)
+    for statut_contenu, nombre in await session.execute(
+        select(Contenu.statut, func.count())
+        .where(Contenu.campagne_id == campagne.id)
+        .group_by(Contenu.statut)
+    ):
+        contenus[statut_contenu] = nombre
     missions: dict[str, dict[str, int]] = {g.value: defaultdict(int) for g in Genre}
     for genre, statut, nombre in await session.execute(
         select(Affectation.genre, Affectation.statut, func.count())
@@ -56,12 +102,18 @@ async def calculer(session: AsyncSession, campagne: Campagne) -> dict[str, Any]:
         )
     ).one()
     return {
-        "activites": {
-            "nombre": len(tenues),
-            "realisees": sum(1 for a in tenues if a.statut == StatutActivite.REALISEE),
-            "annulees": len(activites) - len(tenues),
-            "participations_prevues": sum(a.prevu or 0 for a in tenues),
-            "participations_observees": observe.vue(),
+        # Les séances avec le public. Formations et directs ont leur rubrique : un bénévole
+        # formé ou une vue en direct n'est pas une participation de proximité.
+        "activites": _activites(par_nature[NatureActivite.TERRAIN]),
+        "formations": {
+            **_activites(par_nature[NatureActivite.FORMATION]),
+            "benevoles_formes": formes or 0,
+        },
+        "directs": _activites(par_nature[NatureActivite.DIRECT]),
+        "contenus": {
+            "nombre": sum(contenus.values()),
+            "prets": contenus[StatutContenu.PRET] + contenus[StatutContenu.PUBLIE],
+            "publies": contenus[StatutContenu.PUBLIE],
         },
         "missions": {
             genre: [
@@ -73,6 +125,7 @@ async def calculer(session: AsyncSession, campagne: Campagne) -> dict[str, Any]:
         "benevoles_mobilises": mobilises,
         "heures_declarees": float(heures or 0),
         "digital": await digital.synthese(session, campagne),
+        "avis": await engagements.avis(session, campagne),
         "lecture": LECTURE,
     }
 
@@ -82,6 +135,7 @@ async def lire(session: AsyncSession, campagne: Campagne) -> dict[str, Any]:
     totaux = campagne.bilan_fige or await calculer(session, campagne)
     return {
         "campagne": vues.campagne_resume(campagne),
+        **RUBRIQUES_RECENTES,
         **totaux,
         "fige_le": campagne.nominatif_efface_le if campagne.bilan_fige else None,
     }

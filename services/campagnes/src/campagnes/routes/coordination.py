@@ -10,17 +10,21 @@ from decimal import Decimal
 from typing import Any
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, Query, Request, status
-from sqlalchemy import or_, select
+from fastapi import APIRouter, Depends, Query, Request, Response, status
+from sqlalchemy import func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from campagnes import acces, annuaire, capacite, vues
+from campagnes import acces, annuaire, capacite, documents, horloge, vues
 from campagnes.acces import Contexte
-from campagnes.models import Activite, Affectation, Campagne, Membre, Profil
+from campagnes.models import Activite, Affectation, Campagne, Membre, Profil, membres_campagnes
 from campagnes.referentiel import (
+    LIBELLES_NATURE,
     Genre,
+    NatureActivite,
     Presence,
     Reponse,
+    Role,
+    StatutActivite,
     StatutDemande,
     StatutMembre,
     StatutMission,
@@ -35,21 +39,45 @@ from campagnes.routes import (
     invalide,
     parametres,
 )
-from campagnes.schemas import AffectationEntree, AnnulationEntree, ImportProfils, ProfilEntree
+from campagnes.schemas import (
+    AffectationEntree,
+    AnnulationEntree,
+    ImportProfils,
+    MissionsEquipe,
+    PresencesEntree,
+    ProfilEntree,
+)
 from socle.db import session_db
+from socle.telephones import afficher_telephone
 
 routeur = APIRouter(prefix="/api/v1", tags=["coordination"])
 ACCEPTEES = (StatutMission.ACCEPTEE, StatutMission.BRIEFEE, StatutMission.REALISEE)
 # Changer l'un de ces champs change ce que le bénévole avait accepté : sa réponse repart de zéro.
 ENGAGEMENT = ("profil_id", "activite_id", "jour", "heure_debut", "heure_fin")
+# Une mission confiée d'un coup à une équipe : au plus ce nombre de bénévoles par envoi.
+LOT = 200
 
 
 # --- Annuaire ---------------------------------------------------------------------------------
 
 
+def _habilites(campagnes: Any) -> Any:
+    """Les fiches des bénévoles dont l'accès, actif, nomme l'une de ces campagnes."""
+    return (
+        select(Membre.profil_id)
+        .join(membres_campagnes, membres_campagnes.c.membre_id == Membre.id)
+        .where(
+            membres_campagnes.c.campagne_id.in_(campagnes),
+            Membre.profil_id.is_not(None),
+            Membre.role == Role.BENEVOLE,
+            Membre.statut == StatutMembre.ACTIF,
+        )
+    )
+
+
 def _visibles(ctx: Contexte) -> Any:
-    """Sans accès à toutes les campagnes : les fiches que j'ai créées, et celles qui ont une
-    mission dans mes campagnes."""
+    """Sans accès à toutes les campagnes : les fiches que j'ai créées, celles qui ont une
+    mission dans mes campagnes, et celles des bénévoles habilités sur mes campagnes."""
     if ctx.toutes_campagnes:
         return None
     return or_(
@@ -57,6 +85,7 @@ def _visibles(ctx: Contexte) -> Any:
         Profil.id.in_(
             select(Affectation.profil_id).where(Affectation.campagne_id.in_(ctx.campagnes))
         ),
+        Profil.id.in_(_habilites(ctx.campagnes)),
     )
 
 
@@ -248,6 +277,7 @@ async def lister_les_missions(
     jour: str = Query("", pattern=r"^(\d{4}-\d{2}-\d{2})?$"),
     statut: StatutMission | None = None,
     genre: Genre | None = None,
+    activite: UUID | None = None,
     apres: UUID | None = None,
     limite: Limite = 25,
     ctx: Contexte = Depends(COORDINATEUR),
@@ -275,6 +305,8 @@ async def lister_les_missions(
         requete = requete.where(Affectation.statut == statut)
     if genre:
         requete = requete.where(Affectation.genre == genre)
+    if activite:
+        requete = requete.where(Affectation.activite_id == activite)
     if apres:
         requete = requete.where(Affectation.id > apres)
     lignes = (await session.execute(requete)).all()
@@ -377,3 +409,225 @@ async def annuler_une_mission(
     )  # fmt: skip
     await session.commit()
     return vues.affectation(mission)
+
+
+# --- En équipe : la même mission pour plusieurs, les présences d'une activité -------------------
+
+
+async def _activite(
+    session: AsyncSession, ctx: Contexte, activite_id: UUID, *, verrou: bool = False
+) -> tuple[Activite, Campagne]:
+    activite = await session.get(Activite, activite_id, with_for_update=verrou)
+    if activite is None or not ctx.couvre(activite.campagne_id):
+        raise introuvable("Activité inconnue")
+    return activite, await acces.campagne_par_id(session, ctx, activite.campagne_id)
+
+
+@routeur.post(
+    "/campagnes/{reference}/affectations/equipe",
+    summary="Confier la même mission à une équipe, une zone ou aux bénévoles de la campagne",
+)
+async def confier_a_une_equipe(
+    reference: str,
+    donnees: MissionsEquipe,
+    request: Request,
+    ctx: Contexte = Depends(COORDINATEUR),
+    session: AsyncSession = Depends(session_db),
+) -> dict[str, Any]:
+    """Une mission par bénévole qui n'en a pas encore pour cette activité, aux jour et heures
+    de l'activité. Chacun la voit dans son espace et y répond, comme pour une mission confiée
+    une à une."""
+    campagne = await acces.campagne(session, ctx, reference)
+    acces.ouverte(campagne)
+    acces.datee(campagne)
+    acces.nominatif_ouvert(campagne, parametres(request))
+    if not (donnees.equipe or donnees.zone or donnees.habilites):
+        raise invalide(
+            "Choisissez une équipe, une zone, ou les bénévoles habilités sur cette campagne."
+        )
+    # L'activité est verrouillée : deux envois au même instant ne créent pas de doublons.
+    activite = await session.get(Activite, donnees.activite_id, with_for_update=True)
+    if activite is None or activite.campagne_id != campagne.id:
+        raise invalide("Une mission de terrain reste liée à une activité de la campagne.")
+    if activite.statut == StatutActivite.ANNULEE:
+        raise conflit("Cette activité est annulée : aucune mission ne s'y confie.")
+    choisis = select(Profil.id).where(
+        Profil.statut_demande == StatutDemande.APPROUVEE, Profil.efface_le.is_(None)
+    )
+    perimetre = _visibles(ctx)
+    if perimetre is not None:
+        choisis = choisis.where(perimetre)
+    if donnees.equipe:
+        choisis = choisis.where(func.lower(Profil.equipe) == donnees.equipe.lower())
+    if donnees.zone:
+        choisis = choisis.where(func.lower(Profil.zone) == donnees.zone.lower())
+    if donnees.habilites:
+        choisis = choisis.where(Profil.id.in_(_habilites([campagne.id])))
+    correspondent = await session.scalar(select(func.count()).select_from(choisis.subquery()))
+    deja = select(Affectation.profil_id).where(
+        Affectation.activite_id == activite.id, Affectation.statut != StatutMission.ANNULEE
+    )
+    nouveaux = list(
+        await session.scalars(
+            choisis.where(Profil.id.not_in(deja)).order_by(Profil.id).limit(LOT + 1)
+        )
+    )
+    if len(nouveaux) > LOT:
+        raise conflit(
+            f"Plus de {LOT} bénévoles correspondent : précisez l'équipe ou la zone, et envoyez "
+            "en plusieurs fois."
+        )
+    if nouveaux:
+        await capacite.reserver(
+            session,
+            "affectations",
+            parametres(request).affectations_max,
+            "Le nombre maximal de missions est atteint.",
+            len(nouveaux),
+        )
+        session.add_all(
+            Affectation(
+                campagne_id=campagne.id,
+                profil_id=profil_id,
+                genre=Genre.PHYSIQUE,
+                activite_id=activite.id,
+                titre=donnees.titre,
+                jour=activite.jour,
+                heure_debut=activite.heure_debut,
+                heure_fin=activite.heure_fin,
+                referent=donnees.referent,
+                cree_par=ctx.compte_id,
+            )
+            for profil_id in nouveaux
+        )
+        await session.flush()
+        acces.tracer(
+            session, ctx, request, "affectation.lot", "activite", activite.id,
+            {"campagne": campagne.reference, "missions": len(nouveaux)},
+        )  # fmt: skip
+    await session.commit()
+    return {"creees": len(nouveaux), "deja": (correspondent or 0) - len(nouveaux)}
+
+
+@routeur.post("/activites/{activite_id}/presences", summary="Noter les présences d'une activité")
+async def noter_les_presences(
+    activite_id: UUID,
+    donnees: PresencesEntree,
+    request: Request,
+    ctx: Contexte = Depends(COORDINATEUR),
+    session: AsyncSession = Depends(session_db),
+) -> dict[str, Any]:
+    """Présent : la mission est réalisée, avec ses heures si elles sont données. Absent : ni
+    heures, ni mission réalisée. Une mission modifiée entre-temps n'est pas touchée : elle est
+    rendue dans `conflits`, les autres sont enregistrées."""
+    activite, campagne = await _activite(session, ctx, activite_id)
+    acces.ouverte(campagne)
+    acces.nominatif_ouvert(campagne, parametres(request))
+    if activite.jour is None or activite.jour > horloge.aujourd_hui():
+        raise conflit("Les présences se notent le jour de l'activité, ou après.")
+    choisies = [p.id for p in donnees.presences]
+    if len(set(choisies)) != len(choisies):
+        raise invalide("Une mission figure deux fois dans la liste.")
+    missions = {
+        m.id: m
+        for m in await session.scalars(
+            select(Affectation)
+            .where(Affectation.id.in_(choisies), Affectation.activite_id == activite.id)
+            .with_for_update()
+        )
+    }
+    if len(missions) != len(choisies):
+        raise invalide("Une mission de la liste n'appartient pas à cette activité.")
+    presents = absents = 0
+    conflits: list[UUID] = []
+    for notee in donnees.presences:
+        mission = missions[notee.id]
+        if mission.revision != notee.revision_attendue or mission.statut == StatutMission.ANNULEE:
+            conflits.append(mission.id)
+            continue
+        if notee.presence == Presence.PRESENT:
+            mission.presence, mission.statut = Presence.PRESENT, StatutMission.REALISEE
+            mission.jour = mission.jour or activite.jour
+            if notee.heures is not None:
+                mission.heures = Decimal(str(round(notee.heures, 1)))
+            presents += 1
+        else:
+            mission.presence, mission.heures = Presence.ABSENT, None
+            if mission.statut == StatutMission.REALISEE:
+                mission.statut = StatutMission.ACCEPTEE
+            absents += 1
+        mission.revision += 1
+    if presents or absents:
+        acces.tracer(
+            session, ctx, request, "affectation.presences", "activite", activite.id,
+            {"campagne": campagne.reference, "presents": presents, "absents": absents},
+        )  # fmt: skip
+    await session.commit()
+    return {"enregistrees": presents + absents, "conflits": conflits}
+
+
+@routeur.get(
+    "/activites/{activite_id}/feuille.pdf",
+    summary="La feuille de présence d'une activité, à imprimer",
+)
+async def feuille_de_presence(
+    activite_id: UUID,
+    request: Request,
+    ctx: Contexte = Depends(COORDINATEUR),
+    session: AsyncSession = Depends(session_db),
+) -> Response:
+    """Pour le terrain, là où le réseau manque : les bénévoles attendus, leur numéro, une case
+    à cocher. Un document nominatif : son édition est journalisée."""
+    activite, campagne = await _activite(session, ctx, activite_id)
+    acces.nominatif_ouvert(campagne, parametres(request))
+    lignes = (
+        await session.execute(
+            select(Affectation, Profil)
+            .join(Profil, Profil.id == Affectation.profil_id)
+            .where(
+                Affectation.activite_id == activite.id,
+                Affectation.statut != StatutMission.ANNULEE,
+                Profil.efface_le.is_(None),
+            )
+            .order_by(func.lower(Profil.nom), func.lower(Profil.prenom), Affectation.id)
+            .limit(1000)
+        )
+    ).all()
+    if not lignes:
+        raise conflit("Aucune mission n'est confiée pour cette activité.")
+    contenu = documents.feuille_pdf(
+        documents.Feuille(
+            emetteur=parametres(request).nom_service,
+            campagne=campagne.nom,
+            reference=campagne.reference,
+            activite=activite.titre,
+            nature=LIBELLES_NATURE[NatureActivite(activite.nature)],
+            jour=activite.jour,
+            debut=activite.heure_debut,
+            fin=activite.heure_fin,
+            lieu=activite.lieu,
+            responsable=activite.responsable,
+            lignes=[
+                documents.LigneFeuille(
+                    benevole=f"{p.prenom} {p.nom}",
+                    telephone=afficher_telephone(p.telephone) if p.telephone else "",
+                    equipe=p.equipe,
+                    mission=m.titre,
+                )
+                for m, p in lignes
+            ],
+            editee_le=horloge.aujourd_hui(),
+        )
+    )
+    acces.tracer(
+        session, ctx, request, "feuille.exportee", "activite", activite.id,
+        {"campagne": campagne.reference, "benevoles": len(lignes)},
+    )  # fmt: skip
+    await session.commit()
+    return Response(
+        contenu,
+        media_type="application/pdf",
+        headers={
+            "Content-Disposition": f'attachment; filename="presences-{campagne.reference}.pdf"'
+        },
+    )

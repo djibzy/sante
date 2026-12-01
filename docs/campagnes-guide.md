@@ -73,11 +73,34 @@ serveur lui lit un code de secours (`docs/exploitation.md`) : elle choisit « J'
 
 ## 4. Pendant la campagne
 
+**Trois natures d'activité.** Une activité est une **séance de terrain** (causerie, stand), une
+**formation des bénévoles** ou un **direct en ligne** (le canal se note comme lieu). Le bilan les
+compte à part : un bénévole formé ou une vue en direct n'est pas une participation de proximité.
+Un bénévole noté présent à une formation compte comme formé.
+
 **Sur le terrain.** Dans **Missions**, « Confier une mission » : un bénévole, une activité, ce
 qu'il fait, le jour, l'heure, le référent. Le bénévole la voit dans **Mes missions** et confirme
 ou décline. Changer le jour, l'heure ou l'activité lui redemande sa confirmation. Après
 l'activité : « Modifier, noter la présence » (réalisée, présent, heures), et dans **Activités**,
 le comptage observé avec sa preuve (la feuille de comptage, pas une liste de noms).
+
+**En équipe.** Dans **Missions → Équipe et présences** (ou « Équipe et présences » sur une
+activité) :
+
+- **confier la même mission à une équipe**, à une zone, ou à tous les bénévoles dont l'accès
+  nomme la campagne (200 par envoi) ; qui a déjà une mission pour cette activité n'en reçoit pas
+  une seconde ;
+- **imprimer la feuille de présence** (PDF) : les bénévoles attendus, leur numéro, une case à
+  cocher. Elle sert là où le réseau manque. C'est un document nominatif : son édition est
+  journalisée, et il se détruit une fois les présences saisies ;
+- **noter les présences d'un coup**, le jour de l'activité ou après : « Tous présents », puis
+  corriger les absents et les heures. « Présent » passe la mission à « Réalisée ».
+
+**Signalements.** Un bénévole signale un danger, un comportement déplacé, un souci de matériel
+ou d'organisation depuis **Signaler un problème** (200 caractères, jamais d'information de
+santé). Seuls le propriétaire et la direction le lisent, dans l'onglet **Signalements** de la
+campagne : le référent du bénévole peut être concerné. Répondez, puis clôturez : la personne lit
+la réponse dans son espace. Ce n'est pas un numéro d'urgence, et l'écran le dit.
 
 **Sur les réseaux.** Dans **Digital**, « Composer un plan » pour un jour : une offre par réseau
 et par format, chacune avec un contenu validé ; un bénévole prend une offre, ou plusieurs si vous
@@ -96,14 +119,27 @@ Trois règles que l'outil applique seul :
 ## 5. Mesurer et clore
 
 **Digital** montre, par réseau, format et compteur : la cible (« Fixer les cibles »), le déclaré
-et le relu. **Bilan** rassemble le terrain (activités, participations prévues et observées), les
-bénévoles (missions, heures) et le digital ; il s'imprime et son tableau digital s'exporte en CSV.
+et le relu. **Bilan** rassemble le terrain (séances, participations prévues et observées), la
+diffusion (contenus publiés, directs tenus), les bénévoles (missions, heures, bénévoles formés),
+l'avis des bénévoles et le digital ; il s'imprime et son tableau digital s'exporte en CSV.
+
+**L'attestation.** Chaque bénévole télécharge son attestation de participation (PDF) depuis
+**Mes missions → Mon engagement**, dès une première mission tenue ou une première publication
+déclarée. Elle reprend ce que la coordination a consigné (formations suivies, missions tenues,
+heures, publications) et porte un numéro noté au journal. Pour un bénévole sans compte, la
+coordination la remet : dans **Missions**, sur une de ses missions réalisées, « Attestation
+(PDF) ». Elle se télécharge avant la fin de conservation : ensuite, les missions sont effacées.
+
+**L'avis des bénévoles.** La dernière semaine de la campagne, chaque bénévole peut répondre à
+quatre questions fermées. Ses réponses s'ajoutent à des totaux : l'outil note seulement qu'il a
+répondu. Le bilan les montre à partir de cinq réponses ; en dessous, « moins de 5 ».
 
 « Clôturer la campagne » arrête toute modification ; « Archiver » la range. Les missions et les
 relevés restent modifiables jusqu'à la fin de conservation (30 jours après la fin de la
 campagne, ou la date fixée dans le cadrage). Le lendemain, la nuit, l'outil efface ce qui
-désigne des bénévoles dans cette campagne : missions, relevés, accès des bénévoles qui n'avaient
-qu'elle (avec leur demande), fiches de ceux qui n'ont plus ni mission ni accès ailleurs. Le bilan
+désigne des bénévoles dans cette campagne : missions, relevés, signalements, accès des bénévoles
+qui n'avaient qu'elle (avec leur demande), fiches de ceux qui n'ont plus ni mission ni accès
+ailleurs. Le bilan
 est figé juste avant et reste lisible ; la direction, le responsable et le partenaire gardent
 leur accès à la campagne close. Une campagne sans date de fin n'est jamais effacée : donnez-lui
 des dates.
@@ -142,5 +178,6 @@ une structure que rien ne cite. Le reste se clôture, s'annule ou se ferme.
 | Numéro vérifié par SMS à la création du compte | Rappeler le numéro du compte avant d'accepter une demande |
 | Supports en fichiers (visuels, vidéos) | Un lien public dans le contenu ou dans l'offre |
 | Export complet d'une campagne (archive) | Le bilan et son export CSV |
-| Plan d'action, budget, partenariats, attestations, hors ligne | Outils habituels ; lots suivants (`docs/campagnes-reprise.md`) |
+| Plan d'action, budget, partenariats | Outils habituels ; lots suivants (`docs/campagnes-reprise.md`) |
+| Hors ligne | La feuille de présence imprimée ; la saisie se fait au retour du réseau |
 | Notice et charte validées, déclaration à l'APDP | Elles se présentent comme des projets : essais seulement, pas de collecte réelle à grande échelle |

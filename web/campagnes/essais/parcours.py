@@ -7,9 +7,11 @@ valider un contenu, compose le plan du jour, ouvre le recrutement ; une bénévo
 d'inscription, crée son compte, lit la notice et la charte, propose sa fiche ; le propriétaire
 voit le numéro de son compte, l'accepte (sa fiche est créée à partir de sa demande) et lui confie
 une mission ; elle confirme, prend une publication et déclare ses compteurs ; le propriétaire
-relit, corrige le cadrage, fixe une cible, ferme le plan ; une responsable des bénévoles, refusée
-puis acceptée, lit sans pouvoir valider, puis perd son accès ; une liste est importée dans
-l'annuaire, deux bénévoles sont acceptés d'un coup (l'un reconnu par son numéro), l'un d'eux
+relit ; une formation est confiée d'un coup aux bénévoles de la campagne, leurs présences notées
+ensemble ; la bénévole télécharge son attestation et signale un problème, la direction répond ;
+le propriétaire corrige le cadrage, fixe une cible, ferme le plan ; une responsable des bénévoles,
+refusée puis acceptée, lit sans pouvoir valider, puis perd son accès ; une liste est importée
+dans l'annuaire, deux bénévoles sont acceptés d'un coup (l'un reconnu par son numéro), l'un d'eux
 supprime son compte ; un brouillon créé par erreur est supprimé ; un partenaire, accepté pour sa
 structure, ne voit que ce qui est partagé et relu.
 
@@ -427,6 +429,76 @@ def main() -> int:
         if telechargement.value.suggested_filename != f"bilan-{reference}.csv":
             controle.erreurs.append("bilan : nom du fichier exporté inattendu")
 
+        # Une formation des bénévoles : la mission est confiée d'un coup aux bénévoles de la
+        # campagne, la feuille de présence s'imprime, les présences se notent ensemble.
+        controle.aller(proprio, f"{base}/activites", "formation")
+        proprio.get_by_role("button", name="Ajouter une activité").click()
+        proprio.get_by_label("Titre").fill("Formation des relais")
+        proprio.get_by_label("Nature").select_option("formation")
+        proprio.get_by_label("Jour").fill(aujourd_hui.isoformat())
+        proprio.get_by_label("Lieu").fill("Maison des jeunes")
+        proprio.get_by_label("Responsable sur place").fill("Mariam Référente")
+        expect(proprio.get_by_label("Bénévoles attendus")).to_be_visible()
+        controle.verifier(proprio, "formation")
+        proprio.get_by_role("button", name="Enregistrer").click()
+        succes(proprio, "« Formation des relais » enregistrée")
+        formation = proprio.locator("article", has_text="Formation des relais")
+        formation.get_by_role("link", name="Équipe et présences").click()
+        proprio.wait_for_url(re.compile(r"/presences\?activite="))
+        expect(proprio.get_by_label("Ce que font les bénévoles")).to_have_value(
+            "Participer à la formation"
+        )
+        proprio.get_by_label(re.compile("Seulement les bénévoles dont l'accès nomme")).check()
+        controle.verifier(proprio, "équipe et présences")
+        proprio.get_by_role("button", name="Confier la mission").click()
+        succes(proprio, "1 mission confiée")
+        with proprio.expect_download() as feuille:
+            proprio.get_by_role("button", name="Feuille de présence (PDF)").click()
+        if feuille.value.suggested_filename != f"presences-{reference}.pdf":
+            controle.erreurs.append("présences : nom de la feuille inattendu")
+        proprio.get_by_role("button", name="Tous présents").click()
+        controle.verifier(proprio, "présences à noter")
+        proprio.get_by_role("button", name="Enregistrer 1 présence").click()
+        succes(proprio, "1 présence enregistrée")
+        controle.aller(proprio, f"{base}/bilan", "bilan après la formation")
+        expect(proprio.locator(".tuile", has_text="formé")).to_contain_text("1")
+
+        # La bénévole lit ce qui est consigné, télécharge son attestation, signale un problème.
+        controle.aller(awa, "/benevole", "engagement de la bénévole")
+        engagement = awa.locator(
+            "article", has=awa.get_by_role("button", name="Télécharger mon attestation (PDF)")
+        )
+        expect(engagement).to_contain_text("Formation des bénévoles : 1 séance suivie")
+        expect(engagement).to_contain_text("Activités de terrain : 1 mission tenue, 2 heures")
+        expect(engagement).to_contain_text("1 publication")
+        controle.verifier(awa, "engagement de la bénévole")
+        with awa.expect_download() as attestation:
+            engagement.get_by_role("button", name="Télécharger mon attestation (PDF)").click()
+        if attestation.value.suggested_filename != f"attestation-{reference}.pdf":
+            controle.erreurs.append("attestation : nom du fichier inattendu")
+        awa.get_by_role("main").get_by_role("link", name="Signaler un problème").click()
+        awa.wait_for_url(f"{ADRESSE}/benevole/signalement")
+        awa.get_by_label("De quoi s'agit-il ?").select_option("materiel")
+        awa.get_by_label("Ce qui s'est passé").fill("Le mégaphone du stand ne fonctionne plus.")
+        controle.verifier(awa, "signaler un problème")
+        awa.get_by_role("button", name="Envoyer le signalement").click()
+        succes(awa, "Votre signalement est envoyé")
+
+        # La direction le lit, répond et clôt ; la bénévole lit la réponse.
+        controle.aller(proprio, f"{base}/signalements", "signalements")
+        recu = proprio.locator("article", has_text="Le mégaphone du stand")
+        expect(recu).to_contain_text(benevole)
+        expect(proprio.get_by_role("heading", name=re.compile("1 à traiter"))).to_be_visible()
+        recu.get_by_role("button", name="Répondre").click()
+        recu.get_by_label("Suite donnée").select_option("clos")
+        recu.get_by_label("Réponse au bénévole").fill("Un autre mégaphone arrive demain matin.")
+        controle.verifier(proprio, "signalements")
+        recu.get_by_role("button", name="Enregistrer").click()
+        succes(proprio, "Signalement clos")
+        controle.aller(awa, "/benevole/signalement", "réponse au signalement")
+        expect(awa.get_by_text("Un autre mégaphone arrive demain matin.")).to_be_visible()
+        controle.verifier(awa, "réponse au signalement")
+
         # Le cadrage se corrige, une cible se fixe, le plan s'enrichit puis se ferme.
         controle.aller(proprio, f"{base}/cadrage", "cadrage")
         proprio.get_by_label("Public visé").fill("Jeunes de 18 à 30 ans et leurs parents")
@@ -582,7 +654,9 @@ def main() -> int:
             f"Binta\tListe{numero}\t{numero_binta}\tHamdallaye\tÉquipe 2\tMatin, week-end\n"
             f"Sans\tNuméro{numero}\t12\t\t\t\n"
         )
-        expect(proprio.get_by_text("2 lignes lues, sans compter la ligne de titres")).to_be_visible()
+        expect(
+            proprio.get_by_text("2 lignes lues, sans compter la ligne de titres")
+        ).to_be_visible()
         proprio.get_by_label("Ces personnes sont").select_option("en_attente")
         controle.verifier(proprio, "importer une liste")
         proprio.get_by_role("button", name="Importer 2 lignes").click()

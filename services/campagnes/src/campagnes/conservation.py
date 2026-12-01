@@ -4,9 +4,10 @@ par `python -m campagnes.entretien`. C'est ce que la notice promet à chaque per
 - une demande d'espace refusée, ou restée sans décision, est effacée après
   `demandes_conservation_jours` ; un accès retiré depuis ce même délai aussi, avec sa demande ;
 - quand la conservation d'une campagne est finie (sa fin + `conservation_jours`, ou la date
-  fixée par la direction), ce qui y désigne des bénévoles est effacé : missions, relevés, accès
-  des bénévoles qui n'avaient qu'elle (avec leur demande), fiches de ceux qui n'ont plus ni
-  mission ni accès ailleurs. Son bilan est figé juste avant : il ne contient que des totaux ;
+  fixée par la direction), ce qui y désigne des bénévoles est effacé : missions, relevés,
+  signalements, accès des bénévoles qui n'avaient qu'elle (avec leur demande), fiches de ceux
+  qui n'ont plus ni mission ni accès ailleurs. Son bilan est figé juste avant : il ne contient
+  que des totaux ;
 - une fiche sans mission ni accès, que personne n'a reprise depuis `fiches_sans_suite_jours`
   (une liste importée dont les personnes ne sont pas venues), est effacée ;
 - les adresses IP du journal d'audit sont retirées après un an ; l'action reste tracée.
@@ -29,12 +30,14 @@ from campagnes import acces, bilans, capacite, horloge
 from campagnes.config import ParametresCampagnes
 from campagnes.models import (
     Affectation,
+    AvisDonne,
     Campagne,
     DemandeAcces,
     JournalAudit,
     Membre,
     Profil,
     ReleveDigital,
+    Signalement,
     membres_campagnes,
 )
 from campagnes.referentiel import FERMEES, Cycle, Role, StatutDemande, StatutMembre
@@ -216,6 +219,12 @@ async def _effacer(session: AsyncSession, campagne: Campagne) -> Bilan:
         await session.execute(delete(Affectation).where(Affectation.campagne_id == campagne.id))
     )
     await capacite.liberer(session, "affectations", missions)
+    # Les signalements portent un texte et un auteur ; la marque « a donné son avis » un compte.
+    # Les totaux des avis, eux, sont dans le bilan figé.
+    signalements = _lignes(
+        await session.execute(delete(Signalement).where(Signalement.campagne_id == campagne.id))
+    )
+    await session.execute(delete(AvisDonne).where(AvisDonne.campagne_id == campagne.id))
 
     # La campagne sort du périmètre des bénévoles. Celui qui n'en garde aucune autre n'a plus
     # d'accès : il s'efface avec la demande qui l'avait ouvert, et la personne pourra en refaire
@@ -265,6 +274,7 @@ async def _effacer(session: AsyncSession, campagne: Campagne) -> Bilan:
             "par": "conservation",
             "missions": missions,
             "releves": releves,
+            "signalements": signalements,
             "acces": clos,
             "fiches": effacees,
             "cycle_avant": avant,

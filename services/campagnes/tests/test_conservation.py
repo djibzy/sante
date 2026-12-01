@@ -237,8 +237,8 @@ async def test_a_l_echeance_le_nominatif_d_une_campagne_s_efface(
             )
         ).scalar_one()
     assert details == {
-        "par": "conservation", "missions": 4, "releves": 2, "acces": 1, "fiches": 2,
-        "cycle_avant": "en_cours",
+        "par": "conservation", "missions": 4, "releves": 2, "signalements": 0, "acces": 1,
+        "fiches": 2, "cycle_avant": "en_cours",
     }  # fmt: skip
 
     # La campagne est close, son bilan figé dit ce qu'il disait la veille.

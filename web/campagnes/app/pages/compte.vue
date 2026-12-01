@@ -140,7 +140,7 @@ onMounted(async () => {
           Campagnes garde sur vous :
           <template v-if="!etat.garde.demande && !etat.garde.acces">rien pour le moment.</template>
           <template v-else>
-            {{ [etat.garde.demande ? 'votre demande d\'espace' : '', etat.garde.acces ? 'votre accès' : '', etat.garde.fiche ? 'votre fiche de bénévole' : '', etat.garde.missions ? `${etat.garde.missions} mission${etat.garde.missions > 1 ? 's' : ''}` : ''].filter(Boolean).join(', ') }}.
+            {{ [etat.garde.demande ? 'votre demande d\'espace' : '', etat.garde.acces ? 'votre accès' : '', etat.garde.fiche ? 'votre fiche de bénévole' : '', etat.garde.missions ? `${etat.garde.missions} mission${etat.garde.missions > 1 ? 's' : ''}` : '', etat.garde.signalements ? `${etat.garde.signalements} signalement${etat.garde.signalements > 1 ? 's' : ''}` : ''].filter(Boolean).join(', ') }}.
           </template>
           Aucune information de santé.
         </p>
@@ -154,7 +154,8 @@ onMounted(async () => {
         <form v-else class="suppression" @submit.prevent="supprimer">
           <p>
             Votre compte sera anonymisé et vos sessions fermées. Votre demande, votre accès et votre fiche de bénévole
-            seront effacés ; vos missions à venir annulées. Les missions déjà tenues restent comptées, sans votre nom.
+            seront effacés ; vos missions à venir annulées. Les missions déjà tenues restent comptées, sans votre nom ;
+            un signalement que la direction suit encore reste, sans votre nom lui aussi.
             Des copies de sauvegarde chiffrées gardent encore ces données quelques semaines, avant d'être écrasées. C'est définitif.
           </p>
           <div v-if="suppression.erreur" class="alerte alerte-erreur" role="alert">{{ suppression.erreur }}</div>

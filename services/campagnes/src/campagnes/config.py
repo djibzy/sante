@@ -28,6 +28,7 @@ class ParametresCampagnes(ParametresService):
     # 1 000 bénévoles et une mission par jour pendant huit semaines : 56 000. Mesuré à 58 567.
     affectations_max: int = 100_000
     activites_max_par_campagne: int = 60
+    signalements_max_par_campagne: int = 2000
 
     # Données nominatives d'une campagne (missions, relevés) : fermées en écriture ce nombre de
     # jours après sa fin. Valeur du pilote, à faire valider.

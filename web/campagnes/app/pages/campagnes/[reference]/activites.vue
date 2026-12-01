@@ -1,8 +1,9 @@
 <script setup lang="ts">
-import type { Activite, Comptage } from '~/types/campagnes'
+import type { Activite, Comptage, NatureActivite } from '~/types/campagnes'
 
-// Activités de terrain : où, quand, avec qui, combien de personnes prévues, puis combien
-// observées, avec la preuve agrégée (feuille de comptage). Jamais de liste de participants.
+// Activités : une séance avec le public, une formation des bénévoles ou un direct en ligne. Où,
+// quand, avec qui, combien de personnes prévues, puis combien observées, avec la preuve agrégée
+// (feuille de comptage). Jamais de liste de participants.
 const { reference, campagne, chargerCampagne, erreurCampagne } = useCampagne()
 useSeoMeta({ title: 'Activités', robots: 'noindex' })
 const { appeler } = useApiCampagnes()
@@ -18,8 +19,19 @@ const STATUTS = [
   { cle: 'realisee', libelle: 'Réalisée' }, { cle: 'reportee', libelle: 'Reportée' },
   { cle: 'annulee', libelle: 'Annulée' },
 ]
+const NATURES = [
+  { cle: 'terrain', libelle: 'Activité de terrain', aide: 'Causerie, stand, séance avec le public.' },
+  { cle: 'formation', libelle: 'Formation des bénévoles', aide: 'Les bénévoles présents comptent comme formés dans le bilan.' },
+  { cle: 'direct', libelle: 'Direct en ligne', aide: 'Un direct sur une page ou un compte : notez le canal comme lieu.' },
+]
+// Ce que « prévu » et « observé » comptent, selon la nature.
+const COMPTES = {
+  terrain: { prevu: 'Participation prévue', observe: 'Participation observée', aide: 'Un total compté sur place, jamais une liste de personnes.' },
+  formation: { prevu: 'Bénévoles attendus', observe: 'Bénévoles présents', aide: 'Le total de la feuille de présence.' },
+  direct: { prevu: 'Audience prévue', observe: 'Vues ou participations observées', aide: 'Le total affiché par le réseau à la fin du direct.' },
+}
 const VIDE = {
-  titre: '', jour: '', heure_debut: '', heure_fin: '', lieu: '', responsable: '',
+  titre: '', nature: 'terrain' as NatureActivite, jour: '', heure_debut: '', heure_fin: '', lieu: '', responsable: '',
   prevu: null as number | null, observe: null as Comptage, preuve: '', statut: 'a_preparer',
   partage_partenaire: false,
 }
@@ -38,7 +50,7 @@ function editer(a: Activite | null) {
   edite.value = a?.id ?? 'nouvelle'
   Object.assign(fiche, a
     ? {
-        titre: a.titre, jour: a.jour ?? '', heure_debut: pourChampHeure(a.heure_debut),
+        titre: a.titre, nature: a.nature, jour: a.jour ?? '', heure_debut: pourChampHeure(a.heure_debut),
         heure_fin: pourChampHeure(a.heure_fin), lieu: a.lieu, responsable: a.responsable, prevu: a.prevu,
         observe: a.observe, preuve: a.preuve, statut: a.statut, partage_partenaire: a.partage_partenaire,
       }
@@ -99,7 +111,7 @@ quandPret(() => Promise.all([chargerCampagne(), charger()]), COORDINATION)
     <AccesRole :roles="COORDINATION">
       <EnteteCampagne :campagne="campagne" :reference="reference" :erreur="erreurCampagne" />
       <div class="entete-page">
-        <h2>Activités de terrain</h2>
+        <h2>Activités</h2>
         <button v-if="campagne?.ouverte && edite !== 'nouvelle'" type="button" class="bouton" @click="editer(null)">Ajouter une activité</button>
       </div>
       <div v-if="erreur" class="alerte alerte-erreur" role="alert">{{ erreur }}</div>
@@ -109,19 +121,24 @@ quandPret(() => Promise.all([chargerCampagne(), charger()]), COORDINATION)
         <h3>{{ edite === 'nouvelle' ? 'Nouvelle activité' : fiche.titre }}</h3>
         <div class="grille-champs">
           <div class="champ large"><label for="titre">Titre</label><input id="titre" v-model="fiche.titre" required minlength="2" maxlength="200" placeholder="Causerie au lycée"></div>
+          <div class="champ large">
+            <label for="nature">Nature</label>
+            <select id="nature" v-model="fiche.nature"><option v-for="n in NATURES" :key="n.cle" :value="n.cle">{{ n.libelle }}</option></select>
+            <span class="aide">{{ NATURES.find(n => n.cle === fiche.nature)?.aide }}</span>
+          </div>
           <div class="champ"><label for="jour">Jour</label><input id="jour" v-model="fiche.jour" type="date"></div>
           <div class="champ"><label for="debut">Début</label><input id="debut" v-model="fiche.heure_debut" type="time"></div>
           <div class="champ"><label for="fin">Fin</label><input id="fin" v-model="fiche.heure_fin" type="time"></div>
-          <div class="champ large"><label for="lieu">Lieu</label><input id="lieu" v-model="fiche.lieu" maxlength="200" placeholder="Lycée de Lafiabougou"></div>
+          <div class="champ large"><label for="lieu">{{ fiche.nature === 'direct' ? 'Canal du direct' : 'Lieu' }}</label><input id="lieu" v-model="fiche.lieu" maxlength="200" :placeholder="fiche.nature === 'direct' ? 'Page Facebook de la campagne' : 'Lycée de Lafiabougou'"></div>
           <div class="champ"><label for="responsable">Responsable sur place</label><input id="responsable" v-model="fiche.responsable" maxlength="120"></div>
-          <div class="champ"><label for="prevu">Participation prévue</label><input id="prevu" v-model.number="fiche.prevu" type="number" inputmode="numeric" min="0" max="1000000"></div>
+          <div class="champ"><label for="prevu">{{ COMPTES[fiche.nature].prevu }}</label><input id="prevu" v-model.number="fiche.prevu" type="number" inputmode="numeric" min="0" max="1000000"></div>
           <div class="champ">
             <label for="statut">État</label>
             <select id="statut" v-model="fiche.statut"><option v-for="s in STATUTS" :key="s.cle" :value="s.cle">{{ s.libelle }}</option></select>
           </div>
         </div>
         <div class="grille-champs">
-          <ChampComptage v-model="fiche.observe" identifiant="observe" libelle="Participation observée" aide="Un total compté sur place, jamais une liste de personnes." />
+          <ChampComptage v-model="fiche.observe" identifiant="observe" :libelle="COMPTES[fiche.nature].observe" :aide="COMPTES[fiche.nature].aide" />
           <div class="champ">
             <label for="preuve">Preuve du comptage</label>
             <input id="preuve" v-model="fiche.preuve" maxlength="200" placeholder="Feuille de comptage n° 1">
@@ -139,22 +156,23 @@ quandPret(() => Promise.all([chargerCampagne(), charger()]), COORDINATION)
         </div>
       </form>
 
-      <p v-if="activites && !activites.length" class="aide">Aucune activité. Une campagne de terrain a besoin d'au moins une activité avec son lieu pour être lancée.</p>
+      <p v-if="activites && !activites.length" class="aide">Aucune activité. Une campagne de terrain a besoin d'au moins une activité avec son lieu pour être lancée ; une formation des bénévoles ou un direct en ligne se notent ici aussi.</p>
       <div class="liste-cartes">
         <article v-for="a in activites ?? []" :key="a.id" class="carte ligne">
           <header>
             <h3>{{ a.titre }}</h3>
             <span class="pastille" :class="{ 'pastille-succes': a.statut === 'realisee', 'pastille-attente': a.statut === 'a_preparer' || a.statut === 'reportee', 'pastille-danger': a.statut === 'annulee' }">{{ a.libelle_statut }}</span>
           </header>
-          <p>{{ jourLong(a.jour) }} {{ creneau(a.heure_debut, a.heure_fin) }}<template v-if="a.lieu"> · {{ a.lieu }}</template></p>
+          <p><template v-if="a.nature !== 'terrain'"><strong>{{ a.libelle_nature }}</strong> · </template>{{ jourLong(a.jour) }} {{ creneau(a.heure_debut, a.heure_fin) }}<template v-if="a.lieu"> · {{ a.lieu }}</template></p>
           <p class="aide">
             <template v-if="a.responsable">Responsable : {{ a.responsable }} · </template>
             Prévu : {{ a.prevu === null ? '–' : nombre(a.prevu) }} · Observé : {{ lireComptage(a.observe) }}
             <template v-if="a.preuve"> ({{ a.preuve }})</template>
             <template v-if="a.partage_partenaire"> · visible des partenaires</template>
           </p>
-          <div v-if="campagne?.ouverte" class="boutons">
-            <button type="button" class="bouton bouton-discret" @click="editer(a)">Modifier, saisir le comptage</button>
+          <div class="boutons">
+            <button v-if="campagne?.ouverte" type="button" class="bouton bouton-discret" @click="editer(a)">Modifier, saisir le comptage</button>
+            <NuxtLink v-if="a.statut !== 'annulee'" class="bouton bouton-discret" :to="{ path: `/campagnes/${reference}/presences`, query: { activite: a.id } }">Équipe et présences</NuxtLink>
           </div>
         </article>
       </div>

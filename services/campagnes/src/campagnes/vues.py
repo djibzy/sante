@@ -19,6 +19,7 @@ from campagnes.models import (
     PlanDigital,
     Profil,
     ReleveDigital,
+    Signalement,
     Structure,
 )
 from campagnes.referentiel import (
@@ -31,10 +32,13 @@ from campagnes.referentiel import (
     LIBELLES_DISPONIBILITE,
     LIBELLES_MISSION,
     LIBELLES_MOTIF,
+    LIBELLES_NATURE,
     LIBELLES_PLAN,
     LIBELLES_PRESENCE,
     LIBELLES_RELEVE,
     LIBELLES_ROLE,
+    LIBELLES_SIGNALEMENT,
+    LIBELLES_SUIVI,
     LIBELLES_TYPE_DEMANDE,
     MESURES,
     SANS_LIEN,
@@ -42,6 +46,8 @@ from campagnes.referentiel import (
     Disponibilite,
     Mode,
     MotifRevue,
+    NatureActivite,
+    NatureSignalement,
     Presence,
     Role,
     StatutActivite,
@@ -50,6 +56,7 @@ from campagnes.referentiel import (
     StatutMission,
     StatutPlan,
     StatutReleve,
+    StatutSignalement,
     TypeDemande,
     mesures_admises,
     nom_reseau,
@@ -172,6 +179,8 @@ def activite(a: Activite) -> dict[str, Any]:
     return {
         "id": a.id,
         "titre": a.titre,
+        "nature": a.nature,
+        "libelle_nature": LIBELLES_NATURE[NatureActivite(a.nature)],
         "jour": a.jour,
         "heure_debut": a.heure_debut,
         "heure_fin": a.heure_fin,
@@ -191,6 +200,7 @@ def activite_partagee(a: Activite) -> dict[str, Any]:
     """Pour le partenaire : ni le responsable, ni la preuve."""
     return {
         "titre": a.titre,
+        "libelle_nature": LIBELLES_NATURE[NatureActivite(a.nature)],
         "jour": a.jour,
         "heure_debut": a.heure_debut,
         "heure_fin": a.heure_fin,
@@ -373,13 +383,15 @@ def peut_repondre(a: Affectation, c: Campagne) -> bool:
     )
 
 
-def mission(a: Affectation, c: Campagne, lieu: str) -> dict[str, Any]:
+def mission(a: Affectation, c: Campagne, lieu: str, nature: str = "terrain") -> dict[str, Any]:
     """Mission de terrain, pour le bénévole à qui elle est confiée."""
     return {
         "id": a.id,
         "campagne": c.reference,
         "nom_campagne": c.nom,
         "titre": a.titre,
+        "nature": nature,
+        "libelle_nature": LIBELLES_NATURE[NatureActivite(nature)],
         "jour": a.jour,
         "heure_debut": a.heure_debut,
         "heure_fin": a.heure_fin,
@@ -460,4 +472,28 @@ def releve(r: ReleveDigital, *, equipe: bool) -> dict[str, Any]:
     }
     if equipe:
         vue["approuve"] = r.approuve
+    return vue
+
+
+def signalement(
+    s: Signalement, c: Campagne, *, auteur: str | None = None, activite_: str = ""
+) -> dict[str, Any]:
+    """`auteur` : le nom de qui signale, pour le pilotage seulement."""
+    vue = {
+        "id": s.id,
+        "campagne": c.reference,
+        "nom_campagne": c.nom,
+        "nature": s.nature,
+        "libelle_nature": LIBELLES_SIGNALEMENT[NatureSignalement(s.nature)],
+        "message": s.message,
+        "activite": activite_,
+        "statut": s.statut,
+        "libelle_statut": LIBELLES_SUIVI[StatutSignalement(s.statut)],
+        "reponse": s.reponse,
+        "envoye_le": s.cree_le,
+        "traite_le": s.traite_le,
+        "revision": s.revision,
+    }
+    if auteur is not None:
+        vue["auteur"] = auteur
     return vue

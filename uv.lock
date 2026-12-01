@@ -274,6 +274,7 @@ version = "0.1.0"
 source = { editable = "services/campagnes" }
 dependencies = [
     { name = "alembic" },
+    { name = "fpdf2" },
     { name = "socle" },
     { name = "uvicorn", extra = ["standard"] },
 ]
@@ -281,6 +282,7 @@ dependencies = [
 [package.metadata]
 requires-dist = [
     { name = "alembic", specifier = ">=1.14" },
+    { name = "fpdf2", specifier = ">=2.8" },
     { name = "socle", editable = "socle" },
     { name = "uvicorn", extras = ["standard"], specifier = ">=0.32" },
 ]

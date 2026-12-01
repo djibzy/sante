@@ -30,6 +30,7 @@ async function sortir() {
           <template v-else-if="moi?.role === 'benevole'">
             <NuxtLink to="/benevole">Mes missions</NuxtLink>
             <NuxtLink to="/benevole/digital">Missions digitales</NuxtLink>
+            <NuxtLink to="/benevole/signalement">Signaler un problème</NuxtLink>
           </template>
           <NuxtLink v-else-if="moi?.role === 'partenaire'" to="/partenaire">Espace partenaire</NuxtLink>
           <NuxtLink v-else-if="utilisateur" to="/demande">Ma demande</NuxtLink>

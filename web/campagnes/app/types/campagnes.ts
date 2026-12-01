@@ -106,7 +106,7 @@ export interface DecisionsEnLot { acceptees: string[]; refus: { id: string; nom:
 export interface EtatOubli {
   possible: boolean
   motif: string
-  garde: { demande: boolean; acces: boolean; fiche: boolean; missions: number }
+  garde: { demande: boolean; acces: boolean; fiche: boolean; missions: number; signalements: number }
 }
 
 export interface BilanImport {
@@ -202,9 +202,13 @@ export interface Campagne extends CampagneResume {
   prerequis?: Prerequis
 }
 
+export type NatureActivite = 'terrain' | 'formation' | 'direct'
+
 export interface Activite {
   id: string
   titre: string
+  nature: NatureActivite
+  libelle_nature: string
   jour: string | null
   heure_debut: string | null
   heure_fin: string | null
@@ -411,6 +415,8 @@ export interface Mission {
   campagne: string
   nom_campagne: string
   titre: string
+  nature: NatureActivite
+  libelle_nature: string
   jour: string | null
   heure_debut: string | null
   heure_fin: string | null
@@ -495,15 +501,31 @@ export interface EspacePartenaire {
   note: string
 }
 
+/** Les activités d'une nature : combien, combien tenues, combien de participations. */
+export interface BilanActivites {
+  nombre: number
+  realisees: number
+  annulees: number
+  participations_prevues: number
+  participations_observees: Cumul
+}
+
+/** L'avis des bénévoles : des totaux, lisibles à partir de cinq réponses. */
+export interface BilanAvis {
+  reponses: number | null
+  affichage: string
+  questions: { cle: string; libelle: string; favorables: number }[]
+}
+
 export interface Bilan {
   campagne: CampagneResume
-  activites: {
-    nombre: number
-    realisees: number
-    annulees: number
-    participations_prevues: number
-    participations_observees: Cumul
-  }
+  /** Les séances avec le public. */
+  activites: BilanActivites
+  // Rien (null) dans un bilan figé avant que ces rubriques n'existent.
+  formations: (BilanActivites & { benevoles_formes: number }) | null
+  directs: BilanActivites | null
+  contenus: { nombre: number; prets: number; publies: number } | null
+  avis: BilanAvis | null
   missions: Record<'physique' | 'digitale', { statut: StatutMission; libelle: string; nombre: number }[]>
   benevoles_mobilises: number
   heures_declarees: number
@@ -530,3 +552,53 @@ export interface Referentiel {
   petit_nombre: string
   avertissement: string
 }
+
+// --- Engagements du bénévole, signalements --------------------------------------------------------
+
+export interface EngagementCampagne {
+  reference: string
+  nom: string
+  attestable: boolean
+  /** Ce que la coordination a consigné, une ligne par nature d'engagement tenu. */
+  participation: string[]
+  avis_ouvert: boolean
+  avis_donne: boolean
+}
+
+export interface Engagements {
+  campagnes: EngagementCampagne[]
+  questions: Choix[]
+  notes: { note: number; libelle: string }[]
+}
+
+export interface Signalement {
+  id: string
+  campagne: string
+  nom_campagne: string
+  nature: string
+  libelle_nature: string
+  message: string
+  /** Le titre de l'activité où le problème s'est produit, s'il a été précisé. */
+  activite: string
+  statut: 'ouvert' | 'en_cours' | 'clos'
+  libelle_statut: string
+  reponse: string
+  envoye_le: string
+  traite_le: string | null
+  revision: number
+  /** Pour le pilotage seulement. */
+  auteur?: string
+}
+
+export interface MesSignalements {
+  signalements: Signalement[]
+  natures: Choix[]
+  urgence: string
+  lecteurs: string
+  avertissement: string
+}
+
+export interface PageSignalements { signalements: Signalement[]; suivant: string | null; a_traiter: number }
+
+export interface ResultatEquipe { creees: number; deja: number }
+export interface ResultatPresences { enregistrees: number; conflits: string[] }

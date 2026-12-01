@@ -16,6 +16,8 @@ from campagnes.referentiel import (
     Mode,
     ModeChoix,
     MotifRevue,
+    NatureActivite,
+    NatureSignalement,
     Presence,
     Role,
     SourceObjectif,
@@ -24,6 +26,7 @@ from campagnes.referentiel import (
     StatutDemande,
     StatutMission,
     StatutPlan,
+    StatutSignalement,
     TypeDemande,
 )
 
@@ -184,6 +187,7 @@ class CycleEntree(Entree):
 
 class ActiviteEntree(Entree):
     titre: Titre
+    nature: NatureActivite = NatureActivite.TERRAIN
     jour: date | None = None
     heure_debut: time | None = None
     heure_fin: time | None = None
@@ -329,3 +333,64 @@ class RevueEntree(Entree):
     decision: Literal["relu", "rejete"]
     motif: MotifRevue
     revision_attendue: Revision
+
+
+# --- Signalements -------------------------------------------------------------------------------
+
+
+class SignalementEntree(Entree):
+    campagne: Reference
+    nature: NatureSignalement
+    message: Annotated[
+        str, StringConstraints(min_length=5, max_length=200), AfterValidator(_propre)
+    ]
+    mission_id: UUID | None = Field(
+        None,
+        description="Une de mes missions de terrain, si le "
+        "problème s'est produit pendant son activité",
+    )
+
+
+class SuiviSignalement(Entree):
+    statut: StatutSignalement
+    reponse: Court = ""
+    revision_attendue: Revision
+
+
+# --- Travail en équipe, avis ----------------------------------------------------------------------
+
+
+class MissionsEquipe(Entree):
+    """La même mission confiée d'un coup à une équipe, à une zone, ou aux bénévoles habilités
+    sur la campagne. Au moins un critère."""
+
+    activite_id: UUID
+    titre: Titre
+    referent: Annotated[
+        str, StringConstraints(min_length=2, max_length=120), AfterValidator(_propre)
+    ]
+    equipe: Mot = ""
+    zone: Mot = ""
+    habilites: bool = Field(False, description="Les bénévoles dont l'accès nomme cette campagne")
+
+
+class PresenceNotee(Entree):
+    id: UUID
+    revision_attendue: Revision
+    presence: Literal["present", "absent"]
+    heures: Annotated[float, Field(ge=0, le=24)] | None = None
+
+
+class PresencesEntree(Entree):
+    presences: list[PresenceNotee] = Field(min_length=1, max_length=200)
+
+
+Note = Annotated[int, Field(ge=1, le=4)]
+
+
+class AvisEntree(Entree):
+    campagne: Reference
+    clarte: Note
+    soutien: Note
+    outil: Note
+    suite: Note

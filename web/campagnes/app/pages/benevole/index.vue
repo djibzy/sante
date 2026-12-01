@@ -1,12 +1,14 @@
 <script setup lang="ts">
-import type { EspaceBenevole, Mission } from '~/types/campagnes'
+import type { EngagementCampagne, Engagements, EspaceBenevole, Mission } from '~/types/campagnes'
 
-// L'espace du bénévole : ses missions de terrain (lieu, heure, référent), sa réponse, et sa
-// fiche telle que la coordination la voit. Rien des autres bénévoles.
+// L'espace du bénévole : ses missions (lieu, heure, référent), sa réponse, son attestation, son
+// avis en fin de campagne, et sa fiche telle que la coordination la voit. Rien des autres bénévoles.
 useSeoMeta({ title: 'Mes missions', robots: 'noindex' })
-const { appeler } = useApiCampagnes()
+const { appeler, telecharger } = useApiCampagnes()
 const { quandPret } = useMoi()
 const espace = ref<EspaceBenevole | null>(null)
+const engagements = ref<Engagements | null>(null)
+const avis = reactive<Record<string, Record<string, number>>>({})
 const erreur = ref('')
 const message = ref('')
 const envoi = ref(false)
@@ -18,8 +20,35 @@ const passees = computed(() => (espace.value?.missions ?? []).filter(m => m.stat
 async function charger() {
   try {
     espace.value = await appeler<EspaceBenevole>('/api/v1/espace-benevole')
+    engagements.value = await appeler<Engagements>('/api/v1/espace-benevole/engagements')
+    for (const c of engagements.value.campagnes) avis[c.reference] ??= {}
   } catch (e) {
     erreur.value = messageApi(e)
+  }
+}
+
+async function attestation(c: EngagementCampagne) {
+  erreur.value = message.value = ''
+  try {
+    await telecharger(`/api/v1/espace-benevole/attestation/${c.reference}`, `attestation-${c.reference}.pdf`)
+  } catch (e) {
+    erreur.value = messageApi(e)
+  }
+}
+
+const complet = (c: EngagementCampagne) => (engagements.value?.questions ?? []).every(q => avis[c.reference]?.[q.cle])
+
+async function donnerAvis(c: EngagementCampagne) {
+  erreur.value = message.value = ''
+  envoi.value = true
+  try {
+    await appeler('/api/v1/espace-benevole/avis', { method: 'POST', body: { campagne: c.reference, ...avis[c.reference] } })
+    message.value = 'Merci pour votre avis. Il est compté sans votre nom.'
+  } catch (e) {
+    erreur.value = messageApi(e)
+  } finally {
+    envoi.value = false
+    await charger()
   }
 }
 
@@ -62,8 +91,8 @@ quandPret(charger, ['benevole'])
           <NuxtLink to="/benevole/digital">Voir les missions digitales</NuxtLink>
         </p>
 
-        <h2>Sur le terrain</h2>
-        <p v-if="!aVenir.length" class="aide">Aucune mission de terrain à venir. Votre référent vous en confiera ici.</p>
+        <h2>Mes missions à venir</h2>
+        <p v-if="!aVenir.length" class="aide">Aucune mission à venir. Votre référent vous en confiera ici : formation, séance de terrain, direct.</p>
         <div class="liste-cartes">
           <article v-for="m in aVenir" :key="m.id" class="carte ligne">
             <header>
@@ -72,7 +101,7 @@ quandPret(charger, ['benevole'])
             </header>
             <p><strong>{{ jourLong(m.jour) }}</strong> {{ creneau(m.heure_debut, m.heure_fin) }}</p>
             <p>{{ m.lieu || 'Lieu à préciser' }} · référent : {{ m.referent }}</p>
-            <p class="aide">{{ m.nom_campagne }}</p>
+            <p class="aide"><template v-if="m.nature !== 'terrain'">{{ m.libelle_nature }} · </template>{{ m.nom_campagne }}</p>
             <template v-if="m.peut_repondre">
               <p v-if="!m.jour" class="aide">Votre référent doit encore fixer la date : vous confirmerez ensuite.</p>
               <div class="boutons">
@@ -93,6 +122,42 @@ quandPret(charger, ['benevole'])
               <p class="aide">{{ jourLong(m.jour) }} · {{ m.lieu }} · {{ m.nom_campagne }}</p>
             </article>
           </div>
+        </template>
+
+        <template v-if="engagements">
+          <h2>Mon engagement</h2>
+          <div class="liste-cartes">
+            <article v-for="c in engagements.campagnes" :key="c.reference" class="carte ligne">
+              <header><h3>{{ c.nom }}</h3></header>
+              <template v-if="c.attestable">
+                <ul class="participation"><li v-for="ligne in c.participation" :key="ligne">{{ ligne }}</li></ul>
+                <div class="boutons">
+                  <button type="button" class="bouton bouton-secondaire" @click="attestation(c)">Télécharger mon attestation (PDF)</button>
+                </div>
+                <p class="aide">Téléchargez-la avant la fin de la conservation : vos missions sont effacées quelques semaines après la campagne.</p>
+              </template>
+              <p v-else class="aide">Votre attestation de participation se téléchargera ici après une première mission tenue ou une première publication déclarée.</p>
+
+              <form v-if="c.avis_ouvert && !c.avis_donne" class="avis" @submit.prevent="donnerAvis(c)">
+                <h4>Votre avis sur cette campagne</h4>
+                <p class="aide">Quatre questions, une minute. Vos réponses sont comptées sans votre nom ; personne ne peut lire les vôtres.</p>
+                <fieldset v-for="q in engagements.questions" :key="q.cle">
+                  <legend>{{ q.libelle }}</legend>
+                  <div class="choix">
+                    <label v-for="n in engagements.notes" :key="n.note">
+                      <input v-model.number="avis[c.reference]![q.cle]" type="radio" :name="`${c.reference}-${q.cle}`" :value="n.note" required> {{ n.libelle }}
+                    </label>
+                  </div>
+                </fieldset>
+                <div class="boutons"><button type="submit" class="bouton" :disabled="envoi || !complet(c)">Envoyer mon avis</button></div>
+              </form>
+              <p v-else-if="c.avis_donne" class="aide">Votre avis sur cette campagne est enregistré. Merci.</p>
+            </article>
+          </div>
+          <p class="signaler">
+            Un danger, un comportement déplacé, un souci de matériel ?
+            <NuxtLink to="/benevole/signalement">Signaler un problème</NuxtLink>
+          </p>
         </template>
 
         <h2>Ma fiche</h2>
@@ -116,4 +181,8 @@ quandPret(charger, ['benevole'])
 h1 { font-size: 1.6rem; }
 h2 { font-size: 1.2rem; margin: 1.6rem 0 0.6rem; }
 .passee { background: var(--fond-doux); box-shadow: none; }
+.participation { margin: 0; padding-left: 1.2em; }
+.avis { display: grid; gap: 4px; margin-top: 10px; padding-top: 12px; border-top: 1px solid var(--bordure); }
+.avis h4 { margin: 0; font-size: 1.02rem; }
+.signaler { margin: 14px 0 0; }
 </style>

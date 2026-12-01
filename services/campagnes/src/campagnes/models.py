@@ -44,6 +44,8 @@ from campagnes.referentiel import (
     Genre,
     Mode,
     ModeChoix,
+    NatureActivite,
+    NatureSignalement,
     Presence,
     Role,
     SourceObjectif,
@@ -54,6 +56,7 @@ from campagnes.referentiel import (
     StatutMission,
     StatutPlan,
     StatutReleve,
+    StatutSignalement,
     TypeDemande,
 )
 from socle.audit import JournalAuditMixin
@@ -159,6 +162,7 @@ class Activite(IdMixin, HorodatageMixin, Base):
     __tablename__ = "activites"
     __table_args__ = (
         CheckConstraint(_dans("statut", StatutActivite), name="statut_valide"),
+        CheckConstraint(_dans("nature", NatureActivite), name="nature_valide"),
         CheckConstraint("observe IS NULL OR observe >= 5", name="pas_de_petit_nombre"),
         CheckConstraint("NOT (observe_petit AND observe IS NOT NULL)", name="observe_coherent"),
         Index("ix_activites_campagne", "campagne_id", "jour"),
@@ -168,6 +172,10 @@ class Activite(IdMixin, HorodatageMixin, Base):
         ForeignKey("campagnes.id", ondelete="CASCADE"), nullable=False
     )
     titre: Mapped[str] = mapped_column(String(TEXTE), nullable=False)
+    # Séance avec le public, formation des bénévoles ou direct en ligne.
+    nature: Mapped[str] = mapped_column(
+        String(10), nullable=False, default=NatureActivite.TERRAIN, server_default="terrain"
+    )
     jour: Mapped[date | None] = mapped_column(Date)
     heure_debut: Mapped[time | None] = mapped_column(Time)
     heure_fin: Mapped[time | None] = mapped_column(Time)
@@ -519,6 +527,71 @@ class ReleveDigital(IdMixin, Base):
     approuve: Mapped[dict[str, Any] | None] = mapped_column(JSONB)
 
     affectation: Mapped[Affectation] = relationship(lazy="raise", back_populates="releve")
+
+
+class Signalement(IdMixin, HorodatageMixin, Base):
+    """Un problème signalé par un bénévole : un danger, un comportement déplacé, un souci de
+    matériel. Lu par le pilotage seul. Un texte court, jamais une information de santé ; il
+    s'efface avec les données nominatives de la campagne."""
+
+    __tablename__ = "signalements"
+    __table_args__ = (
+        CheckConstraint(_dans("nature", NatureSignalement), name="nature_valide"),
+        CheckConstraint(_dans("statut", StatutSignalement), name="statut_valide"),
+        Index("ix_signalements_campagne", "campagne_id", "statut"),
+        Index("ix_signalements_auteur", "auteur_compte"),
+    )
+
+    campagne_id: Mapped[UUID] = mapped_column(
+        ForeignKey("campagnes.id", ondelete="CASCADE"), nullable=False
+    )
+    # La fiche de qui signale ; vide si elle a été effacée depuis.
+    profil_id: Mapped[UUID | None] = mapped_column(ForeignKey("profils.id", ondelete="SET NULL"))
+    # Le compte de qui signale ; vide une fois que la personne a effacé ses données.
+    auteur_compte: Mapped[UUID | None] = mapped_column(Uuid)
+    activite_id: Mapped[UUID | None] = mapped_column(
+        ForeignKey("activites.id", ondelete="SET NULL")
+    )
+    nature: Mapped[str] = mapped_column(String(14), nullable=False)
+    message: Mapped[str] = mapped_column(String(TEXTE), nullable=False)
+    statut: Mapped[str] = mapped_column(
+        String(10), nullable=False, default=StatutSignalement.OUVERT
+    )
+    reponse: Mapped[str] = mapped_column(String(TEXTE), nullable=False, default="")
+    traite_par: Mapped[UUID | None] = mapped_column(Uuid)
+    traite_le: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    revision: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
+
+
+class AvisDonne(IdMixin, Base):
+    """Ce compte a donné son avis sur cette campagne : une fois, pas deux. Ses réponses ne sont
+    pas gardées ici, ni ailleurs avec son nom (voir AvisTotal)."""
+
+    __tablename__ = "avis_donnes"
+    __table_args__ = (UniqueConstraint("campagne_id", "compte_id", name="uq_avis_donnes_compte"),)
+
+    campagne_id: Mapped[UUID] = mapped_column(
+        ForeignKey("campagnes.id", ondelete="CASCADE"), nullable=False
+    )
+    compte_id: Mapped[UUID] = mapped_column(Uuid, nullable=False)
+
+
+class AvisTotal(Base):
+    """Le nombre de bénévoles qui ont donné cette réponse à cette question. Rien ne relie une
+    réponse à une personne : il n'y a pas de ligne par avis, seulement ces totaux."""
+
+    __tablename__ = "avis_totaux"
+    __table_args__ = (
+        CheckConstraint("note BETWEEN 1 AND 4", name="note_valide"),
+        CheckConstraint("nombre >= 0", name="nombre_positif"),
+    )
+
+    campagne_id: Mapped[UUID] = mapped_column(
+        ForeignKey("campagnes.id", ondelete="CASCADE"), primary_key=True
+    )
+    question: Mapped[str] = mapped_column(String(12), primary_key=True)
+    note: Mapped[int] = mapped_column(SmallInteger, primary_key=True)
+    nombre: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
 
 
 class Compteur(Base):

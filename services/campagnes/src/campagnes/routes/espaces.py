@@ -14,17 +14,24 @@ from sqlalchemy.orm import selectinload
 
 from campagnes import acces, bilans, digital, horloge, vues
 from campagnes.acces import Contexte
-from campagnes.models import Activite, Affectation, Campagne, OffreDigitale, Profil, Structure
+from campagnes.models import Activite, Affectation, OffreDigitale, Structure
 from campagnes.referentiel import (
     FERMEES,
     LIBELLES_MISSION,
     Genre,
     Reponse,
-    StatutDemande,
     StatutMission,
     StatutPlan,
 )
-from campagnes.routes import BENEVOLE, PARTENAIRE, conflit, introuvable, parametres
+from campagnes.routes import (
+    BENEVOLE,
+    PARTENAIRE,
+    campagnes_nommees,
+    conflit,
+    fiche_benevole,
+    introuvable,
+    parametres,
+)
 from campagnes.schemas import AVERTISSEMENT, ChoixEntree, ReleveEntree, ReponseEntree
 from socle.db import session_db
 from socle.limites import LimiteParCompte
@@ -37,21 +44,6 @@ PAS_A_MOI = "Cette mission ne vous est pas confiée."
 RECENT = timedelta(days=7)
 
 
-async def _profil(session: AsyncSession, ctx: Contexte) -> Profil:
-    profil = await session.get(Profil, ctx.profil_id) if ctx.profil_id else None
-    if profil is None or profil.statut_demande != StatutDemande.APPROUVEE:
-        raise acces.refuser("Votre fiche doit être approuvée par le responsable des bénévoles.")
-    return profil
-
-
-async def _campagnes(session: AsyncSession, ctx: Contexte) -> list[Campagne]:
-    return list(
-        await session.scalars(
-            select(Campagne).where(Campagne.id.in_(ctx.campagnes)).order_by(Campagne.numero)
-        )
-    )
-
-
 # --- Le bénévole ------------------------------------------------------------------------------
 
 
@@ -59,10 +51,10 @@ async def _campagnes(session: AsyncSession, ctx: Contexte) -> list[Campagne]:
 async def espace_benevole(
     ctx: Contexte = Depends(BENEVOLE), session: AsyncSession = Depends(session_db)
 ) -> dict[str, Any]:
-    profil = await _profil(session, ctx)
-    campagnes = {c.id: c for c in await _campagnes(session, ctx)}
+    profil = await fiche_benevole(session, ctx)
+    campagnes = {c.id: c for c in await campagnes_nommees(session, ctx)}
     lignes = await session.execute(
-        select(Affectation, Activite.lieu)
+        select(Affectation, Activite.lieu, Activite.nature)
         .join(Activite, Activite.id == Affectation.activite_id)
         .where(
             Affectation.profil_id == profil.id,
@@ -78,7 +70,9 @@ async def espace_benevole(
             {"reference": c.reference, "nom": c.nom, "ouverte": c.cycle not in FERMEES}
             for c in campagnes.values()
         ],
-        "missions": [vues.mission(a, campagnes[a.campagne_id], lieu) for a, lieu in lignes],
+        "missions": [
+            vues.mission(a, campagnes[a.campagne_id], lieu, nature) for a, lieu, nature in lignes
+        ],
         "avertissement": AVERTISSEMENT,
     }
 
@@ -95,7 +89,7 @@ async def repondre(
     ctx: Contexte = Depends(BENEVOLE),
     session: AsyncSession = Depends(session_db),
 ) -> dict[str, Any]:
-    profil = await _profil(session, ctx)
+    profil = await fiche_benevole(session, ctx)
     mission = await session.get(Affectation, mission_id, with_for_update=True)
     if (
         mission is None
@@ -106,10 +100,11 @@ async def repondre(
         raise introuvable(PAS_A_MOI)
     campagne = await acces.campagne_par_id(session, ctx, mission.campagne_id)
     activite = await session.get(Activite, mission.activite_id)
-    lieu = activite.lieu if activite else ""
+    lieu, nature = (activite.lieu, activite.nature) if activite else ("", "terrain")
     voulue = Reponse.ACCEPTEE if donnees.reponse == "accepter" else Reponse.REFUSEE
     if mission.reponse == voulue:
-        return vues.mission(mission, campagne, lieu)  # déjà enregistrée : rien à refaire
+        # Déjà enregistrée : rien à refaire.
+        return vues.mission(mission, campagne, lieu, nature)
     acces.ouverte(campagne)
     acces.nominatif_ouvert(campagne, parametres(request))
     acces.verifier_revision(mission, donnees.revision_attendue)
@@ -128,7 +123,7 @@ async def repondre(
         {"campagne": campagne.reference, "reponse": voulue},
     )  # fmt: skip
     await session.commit()
-    return vues.mission(mission, campagne, lieu)
+    return vues.mission(mission, campagne, lieu, nature)
 
 
 def _mission_digitale(mission: Affectation) -> dict[str, Any]:
@@ -161,7 +156,7 @@ async def espace_digital(
 ) -> dict[str, Any]:
     """Par défaut, les jours récents et à venir : la page d'un téléphone ne grossit pas avec la
     durée de la campagne. `tout` rend aussi les publications plus anciennes."""
-    profil = await _profil(session, ctx)
+    profil = await fiche_benevole(session, ctx)
     depuis = None if tout else horloge.aujourd_hui() - RECENT
     miennes = (
         Affectation.profil_id == profil.id,
@@ -190,7 +185,7 @@ async def espace_digital(
         )
     )
     resultat = []
-    for campagne in await _campagnes(session, ctx):
+    for campagne in await campagnes_nommees(session, ctx):
         ouverte = campagne.cycle not in FERMEES
         propres = {m.offre_id: m for m in missions if m.campagne_id == campagne.id}
         plans = []
@@ -253,7 +248,7 @@ async def choisir(
     ctx: Contexte = Depends(BENEVOLE),
     session: AsyncSession = Depends(session_db),
 ) -> dict[str, Any]:
-    await _profil(session, ctx)
+    await fiche_benevole(session, ctx)
     creees = await digital.choisir(session, ctx, parametres(request), request, donnees)
     return {"missions": [m.id for m in creees], "deja_choisies": not creees}
 
@@ -269,7 +264,7 @@ async def declarer(
     ctx: Contexte = Depends(BENEVOLE),
     session: AsyncSession = Depends(session_db),
 ) -> dict[str, Any]:
-    await _profil(session, ctx)
+    await fiche_benevole(session, ctx)
     releve = await digital.declarer(session, ctx, parametres(request), request, donnees)
     return vues.releve(releve, equipe=False)
 
@@ -285,7 +280,7 @@ async def espace_partenaire(
     if structure is None:
         raise acces.refuser("Votre accès n'est rattaché à aucune structure.")
     campagnes = []
-    for campagne in await _campagnes(session, ctx):
+    for campagne in await campagnes_nommees(session, ctx):
         if not campagne.portail_partenaire:
             continue
         activites = await session.scalars(

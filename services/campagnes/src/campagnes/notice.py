@@ -11,7 +11,7 @@ from typing import Any
 
 from campagnes.config import ParametresCampagnes
 
-VERSION = "2026-12-01.1"
+VERSION = "2026-12-01.2"
 TITRE = "Avant de demander votre espace"
 
 
@@ -28,6 +28,11 @@ def notice(parametres: ParametresCampagnes) -> dict[str, Any]:
         "numéro de votre compte pour vérifier qu'elle vient bien de vous. Une acceptation donne "
         "seulement le rôle et les campagnes décidés. Aucun soin ni aucun service ne dépend de "
         "votre inscription.",
+        "Pendant la campagne, l'outil garde aussi vos missions, vos présences et vos heures "
+        "déclarées par la coordination, les compteurs que vous déclarez pour vos publications "
+        "et, si vous en envoyez, vos signalements (un texte court, lu par la direction). Votre "
+        "avis de fin de campagne est compté sans votre nom : l'outil note seulement que vous "
+        "avez répondu.",
         "N'écrivez jamais de statut VIH, de résultat de test ou de dépistage, de diagnostic, de "
         "traitement, d'orientation sexuelle, d'appartenance à une population clé, ni "
         "d'information sur une personne sensibilisée. Cette règle vaut aussi pour vous-même. Les "

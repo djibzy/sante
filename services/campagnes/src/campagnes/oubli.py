@@ -1,8 +1,9 @@
 """Le droit à l'effacement, exercé par la personne elle-même depuis « Mon compte ».
 
 Ce que Campagnes garde sur un compte : sa demande d'espace, son accès et, pour un bénévole, sa
-fiche et ses missions. Tout s'efface ; les missions déjà tenues restent comme des lignes sans
-nom, pour que les totaux de la campagne ne changent pas (campagnes.annuaire.effacer).
+fiche, ses missions, ses signalements. Tout s'efface ; les missions déjà tenues restent comme
+des lignes sans nom, pour que les totaux de la campagne ne changent pas
+(campagnes.annuaire.effacer), et un signalement encore suivi reste sans auteur.
 
 Deux personnes ne s'effacent pas d'ici : le propriétaire (son rôle vient du service Comptes) et
 le responsable de l'annuaire (l'annuaire resterait sans personne pour l'écrire).
@@ -11,14 +12,22 @@ le responsable de l'annuaire (l'annuaire resterait sans personne pour l'écrire)
 from typing import Any
 
 from fastapi import Request
-from sqlalchemy import func, select
+from sqlalchemy import delete, func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
 from campagnes import acces, annuaire, vues
 from campagnes.acces import Contexte
-from campagnes.models import Affectation, Campagne, DemandeAcces, Membre, Profil
-from campagnes.referentiel import Role
+from campagnes.models import (
+    Affectation,
+    AvisDonne,
+    Campagne,
+    DemandeAcces,
+    Membre,
+    Profil,
+    Signalement,
+)
+from campagnes.referentiel import Role, StatutSignalement
 
 
 async def blocage(session: AsyncSession, ctx: Contexte) -> str:
@@ -51,6 +60,11 @@ async def etat(session: AsyncSession, ctx: Contexte) -> dict[str, Any]:
             )
             or 0
         )
+    signalements = await session.scalar(
+        select(func.count())
+        .select_from(Signalement)
+        .where(Signalement.auteur_compte == ctx.compte_id)
+    )
     motif = await blocage(session, ctx)
     return {
         "possible": not motif,
@@ -60,6 +74,7 @@ async def etat(session: AsyncSession, ctx: Contexte) -> dict[str, Any]:
             "acces": membre is not None,
             "fiche": bool(membre and membre.profil_id),
             "missions": missions,
+            "signalements": signalements or 0,
         },
     }
 
@@ -110,12 +125,27 @@ async def donnees(session: AsyncSession, ctx: Contexte) -> dict[str, Any]:
                     ),
                 }
             )
+    signalements = await session.execute(
+        select(Signalement, Campagne)
+        .join(Campagne, Campagne.id == Signalement.campagne_id)
+        .where(Signalement.auteur_compte == ctx.compte_id)
+        .order_by(Signalement.id)
+    )
+    avis = await session.scalars(
+        select(Campagne.numero)
+        .join(AvisDonne, AvisDonne.campagne_id == Campagne.id)
+        .where(AvisDonne.compte_id == ctx.compte_id)
+        .order_by(Campagne.numero)
+    )
     return {
         "compte_id": ctx.compte_id,
         "demande": vues.demande(demande, propre=True) if demande else None,
         "acces": vues.membre(membre) if membre else None,
         "fiche": vues.profil_personnel(profil) if profil else None,
         "missions": missions,
+        "signalements": [vues.signalement(s, c) for s, c in signalements],
+        # Vos réponses ne sont pas gardées avec votre nom : seulement le fait d'avoir répondu.
+        "avis_donnes": [f"CA-{numero}" for numero in avis],
     }
 
 
@@ -139,5 +169,18 @@ async def effacer(session: AsyncSession, ctx: Contexte, request: Request) -> dic
     )
     if demande is not None:
         await session.delete(demande)
+    # Un signalement clos s'efface. Un signalement encore suivi reste, sans auteur : il peut
+    # concerner la sécurité d'autres personnes, et il s'effacera avec la campagne.
+    await session.execute(
+        delete(Signalement).where(
+            Signalement.auteur_compte == ctx.compte_id, Signalement.statut == StatutSignalement.CLOS
+        )
+    )
+    await session.execute(
+        update(Signalement)
+        .where(Signalement.auteur_compte == ctx.compte_id)
+        .values(auteur_compte=None, profil_id=None)
+    )
+    await session.execute(delete(AvisDonne).where(AvisDonne.compte_id == ctx.compte_id))
     acces.tracer(session, ctx, request, "compte.oublie", "compte", ctx.compte_id, details)
     return details

@@ -5,7 +5,6 @@ import type { Campagne } from '~/types/campagnes'
 const props = defineProps<{ campagne: Campagne | null; reference: string; erreur?: string }>()
 const { pilote } = useMoi()
 const base = computed(() => `/campagnes/${props.reference}`)
-const terrain = computed(() => props.campagne?.mode !== 'digitale')
 const digital = computed(() => props.campagne?.mode !== 'physique')
 const couleur = computed(() => ({
   'pastille-attente': props.campagne?.cycle === 'brouillon' || props.campagne?.cycle === 'archivee',
@@ -32,13 +31,14 @@ const couleur = computed(() => ({
     </p>
     <nav v-if="campagne" class="onglets" aria-label="Rubriques de la campagne">
       <NuxtLink :to="base" :class="{ actif: $route.path.toUpperCase() === base.toUpperCase() }">Vue d'ensemble</NuxtLink>
-      <template v-if="terrain">
-        <NuxtLink :to="`${base}/activites`" active-class="actif">Activités</NuxtLink>
-        <NuxtLink :to="`${base}/missions`" active-class="actif">Missions</NuxtLink>
-      </template>
+      <!-- Une campagne digitale a aussi ses formations et ses directs : les activités et leurs
+           missions sont de tous les modes. -->
+      <NuxtLink :to="`${base}/activites`" active-class="actif">Activités</NuxtLink>
+      <NuxtLink :to="`${base}/missions`" :class="{ actif: $route.path.toLowerCase().endsWith('/presences') }" active-class="actif">Missions</NuxtLink>
       <NuxtLink v-if="pilote" :to="`${base}/contenus`" active-class="actif">Contenus</NuxtLink>
       <NuxtLink v-if="digital" :to="`${base}/digital`" active-class="actif">Digital</NuxtLink>
       <NuxtLink v-if="pilote && digital" :to="`${base}/releves`" active-class="actif">Relevés</NuxtLink>
+      <NuxtLink v-if="pilote" :to="`${base}/signalements`" active-class="actif">Signalements</NuxtLink>
       <NuxtLink v-if="pilote" :to="`${base}/bilan`" active-class="actif">Bilan</NuxtLink>
     </nav>
   </div>

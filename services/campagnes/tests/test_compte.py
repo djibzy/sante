@@ -91,7 +91,9 @@ async def test_un_benevole_efface_ses_donnees(app: FastAPI, client: AsyncClient)
 
     etat = await ok(await client.get(OUBLI, headers=awa))
     assert etat["possible"] and etat["motif"] == ""
-    assert etat["garde"] == {"demande": True, "acces": True, "fiche": True, "missions": 3}
+    assert etat["garde"] == {
+        "demande": True, "acces": True, "fiche": True, "missions": 3, "signalements": 0,
+    }  # fmt: skip
     assert (await client.post(OUBLI, headers=awa)).status_code == 204
 
     # Plus d'accès, plus de demande ; une nouvelle demande reste possible.
@@ -100,7 +102,9 @@ async def test_un_benevole_efface_ses_donnees(app: FastAPI, client: AsyncClient)
     assert (await ok(await client.get(f"{API}/demande", headers=awa)))["peut_demander"]
     assert await acces_donnes(client) == []
     apres = await ok(await client.get(OUBLI, headers=awa))
-    assert apres["garde"] == {"demande": False, "acces": False, "fiche": False, "missions": 0}
+    assert apres["garde"] == {
+        "demande": False, "acces": False, "fiche": False, "missions": 0, "signalements": 0,
+    }  # fmt: skip
 
     # La fiche est vidée, la mission à venir annulée, les lignes du passé restent sans nom.
     videe = await ok(await client.get(f"{API}/profils/{fiche['id']}", headers=PROPRIETAIRE))

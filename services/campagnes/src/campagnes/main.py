@@ -10,9 +10,11 @@ from campagnes.routes import (
     campagnes,
     compte,
     coordination,
+    engagements,
     espaces,
     habilitations,
     missions_digitales,
+    signalements,
     suppressions,
 )
 from socle.application import creer_application
@@ -32,6 +34,8 @@ def creer_app(parametres: ParametresCampagnes | None = None) -> FastAPI:
             bilan.routeur,
             compte.routeur,
             suppressions.routeur,
+            engagements.routeur,
+            signalements.routeur,
         ],
     )
 

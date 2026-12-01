@@ -292,8 +292,8 @@ def _controler_activite(donnees: ActiviteEntree) -> None:
 
 def _remplir_activite(activite: Activite, donnees: ActiviteEntree, ctx: Contexte) -> None:
     for champ in (
-        "titre", "jour", "heure_debut", "heure_fin", "lieu", "responsable", "prevu", "preuve",
-        "statut",
+        "titre", "nature", "jour", "heure_debut", "heure_fin", "lieu", "responsable", "prevu",
+        "preuve", "statut",
     ):  # fmt: skip
         setattr(activite, champ, getattr(donnees, champ))
     activite.observe, activite.observe_petit = decomposer(donnees.observe)

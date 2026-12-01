@@ -9,7 +9,7 @@ const valides = computed(() => String(config.public.textesJuridiquesValides) ===
 <template>
   <article class="conteneur juridique">
     <h1>Vos données dans Campagnes</h1>
-    <p class="aide">Mise à jour le 30 novembre 2026.</p>
+    <p class="aide">Mise à jour le 1er décembre 2026.</p>
     <p v-if="!valides" class="alerte alerte-info" role="note">
       Projet de texte, fidèle au fonctionnement de l'outil, à faire valider par un juriste avant
       toute collecte réelle (responsable du traitement, formalités auprès de l'APDP, hébergement).
@@ -56,6 +56,21 @@ const valides = computed(() => String(config.public.textesJuridiquesValides) ===
             <td>La direction, et vous. Les partenaires ne voient que des totaux relus.</td>
           </tr>
           <tr>
+            <th scope="row">Vos signalements : la nature du problème, un texte de 200 caractères au plus, la réponse reçue</th>
+            <td>Prévenir la direction d'un danger, d'un comportement déplacé, d'un souci de matériel ou d'organisation.</td>
+            <td>Le propriétaire et la direction, et vous. Pas votre référent.</td>
+          </tr>
+          <tr>
+            <th scope="row">Votre avis de fin de campagne : quatre réponses à choisir, sans texte</th>
+            <td>Améliorer les prochaines campagnes. Vos réponses s'ajoutent à des totaux ; l'outil note seulement que vous avez répondu, pour ne pas compter deux fois.</td>
+            <td>La direction lit les totaux, à partir de cinq réponses. Personne ne peut lire les vôtres.</td>
+          </tr>
+          <tr>
+            <th scope="row">Votre attestation de participation : un document que vous téléchargez</th>
+            <td>Reconnaître votre engagement. Elle reprend vos missions tenues et vos publications déclarées. Son numéro est noté au journal, pour que l'organisation puisse confirmer l'avoir émise.</td>
+            <td>Vous, et la coordination si elle vous la remet.</td>
+          </tr>
+          <tr>
             <th scope="row">Le journal des actions : qui a fait quoi, quand, depuis quelle adresse</th>
             <td>Sécurité et preuve en cas d'erreur. Il ne contient pas le contenu des fiches.</td>
             <td>L'équipe technique, à la demande du propriétaire.</td>
@@ -68,7 +83,7 @@ const valides = computed(() => String(config.public.textesJuridiquesValides) ===
     <ul>
       <li>Une demande refusée ou restée sans suite : 30 jours.</li>
       <li>Un accès retiré : 30 jours, puis il est effacé avec la demande qui l'avait ouvert.</li>
-      <li>Les coordonnées et les missions d'une campagne : jusqu'à 30 jours après sa fin, sauf date fixée par la direction et annoncée. Passé cette date, les missions, les relevés, l'accès et la fiche des bénévoles qui n'ont pas d'autre campagne sont effacés, la nuit suivante ; seuls restent les totaux du bilan.</li>
+      <li>Les coordonnées et les missions d'une campagne : jusqu'à 30 jours après sa fin, sauf date fixée par la direction et annoncée. Passé cette date, les missions, les relevés, les signalements, l'accès et la fiche des bénévoles qui n'ont pas d'autre campagne sont effacés, la nuit suivante ; seuls restent les totaux du bilan. Téléchargez votre attestation avant cette date.</li>
       <li>Une fiche de bénévole sans mission ni accès, que personne n'a reprise : 90 jours.</li>
       <li>Votre compte Yasal : jusqu'à ce que vous le supprimiez.</li>
       <li>Les sauvegardes chiffrées : elles gardent une copie de ces données jusqu'à 90 jours après leur effacement, puis sont écrasées.</li>
@@ -79,7 +94,8 @@ const valides = computed(() => String(config.public.textesJuridiquesValides) ===
       Depuis « Mon compte », vous pouvez télécharger tout ce que l'outil garde sur vous, et
       supprimer vous-même votre compte : votre demande, votre accès et votre fiche sont alors
       effacés, vos missions à venir annulées ; les missions déjà tenues restent comptées, sans
-      votre nom. Vous pouvez aussi faire corriger vos données ou retirer votre demande (page
+      votre nom, et un signalement que la direction suit encore reste, sans votre nom lui aussi.
+      Vous pouvez aussi faire corriger vos données ou retirer votre demande (page
       « Ma demande », ou auprès de la direction de votre campagne). Vous pouvez refuser de
       participer : aucun soin ni aucun service ne dépend de votre inscription.
     </p>
