@@ -105,7 +105,7 @@ notice et son reçu d'accord ; les conflits de révision explicites.
 | Le responsable des bénévoles partage une activité avec les partenaires | Seul le pilotage décide de ce que voient les partenaires | Ce qui sort vers un tiers est une décision de direction |
 | Document JSON et « époques » | Tables et transactions PostgreSQL | Capacité, simplicité, sauvegardes standard |
 | Recomptage par insertion | Compteur transactionnel | La panne constatée |
-| Plafonds 30 / 100 / 3 du pilote | Plafonds configurables (défaut 1 000 profils, 20 000 missions) | Le pilote de décembre choisit ses limites |
+| Plafonds 30 / 100 / 3 du pilote | Plafonds configurables (défaut 1 000 profils, 100 000 missions) | Le pilote de décembre choisit ses limites |
 | Date de fin de conservation dans le code | Date de fin de conservation par campagne | Réutilisable pour d'autres périodes ; la durée reste à valider |
 | Noms anglais dans le code | Noms métier en français | Règle du dépôt |
 

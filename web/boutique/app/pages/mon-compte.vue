@@ -3,6 +3,9 @@ const route = useRoute()
 useSeoMeta({ title: 'Mon compte', robots: 'noindex' })
 const { utilisateur, attendre, changerMotDePasse, deconnexion, mesDonnees, supprimerCompte, fermer } = useSession()
 const { appeler } = useApiBoutique()
+// Campagnes partage le même compte : si son API est connue, elle est prévenue d'une suppression.
+const apiCampagnes = useRuntimeConfig().public.apiCampagnes
+const campagnes = apiCampagnes ? useApi(String(apiCampagnes)) : null
 const chargement = ref(true)
 const formulaire = reactive({ actuel: '', nouveau: '', confirmation: '' })
 const erreur = ref('')
@@ -60,8 +63,16 @@ async function supprimer() {
       suppression.erreur = `Commande en cours : ${enCours.join(', ')}. Attendez sa remise, ou annulez-la, avant de supprimer votre compte.`
       return
     }
+    if (campagnes) {
+      const etat = await campagnes.appeler<{ possible: boolean, motif: string }>('/api/v1/moi/oubli')
+      if (!etat.possible) {
+        suppression.erreur = `Yasal Campagnes : ${etat.motif}`
+        return
+      }
+    }
     await supprimerCompte(suppression.motDePasse)
     await appeler('/api/v1/mes-donnees/oubli', { method: 'POST' })
+    if (campagnes) await campagnes.appeler('/api/v1/moi/oubli', { method: 'POST' })
     fermer()
     await navigateTo({ path: '/', query: { compte: 'supprime' } })
   } catch (e) {

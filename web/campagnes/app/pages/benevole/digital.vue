@@ -10,10 +10,13 @@ const espace = ref<EspaceDigital | null>(null)
 const erreur = ref('')
 const message = ref('')
 const envoi = ref(false)
+const tout = ref(false) // aussi les publications de plus d'une semaine
 
 async function charger() {
   try {
-    espace.value = await appeler<EspaceDigital>('/api/v1/espace-benevole/digital')
+    espace.value = await appeler<EspaceDigital>('/api/v1/espace-benevole/digital', {
+      query: tout.value ? { tout: true } : {},
+    })
   } catch (e) {
     erreur.value = messageApi(e)
   }
@@ -103,6 +106,9 @@ quandPret(charger, ['benevole'])
           />
         </div>
       </section>
+      <div v-if="espace?.plus_anciennes" class="boutons anciennes">
+        <button type="button" class="bouton bouton-secondaire" @click="tout = true; charger()">Voir aussi mes publications plus anciennes</button>
+      </div>
       <p v-if="espace" class="aide bas">Un compteur de 0 à 4 se déclare « {{ espace.petit_nombre }} ». {{ espace.avertissement }}</p>
     </AccesRole>
   </section>
@@ -115,4 +121,5 @@ h3 { font-size: 1.08rem; margin: 1.2rem 0 0.4rem; }
 h4 { margin: 0; font-size: 1.02rem; }
 blockquote { margin: 4px 0; padding: 8px 12px; border-left: 3px solid var(--primaire); background: var(--fond-doux); border-radius: 0 8px 8px 0; }
 .bas { margin-top: 20px; }
+.anciennes { justify-content: center; margin-top: 16px; }
 </style>

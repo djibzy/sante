@@ -33,21 +33,43 @@ tant qu'elle n'est pas validée de nouveau.
 
 ## 3. Faire entrer l'équipe, les bénévoles, les partenaires
 
-Chaque personne crée son compte, lit la notice, coche son accord et envoie sa demande
-(**Ma demande**). Rien ne lui est ouvert avant votre décision. L'outil n'envoie aucun message :
-prévenez-la par votre canal habituel une fois sa demande acceptée.
+**Ouvrir le recrutement.** Dans la vue d'ensemble de la campagne, « Ouvrir le recrutement » donne
+son lien d'inscription et un message prêt à copier (WhatsApp, SMS). Toute personne qui a ce lien
+crée son compte, lit la notice et envoie sa demande (**Ma demande**). Un bénévole y propose sa
+fiche (prénom, nom, zone, disponibilités), lit la **charte du bénévole** et déclare avoir 18 ans
+ou plus ; son numéro est celui de son compte, il ne le retape pas. Rien ne lui est ouvert avant
+votre décision. L'outil n'envoie aucun message : prévenez-le par votre canal habituel une fois sa
+demande acceptée.
 
-Dans **Accès → Demandes**, « Examiner » puis :
+**Examiner.** Dans **Accès → Demandes**, les demandes en attente se lisent dans leur ordre
+d'arrivée, par page de 25, avec un filtre par campagne et une recherche par nom. Chaque demande
+montre le **numéro du compte** : avant d'accepter quelqu'un que vous ne connaissez pas,
+rappelez-le. « Examiner », puis :
 
 | Pour | Rôle | À préciser | Ce qu'il voit |
 |---|---|---|---|
-| Un bénévole | Bénévole | Ses campagnes ; sa fiche (créée sur place par le responsable de l'annuaire, ou choisie dans l'annuaire) | Sa fiche, ses missions, les publications proposées, ses propres relevés |
+| Un bénévole | Bénévole | Ses campagnes (celle qu'il a nommée est proposée) ; sa fiche : celle de l'annuaire qui porte son numéro, sinon créée à partir de sa demande par le responsable de l'annuaire | Sa fiche, ses missions, les publications proposées, ses propres relevés |
 | Qui organise le terrain | Responsable bénévoles | Ses campagnes, ou toutes | Le cadrage, les activités, les missions, l'annuaire de ses campagnes, les plans publiés |
 | Qui décide avec vous | Direction | Ses campagnes, ou toutes | Tout ce qui précède, plus les accords, les contenus, les plans, la relecture, le bilan ; avec « toutes les campagnes », elle gère aussi les accès |
 | Un partenaire | Partenaire | Sa structure (à créer dans Structures) et ses campagnes | Les activités que vous partagez et les totaux relus, si l'espace partenaire de la campagne est ouvert |
 
-Un accès se modifie, reçoit une échéance ou se retire dans **Accès → Accès donnés**. Personne ne
-décide de sa propre demande ni ne modifie son propre accès.
+**En nombre.** Deux moyens évitent de retaper mille fiches :
+
+- **Accepter en lot** : cochez les demandes de bénévoles affichées (ou toutes), puis « Accepter
+  ces N bénévoles ». Chacun reçoit la campagne qu'il a nommée, et la fiche de l'annuaire qui porte
+  son numéro ; à défaut, sa fiche est créée à partir de sa demande, si vous tenez l'annuaire. Une
+  demande qui ne passe pas est rendue avec sa raison ; les autres entrent.
+- **Importer une liste** (Bénévoles → Importer une liste, pour le responsable de l'annuaire) :
+  collez les lignes d'un tableur ou choisissez un fichier CSV (prénom, nom, téléphone, zone,
+  équipe, disponibilités, rôle ; 500 lignes par envoi). Les lignes valides entrent, les autres
+  sont rendues avec leur numéro de ligne. Quand une de ces personnes demandera son espace, sa
+  fiche sera reconnue par son numéro (« Déjà dans l'annuaire »).
+
+Un accès se modifie, reçoit une échéance ou se retire dans **Accès → Accès donnés** (recherche
+par nom). Personne ne décide de sa propre demande ni ne modifie son propre accès.
+
+**Mot de passe oublié.** Avec un compte SMS, la personne reçoit un code. Sans, l'exploitant du
+serveur lui lit un code de secours (`docs/exploitation.md`) : elle choisit « J'ai déjà un code ».
 
 ## 4. Pendant la campagne
 
@@ -87,9 +109,19 @@ leur accès à la campagne close. Une campagne sans date de fin n'est jamais eff
 des dates.
 
 Une demande refusée, ou restée sans décision, est effacée 30 jours plus tard ; un accès retiré
-aussi, avec sa demande. Une personne peut
-aussi demander l'effacement de sa fiche : **Bénévoles → Modifier → Effacer cette fiche** (possible
-tant qu'elle n'a ni mission ni accès actif ; sinon sa fiche part avec sa campagne).
+aussi, avec sa demande ; une fiche sans mission ni accès que personne n'a reprise, 90 jours plus
+tard. Les sauvegardes chiffrées gardent encore une copie jusqu'à 90 jours, puis sont écrasées.
+
+**Le droit de s'effacer.** Chaque personne a une page **Mon compte** : elle y télécharge ce que
+l'outil garde sur elle et peut supprimer son compte elle-même. Sa demande, son accès et sa fiche
+sont alors effacés, ses missions à venir annulées ; les missions déjà tenues restent comptées,
+sans son nom (« Fiche effacée »). Le responsable de l'annuaire fait de même à la demande d'une
+personne : **Bénévoles → Modifier → Effacer cette fiche** (un accès actif se retire d'abord).
+
+**Ce qui se supprime.** Ce qui a été créé par erreur et n'a pas servi : une campagne en
+brouillon (sans mission, ni accès, ni demande en attente), une activité sans mission ni
+comptage, un contenu que ni un plan ni une publication ne cite, un plan où personne n'a choisi,
+une structure que rien ne cite. Le reste se clôture, s'annule ou se ferme.
 
 ## 6. Ce que l'équipe doit savoir
 
@@ -106,9 +138,9 @@ tant qu'elle n'a ni mission ni accès actif ; sinon sa fiche part avec sa campag
 
 | Manque | En attendant |
 |---|---|
-| Notifications (SMS, messages) | Prévenir les bénévoles par votre canal habituel |
+| Notifications (SMS, messages) | Le message prêt à copier de la campagne ; prévenir les bénévoles par votre canal habituel |
+| Numéro vérifié par SMS à la création du compte | Rappeler le numéro du compte avant d'accepter une demande |
 | Supports en fichiers (visuels, vidéos) | Un lien public dans le contenu ou dans l'offre |
-| Effacer la fiche d'un bénévole qui a déjà des missions, avant la fin de sa campagne | Retirer son accès, passer sa fiche en « Refusée » ; elle s'efface avec la campagne |
 | Export complet d'une campagne (archive) | Le bilan et son export CSV |
 | Plan d'action, budget, partenariats, attestations, hors ligne | Outils habituels ; lots suivants (`docs/campagnes-reprise.md`) |
-| Notice validée par un juriste, déclaration à l'APDP | La notice se présente comme un projet : essais seulement, pas de collecte réelle à grande échelle |
+| Notice et charte validées, déclaration à l'APDP | Elles se présentent comme des projets : essais seulement, pas de collecte réelle à grande échelle |

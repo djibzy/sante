@@ -3,12 +3,15 @@ sans erreur, passe les règles WCAG 2.1 A et AA vérifiées par axe-core (défau
 critiques), ne déborde pas d'un écran de téléphone, et l'outil marche de bout en bout :
 
 le propriétaire tient l'annuaire, ouvre une campagne, consigne les accords et la lance, fait
-valider un contenu, compose le plan du jour ; une bénévole crée son compte, lit la notice et
-demande son espace ; le propriétaire l'accepte en créant sa fiche et lui confie une mission ;
-elle confirme, prend une publication et déclare ses compteurs ; le propriétaire relit, corrige le
-cadrage, fixe une cible, ferme le plan ; une responsable des bénévoles, refusée puis acceptée, lit
-sans pouvoir valider, puis perd son accès ; un partenaire, accepté pour sa structure, ne voit que
-ce qui est partagé et relu.
+valider un contenu, compose le plan du jour, ouvre le recrutement ; une bénévole suit le lien
+d'inscription, crée son compte, lit la notice et la charte, propose sa fiche ; le propriétaire
+voit le numéro de son compte, l'accepte (sa fiche est créée à partir de sa demande) et lui confie
+une mission ; elle confirme, prend une publication et déclare ses compteurs ; le propriétaire
+relit, corrige le cadrage, fixe une cible, ferme le plan ; une responsable des bénévoles, refusée
+puis acceptée, lit sans pouvoir valider, puis perd son accès ; une liste est importée dans
+l'annuaire, deux bénévoles sont acceptés d'un coup (l'un reconnu par son numéro), l'un d'eux
+supprime son compte ; un brouillon créé par erreur est supprimé ; un partenaire, accepté pour sa
+structure, ne voit que ce qui est partagé et relu.
 
 Les services Comptes et Campagnes, l'interface construite et le compte du propriétaire (rôle
 campagnes:proprietaire) doivent exister (voir .github/workflows/ci.yml).
@@ -98,31 +101,61 @@ def connecter(controle: Controle, telephone: str, largeur: int = 390) -> Page:
     return page
 
 
-def inscrire(controle: Controle, nom: str, telephone: str) -> Page:
-    """Une personne crée son compte : elle arrive sur la demande d'espace, avec la notice."""
+def inscrire(controle: Controle, nom: str, telephone: str, invitation: str = "") -> Page:
+    """Une personne crée son compte : elle arrive sur la demande d'espace, avec la notice. Avec
+    `invitation` (la référence d'une campagne), elle part du lien d'inscription de la campagne."""
     page = controle.contexte().new_page()
-    controle.aller(page, "/inscription", "inscription")
+    arrivee = f"{ADRESSE}/demande"
+    if invitation:
+        arrivee = f"{ADRESSE}/demande?campagne={invitation}"
+        controle.aller(page, f"/demande?campagne={invitation}", "lien d'inscription")
+        page.get_by_role("link", name="Créer un compte").click()
+        page.wait_for_url(re.compile("/inscription"))
+        page.wait_for_load_state("networkidle")
+        controle.etape = "inscription"
+    else:
+        controle.aller(page, "/inscription", "inscription")
     page.get_by_label("Prénom et nom").fill(nom)
     page.get_by_label("Numéro de téléphone").fill(telephone)
     page.get_by_label("Mot de passe").fill(MOT_DE_PASSE_PUBLIC)
     page.get_by_label(re.compile("J'accepte les")).check()
     controle.verifier(page, "inscription")
     page.get_by_role("button", name="Créer mon compte").click()
-    page.wait_for_url(f"{ADRESSE}/demande")
+    page.wait_for_url(arrivee)
     expect(page.get_by_role("heading", name="Avant de demander votre espace")).to_be_visible()
     return page
 
 
-def demander(controle: Controle, page: Page, type_: str, etape: str) -> None:
+def demander(controle: Controle, page: Page, type_: str, etape: str, campagne: str = "") -> None:
     bouton = page.get_by_role("button", name="Envoyer ma demande")
     expect(page.get_by_label(re.compile("J'ai lu cette information"))).not_to_be_checked()
     page.get_by_label(type_, exact=True).check()
     page.get_by_label("Quartier ou zone (facultatif)").fill("Lafiabougou")
+    if campagne:
+        # Le lien d'inscription a déjà choisi la campagne.
+        expect(page.get_by_label("Campagne", exact=True)).to_have_value(campagne)
+    if type_ == "Bénévole":
+        # Sa fiche proposée : prénom et nom repris de son compte, ses disponibilités ; le numéro
+        # est celui de son compte. La charte et la majorité sont décochées au départ.
+        expect(page.get_by_label("Prénom", exact=True)).not_to_be_empty()
+        expect(page.get_by_text("celui de votre compte")).to_be_visible()
+        page.get_by_label("Matin").check()
+        expect(page.get_by_role("heading", name="Charte du bénévole")).to_be_visible()
+        expect(page.get_by_label(re.compile("J'ai lu cette charte"))).not_to_be_checked()
+        page.get_by_label(re.compile("J'ai lu cette charte")).check()
+        page.get_by_label("J'ai 18 ans ou plus.").check()
     page.get_by_label(re.compile("J'ai lu cette information")).check()
     controle.verifier(page, etape)
     bouton.click()
     expect(page.locator(".alerte-succes")).to_contain_text("Votre demande est envoyée")
     expect(page.locator(".pastille", has_text="En attente")).to_be_visible()
+
+
+def chercher_demande(page: Page, nom: str) -> None:
+    """Les demandes en attente se lisent par ordre d'arrivée : une demande se retrouve par son nom."""
+    page.get_by_label("Chercher une demande par son nom").fill(nom)
+    page.get_by_label("Chercher une demande par son nom").press("Enter")
+    expect(page.locator("article", has_text=nom)).to_be_visible()
 
 
 def succes(page: Page, texte: str) -> None:
@@ -148,6 +181,11 @@ def main() -> int:
         for chemin in ("/", "/confidentialite", "/connexion", "/mot-de-passe-oublie"):
             controle.aller(visiteur, chemin)
             controle.verifier(visiteur, f"visiteur {chemin}")
+        # Un code donné par l'équipe (sans SMS) se saisit directement.
+        visiteur.get_by_label("Numéro de téléphone").fill("76 00 00 00")
+        visiteur.get_by_role("button", name="J'ai déjà un code").click()
+        expect(visiteur.get_by_label("Code reçu")).to_be_visible()
+        controle.verifier(visiteur, "code de secours")
         controle.aller(visiteur, "/campagnes")
         expect(visiteur.get_by_role("heading", name="Connectez-vous")).to_be_visible()
         robots = visiteur.request.get(f"{ADRESSE}/robots.txt").text()
@@ -242,20 +280,32 @@ def main() -> int:
         proprio.get_by_role("button", name="Enregistrer le plan").click()
         succes(proprio, "Plan publié")
 
-        # La bénévole crée son compte, lit la notice, demande son espace.
-        awa = inscrire(controle, benevole, telephone_au_hasard())
-        demander(controle, awa, "Bénévole", "demande de la bénévole")
+        # Le recrutement s'ouvre : la campagne a son lien d'inscription et un message à envoyer.
+        controle.aller(proprio, base, "recrutement")
+        proprio.get_by_role("button", name="Ouvrir le recrutement").click()
+        succes(proprio, "Le recrutement est ouvert")
+        expect(proprio.get_by_label("Message à envoyer")).to_have_value(
+            re.compile(rf"/demande\?campagne={reference}")
+        )
+        controle.verifier(proprio, "recrutement")
+
+        # La bénévole suit le lien, crée son compte, lit la notice et la charte, demande son espace.
+        awa = inscrire(controle, benevole, telephone_au_hasard(), invitation=reference)
+        demander(controle, awa, "Bénévole", "demande de la bénévole", campagne=reference)
         controle.aller(awa, "/benevole", "bénévole sans accès")
         expect(
             awa.get_by_role("heading", name="Votre espace n'est pas encore ouvert")
         ).to_be_visible()
 
-        # Le propriétaire l'accepte : sa fiche est créée et liée, sur cette campagne seulement.
-        controle.aller(proprio, "/acces", "accès")
+        # Le propriétaire voit le numéro du compte, puis l'accepte : sa fiche est créée à partir
+        # de sa demande et liée, sur la campagne qu'elle a nommée.
+        controle.aller(proprio, f"/acces?onglet=demandes&campagne={reference}", "accès")
         demande = proprio.locator("article", has_text=benevole)
+        expect(demande).to_contain_text("Numéro du compte")
+        expect(demande).to_contain_text("charte")
         demande.get_by_role("button", name="Examiner").click()
-        demande.get_by_label(re.compile(re.escape(reference))).check()
-        demande.get_by_label("Téléphone de coordination").fill(telephone_au_hasard())
+        expect(demande.get_by_label(re.compile(re.escape(reference)))).to_be_checked()
+        expect(demande.get_by_label("Créer sa fiche à partir de sa demande")).to_be_checked()
         controle.verifier(proprio, "examen d'une demande")
         demande.get_by_role("button", name="Accepter et donner cet accès").click()
         succes(proprio, f"{benevole} : accès donné")
@@ -415,6 +465,7 @@ def main() -> int:
         mariam = inscrire(controle, responsable, telephone_au_hasard())
         demander(controle, mariam, "Membre de l'équipe", "demande de l'équipe")
         controle.aller(proprio, "/acces", "refus d'une demande")
+        chercher_demande(proprio, responsable)
         demande = proprio.locator("article", has_text=responsable)
         demande.get_by_role("button", name="Refuser…").click()
         demande.get_by_label("Mot pour la personne (facultatif)").fill("Précisez votre zone.")
@@ -430,6 +481,7 @@ def main() -> int:
         mariam.get_by_role("button", name="Envoyer ma demande").click()
         succes(mariam, "Votre demande est envoyée")
         controle.aller(proprio, "/acces", "accès de la responsable")
+        chercher_demande(proprio, responsable)
         demande = proprio.locator("article", has_text=responsable)
         expect(demande).to_contain_text("2ᵉ envoi")
         demande.get_by_role("button", name="Examiner").click()
@@ -516,11 +568,93 @@ def main() -> int:
         proprio.get_by_role("button", name="Effacer cette fiche").click()
         controle.tolere = ("409",)  # le refus est la réponse attendue
         proprio.get_by_role("button", name="Oui, effacer définitivement").click()
-        expect(proprio.locator(".alerte-erreur")).to_contain_text("Cette fiche porte des missions")
+        expect(proprio.locator(".alerte-erreur")).to_contain_text("liée à un accès actif")
         controle.tolere = ()
-        proprio.get_by_role("button", name="Fermer").click()
+        proprio.get_by_role("button", name="Fermer", exact=True).click()
         expect(proprio.locator("article", has_text=benevole)).to_be_visible()
         controle.verifier(proprio, "annuaire")
+
+        # Une liste importée : la ligne valide entre, l'autre est rendue avec sa raison.
+        numero_binta = telephone_au_hasard()
+        proprio.get_by_role("button", name="Importer une liste").click()
+        proprio.get_by_label("Lignes à importer").fill(
+            "Prénom\tNom\tTéléphone\tZone\tÉquipe\tDisponibilités\n"
+            f"Binta\tListe{numero}\t{numero_binta}\tHamdallaye\tÉquipe 2\tMatin, week-end\n"
+            f"Sans\tNuméro{numero}\t12\t\t\t\n"
+        )
+        expect(proprio.get_by_text("2 lignes lues, sans compter la ligne de titres")).to_be_visible()
+        proprio.get_by_label("Ces personnes sont").select_option("en_attente")
+        controle.verifier(proprio, "importer une liste")
+        proprio.get_by_role("button", name="Importer 2 lignes").click()
+        succes(proprio, "1 fiche ajoutée sur 2 lignes")
+        expect(proprio.get_by_text("Ligne 3 :")).to_be_visible()  # la ligne de titres compte
+        proprio.get_by_role("button", name="Fermer", exact=True).click()
+
+        # Deux bénévoles demandent leur espace par le lien ; l'une est reconnue par son numéro.
+        # Ils sont acceptés d'un coup : sa fiche importée est retenue, celle de l'autre est créée.
+        binta = inscrire(controle, f"Binta Liste{numero}", numero_binta, invitation=reference)
+        demander(controle, binta, "Bénévole", "demande reconnue", campagne=reference)
+        cheick = inscrire(
+            controle, f"Cheick Départ{numero}", telephone_au_hasard(), invitation=reference
+        )
+        demander(controle, cheick, "Bénévole", "demande nouvelle", campagne=reference)
+        controle.aller(proprio, f"/acces?onglet=demandes&campagne={reference}", "accepter en lot")
+        expect(proprio.locator("article", has_text=f"Binta Liste{numero}")).to_contain_text(
+            "Déjà dans l'annuaire"
+        )
+        proprio.get_by_label("Choisir les 2 demandes de bénévoles affichées").check()
+        controle.verifier(proprio, "accepter en lot")
+        proprio.get_by_role("button", name="Accepter ces 2 bénévoles").click()
+        succes(proprio, "2 bénévoles acceptés")
+        controle.aller(binta, "/", "espace de la bénévole reconnue")
+        binta.wait_for_url(f"{ADRESSE}/benevole")
+        expect(binta.get_by_text("Équipe 2")).to_be_visible()  # c'est bien la fiche importée
+
+        # Cheick change d'avis : depuis « Mon compte », il supprime son compte et ses données.
+        controle.aller(cheick, "/compte", "mon compte")
+        expect(cheick.get_by_text("votre fiche de bénévole")).to_be_visible()
+        controle.verifier(cheick, "mon compte")
+        cheick.get_by_role("button", name="Supprimer mon compte…").click()
+        cheick.get_by_label("Mot de passe", exact=True).fill(MOT_DE_PASSE_PUBLIC)
+        cheick.get_by_label("Je veux supprimer mon compte").check()
+        controle.verifier(cheick, "supprimer mon compte")
+        cheick.get_by_role("button", name="Supprimer définitivement").click()
+        cheick.wait_for_url(re.compile(r"compte=supprime"))
+        succes(cheick, "Votre compte est supprimé")
+        controle.aller(proprio, "/annuaire", "annuaire après un départ")
+        proprio.get_by_label("Nom, zone ou équipe").fill(str(numero))
+        proprio.get_by_role("button", name="Chercher").click()
+        expect(proprio.locator("article", has_text=f"Binta Liste{numero}")).to_contain_text(
+            "Approuvée"
+        )
+        expect(proprio.locator("article", has_text=f"Cheick Départ{numero}")).to_have_count(0)
+
+        # Un brouillon et une activité créés par erreur se suppriment.
+        controle.aller(proprio, "/campagnes/nouvelle", "brouillon en trop")
+        proprio.get_by_label("Nom de la campagne").fill(f"Créée par erreur {numero}")
+        proprio.get_by_role("button", name="Créer la campagne").click()
+        proprio.wait_for_url(re.compile(r"/campagnes/CA-\d+$"))
+        en_trop = proprio.url.rsplit("/", 1)[1]
+        controle.aller(proprio, f"/campagnes/{en_trop}/activites", "activité en trop")
+        proprio.get_by_role("button", name="Ajouter une activité").click()
+        proprio.get_by_label("Titre").fill("Saisie en double")
+        proprio.get_by_role("button", name="Enregistrer").click()
+        succes(proprio, "« Saisie en double » enregistrée")
+        proprio.get_by_role("button", name=re.compile("^Modifier")).click()
+        proprio.get_by_role("button", name="Supprimer…").click()
+        controle.verifier(proprio, "supprimer une activité")
+        proprio.get_by_role("button", name="Oui, supprimer").click()
+        succes(proprio, "« Saisie en double » supprimée")
+        controle.aller(proprio, f"/campagnes/{en_trop}", "supprimer un brouillon")
+        proprio.get_by_role("button", name="Supprimer cette campagne…").click()
+        controle.verifier(proprio, "supprimer un brouillon")
+        proprio.get_by_role("button", name="Oui, supprimer").click()
+        proprio.wait_for_url(re.compile(r"/campagnes\?supprimee="))
+        succes(proprio, f"La campagne {en_trop} est supprimée")
+        controle.tolere = ("409",)
+        controle.aller(proprio, base, "une campagne lancée ne se supprime pas")
+        expect(proprio.get_by_role("button", name="Supprimer cette campagne…")).to_have_count(0)
+        controle.tolere = ()
 
         # Le partenaire : accepté pour sa structure, il ne voit que le partagé et le relu.
         controle.aller(proprio, "/structures", "structures")
@@ -533,6 +667,7 @@ def main() -> int:
         moussa = inscrire(controle, partenaire, telephone_au_hasard())
         demander(controle, moussa, "Partenaire", "demande du partenaire")
         controle.aller(proprio, "/acces", "accès du partenaire")
+        chercher_demande(proprio, partenaire)
         demande = proprio.locator("article", has_text=partenaire)
         demande.get_by_role("button", name="Examiner").click()
         expect(demande.get_by_label("Rôle")).to_have_value("partenaire")
@@ -566,7 +701,10 @@ def main() -> int:
 
     for erreur in controle.erreurs:
         print(f"✗ {erreur}")
-    print(f"Campagnes : {reference} lancée, bénévole acceptée, relevé relu, partenaire servi.")
+    print(
+        f"Campagnes : {reference} lancée, bénévoles acceptés (une par une et en lot), relevé relu, "
+        "compte supprimé, partenaire servi."
+    )
     return 1 if controle.erreurs else 0
 
 

@@ -33,11 +33,11 @@ const valides = computed(() => String(config.public.textesJuridiquesValides) ===
           <tr>
             <th scope="row">Votre compte Yasal : nom, téléphone, mot de passe chiffré</th>
             <td>Vous connecter. Il est commun à tous les services Yasal.</td>
-            <td>Vous. Campagnes ne reçoit que votre nom et un identifiant, pas votre téléphone.</td>
+            <td>Vous. Campagnes reçoit votre nom, un identifiant et le numéro de votre compte, jamais votre mot de passe.</td>
           </tr>
           <tr>
-            <th scope="row">Votre demande d'espace : nom, type de participation, quartier, date de votre accord et version de la notice lue</th>
-            <td>Décider de votre accès.</td>
+            <th scope="row">Votre demande d'espace : nom, numéro de votre compte, type de participation, campagne choisie, quartier, disponibilités, date de votre accord, versions de la notice et de la charte lues</th>
+            <td>Décider de votre accès, vous rappeler pour vérifier que la demande vient de vous, préparer votre fiche.</td>
             <td>Le propriétaire et la direction.</td>
           </tr>
           <tr>
@@ -69,15 +69,19 @@ const valides = computed(() => String(config.public.textesJuridiquesValides) ===
       <li>Une demande refusée ou restée sans suite : 30 jours.</li>
       <li>Un accès retiré : 30 jours, puis il est effacé avec la demande qui l'avait ouvert.</li>
       <li>Les coordonnées et les missions d'une campagne : jusqu'à 30 jours après sa fin, sauf date fixée par la direction et annoncée. Passé cette date, les missions, les relevés, l'accès et la fiche des bénévoles qui n'ont pas d'autre campagne sont effacés, la nuit suivante ; seuls restent les totaux du bilan.</li>
+      <li>Une fiche de bénévole sans mission ni accès, que personne n'a reprise : 90 jours.</li>
       <li>Votre compte Yasal : jusqu'à ce que vous le supprimiez.</li>
+      <li>Les sauvegardes chiffrées : elles gardent une copie de ces données jusqu'à 90 jours après leur effacement, puis sont écrasées.</li>
     </ul>
 
     <h2>Vos droits</h2>
     <p>
-      Vous pouvez consulter, faire corriger ou faire supprimer vos données de coordination, et
-      retirer votre demande (depuis la page « Ma demande », ou auprès de la direction de votre
-      campagne). Vous pouvez refuser de participer : aucun soin ni aucun service ne dépend de
-      votre inscription.
+      Depuis « Mon compte », vous pouvez télécharger tout ce que l'outil garde sur vous, et
+      supprimer vous-même votre compte : votre demande, votre accès et votre fiche sont alors
+      effacés, vos missions à venir annulées ; les missions déjà tenues restent comptées, sans
+      votre nom. Vous pouvez aussi faire corriger vos données ou retirer votre demande (page
+      « Ma demande », ou auprès de la direction de votre campagne). Vous pouvez refuser de
+      participer : aucun soin ni aucun service ne dépend de votre inscription.
     </p>
 
     <h2>Qui est responsable</h2>

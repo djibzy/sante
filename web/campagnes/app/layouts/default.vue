@@ -33,6 +33,7 @@ async function sortir() {
           </template>
           <NuxtLink v-else-if="moi?.role === 'partenaire'" to="/partenaire">Espace partenaire</NuxtLink>
           <NuxtLink v-else-if="utilisateur" to="/demande">Ma demande</NuxtLink>
+          <NuxtLink v-if="utilisateur" to="/compte">Mon compte</NuxtLink>
           <button v-if="utilisateur" type="button" class="sortie" @click="sortir">Se déconnecter</button>
           <NuxtLink v-else to="/connexion">Se connecter</NuxtLink>
         </nav>

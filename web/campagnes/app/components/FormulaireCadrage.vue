@@ -100,6 +100,10 @@ watch(() => props.initial, valeur => Object.assign(fiche, valeur))
       <label for="objectif-partenaire">Ce qui est attendu des partenaires</label>
       <input id="objectif-partenaire" v-model="fiche.objectif_partenaire" maxlength="200">
     </div>
+    <label class="case">
+      <input v-model="fiche.recrutement_ouvert" type="checkbox">
+      <span>Ouvrir le recrutement des bénévoles : la campagne est proposée à qui demande un espace de bénévole, et elle a son lien d'inscription.</span>
+    </label>
     <div class="champ fin-conservation">
       <label for="conservation">Fin de conservation des données nominatives</label>
       <input id="conservation" v-model="fiche.conservation_jusqu_au" type="date" :min="fiche.fin_le || undefined">

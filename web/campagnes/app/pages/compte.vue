@@ -1,0 +1,187 @@
+<script setup lang="ts">
+import type { EtatOubli } from '~/types/campagnes'
+
+// Mon compte : mon mot de passe, mes données, et le droit de tout effacer moi-même. Le compte
+// vit dans le service Comptes ; Campagnes efface de son côté ma demande, mon accès et ma fiche
+// (mes missions déjà tenues restent comme des lignes sans nom).
+useSeoMeta({ title: 'Mon compte', robots: 'noindex' })
+const route = useRoute()
+const config = useRuntimeConfig().public
+const { utilisateur, attendre, changerMotDePasse, mesDonnees, supprimerCompte, fermer } = useSession()
+const { appeler } = useApiCampagnes()
+// La boutique Bibou partage le même compte : si son API est connue, elle est prévenue aussi.
+const boutique = config.apiBoutique ? useApi(String(config.apiBoutique)) : null
+const { charger: chargerMoi } = useMoi()
+const chargement = ref(true)
+const etat = ref<EtatOubli | null>(null)
+const formulaire = reactive({ actuel: '', nouveau: '', confirmation: '' })
+const erreur = ref('')
+const succes = ref(false)
+const envoi = ref(false)
+
+async function changer() {
+  erreur.value = ''
+  succes.value = false
+  if (formulaire.nouveau !== formulaire.confirmation) {
+    erreur.value = 'Les deux mots de passe ne sont pas identiques.'
+    return
+  }
+  envoi.value = true
+  try {
+    await changerMotDePasse(formulaire.actuel, formulaire.nouveau)
+    Object.assign(formulaire, { actuel: '', nouveau: '', confirmation: '' })
+    succes.value = true
+  } catch (e) {
+    erreur.value = messageErreur(e)
+  } finally {
+    envoi.value = false
+  }
+}
+
+const telechargement = ref(false)
+const erreurDonnees = ref('')
+async function telechargerMesDonnees() {
+  telechargement.value = true
+  erreurDonnees.value = ''
+  try {
+    const [compte, campagnes] = await Promise.all([mesDonnees(), appeler<Record<string, unknown>>('/api/v1/moi/donnees')])
+    const fichier = new Blob([JSON.stringify({ compte, campagnes }, null, 2)], { type: 'application/json' })
+    const lien = document.createElement('a')
+    lien.href = URL.createObjectURL(fichier)
+    lien.download = 'mes-donnees-yasal-campagnes.json'
+    lien.click()
+    setTimeout(() => URL.revokeObjectURL(lien.href), 60_000)
+  } catch (e) {
+    erreurDonnees.value = messageApi(e)
+  } finally {
+    telechargement.value = false
+  }
+}
+
+const suppression = reactive({ ouverte: false, motDePasse: '', confirme: false, envoi: false, erreur: '' })
+async function supprimer() {
+  suppression.erreur = ''
+  suppression.envoi = true
+  try {
+    // D'abord ce qui pourrait l'empêcher, ici et à la boutique : rien n'est effacé à moitié.
+    etat.value = await appeler<EtatOubli>('/api/v1/moi/oubli')
+    if (!etat.value.possible) {
+      suppression.erreur = etat.value.motif
+      return
+    }
+    if (boutique) {
+      const { possible, en_cours: enCours } = await boutique.appeler<{ possible: boolean, en_cours: string[] }>('/api/v1/mes-donnees/oubli')
+      if (!possible) {
+        suppression.erreur = `Commande Bibou en cours : ${enCours.join(', ')}. Attendez sa remise, ou annulez-la, avant de supprimer votre compte.`
+        return
+      }
+    }
+    await supprimerCompte(suppression.motDePasse)
+    await appeler('/api/v1/moi/oubli', { method: 'POST' })
+    if (boutique) await boutique.appeler('/api/v1/mes-donnees/oubli', { method: 'POST' })
+    fermer()
+    await chargerMoi(true)
+    await navigateTo({ path: '/', query: { compte: 'supprime' } })
+  } catch (e) {
+    suppression.erreur = messageApi(e)
+  } finally {
+    suppression.envoi = false
+  }
+}
+
+onMounted(async () => {
+  await attendre()
+  chargement.value = false
+  if (!utilisateur.value) return
+  try {
+    etat.value = await appeler<EtatOubli>('/api/v1/moi/oubli')
+  } catch (e) {
+    erreurDonnees.value = messageApi(e)
+  }
+})
+</script>
+
+<template>
+  <section class="conteneur formulaire">
+    <p v-if="chargement" class="aide" role="status">Chargement…</p>
+    <div v-else-if="!utilisateur" class="carte">
+      <h1>Mon compte</h1>
+      <p>Connectez-vous pour voir votre compte.</p>
+      <NuxtLink :to="{ path: '/connexion', query: { retour: route.fullPath } }" class="bouton">Se connecter</NuxtLink>
+    </div>
+    <template v-else>
+      <div class="carte">
+        <h1>Mon compte</h1>
+        <p><strong>{{ utilisateur.nom }}</strong><br>{{ formaterTelephone(utilisateur.telephone) }}</p>
+        <p class="aide">Ce compte est le même pour tous les services de Yasal Santé.</p>
+      </div>
+      <form class="carte" @submit.prevent="changer">
+        <h2>Changer mon mot de passe</h2>
+        <div v-if="erreur" class="alerte alerte-erreur" role="alert">{{ erreur }}</div>
+        <p v-if="succes" class="alerte alerte-succes" role="status">Mot de passe changé. Vos autres appareils devront se reconnecter.</p>
+        <div class="champ">
+          <label for="actuel">Mot de passe actuel</label>
+          <input id="actuel" v-model="formulaire.actuel" type="password" autocomplete="current-password" required>
+        </div>
+        <div class="champ">
+          <label for="nouveau">Nouveau mot de passe</label>
+          <input id="nouveau" v-model="formulaire.nouveau" type="password" autocomplete="new-password" minlength="8" maxlength="128" required>
+          <span class="aide">8 caractères au moins (12 pour un compte de l'équipe).</span>
+        </div>
+        <div class="champ">
+          <label for="confirmation">Confirmer le nouveau mot de passe</label>
+          <input id="confirmation" v-model="formulaire.confirmation" type="password" autocomplete="new-password" minlength="8" maxlength="128" required>
+        </div>
+        <button type="submit" class="bouton" :disabled="envoi">Changer mon mot de passe</button>
+      </form>
+      <section class="carte" aria-labelledby="titre-donnees">
+        <h2 id="titre-donnees">Mes données</h2>
+        <p v-if="etat" class="aide">
+          Campagnes garde sur vous :
+          <template v-if="!etat.garde.demande && !etat.garde.acces">rien pour le moment.</template>
+          <template v-else>
+            {{ [etat.garde.demande ? 'votre demande d\'espace' : '', etat.garde.acces ? 'votre accès' : '', etat.garde.fiche ? 'votre fiche de bénévole' : '', etat.garde.missions ? `${etat.garde.missions} mission${etat.garde.missions > 1 ? 's' : ''}` : ''].filter(Boolean).join(', ') }}.
+          </template>
+          Aucune information de santé.
+        </p>
+        <div v-if="erreurDonnees" class="alerte alerte-erreur" role="alert">{{ erreurDonnees }}</div>
+        <button type="button" class="bouton bouton-secondaire" :disabled="telechargement" @click="telechargerMesDonnees">
+          Télécharger mes données
+        </button>
+        <button v-if="!suppression.ouverte" type="button" class="bouton bouton-discret danger" @click="suppression.ouverte = true">
+          Supprimer mon compte…
+        </button>
+        <form v-else class="suppression" @submit.prevent="supprimer">
+          <p>
+            Votre compte sera anonymisé et vos sessions fermées. Votre demande, votre accès et votre fiche de bénévole
+            seront effacés ; vos missions à venir annulées. Les missions déjà tenues restent comptées, sans votre nom.
+            Des copies de sauvegarde chiffrées gardent encore ces données quelques semaines, avant d'être écrasées. C'est définitif.
+          </p>
+          <div v-if="suppression.erreur" class="alerte alerte-erreur" role="alert">{{ suppression.erreur }}</div>
+          <div class="champ">
+            <label for="mdp-suppression">Mot de passe</label>
+            <input id="mdp-suppression" v-model="suppression.motDePasse" type="password" autocomplete="current-password" required>
+          </div>
+          <label class="case"><input v-model="suppression.confirme" type="checkbox" required> <span>Je veux supprimer mon compte</span></label>
+          <div class="liens">
+            <button type="submit" class="bouton danger-plein" :disabled="suppression.envoi || !suppression.confirme">Supprimer définitivement</button>
+            <button type="button" class="bouton bouton-discret" @click="suppression.ouverte = false">Annuler</button>
+          </div>
+        </form>
+      </section>
+    </template>
+  </section>
+</template>
+
+<style scoped>
+.formulaire { max-width: 520px; display: grid; gap: 16px; }
+.formulaire .carte { padding: 24px; display: grid; gap: 4px; justify-items: start; }
+.formulaire .carte .champ { width: 100%; }
+h1 { font-size: 1.6rem; margin: 0 0 6px; }
+.formulaire h2 { margin: 0 0 8px; font-size: 1.15rem; }
+.liens { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+.danger { color: var(--danger); }
+.danger-plein { background: var(--danger); }
+.suppression { display: grid; gap: 8px; width: 100%; margin-top: 8px; padding-top: 12px; border-top: 1px solid var(--bordure); }
+.suppression p { margin: 0; }
+</style>

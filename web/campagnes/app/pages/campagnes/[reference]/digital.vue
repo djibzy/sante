@@ -150,6 +150,10 @@ quandPret(async () => {
               <button v-if="p.statut === 'brouillon'" type="button" class="bouton bouton-secondaire bouton-petit" :disabled="envoi" @click="changerStatut(p, 'publie')">Publier</button>
               <button v-if="p.statut === 'publie'" type="button" class="bouton bouton-discret" :disabled="envoi" @click="changerStatut(p, 'ferme')">Fermer aux nouveaux choix</button>
               <button v-if="p.statut === 'ferme'" type="button" class="bouton bouton-discret" :disabled="envoi" @click="changerStatut(p, 'publie')">Rouvrir</button>
+              <BoutonSupprimer
+                :envoi="envoi" question="Supprimer ce plan ?"
+                @confirmer="ecrire(() => appeler(`/api/v1/plans-digitaux/${p.id}`, { method: 'DELETE' }), 'Plan supprimé.')"
+              />
             </div>
           </article>
         </template>

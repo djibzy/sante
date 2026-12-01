@@ -1,10 +1,12 @@
 <script setup lang="ts">
 import type {
-  CampagneResume, Demande, Editeur, Habilitation, Membre, NouvelleFiche, Profil, Structure,
+  CampagneResume, DecisionsEnLot, Demande, Editeur, Habilitation, Membre, NouvelleFiche, PageDemandes,
+  PageMembres, Profil, Structure,
 } from '~/types/campagnes'
 
 // Qui entre dans Campagnes, avec quel rôle et sur quelles campagnes. Une demande ne donne rien
 // avant une décision ; personne ne décide de sa propre demande ni ne modifie son propre accès.
+// Les listes arrivent page par page ; les demandes en attente, dans leur ordre d'arrivée.
 useSeoMeta({ title: 'Accès', robots: 'noindex' })
 const route = useRoute()
 const { appeler } = useApiCampagnes()
@@ -15,32 +17,44 @@ const ONGLETS = [
 ]
 const onglet = computed(() => ONGLETS.find(o => o.cle === route.query.onglet) ?? ONGLETS[0]!)
 const statut = ref<'en_attente' | 'approuvee' | 'refusee'>('en_attente')
+const filtreCampagne = ref(String(route.query.campagne ?? '').toUpperCase())
+const rechercheDemandes = ref('')
 const demandes = ref<Demande[] | null>(null)
+const suiteDemandes = ref<string | null>(null)
+const enAttente = ref(0)
 const membres = ref<Membre[] | null>(null)
+const suiteMembres = ref<string | null>(null)
+const rechercheMembres = ref('')
+const coordinateurs = ref<Membre[]>([])
 const campagnes = ref<CampagneResume[]>([])
 const structures = ref<Structure[]>([])
 const editeur = ref<Editeur | null>(null)
 const choixEditeur = ref('')
 const erreur = ref('')
 const message = ref('')
+const refusDuLot = ref<DecisionsEnLot['refus']>([])
 const envoi = ref(false)
 const ouverte = ref<string | null>(null) // demande ou accès en cours d'examen
 const refus = ref<string | null>(null)
 const note = ref('')
 const retrait = ref<string | null>(null)
+const choisies = ref<string[]>([])
+const campagneDuLot = ref('')
 
 const ROLE_PAR_TYPE: Record<Demande['type'], Habilitation['role']> = {
   benevole: 'benevole', partenaire: 'partenaire', equipe: 'responsable_benevoles',
 }
-const coordinateurs = computed(() => (membres.value ?? []).filter(
-  m => m.statut === 'actif' && !m.expire && ['direction', 'responsable_benevoles'].includes(m.role),
-))
+/** Les bénévoles en attente affichés : ceux qu'un lot peut accepter. */
+const acceptables = computed(() => (demandes.value ?? []).filter(d => d.statut === 'en_attente' && d.type === 'benevole'))
+const lot = computed(() => acceptables.value.filter(d => choisies.value.includes(d.id)))
+const lotSansCampagne = computed(() => lot.value.some(d => !d.campagne))
 
 function proposition(d: Demande): Habilitation {
-  const seule = campagnes.value.filter(c => c.ouverte)
+  const ouvertes = campagnes.value.filter(c => c.ouverte)
   return {
     role: ROLE_PAR_TYPE[d.type], toutes_campagnes: false,
-    campagnes: seule.length === 1 ? [seule[0]!.reference] : [],
+    // La campagne que la personne a nommée ; sinon la seule ouverte.
+    campagnes: d.campagne ? [d.campagne.reference] : ouvertes.length === 1 ? [ouvertes[0]!.reference] : [],
     structure_id: null, profil_id: null, expire_le: null,
   }
 }
@@ -49,16 +63,58 @@ const actuelle = (m: Membre): Habilitation => ({
   structure_id: m.structure?.id ?? null, profil_id: m.profil_id, expire_le: m.expire_le,
 })
 
+function filtresDemandes(apres?: string) {
+  const q = rechercheDemandes.value.trim()
+  return {
+    statut: statut.value,
+    ...(q ? { q } : {}),
+    ...(filtreCampagne.value ? { campagne: filtreCampagne.value } : {}),
+    ...(apres ? { apres } : {}),
+  }
+}
+function filtresMembres(apres?: string) {
+  const q = rechercheMembres.value.trim()
+  return { ...(q ? { q } : {}), ...(apres ? { apres } : {}) }
+}
+
 async function charger() {
   if (!moi.value?.gere_les_acces) return
   try {
-    ;[demandes.value, membres.value, campagnes.value, structures.value, editeur.value] = await Promise.all([
-      appeler<Demande[]>('/api/v1/admin/demandes', { query: { statut: statut.value } }),
-      appeler<Membre[]>('/api/v1/admin/membres'),
-      appeler<CampagneResume[]>('/api/v1/campagnes'),
-      appeler<Structure[]>('/api/v1/structures'),
-      appeler<Editeur>('/api/v1/admin/editeur-annuaire'),
+    const [pageDemandes, pageMembres, pageCoordination] = await Promise.all([
+      appeler<PageDemandes>('/api/v1/admin/demandes', { query: filtresDemandes() }),
+      appeler<PageMembres>('/api/v1/admin/membres', { query: filtresMembres() }),
+      appeler<PageMembres>('/api/v1/admin/membres', { query: { coordination: true, limite: 50 } }),
+      (async () => {
+        ;[campagnes.value, structures.value, editeur.value] = await Promise.all([
+          appeler<CampagneResume[]>('/api/v1/campagnes'),
+          appeler<Structure[]>('/api/v1/structures'),
+          appeler<Editeur>('/api/v1/admin/editeur-annuaire'),
+        ])
+      })(),
     ])
+    demandes.value = pageDemandes.demandes
+    suiteDemandes.value = pageDemandes.suivant
+    enAttente.value = pageDemandes.en_attente
+    membres.value = pageMembres.membres
+    suiteMembres.value = pageMembres.suivant
+    coordinateurs.value = pageCoordination.membres.filter(m => !m.expire)
+    choisies.value = choisies.value.filter(id => pageDemandes.demandes.some(d => d.id === id))
+  } catch (e) {
+    erreur.value = messageApi(e)
+  }
+}
+
+async function suite(liste: 'demandes' | 'membres') {
+  try {
+    if (liste === 'demandes' && suiteDemandes.value) {
+      const page = await appeler<PageDemandes>('/api/v1/admin/demandes', { query: filtresDemandes(suiteDemandes.value) })
+      demandes.value = [...(demandes.value ?? []), ...page.demandes]
+      suiteDemandes.value = page.suivant
+    } else if (liste === 'membres' && suiteMembres.value) {
+      const page = await appeler<PageMembres>('/api/v1/admin/membres', { query: filtresMembres(suiteMembres.value) })
+      membres.value = [...(membres.value ?? []), ...page.membres]
+      suiteMembres.value = page.suivant
+    }
   } catch (e) {
     erreur.value = messageApi(e)
   }
@@ -66,6 +122,7 @@ async function charger() {
 
 async function ecrire(action: () => Promise<string>) {
   erreur.value = message.value = ''
+  refusDuLot.value = []
   envoi.value = true
   try {
     message.value = await action()
@@ -79,7 +136,7 @@ async function ecrire(action: () => Promise<string>) {
   }
 }
 
-/** Pour un bénévole sans fiche : la fiche est créée (par le responsable de l'annuaire), puis liée. */
+/** Pour un accès modifié à la main : la fiche est créée (par le responsable de l'annuaire), puis liée. */
 async function avecFiche(habilitation: Habilitation, fiche: NouvelleFiche | null): Promise<Habilitation> {
   if (!fiche) return habilitation
   const creee = await appeler<Profil>('/api/v1/profils', {
@@ -88,12 +145,29 @@ async function avecFiche(habilitation: Habilitation, fiche: NouvelleFiche | null
   return { ...habilitation, profil_id: creee.id }
 }
 
-const accepter = (d: Demande, habilitation: Habilitation, fiche: NouvelleFiche | null) => ecrire(async () => {
+const accepter = (d: Demande, habilitation: Habilitation, fiche: NouvelleFiche | null, creerFiche: boolean) => ecrire(async () => {
   await appeler(`/api/v1/admin/demandes/${d.id}/decision`, {
     method: 'POST',
-    body: { action: 'approuver', revision_attendue: d.revision, habilitation: await avecFiche(habilitation, fiche) },
+    body: {
+      action: 'approuver', revision_attendue: d.revision, creer_fiche: creerFiche,
+      habilitation: await avecFiche(habilitation, fiche),
+    },
   })
   return `${d.nom} : accès donné. Son espace s'ouvre à sa prochaine visite.`
+})
+
+const accepterLeLot = () => ecrire(async () => {
+  const resultat = await appeler<DecisionsEnLot>('/api/v1/admin/demandes/decisions', {
+    method: 'POST',
+    body: {
+      demandes: lot.value.map(d => ({ id: d.id, revision_attendue: d.revision })),
+      campagnes: campagneDuLot.value ? [campagneDuLot.value] : [],
+    },
+  })
+  refusDuLot.value = resultat.refus
+  choisies.value = []
+  const n = resultat.acceptees.length
+  return `${n} bénévole${n > 1 ? 's acceptés' : ' accepté'}${resultat.refus.length ? `, ${resultat.refus.length} à revoir (ci-dessous).` : '.'}`
 })
 
 const refuser = (d: Demande) => ecrire(async () => {
@@ -122,9 +196,12 @@ const nommer = () => ecrire(async () => {
 })
 
 const perimetre = (m: Membre) => m.toutes_campagnes ? 'toutes les campagnes' : (m.campagnes.join(', ') || 'aucune campagne')
+const toutChoisir = () => {
+  choisies.value = lot.value.length === acceptables.value.length ? [] : acceptables.value.map(d => d.id)
+}
 
 quandPret(charger, PILOTAGE)
-watch(statut, charger)
+watch([statut, filtreCampagne], charger)
 </script>
 
 <template>
@@ -140,33 +217,89 @@ watch(statut, charger)
         </nav>
         <div v-if="erreur" class="alerte alerte-erreur" role="alert">{{ erreur }}</div>
         <div v-if="message" class="alerte alerte-succes" role="status">{{ message }}</div>
+        <div v-if="refusDuLot.length" class="alerte alerte-info" role="note">
+          <p><strong>À revoir une par une :</strong></p>
+          <ul>
+            <li v-for="r in refusDuLot" :key="r.id">{{ r.nom || 'Demande' }} : {{ r.motif }}</li>
+          </ul>
+        </div>
 
         <!-- Demandes -->
         <template v-if="onglet.cle === 'demandes'">
-          <div class="champ filtre">
-            <label for="statut">Demandes</label>
-            <select id="statut" v-model="statut">
-              <option value="en_attente">En attente</option><option value="approuvee">Acceptées</option><option value="refusee">Refusées</option>
-            </select>
-          </div>
+          <form class="filtres" role="search" @submit.prevent="charger">
+            <div class="champ">
+              <label for="statut">Demandes</label>
+              <select id="statut" v-model="statut">
+                <option value="en_attente">En attente ({{ enAttente }})</option><option value="approuvee">Acceptées</option><option value="refusee">Refusées</option>
+              </select>
+            </div>
+            <div class="champ">
+              <label for="filtre-campagne">Pour la campagne</label>
+              <select id="filtre-campagne" v-model="filtreCampagne">
+                <option value="">Toutes</option>
+                <option v-for="c in campagnes" :key="c.reference" :value="c.reference">{{ c.nom }}</option>
+              </select>
+            </div>
+            <div class="champ">
+              <label for="recherche-demandes">Chercher une demande par son nom</label>
+              <input id="recherche-demandes" v-model="rechercheDemandes" type="search" maxlength="80">
+            </div>
+            <div class="boutons"><button type="submit" class="bouton bouton-secondaire bouton-petit">Chercher</button></div>
+          </form>
+          <p v-if="statut === 'en_attente' && demandes?.length" class="aide">
+            Dans l'ordre d'arrivée. Avant d'accepter une personne que vous ne connaissez pas, rappelez-la au numéro de son compte.
+          </p>
           <p v-if="demandes && !demandes.length" class="aide">Aucune demande ici. Une personne demande son espace depuis « Ma demande », après avoir créé son compte.</p>
+
+          <div v-if="acceptables.length > 1" class="carte lot">
+            <label class="case"><input type="checkbox" :checked="lot.length === acceptables.length" @change="toutChoisir"> <span>Choisir les {{ acceptables.length }} demandes de bénévoles affichées</span></label>
+            <template v-if="lot.length">
+              <div v-if="lotSansCampagne || campagneDuLot" class="champ">
+                <label for="campagne-lot">Campagne donnée à tous</label>
+                <select id="campagne-lot" v-model="campagneDuLot">
+                  <option value="">Celle que chacun a demandée</option>
+                  <option v-for="c in campagnes.filter(x => x.ouverte)" :key="c.reference" :value="c.reference">{{ c.nom }}</option>
+                </select>
+                <span v-if="lotSansCampagne && !campagneDuLot" class="aide">Certaines demandes ne nomment pas de campagne : choisissez-en une, ou elles resteront en attente.</span>
+              </div>
+              <div class="boutons">
+                <button type="button" class="bouton" :disabled="envoi" @click="accepterLeLot">Accepter {{ lot.length > 1 ? `ces ${lot.length} bénévoles` : 'ce bénévole' }}</button>
+              </div>
+              <p class="aide">
+                Chacun est lié à la fiche de l'annuaire qui porte son numéro.
+                {{ moi?.editeur_annuaire ? 'À défaut, sa fiche est créée à partir de sa demande.' : 'Sans fiche à son numéro, sa demande attendra le responsable de l\'annuaire.' }}
+              </p>
+            </template>
+          </div>
+
           <div class="liste-cartes">
             <article v-for="d in demandes ?? []" :key="d.id" class="carte ligne">
               <header>
-                <h2>{{ d.nom }}</h2>
+                <h2>
+                  <label v-if="d.statut === 'en_attente' && d.type === 'benevole' && acceptables.length > 1" class="choix-lot">
+                    <input v-model="choisies" type="checkbox" :value="d.id" :aria-label="`Choisir la demande de ${d.nom}`">
+                  </label>
+                  {{ d.nom }}
+                </h2>
                 <span class="pastille" :class="{ 'pastille-attente': d.statut === 'en_attente', 'pastille-succes': d.statut === 'approuvee', 'pastille-danger': d.statut === 'refusee' }">{{ d.libelle_statut }}</span>
               </header>
-              <p>{{ d.libelle_type }}<template v-if="d.localite"> · {{ d.localite }}</template></p>
+              <p>
+                {{ d.libelle_type }}<template v-if="d.campagne"> · {{ d.campagne.nom }}</template><template v-if="d.localite"> · {{ d.localite }}</template>
+              </p>
+              <p v-if="d.telephone">
+                Numéro du compte : <a :href="`tel:${d.telephone}`">{{ formaterTelephone(d.telephone) }}</a>
+                <span v-if="d.fiche_trouvee" class="pastille pastille-succes">Déjà dans l'annuaire</span>
+              </p>
               <p class="aide">
-                Reçue le {{ formaterDateHeure(d.modifiee_le) }} · notice {{ d.accord.notice_version }} acceptée<template v-if="d.tentative > 1"> · {{ d.tentative }}ᵉ envoi</template>
+                Reçue le {{ formaterDateHeure(d.modifiee_le) }} · notice {{ d.accord.notice_version }} acceptée<template v-if="d.charte_version"> · charte {{ d.charte_version }} acceptée</template><template v-if="d.majorite_declaree"> · 18 ans ou plus</template><template v-if="d.tentative > 1"> · {{ d.tentative }}ᵉ envoi</template>
                 <template v-if="d.note_decision"> · note : « {{ d.note_decision }} »</template>
               </p>
               <template v-if="d.statut === 'en_attente'">
                 <FormulaireHabilitation
                   v-if="ouverte === d.id" :identifiant="`d-${d.id}`" :initial="proposition(d)" :campagnes="campagnes"
-                  :structures="structures" :nom="d.nom" :localite="d.localite" :editeur="!!moi?.editeur_annuaire"
+                  :structures="structures" :nom="d.nom" :localite="d.localite" :demande="d" :editeur="!!moi?.editeur_annuaire"
                   libelle="Accepter et donner cet accès" :envoi="envoi"
-                  @valider="(h, f) => accepter(d, h, f)" @fermer="ouverte = null"
+                  @valider="(h, f, creer) => accepter(d, h, f, creer)" @fermer="ouverte = null"
                 />
                 <form v-else-if="refus === d.id" class="refus" @submit.prevent="refuser(d)">
                   <div class="champ">
@@ -186,12 +319,20 @@ watch(statut, charger)
               </template>
             </article>
           </div>
+          <div v-if="suiteDemandes" class="boutons suite"><button type="button" class="bouton bouton-secondaire" @click="suite('demandes')">Voir la suite</button></div>
         </template>
 
         <!-- Accès donnés -->
         <template v-else-if="onglet.cle === 'membres'">
           <p class="rappel">Le propriétaire n'est pas dans cette liste : son rôle se donne dans le service Comptes.</p>
-          <p v-if="membres && !membres.length" class="aide">Aucun accès donné pour le moment.</p>
+          <form class="filtres" role="search" @submit.prevent="charger">
+            <div class="champ">
+              <label for="recherche-membres">Chercher un accès par son nom</label>
+              <input id="recherche-membres" v-model="rechercheMembres" type="search" maxlength="80">
+            </div>
+            <div class="boutons"><button type="submit" class="bouton bouton-secondaire bouton-petit">Chercher</button></div>
+          </form>
+          <p v-if="membres && !membres.length" class="aide">Aucun accès {{ rechercheMembres.trim() ? 'à ce nom' : 'donné pour le moment' }}.</p>
           <div class="liste-cartes">
             <article v-for="m in membres ?? []" :key="m.id" class="carte ligne" :class="{ inactif: m.statut !== 'actif' || m.expire }">
               <header>
@@ -215,6 +356,7 @@ watch(statut, charger)
               </div>
             </article>
           </div>
+          <div v-if="suiteMembres" class="boutons suite"><button type="button" class="bouton bouton-secondaire" @click="suite('membres')">Voir la suite</button></div>
         </template>
 
         <!-- Responsable de l'annuaire -->
@@ -245,8 +387,17 @@ watch(statut, charger)
 
 <style scoped>
 h1 { font-size: 1.6rem; }
-.filtre { max-width: 260px; }
+.filtres { display: flex; flex-wrap: wrap; gap: 0 16px; align-items: end; }
+.filtres .champ { min-width: min(100%, 240px); }
+.filtres .boutons { margin-bottom: 14px; }
 .refus { border-top: 1px dashed var(--bordure); margin-top: 8px; padding-top: 12px; }
 .refus .champ, .nomination { max-width: 520px; }
 .inactif { background: var(--fond-doux); box-shadow: none; }
+.lot { padding: 12px 16px; margin-bottom: 12px; display: grid; gap: 6px; }
+.lot .champ { max-width: 420px; }
+.choix-lot { margin-right: 6px; }
+.choix-lot input { width: 1.15rem; height: 1.15rem; vertical-align: middle; }
+.suite { justify-content: center; margin-top: 14px; }
+.alerte ul { margin: 4px 0 0; padding-left: 1.2em; }
+.alerte p { margin: 0; }
 </style>

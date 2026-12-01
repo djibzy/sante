@@ -25,6 +25,8 @@ for base in $BASES; do
     case "$base" in
       comptes) echo "   comptes : $(compter utilisateurs "$essai")" ;;
       boutique) echo "   produits : $(compter produits "$essai"), commandes : $(compter commandes "$essai"), factures : $(compter factures "$essai")" ;;
+      prestations) echo "   partenaires : $(compter partenaires "$essai"), demandes : $(compter demandes "$essai"), collectes : $(compter collectes "$essai")" ;;
+      campagnes) echo "   campagnes : $(compter campagnes "$essai"), fiches : $(compter profils "$essai"), accès : $(compter membres "$essai"), missions : $(compter affectations "$essai"), relevés : $(compter releves_digitaux "$essai")" ;;
     esac
   else
     echo "ÉCHEC ${base} : la restauration de $(basename "$dernier") a échoué" >&2

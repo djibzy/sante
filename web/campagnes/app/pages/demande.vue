@@ -1,11 +1,13 @@
 <script setup lang="ts">
 import type { Demande, MaDemande } from '~/types/campagnes'
 
-// Demander son espace : la notice se lit avant le formulaire, la case d'accord est décochée au
-// départ, et rien n'est accordé avant la décision de la direction.
+// Demander son espace : la notice se lit avant le formulaire, les cases d'accord sont décochées
+// au départ, et rien n'est accordé avant la décision de la direction. Un bénévole nomme la
+// campagne qu'il rejoint, propose sa fiche et lit la charte ; son numéro est celui de son compte.
 useSeoMeta({ title: 'Ma demande d\'espace', robots: 'noindex' })
 const route = useRoute()
 const { appeler } = useApiCampagnes()
+const { referentiel, chargerReferentiel } = useReferentiel()
 const { moi, pret, charger, utilisateur } = useMoi()
 const etat = ref<MaDemande | null>(null)
 const erreur = ref('')
@@ -13,20 +15,38 @@ const message = ref('')
 const envoi = ref(false)
 const corrige = ref(false)
 const retrait = ref(false)
-const formulaire = reactive({ nom: '', type: 'benevole' as Demande['type'], localite: '', accord: false })
+const formulaire = reactive({
+  type: 'benevole' as Demande['type'], nom: '', prenom: '', famille: '', localite: '', campagne: '',
+  disponibilites: [] as string[], accord: false, majeur: false, charte: false,
+})
 
 const demande = computed(() => etat.value?.demande ?? null)
 const afficheFormulaire = computed(() => !!etat.value?.peut_demander && (!demande.value || corrige.value))
+const benevole = computed(() => formulaire.type === 'benevole')
+const disponibilites = computed(() => (referentiel.value?.disponibilites ?? []).filter(d => d.cle !== 'indisponible'))
+const campagneChoisie = computed(() => etat.value?.campagnes_ouvertes.find(c => c.reference === formulaire.campagne) ?? null)
 
 async function lire() {
   await charger()
   if (!utilisateur.value) return
   try {
+    await chargerReferentiel()
     etat.value = await appeler<MaDemande>('/api/v1/demande')
     const d = etat.value.demande
+    const [prenom = '', ...reste] = (utilisateur.value.nom ?? '').split(' ')
+    const invitation = String(route.query.campagne ?? '').toUpperCase()
+    const ouvertes = etat.value.campagnes_ouvertes
     Object.assign(formulaire, {
-      nom: d?.nom ?? utilisateur.value.nom ?? '', type: d?.type ?? 'benevole', localite: d?.localite ?? '',
-      accord: false,
+      type: d?.type ?? 'benevole',
+      nom: d?.nom ?? utilisateur.value.nom ?? '',
+      prenom: d?.fiche?.prenom ?? prenom,
+      famille: d?.fiche?.nom ?? reste.join(' '),
+      localite: d?.fiche?.zone ?? d?.localite ?? '',
+      // Le lien d'invitation nomme la campagne ; sinon, la seule qui recrute est proposée.
+      campagne: d?.campagne?.reference
+        ?? (ouvertes.some(c => c.reference === invitation) ? invitation : ouvertes.length === 1 ? ouvertes[0]!.reference : ''),
+      disponibilites: [...(d?.fiche?.disponibilites ?? [])],
+      accord: false, majeur: false, charte: false,
     })
   } catch (e) {
     erreur.value = messageApi(e)
@@ -38,14 +58,24 @@ async function envoyer() {
   erreur.value = message.value = ''
   envoi.value = true
   try {
-    await appeler<Demande>('/api/v1/demande', {
-      method: 'POST',
-      body: {
-        nom: formulaire.nom, type: formulaire.type, localite: formulaire.localite, accord: formulaire.accord,
-        notice_version: etat.value.notice.version, notice_empreinte: etat.value.notice.empreinte,
-        ...(demande.value ? { revision_attendue: demande.value.revision } : {}),
-      },
-    })
+    const commun = {
+      type: formulaire.type, localite: formulaire.localite, accord: formulaire.accord,
+      notice_version: etat.value.notice.version, notice_empreinte: etat.value.notice.empreinte,
+      ...(formulaire.campagne ? { campagne: formulaire.campagne } : {}),
+      ...(demande.value ? { revision_attendue: demande.value.revision } : {}),
+    }
+    const propre = benevole.value
+      ? {
+          nom: `${formulaire.prenom} ${formulaire.famille}`.trim(),
+          fiche: {
+            prenom: formulaire.prenom, nom: formulaire.famille, zone: formulaire.localite,
+            disponibilites: formulaire.disponibilites,
+          },
+          majeur: formulaire.majeur,
+          charte_version: etat.value.charte.version, charte_empreinte: etat.value.charte.empreinte,
+        }
+      : { nom: formulaire.nom }
+    await appeler<Demande>('/api/v1/demande', { method: 'POST', body: { ...commun, ...propre } })
     corrige.value = false
     message.value = 'Votre demande est envoyée. La direction de la campagne y répondra.'
     await charger(true)
@@ -102,12 +132,18 @@ onMounted(lire)
           <h2>{{ demande.libelle_type }}</h2>
           <span class="pastille" :class="{ 'pastille-attente': demande.statut === 'en_attente', 'pastille-danger': demande.statut === 'refusee', 'pastille-succes': demande.statut === 'approuvee' }">{{ demande.libelle_statut }}</span>
         </header>
-        <p>{{ demande.nom }}<template v-if="demande.localite"> · {{ demande.localite }}</template></p>
+        <p>
+          {{ demande.nom }}<template v-if="demande.localite"> · {{ demande.localite }}</template>
+          <template v-if="demande.campagne"> · {{ demande.campagne.nom }}</template>
+        </p>
         <p class="aide">
           Envoyée le {{ formaterDateHeure(demande.modifiee_le) }}.
-          Notice lue : version {{ demande.accord.notice_version }}.
+          Notice lue : version {{ demande.accord.notice_version }}<template v-if="demande.charte_version"> ; charte : version {{ demande.charte_version }}</template>.
         </p>
-        <p v-if="demande.statut === 'en_attente' && !moi?.role">La direction de la campagne examine votre demande. Vous serez prévenu par votre référent ; revenez sur cette page pour voir la réponse.</p>
+        <p v-if="demande.statut === 'en_attente' && !moi?.role">
+          La direction de la campagne examine votre demande ; elle peut vous rappeler au numéro de votre compte.
+          Vous serez prévenu par votre référent : revenez sur cette page pour voir la réponse.
+        </p>
         <p v-else-if="demande.statut === 'en_attente'">Cette demande n'a plus d'objet : votre espace est ouvert. Vous pouvez la retirer.</p>
         <p v-if="demande.statut === 'refusee'">
           Votre demande n'a pas été acceptée<template v-if="demande.note_decision"> : « {{ demande.note_decision }} »</template>.
@@ -134,10 +170,6 @@ onMounted(lire)
         <form class="carte fiche" @submit.prevent="envoyer">
           <h2>Votre demande</h2>
           <p class="rappel">{{ moi?.avertissement ?? 'N\'écrivez jamais d\'information de santé, ni sur vous, ni sur une autre personne.' }}</p>
-          <div class="champ">
-            <label for="nom">Prénom et nom</label>
-            <input id="nom" v-model="formulaire.nom" required minlength="2" maxlength="120" autocomplete="name">
-          </div>
           <fieldset>
             <legend>Je souhaite participer comme</legend>
             <div class="choix">
@@ -146,10 +178,69 @@ onMounted(lire)
               <label><input v-model="formulaire.type" type="radio" value="equipe"> Membre de l'équipe</label>
             </div>
           </fieldset>
+
+          <div v-if="etat.campagnes_ouvertes.length" class="champ">
+            <label for="campagne">Campagne</label>
+            <select id="campagne" v-model="formulaire.campagne">
+              <option value="">Je ne sais pas encore</option>
+              <option v-for="c in etat.campagnes_ouvertes" :key="c.reference" :value="c.reference">{{ c.nom }}<template v-if="c.commune"> ({{ c.commune }})</template></option>
+            </select>
+            <span v-if="campagneChoisie" class="aide">{{ periode(campagneChoisie.debut_le, campagneChoisie.fin_le) }}</span>
+          </div>
+
+          <template v-if="benevole">
+            <div class="grille-champs">
+              <div class="champ">
+                <label for="prenom">Prénom</label>
+                <input id="prenom" v-model="formulaire.prenom" required maxlength="80" autocomplete="given-name">
+              </div>
+              <div class="champ">
+                <label for="famille">Nom</label>
+                <input id="famille" v-model="formulaire.famille" required maxlength="80" autocomplete="family-name">
+              </div>
+            </div>
+            <p v-if="etat.telephone" class="aide">
+              Votre numéro : {{ formaterTelephone(etat.telephone) }}, celui de votre compte. C'est lui qui servira à vous joindre pour vos missions.
+            </p>
+          </template>
+          <div v-else class="champ">
+            <label for="nom">Prénom et nom</label>
+            <input id="nom" v-model="formulaire.nom" required minlength="2" maxlength="120" autocomplete="name">
+          </div>
+
           <div class="champ">
             <label for="localite">Quartier ou zone (facultatif)</label>
             <input id="localite" v-model="formulaire.localite" maxlength="100" placeholder="Lafiabougou">
           </div>
+
+          <template v-if="benevole">
+            <fieldset>
+              <legend>Quand êtes-vous le plus souvent disponible ? (facultatif)</legend>
+              <div class="choix">
+                <label v-for="d in disponibilites" :key="d.cle">
+                  <input v-model="formulaire.disponibilites" type="checkbox" :value="d.cle"> {{ d.libelle }}
+                </label>
+              </div>
+            </fieldset>
+            <article class="charte" aria-labelledby="titre-charte">
+              <h3 id="titre-charte">{{ etat.charte.titre }}</h3>
+              <ol>
+                <li v-for="(engagement, i) in etat.charte.engagements" :key="i">{{ engagement }}</li>
+              </ol>
+              <p class="aide">
+                Version {{ etat.charte.version }}<template v-if="etat.charte.a_valider"> · projet à faire valider par la direction</template>
+              </p>
+            </article>
+            <label class="case">
+              <input v-model="formulaire.charte" type="checkbox" required>
+              <span>{{ etat.charte.texte_accord }}</span>
+            </label>
+            <label class="case">
+              <input v-model="formulaire.majeur" type="checkbox" required>
+              <span>{{ etat.charte.texte_majorite }}</span>
+            </label>
+          </template>
+
           <label class="case">
             <input v-model="formulaire.accord" type="checkbox" required>
             <span>{{ etat.notice.texte_accord }}</span>
@@ -170,4 +261,8 @@ h1 { font-size: 1.6rem; }
 .etat { display: flex; gap: 10px; align-items: center; justify-content: space-between; }
 .notice { background: var(--fond-doux); box-shadow: none; }
 .notice p { margin: 0 0 6px; }
+.grille-champs { display: grid; gap: 0 14px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr)); }
+.charte { background: var(--fond-doux); border-radius: 10px; padding: 12px 16px; }
+.charte h3 { margin: 0 0 6px; font-size: 1.05rem; }
+.charte ol { margin: 0 0 6px; padding-left: 1.3em; display: grid; gap: 4px; }
 </style>

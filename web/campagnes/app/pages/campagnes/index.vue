@@ -25,6 +25,7 @@ quandPret(async () => {
         <NuxtLink v-if="peutOuvrir" to="/campagnes/nouvelle" class="bouton">Ouvrir une campagne</NuxtLink>
       </div>
       <div v-if="erreur" class="alerte alerte-erreur" role="alert">{{ erreur }}</div>
+      <p v-if="$route.query.supprimee" class="alerte alerte-succes" role="status">La campagne {{ $route.query.supprimee }} est supprimée.</p>
       <p v-if="campagnes && !campagnes.length" class="aide">
         Aucune campagne dans votre périmètre.
         <template v-if="peutOuvrir">Ouvrez la première : elle commence en brouillon, rien n'est visible des bénévoles avant son lancement.</template>

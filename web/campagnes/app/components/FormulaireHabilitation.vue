@@ -1,8 +1,12 @@
 <script setup lang="ts">
-import type { CampagneResume, Habilitation, NouvelleFiche, PageProfils, Profil, Structure } from '~/types/campagnes'
+import type {
+  CampagneResume, Demande, Habilitation, NouvelleFiche, PageProfils, Profil, Structure,
+} from '~/types/campagnes'
 
 // Donner un accès : un rôle, des campagnes, et le rattachement qui va avec (la fiche de
 // l'annuaire pour un bénévole, la structure pour un partenaire). L'API revérifie tout.
+// Pour une demande de bénévole, la fiche vient d'abord de l'annuaire (même numéro que le
+// compte), sinon de ce que la personne a proposé : rien n'est retapé.
 
 const props = defineProps<{
   initial: Habilitation
@@ -10,13 +14,14 @@ const props = defineProps<{
   structures: Structure[]
   nom: string
   localite?: string
+  demande?: Demande
   editeur: boolean
   libelle: string
   envoi: boolean
   identifiant: string
 }>()
 const emit = defineEmits<{
-  valider: [habilitation: Habilitation, fiche: NouvelleFiche | null]
+  valider: [habilitation: Habilitation, fiche: NouvelleFiche | null, creerFiche: boolean]
   fermer: []
 }>()
 const { appeler } = useApiCampagnes()
@@ -31,9 +36,20 @@ const fiche = reactive({
 })
 const morceaux = props.nom.trim().split(/\s+/)
 const nouvelle = reactive<NouvelleFiche>({
-  prenom: morceaux[0] ?? '', nom: morceaux.slice(1).join(' '), telephone: '', zone: props.localite ?? '',
+  prenom: morceaux[0] ?? '', nom: morceaux.slice(1).join(' '),
+  telephone: props.demande?.telephone ? formaterTelephone(props.demande.telephone) : '',
+  zone: props.localite ?? '',
 })
-const mode = ref<'existante' | 'nouvelle'>(props.editeur && !props.initial.profil_id ? 'nouvelle' : 'existante')
+const trouvee = props.demande?.fiche_trouvee ?? null
+const proposee = props.demande?.fiche ?? null
+type Mode = 'trouvee' | 'demande' | 'existante' | 'nouvelle'
+const mode = ref<Mode>(
+  trouvee
+    ? 'trouvee'
+    : proposee && props.editeur
+      ? 'demande'
+      : props.editeur && !props.initial.profil_id ? 'nouvelle' : 'existante',
+)
 const recherche = ref(props.nom)
 const trouvees = ref<Profil[]>([])
 const cherche = ref(false)
@@ -69,7 +85,7 @@ onMounted(async () => {
     } catch {
       trouvees.value = []
     }
-  } else if (fiche.role === 'benevole' && mode.value === 'existante') {
+  } else if (fiche.role === 'benevole' && mode.value === 'existante' && !proposee) {
     await chercher()
   }
 })
@@ -81,9 +97,11 @@ function envoyer() {
     toutes_campagnes: !nominatif.value && fiche.toutes_campagnes,
     campagnes: !nominatif.value && fiche.toutes_campagnes ? [] : [...fiche.campagnes],
     structure_id: fiche.role === 'partenaire' ? fiche.structure_id || null : null,
-    profil_id: benevole && mode.value === 'existante' ? fiche.profil_id || null : null,
+    profil_id: !benevole
+      ? null
+      : mode.value === 'trouvee' ? trouvee!.id : mode.value === 'existante' ? fiche.profil_id || null : null,
     expire_le: fiche.echeance ? `${fiche.echeance}T23:59:59Z` : null,
-  }, benevole && mode.value === 'nouvelle' ? { ...nouvelle } : null)
+  }, benevole && mode.value === 'nouvelle' ? { ...nouvelle } : null, benevole && mode.value === 'demande')
 }
 </script>
 
@@ -137,16 +155,32 @@ function envoyer() {
     <fieldset v-if="fiche.role === 'benevole'">
       <legend>Sa fiche dans l'annuaire</legend>
       <div class="choix">
-        <label v-if="editeur"><input v-model="mode" type="radio" value="nouvelle"> Créer sa fiche</label>
-        <label><input v-model="mode" type="radio" value="existante"> Fiche déjà dans l'annuaire</label>
+        <label v-if="trouvee"><input v-model="mode" type="radio" value="trouvee"> La fiche qui porte son numéro</label>
+        <label v-if="proposee && editeur && !trouvee"><input v-model="mode" type="radio" value="demande"> Créer sa fiche à partir de sa demande</label>
+        <label v-if="editeur && !proposee"><input v-model="mode" type="radio" value="nouvelle"> Créer sa fiche</label>
+        <label><input v-model="mode" type="radio" value="existante"> Une autre fiche de l'annuaire</label>
       </div>
+      <p v-if="mode === 'trouvee' && trouvee" class="encart">
+        <strong>{{ trouvee.prenom }} {{ trouvee.nom }}</strong><template v-if="trouvee.zone"> · {{ trouvee.zone }}</template><template v-if="trouvee.equipe"> · {{ trouvee.equipe }}</template>
+        <span class="aide">
+          Déjà dans l'annuaire avec ce numéro ({{ trouvee.libelle_statut.toLowerCase() }}).
+          <template v-if="trouvee.statut_demande === 'en_attente'">{{ editeur ? 'L\'accepter retient sa fiche.' : 'Le responsable de l\'annuaire doit d\'abord retenir cette fiche.' }}</template>
+        </span>
+      </p>
+      <p v-else-if="mode === 'demande' && proposee" class="encart">
+        <strong>{{ proposee.prenom }} {{ proposee.nom }}</strong><template v-if="proposee.zone"> · {{ proposee.zone }}</template>
+        <span class="aide">Sa fiche sera créée avec le numéro de son compte et ce qu'elle a indiqué. L'équipe et le rôle se complètent ensuite dans l'annuaire.</span>
+      </p>
+      <p v-if="proposee && !editeur && !trouvee" class="aide">
+        Sa fiche n'existe pas encore : le responsable de l'annuaire peut accepter cette demande, ou créer la fiche.
+      </p>
       <div v-if="mode === 'nouvelle'" class="grille-champs">
         <div class="champ"><label :for="id('prenom')">Prénom</label><input :id="id('prenom')" v-model="nouvelle.prenom" required maxlength="80"></div>
         <div class="champ"><label :for="id('nom')">Nom</label><input :id="id('nom')" v-model="nouvelle.nom" required maxlength="80"></div>
         <div class="champ"><label :for="id('telephone')">Téléphone de coordination</label><input :id="id('telephone')" v-model="nouvelle.telephone" type="tel" inputmode="tel" maxlength="40" placeholder="76 12 34 56"></div>
         <div class="champ"><label :for="id('zone')">Zone ou quartier</label><input :id="id('zone')" v-model="nouvelle.zone" maxlength="100"></div>
       </div>
-      <template v-else>
+      <template v-else-if="mode === 'existante'">
         <div class="grille-champs">
           <div class="champ">
             <label :for="id('recherche')">Chercher dans l'annuaire</label>
@@ -177,4 +211,6 @@ function envoyer() {
 
 <style scoped>
 .habilitation { border-top: 1px dashed var(--bordure); margin-top: 8px; padding-top: 12px; display: grid; gap: 4px; }
+.encart { margin: 6px 0; padding: 10px 12px; background: var(--fond-doux); border-radius: 8px; }
+.encart .aide { display: block; }
 </style>

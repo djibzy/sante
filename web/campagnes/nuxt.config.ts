@@ -14,6 +14,9 @@ export default defineNuxtConfig({
       nomMarque: 'Yasal Santé',
       apiCampagnes: 'http://localhost:8004',
       apiComptes: 'http://localhost:8001',
+      // L'API de la boutique Bibou, si elle est en service : supprimer son compte depuis
+      // Campagnes y efface aussi ses données (vide : la boutique n'est pas prévenue d'ici).
+      apiBoutique: '',
       // La boutique Bibou porte les conditions du compte commun.
       siteBoutique: 'http://localhost:3000',
       // « true » une fois la notice et la page de confidentialité validées par un juriste.

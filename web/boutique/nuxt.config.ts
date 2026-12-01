@@ -34,6 +34,9 @@ export default defineNuxtConfig({
       nomMarque: 'Bibou',
       apiBoutique: 'http://localhost:8002',
       apiComptes: 'http://localhost:8001',
+      // L'API de Campagnes, si elle est en service : supprimer son compte depuis Bibou y efface
+      // aussi sa demande, son accès et sa fiche de bénévole (vide : Campagnes n'est pas prévenu).
+      apiCampagnes: '',
       whatsapp: '', // numéro de commande, format international sans « + » (ex. 22376000000)
       // Où et quand retirer une commande : pied de page, choix du retrait, suivi d'une commande prête.
       adresse: '', // ex. « Hamdallaye ACI 2000, rue 440, porte 12, Bamako »

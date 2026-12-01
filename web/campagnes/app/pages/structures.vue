@@ -31,6 +31,24 @@ function editer(s: Structure | null) {
     : VIDE)
 }
 
+/** Une structure saisie en double : possible tant qu'aucune campagne ni aucun accès ne la cite. */
+async function supprimer() {
+  if (!courante.value) return
+  const nom = courante.value.nom
+  erreur.value = message.value = ''
+  envoi.value = true
+  try {
+    await appeler(`/api/v1/structures/${courante.value.id}`, { method: 'DELETE' })
+    message.value = `${nom} supprimée.`
+    edite.value = null
+    await charger()
+  } catch (e) {
+    erreur.value = messageApi(e)
+  } finally {
+    envoi.value = false
+  }
+}
+
 async function enregistrer() {
   erreur.value = message.value = ''
   envoi.value = true
@@ -79,6 +97,7 @@ quandPret(charger, PILOTAGE)
         <div class="boutons">
           <button type="submit" class="bouton" :disabled="envoi">Enregistrer</button>
           <button type="button" class="bouton bouton-discret" @click="edite = null">Fermer</button>
+          <BoutonSupprimer v-if="courante" :envoi="envoi" question="Supprimer cette structure ?" @confirmer="supprimer" />
         </div>
       </form>
 

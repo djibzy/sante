@@ -1,5 +1,6 @@
 <script setup lang="ts">
 // Mot de passe oublié : un code par SMS, puis le nouveau mot de passe (connexion d'office).
+// Sans SMS, l'équipe peut donner un code de secours : la personne passe alors droit à la saisie.
 const route = useRoute()
 useSeoMeta({ title: 'Mot de passe oublié', robots: 'noindex' })
 const { demanderCode, reinitialiser } = useSession()
@@ -23,6 +24,17 @@ async function envoyerCode() {
   } finally {
     envoi.value = false
   }
+}
+
+/** Un code déjà en main (donné par l'équipe) : pas de SMS, qui annulerait ce code. */
+function dejaUnCode() {
+  erreur.value = ''
+  if (!telephone.value.trim()) {
+    erreur.value = 'Saisissez d\'abord le numéro de votre compte.'
+    return
+  }
+  message.value = 'Saisissez le code que l\'équipe vous a donné, puis choisissez votre nouveau mot de passe.'
+  etape.value = 'code'
 }
 
 async function valider() {
@@ -55,11 +67,12 @@ async function valider() {
           <input id="telephone" v-model="telephone" type="tel" inputmode="tel" autocomplete="tel" placeholder="76 12 34 56" required>
         </div>
         <button type="submit" class="bouton bouton-large" :disabled="envoi">Recevoir un code par SMS</button>
+        <button type="button" class="bouton bouton-discret" :disabled="envoi" @click="dejaUnCode">J'ai déjà un code</button>
       </form>
       <form v-else @submit.prevent="valider">
         <p class="alerte alerte-info" role="status">{{ message }}</p>
         <div class="champ">
-          <label for="code">Code reçu par SMS</label>
+          <label for="code">Code reçu</label>
           <input
             id="code" v-model="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}"
             maxlength="6" placeholder="6 chiffres" required
@@ -75,7 +88,7 @@ async function valider() {
           <input id="confirmation" v-model="confirmation" type="password" autocomplete="new-password" minlength="8" maxlength="128" required>
         </div>
         <button type="submit" class="bouton bouton-large" :disabled="envoi">Changer mon mot de passe</button>
-        <button type="button" class="bouton bouton-discret" :disabled="envoi" @click="envoyerCode">Renvoyer un code</button>
+        <button type="button" class="bouton bouton-discret" :disabled="envoi" @click="envoyerCode">Recevoir un nouveau code par SMS</button>
       </form>
       <p class="bas"><NuxtLink :to="{ path: '/connexion', query: route.query }">Retour à la connexion</NuxtLink></p>
     </div>

@@ -3,10 +3,19 @@
 #   docker compose up -d --build
 name: sante
 
+# Journaux : dix mégaoctets, trois fichiers par service. Sans limite, ils rempliraient le disque
+# et garderaient indéfiniment ce qu'une erreur y a écrit.
+x-journaux: &journaux
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
+
 services:
   postgres:
     image: postgres:16
     restart: unless-stopped
+    logging: *journaux
     environment:
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?à définir dans .env}
       COMPTES_DB_MOT_DE_PASSE: ${COMPTES_DB_MOT_DE_PASSE:?}
@@ -27,6 +36,7 @@ services:
       dockerfile: infra/python.Dockerfile
       args: { SERVICE: comptes }
     restart: unless-stopped
+    logging: *journaux
     environment:
       COMPTES_ENVIRONNEMENT: production
       COMPTES_DATABASE_URL: postgresql+asyncpg://comptes:${COMPTES_DB_MOT_DE_PASSE}@postgres:5432/comptes
@@ -49,6 +59,7 @@ services:
       dockerfile: infra/python.Dockerfile
       args: { SERVICE: comptes }
     restart: unless-stopped
+    logging: *journaux
     command: ["sh", "-c", "while true; do python -m comptes.outils entretien; sleep 86400; done"]
     environment:
       COMPTES_ENVIRONNEMENT: production
@@ -62,11 +73,13 @@ services:
       dockerfile: infra/python.Dockerfile
       args: { SERVICE: boutique }
     restart: unless-stopped
+    logging: *journaux
     environment:
       BOUTIQUE_ENVIRONNEMENT: production
       BOUTIQUE_DATABASE_URL: postgresql+asyncpg://boutique:${BOUTIQUE_DB_MOT_DE_PASSE}@postgres:5432/boutique
       BOUTIQUE_JWT_CLE_PUBLIQUE: ${BOUTIQUE_JWT_CLE_PUBLIQUE:?}
-      BOUTIQUE_CORS_ORIGINES: '["https://boutique.${DOMAINE}"]'
+      # Campagnes appelle la boutique quand une personne y supprime son compte commun.
+      BOUTIQUE_CORS_ORIGINES: '["https://boutique.${DOMAINE}", "https://campagnes.${DOMAINE}"]'
       # Imprimés sur les devis et les factures.
       BOUTIQUE_COORDONNEES: ${BOUTIQUE_COORDONNEES:-Bamako, Mali}
       BOUTIQUE_MENTIONS_LEGALES: ${BOUTIQUE_MENTIONS_LEGALES:-}
@@ -90,6 +103,7 @@ services:
       dockerfile: infra/python.Dockerfile
       args: { SERVICE: boutique }
     restart: unless-stopped
+    logging: *journaux
     command: ["python", "-m", "boutique.envoi"]
     environment:
       BOUTIQUE_ENVIRONNEMENT: production
@@ -113,6 +127,7 @@ services:
       dockerfile: infra/python.Dockerfile
       args: { SERVICE: prestations }
     restart: unless-stopped
+    logging: *journaux
     environment:
       PRESTATIONS_ENVIRONNEMENT: production
       PRESTATIONS_DATABASE_URL: postgresql+asyncpg://prestations:${PRESTATIONS_DB_MOT_DE_PASSE}@postgres:5432/prestations
@@ -133,6 +148,7 @@ services:
       dockerfile: infra/python.Dockerfile
       args: { SERVICE: prestations }
     restart: unless-stopped
+    logging: *journaux
     command: ["python", "-m", "prestations.envoi"]
     environment:
       PRESTATIONS_ENVIRONNEMENT: production
@@ -153,17 +169,22 @@ services:
       dockerfile: infra/python.Dockerfile
       args: { SERVICE: campagnes }
     restart: unless-stopped
+    logging: *journaux
     environment:
       CAMPAGNES_ENVIRONNEMENT: production
       CAMPAGNES_DATABASE_URL: postgresql+asyncpg://campagnes:${CAMPAGNES_DB_MOT_DE_PASSE}@postgres:5432/campagnes
       CAMPAGNES_JWT_CLE_PUBLIQUE: ${BOUTIQUE_JWT_CLE_PUBLIQUE:?}
-      CAMPAGNES_CORS_ORIGINES: '["https://campagnes.${DOMAINE}"]'
+      # La boutique appelle Campagnes quand une personne y supprime son compte commun.
+      CAMPAGNES_CORS_ORIGINES: '["https://campagnes.${DOMAINE}", "https://boutique.${DOMAINE}"]'
       # Cités dans la notice lue avant toute demande d'espace ; vides, la notice se dit « projet ».
       CAMPAGNES_NOM_SERVICE: ${CAMPAGNES_NOM_SERVICE:-Yasal Santé}
       CAMPAGNES_RESPONSABLE_TRAITEMENT: ${CAMPAGNES_RESPONSABLE_TRAITEMENT:-}
       CAMPAGNES_CONTACT_DONNEES: ${CAMPAGNES_CONTACT_DONNEES:-}
+      CAMPAGNES_CHARTE_VALIDEE: ${CAMPAGNES_CHARTE_VALIDEE:-false}
+      # Dit dans la notice : égal à la durée de garde des sauvegardes hors du serveur.
+      CAMPAGNES_SAUVEGARDES_JOURS: 90
       CAMPAGNES_PROFILS_MAX: ${CAMPAGNES_PROFILS_MAX:-1000}
-      CAMPAGNES_AFFECTATIONS_MAX: ${CAMPAGNES_AFFECTATIONS_MAX:-20000}
+      CAMPAGNES_AFFECTATIONS_MAX: ${CAMPAGNES_AFFECTATIONS_MAX:-100000}
     depends_on:
       postgres: { condition: service_healthy }
 
@@ -176,6 +197,7 @@ services:
       dockerfile: infra/python.Dockerfile
       args: { SERVICE: campagnes }
     restart: unless-stopped
+    logging: *journaux
     command: ["sh", "-c", "while true; do python -m campagnes.entretien; sleep 86400; done"]
     environment:
       CAMPAGNES_ENVIRONNEMENT: production
@@ -189,10 +211,12 @@ services:
       dockerfile: ../infra/web.Dockerfile
       args: { APP: boutique }
     restart: unless-stopped
+    logging: *journaux
     environment:
       NUXT_API_BOUTIQUE_INTERNE: http://boutique:8000
       NUXT_PUBLIC_API_BOUTIQUE: https://boutique.${DOMAINE}
       NUXT_PUBLIC_API_COMPTES: https://comptes.${DOMAINE}
+      NUXT_PUBLIC_API_CAMPAGNES: https://campagnes.${DOMAINE}
       NUXT_PUBLIC_WHATSAPP: ${WHATSAPP:-}
       NUXT_PUBLIC_ADRESSE: ${ADRESSE_BOUTIQUE:-}
       NUXT_PUBLIC_HORAIRES: ${HORAIRES_BOUTIQUE:-}
@@ -207,6 +231,7 @@ services:
       dockerfile: ../infra/web.Dockerfile
       args: { APP: prestations }
     restart: unless-stopped
+    logging: *journaux
     environment:
       NUXT_API_PRESTATIONS_INTERNE: http://prestations:8000
       NUXT_PUBLIC_API_PRESTATIONS: https://prestations.${DOMAINE}
@@ -221,9 +246,11 @@ services:
       dockerfile: ../infra/web.Dockerfile
       args: { APP: campagnes }
     restart: unless-stopped
+    logging: *journaux
     environment:
       NUXT_PUBLIC_API_CAMPAGNES: https://campagnes.${DOMAINE}
       NUXT_PUBLIC_API_COMPTES: https://comptes.${DOMAINE}
+      NUXT_PUBLIC_API_BOUTIQUE: https://boutique.${DOMAINE}
       NUXT_PUBLIC_SITE_BOUTIQUE: https://boutique.${DOMAINE}
       NUXT_PUBLIC_TEXTES_JURIDIQUES_VALIDES: ${TEXTES_JURIDIQUES_VALIDES:-}
     depends_on: [campagnes]
@@ -235,6 +262,7 @@ services:
       context: .
       dockerfile: sauvegarde.Dockerfile
     restart: unless-stopped
+    logging: *journaux
     environment:
       PGHOST: postgres
       PGUSER: postgres
@@ -270,6 +298,7 @@ services:
       dockerfile: infra/python.Dockerfile
       args: { SERVICE: comptes }
     restart: unless-stopped
+    logging: *journaux
     command: ["python", "-m", "socle.surveillance"]
     environment:
       SURVEILLANCE_ADRESSES: https://comptes.${DOMAINE}/sante,https://boutique.${DOMAINE}/sante,https://prestations.${DOMAINE}/sante,https://campagnes.${DOMAINE}/sante
@@ -283,6 +312,7 @@ services:
   caddy:
     image: caddy:2
     restart: unless-stopped
+    logging: *journaux
     ports: ["80:80", "443:443"]
     environment:
       DOMAINE: ${DOMAINE:?}

@@ -56,6 +56,24 @@ function ouvrirValidation(c: Contenu) {
   })
 }
 
+/** Un contenu créé par erreur : possible tant qu'aucun plan ne le cite et qu'il n'est pas publié. */
+async function supprimer() {
+  const courant = contenus.value?.find(c => c.id === edite.value)
+  if (!courant) return
+  erreur.value = message.value = ''
+  envoi.value = true
+  try {
+    await appeler(`/api/v1/contenus/${courant.id}`, { method: 'DELETE' })
+    message.value = `« ${courant.titre} » supprimé.`
+    edite.value = null
+    await charger()
+  } catch (e) {
+    erreur.value = messageApi(e)
+  } finally {
+    envoi.value = false
+  }
+}
+
 async function envoyer(action: () => Promise<Contenu>, fait: (c: Contenu) => string) {
   erreur.value = message.value = ''
   envoi.value = true
@@ -133,6 +151,7 @@ quandPret(() => Promise.all([chargerCampagne(), charger()]), PILOTAGE)
         <div class="boutons">
           <button type="submit" class="bouton" :disabled="envoi">Enregistrer</button>
           <button type="button" class="bouton bouton-discret" @click="edite = null">Fermer</button>
+          <BoutonSupprimer v-if="edite !== 'nouveau'" :envoi="envoi" question="Supprimer ce contenu ?" @confirmer="supprimer" />
         </div>
       </form>
 

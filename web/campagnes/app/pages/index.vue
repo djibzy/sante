@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { CampagneResume, Demande } from '~/types/campagnes'
+import type { CampagneResume, PageDemandes } from '~/types/campagnes'
 
 // Accueil : la présentation pour un visiteur ; pour une personne connectée, ce qui l'attend
 // selon son rôle (le bénévole et le partenaire vont droit à leur espace).
@@ -10,7 +10,7 @@ useSeoMeta({
 const { appeler } = useApiCampagnes()
 const { moi, pret, charger, coordonne, utilisateur } = useMoi()
 const campagnes = ref<CampagneResume[] | null>(null)
-const demandes = ref<Demande[] | null>(null)
+const demandes = ref<number | null>(null) // demandes en attente
 const erreur = ref('')
 const message = ref('')
 
@@ -24,12 +24,14 @@ async function ouvrir() {
   if (role === 'partenaire') return navigateTo('/partenaire', { replace: true })
   if (!coordonne.value) return
   try {
-    ;[campagnes.value, demandes.value] = await Promise.all([
+    const [liste, page] = await Promise.all([
       appeler<CampagneResume[]>('/api/v1/campagnes'),
       moi.value?.gere_les_acces
-        ? appeler<Demande[]>('/api/v1/admin/demandes', { query: { statut: 'en_attente' } })
+        ? appeler<PageDemandes>('/api/v1/admin/demandes', { query: { statut: 'en_attente', limite: 1 } })
         : null,
     ])
+    campagnes.value = liste
+    demandes.value = page?.en_attente ?? null
   } catch (e) {
     erreur.value = messageApi(e)
   }
@@ -74,8 +76,8 @@ watch(() => utilisateur.value?.id, ouvrir)
           <span>campagne{{ enCours > 1 ? 's' : '' }} en cours, sur {{ campagnes?.length ?? '…' }}</span>
         </NuxtLink>
         <NuxtLink v-if="moi.gere_les_acces" to="/acces" class="carte tuile">
-          <span class="chiffre">{{ demandes ? demandes.length : '…' }}</span>
-          <span>demande{{ (demandes?.length ?? 0) > 1 ? 's' : '' }} d'accès à examiner</span>
+          <span class="chiffre">{{ demandes ?? '…' }}</span>
+          <span>demande{{ (demandes ?? 0) > 1 ? 's' : '' }} d'accès à examiner</span>
         </NuxtLink>
         <NuxtLink to="/annuaire" class="carte tuile">
           <span class="chiffre">Bénévoles</span>
@@ -123,6 +125,9 @@ watch(() => utilisateur.value?.id, ouvrir)
 
     <!-- Visiteur -->
     <template v-else>
+      <p v-if="$route.query.compte === 'supprime'" class="alerte alerte-succes" role="status">
+        Votre compte est supprimé, et vos données de coordination sont effacées.
+      </p>
       <div class="accroche">
         <h1>Une campagne de sensibilisation, de l'idée au bilan</h1>
         <p class="chapeau">

@@ -23,7 +23,7 @@ semaine 4. Elle sera refaite avant l'ouverture au public, puis à chaque nouveau
 | Serveur | Seul Caddy est exposé (ports 80 et 443) ; une base et un rôle PostgreSQL par produit ; conteneurs sans droits root ; aucun secret dans le dépôt |
 | Sauvegardes | `pg_dump` de chaque base et archive des photos chaque nuit, 14 jours gardés (service `sauvegarde`) ; copie chiffrée (age) hors du serveur avec rclone, 90 jours, dès qu'un stockage est renseigné ; essai de restauration outillé |
 | Photos | Format vérifié, image réencodée en WebP (aucune métadonnée, ni position GPS), 8 Mo et 8 photos par produit au plus |
-| Campagnes | Cinq rôles vérifiés par l'API à chaque appel, par campagne : le propriétaire (`campagnes:proprietaire`, donné dans Comptes ; le rôle `admin` ne le remplace pas), et quatre habilitations locales données sur une demande acceptée (notice lue, accord daté, version et empreinte gardées). Une campagne hors périmètre est « inconnue ». Le bénévole ne reçoit que sa fiche et ses missions, le partenaire que les activités partagées et les totaux relus (réponses écrites champ par champ). Fiche de bénévole : huit champs, un seul compte nommé pour l'écrire. Schémas fermés, textes de 200 caractères, aucun nombre de 0 à 4 (« moins de 5 », en base aussi), liens publics sans jeton ni paramètre de suivi. Révision par fiche (conflit dit, rien n'est écrasé). Journal d'audit sans le contenu des fiches. Aucune réponse mise en cache (`no-store`) |
+| Campagnes | Cinq rôles vérifiés par l'API à chaque appel, par campagne : le propriétaire (`campagnes:proprietaire`, donné dans Comptes ; le rôle `admin` ne le remplace pas), et quatre habilitations locales données sur une demande acceptée (notice lue, accord daté, version et empreinte gardées). Une campagne hors périmètre est « inconnue ». Le bénévole ne reçoit que sa fiche et ses missions, le partenaire que les activités partagées et les totaux relus (réponses écrites champ par champ). Fiche de bénévole : huit champs, un seul compte nommé pour l'écrire. Schémas fermés, textes de 200 caractères, aucun nombre de 0 à 4 (« moins de 5 », en base aussi), liens publics sans jeton ni paramètre de suivi. Révision par fiche (conflit dit, rien n'est écrasé). Journal d'audit sans le contenu des fiches. Aucune réponse mise en cache (`no-store`). Le numéro du compte demandeur, lu dans son jeton, se voit à l'examen d'une demande. Limites de débit par compte. Chaque personne télécharge et efface elle-même ses données (« Mon compte ») |
 | Intégration continue | Style, types, tests sur une vraie base PostgreSQL, construction des images ; audit des dépendances (informatif) |
 
 ## Corrigé pendant cette revue
@@ -33,6 +33,18 @@ semaine 4. Elle sera refaite avant l'ouverture au public, puis à chaque nouveau
 - Sauvegarde nocturne des bases, qui manquait.
 - Audit des dépendances Python et npm dans l'intégration continue.
 - Un livreur actif ne peut pas être créé deux fois avec le même numéro.
+
+Corrigé après l'analyse du 30 novembre 2026 (mesures à 1 000 bénévoles) :
+
+- Deux écritures simultanées de la même fiche : réponse « 409 » claire au lieu d'une erreur
+  interne (socle, tous les services).
+- Une erreur de base n'écrit plus les valeurs envoyées (noms, numéros) dans les journaux ; les
+  journaux de chaque service sont bornés (3 × 10 Mo).
+- Campagnes : limites de débit par compte (une salle derrière un même Wi-Fi ne se bloque plus),
+  message d'attente exact ; listes des demandes et des accès paginées ; le jeton porte le numéro
+  du compte, montré à qui examine une demande ; suppression du compte et des données par la
+  personne elle-même, depuis Campagnes comme depuis Bibou.
+- Comptes : code de secours pour un mot de passe oublié, sans SMS (ligne de commande, tracé).
 
 ## Reste à faire, par priorité
 
@@ -65,9 +77,12 @@ semaine 4. Elle sera refaite avant l'ouverture au public, puis à chaque nouveau
    aucune donnée de santé (rappel sur chaque champ d'observation). Le linge souillé des
    structures relève de leur protocole d'hygiène : à décrire dans chaque contrat avec la
    blanchisserie partenaire (tri, sacs, température de lavage).
-9. **Campagnes** : (a) notice et page « Vos données » à faire valider par un juriste,
-   traitement à déclarer à l'APDP, responsable et contact à renseigner
-   (`CAMPAGNES_RESPONSABLE_TRAITEMENT`, `CAMPAGNES_CONTACT_DONNEES`) ; (b) verrou d'inactivité
+9. **Campagnes** : (a) notice, charte du bénévole et page « Vos données » à faire valider par
+   un juriste et par la direction, traitement à déclarer à l'APDP, responsable et contact à
+   renseigner (`CAMPAGNES_RESPONSABLE_TRAITEMENT`, `CAMPAGNES_CONTACT_DONNEES`,
+   `CAMPAGNES_CHARTE_VALIDEE`) ; (a bis) le numéro d'un compte n'est pas vérifié par SMS à sa
+   création : avant d'accepter une demande, rappeler le numéro affiché ; la vérification par
+   code attend le compte SMS ; (b) verrou d'inactivité
    pour le propriétaire et la direction (l'outil d'origine fermait la session après 15 minutes) ;
    (c) essai sur de vrais téléphones sous chaque rôle ; (d) écran de lecture du journal d'audit
    (il se lit aujourd'hui dans la base) ; (e) second facteur pour le propriétaire, avec celui

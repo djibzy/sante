@@ -8,6 +8,20 @@ export type Comptage = number | 'moins de 5' | null
 
 export interface Choix { cle: string; libelle: string }
 
+/** Ce qu'un bénévole propose pour sa fiche en demandant son espace. */
+export interface FicheProposee { prenom: string; nom: string; zone: string; disponibilites: string[] }
+
+/** La fiche de l'annuaire qui porte le numéro du compte demandeur. */
+export interface FicheTrouvee {
+  id: string
+  prenom: string
+  nom: string
+  zone: string
+  equipe: string
+  statut_demande: StatutDemande
+  libelle_statut: string
+}
+
 export interface Demande {
   id: string
   compte_id?: string
@@ -15,6 +29,13 @@ export interface Demande {
   type: 'equipe' | 'benevole' | 'partenaire'
   libelle_type: string
   localite: string
+  campagne: { reference: string; nom: string } | null
+  fiche: FicheProposee | null
+  majorite_declaree: boolean
+  charte_version: string
+  /** Pour qui examine : le numéro du compte, et la fiche de l'annuaire qui le porte. */
+  telephone?: string
+  fiche_trouvee?: FicheTrouvee | null
   statut: StatutDemande
   libelle_statut: string
   revision: number
@@ -48,7 +69,52 @@ export interface Notice {
   empreinte: string
 }
 
-export interface MaDemande { notice: Notice; demande: Demande | null; peut_demander: boolean; motif: string }
+export interface Charte {
+  version: string
+  titre: string
+  engagements: string[]
+  texte_accord: string
+  texte_majorite: string
+  a_valider: boolean
+  empreinte: string
+}
+
+export interface CampagneOuverte {
+  reference: string
+  nom: string
+  commune: string
+  debut_le: string | null
+  fin_le: string | null
+}
+
+export interface MaDemande {
+  notice: Notice
+  charte: Charte
+  /** Le numéro de mon compte : celui que la direction rappellera. */
+  telephone: string
+  campagnes_ouvertes: CampagneOuverte[]
+  demande: Demande | null
+  peut_demander: boolean
+  motif: string
+}
+
+export interface PageDemandes { demandes: Demande[]; suivant: string | null; en_attente: number }
+export interface PageMembres { membres: Membre[]; suivant: string | null }
+export interface DecisionsEnLot { acceptees: string[]; refus: { id: string; nom: string; motif: string }[] }
+
+/** Ce que Campagnes garde sur moi, avant que je ne décide de l'effacer. */
+export interface EtatOubli {
+  possible: boolean
+  motif: string
+  garde: { demande: boolean; acces: boolean; fiche: boolean; missions: number }
+}
+
+export interface BilanImport {
+  creees: number
+  doublons: number[]
+  erreurs: { ligne: number; message: string }[]
+  total: number
+}
 
 export interface Membre {
   id: string
@@ -132,6 +198,7 @@ export interface Campagne extends CampagneResume {
   reference_validations?: string
   portail_partenaire?: boolean
   objectif_partenaire?: string
+  recrutement_ouvert?: boolean
   prerequis?: Prerequis
 }
 
@@ -395,6 +462,9 @@ export interface EspaceDigital {
     plans: Plan[]
     missions: MissionDigitale[]
   }[]
+  /** Premier jour montré ; rien : toute la campagne. */
+  depuis: string | null
+  plus_anciennes: boolean
   petit_nombre: string
   avertissement: string
 }

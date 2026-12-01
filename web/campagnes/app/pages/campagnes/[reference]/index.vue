@@ -11,6 +11,7 @@ const erreur = ref('')
 const message = ref('')
 const envoi = ref(false)
 const confirme = ref<Cycle | null>(null)
+const copie = ref(false)
 const accords = reactive({
   validation_direction: false, validation_medicale: false, validation_structure: false,
   relecteur_clinique: '', reference_validations: '',
@@ -69,6 +70,53 @@ function avancer(suite: { vers: Cycle; libelle: string; grave?: string }) {
   return ecrire('/cycle', 'POST', { cycle: suite.vers }, 'État de la campagne mis à jour.')
 }
 
+// Le lien d'inscription de la campagne, et un message prêt à envoyer (WhatsApp, SMS).
+const lienInscription = computed(() => `${useRequestURL().origin}/demande?campagne=${reference.value}`)
+const invitation = computed(() => campagne.value
+  ? `Rejoignez la campagne « ${campagne.value.nom} » comme bénévole. Créez votre compte, puis envoyez votre demande ici : ${lienInscription.value}`
+  : '')
+
+async function copierInvitation() {
+  try {
+    await navigator.clipboard.writeText(invitation.value)
+    copie.value = true
+  } catch {
+    copie.value = false
+    erreur.value = 'La copie n\'a pas marché : sélectionnez le message et copiez-le à la main.'
+  }
+}
+
+async function recruter(ouvrir: boolean) {
+  if (!campagne.value) return
+  erreur.value = message.value = ''
+  envoi.value = true
+  try {
+    campagne.value = await appeler<Campagne>(`/api/v1/campagnes/${reference.value}`, {
+      method: 'PATCH',
+      body: corpsCadrage({ ...cadrageDe(campagne.value), recrutement_ouvert: ouvrir }, campagne.value.revision),
+    })
+    message.value = ouvrir ? 'Le recrutement est ouvert : partagez le lien d\'inscription.' : 'Le recrutement est fermé.'
+  } catch (e) {
+    erreur.value = messageApi(e)
+    if (estConflit(e)) await chargerCampagne()
+  } finally {
+    envoi.value = false
+  }
+}
+
+async function supprimer() {
+  erreur.value = message.value = ''
+  envoi.value = true
+  try {
+    await appeler(`/api/v1/campagnes/${reference.value}`, { method: 'DELETE' })
+    await navigateTo({ path: '/campagnes', query: { supprimee: reference.value } })
+  } catch (e) {
+    erreur.value = messageApi(e)
+  } finally {
+    envoi.value = false
+  }
+}
+
 quandPret(async () => {
   await chargerCampagne()
   recopier(campagne.value)
@@ -102,6 +150,27 @@ quandPret(async () => {
             <div v-if="campagne.conservation_jusqu_au"><dt>Données nominatives modifiables jusqu'au</dt><dd>{{ formaterDate(campagne.conservation_jusqu_au) }}</dd></div>
             <div v-if="pilote"><dt>Espace partenaire</dt><dd>{{ campagne.portail_partenaire ? 'Ouvert' : 'Fermé' }}<template v-if="campagne.objectif_partenaire"> · {{ campagne.objectif_partenaire }}</template></dd></div>
           </dl>
+        </div>
+
+        <div v-if="pilote && campagne.ouverte && campagne.prerequis" class="carte fiche">
+          <h2>Recrutement des bénévoles : {{ campagne.recrutement_ouvert ? 'ouvert' : 'fermé' }}</h2>
+          <template v-if="campagne.recrutement_ouvert">
+            <p>Toute personne qui a ce lien peut créer son compte et demander à rejoindre cette campagne. Rien ne lui est ouvert avant votre décision.</p>
+            <div class="champ invitation">
+              <label for="invitation">Message à envoyer</label>
+              <textarea id="invitation" readonly rows="3" :value="invitation" />
+            </div>
+            <p v-if="copie" class="aide" role="status">Message copié.</p>
+            <div class="boutons">
+              <button type="button" class="bouton bouton-secondaire bouton-petit" @click="copierInvitation">Copier le message</button>
+              <NuxtLink :to="{ path: '/acces', query: { onglet: 'demandes', campagne: reference } }" class="bouton bouton-discret">Voir les demandes</NuxtLink>
+              <button type="button" class="bouton bouton-discret" :disabled="envoi" @click="recruter(false)">Fermer le recrutement</button>
+            </div>
+          </template>
+          <template v-else>
+            <p>La campagne n'est pas proposée aux personnes qui demandent un espace de bénévole.</p>
+            <div class="boutons"><button type="button" class="bouton bouton-secondaire bouton-petit" :disabled="envoi" @click="recruter(true)">Ouvrir le recrutement</button></div>
+          </template>
         </div>
 
         <template v-if="pilote && campagne.prerequis">
@@ -161,6 +230,13 @@ quandPret(async () => {
               >{{ confirme === s.vers ? 'Oui, confirmer' : s.libelle }}</button>
               <button v-if="confirme" type="button" class="bouton bouton-discret" @click="confirme = null">Annuler</button>
             </div>
+            <div v-if="campagne.cycle === 'brouillon'" class="boutons suppression">
+              <BoutonSupprimer
+                libelle="Supprimer cette campagne…" :envoi="envoi"
+                question="Supprimer ce brouillon, avec ses activités, ses contenus et ses plans ?" @confirmer="supprimer"
+              />
+            </div>
+            <p v-if="campagne.cycle === 'brouillon'" class="aide">Un brouillon créé par erreur se supprime tant qu'il n'a ni mission, ni accès, ni demande en attente.</p>
           </div>
         </template>
       </template>
@@ -175,4 +251,7 @@ quandPret(async () => {
 .controles .marque { width: 1.2em; font-weight: 800; color: var(--texte-doux); }
 .controles .fait .marque { color: var(--succes); }
 .fiche .champ { max-width: 480px; }
+.fiche .invitation { max-width: 640px; }
+.invitation textarea { width: 100%; }
+.suppression { margin-top: 10px; padding-top: 10px; border-top: 1px dashed var(--bordure); }
 </style>

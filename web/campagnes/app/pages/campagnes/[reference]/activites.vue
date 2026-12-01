@@ -73,6 +73,24 @@ async function enregistrer() {
   }
 }
 
+/** Une activité créée par erreur : possible tant qu'elle n'a ni mission ni comptage. */
+async function supprimer() {
+  const courante = activites.value?.find(a => a.id === edite.value)
+  if (!courante) return
+  erreur.value = message.value = ''
+  envoi.value = true
+  try {
+    await appeler(`/api/v1/activites/${courante.id}`, { method: 'DELETE' })
+    message.value = `« ${courante.titre} » supprimée.`
+    edite.value = null
+    await Promise.all([charger(), chargerCampagne()])
+  } catch (e) {
+    erreur.value = messageApi(e)
+  } finally {
+    envoi.value = false
+  }
+}
+
 quandPret(() => Promise.all([chargerCampagne(), charger()]), COORDINATION)
 </script>
 
@@ -117,6 +135,7 @@ quandPret(() => Promise.all([chargerCampagne(), charger()]), COORDINATION)
         <div class="boutons">
           <button type="submit" class="bouton" :disabled="envoi">Enregistrer</button>
           <button type="button" class="bouton bouton-discret" @click="edite = null">Fermer</button>
+          <BoutonSupprimer v-if="edite !== 'nouvelle'" :envoi="envoi" question="Supprimer cette activité ?" @confirmer="supprimer" />
         </div>
       </form>
 

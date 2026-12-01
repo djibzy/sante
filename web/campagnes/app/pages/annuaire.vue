@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { PageProfils, Profil } from '~/types/campagnes'
+import type { BilanImport, PageProfils, Profil } from '~/types/campagnes'
 
 // L'annuaire de coordination : huit champs par bénévole, rien d'autre. Un seul compte, nommé par
 // le propriétaire, ajoute et corrige les fiches ; les autres les lisent, dans leur périmètre.
@@ -14,6 +14,13 @@ const message = ref('')
 const envoi = ref(false)
 const edite = ref<string | null>(null) // id, « nouvelle » ou rien
 const efface = ref(false)
+// Importer une liste : collée depuis un tableur, ou lue dans un fichier CSV.
+const importe = ref(false)
+const liste = ref('')
+const statutImport = ref<'approuvee' | 'en_attente'>('approuvee')
+const bilanImport = ref<(BilanImport & { lues: number }) | null>(null)
+const lues = computed(() => lireListe(liste.value))
+const PAR_ENVOI = 500
 
 const DISPONIBILITES = [
   { cle: 'matin', libelle: 'Matin' }, { cle: 'apres_midi', libelle: 'Après-midi' },
@@ -85,7 +92,44 @@ async function enregistrer() {
   }
 }
 
-/** À la demande de la personne : possible tant qu'elle n'a ni mission ni accès actif. */
+async function lireFichier(evenement: Event) {
+  const fichier = (evenement.target as HTMLInputElement).files?.[0]
+  if (fichier) liste.value = await fichier.text()
+}
+
+/** Les lignes valides entrent ; les autres sont rendues avec leur numéro et la raison. */
+async function importer() {
+  erreur.value = message.value = ''
+  bilanImport.value = null
+  envoi.value = true
+  const lignes = lues.value.lignes
+  const decalage = lues.value.entete ? 1 : 0 // la ligne d'en-tête compte dans les numéros affichés
+  const total: BilanImport & { lues: number } = { creees: 0, doublons: [], erreurs: [], total: 0, lues: lignes.length }
+  try {
+    for (let debut = 0; debut < lignes.length; debut += PAR_ENVOI) {
+      const recu = await appeler<BilanImport>('/api/v1/profils/import', {
+        method: 'POST', body: { lignes: lignes.slice(debut, debut + PAR_ENVOI), statut_demande: statutImport.value },
+      })
+      total.creees += recu.creees
+      total.total = recu.total
+      total.doublons.push(...recu.doublons.map(n => n + debut + decalage))
+      total.erreurs.push(...recu.erreurs.map(e => ({ ligne: e.ligne + debut + decalage, message: e.message })))
+    }
+    bilanImport.value = total
+    message.value = `${total.creees} fiche${total.creees > 1 ? 's ajoutées' : ' ajoutée'} sur ${total.lues} ligne${total.lues > 1 ? 's' : ''}.`
+    if (!total.erreurs.length) liste.value = ''
+    await lister()
+  } catch (e) {
+    erreur.value = messageApi(e)
+    bilanImport.value = total.creees ? total : null
+    await lister()
+  } finally {
+    envoi.value = false
+  }
+}
+
+/** À la demande de la personne. Sans mission la fiche disparaît ; avec des missions elle est
+ * vidée (plus de nom ni de numéro), et ses missions passées restent comme des lignes sans nom. */
 async function effacer(p: Profil) {
   if (!efface.value) {
     efface.value = true
@@ -114,7 +158,10 @@ quandPret(() => lister(), COORDINATION)
     <AccesRole :roles="COORDINATION">
       <div class="entete-page">
         <h1>Bénévoles</h1>
-        <button v-if="page?.editeur && edite !== 'nouvelle'" type="button" class="bouton" @click="editer(null)">Ajouter un bénévole</button>
+        <div v-if="page?.editeur" class="boutons">
+          <button v-if="edite !== 'nouvelle'" type="button" class="bouton" @click="editer(null)">Ajouter un bénévole</button>
+          <button v-if="!importe" type="button" class="bouton bouton-secondaire" @click="importe = true; bilanImport = null">Importer une liste</button>
+        </div>
       </div>
       <p class="rappel">
         <template v-if="page?.total !== null && page?.total !== undefined">{{ page.total }} fiche{{ page.total > 1 ? 's' : '' }} sur {{ nombre(page.plafond) }} au plus. </template>
@@ -124,6 +171,46 @@ quandPret(() => lister(), COORDINATION)
       </p>
       <div v-if="erreur" class="alerte alerte-erreur" role="alert">{{ erreur }}</div>
       <div v-if="message" class="alerte alerte-succes" role="status">{{ message }}</div>
+
+      <form v-if="importe" class="carte fiche" @submit.prevent="importer">
+        <h2>Importer une liste</h2>
+        <p class="rappel">
+          Collez les lignes de votre tableur, ou choisissez un fichier CSV. Colonnes : prénom, nom, téléphone, zone, équipe,
+          disponibilités, rôle. Une première ligne de titres est reconnue. Aucune information de santé.
+        </p>
+        <div class="champ">
+          <label for="liste">Lignes à importer</label>
+          <textarea id="liste" v-model="liste" rows="7" spellcheck="false" placeholder="Awa&#9;Diallo&#9;76 12 34 56&#9;Lafiabougou&#9;Équipe 1&#9;Matin, week-end&#9;Animation" />
+        </div>
+        <div class="grille-champs">
+          <div class="champ">
+            <label for="fichier-liste">Ou un fichier CSV</label>
+            <input id="fichier-liste" type="file" accept=".csv,.txt,text/csv,text/plain" @change="lireFichier">
+          </div>
+          <div class="champ">
+            <label for="statut-import">Ces personnes sont</label>
+            <select id="statut-import" v-model="statutImport">
+              <option value="approuvee">Déjà retenues (fiches approuvées)</option>
+              <option value="en_attente">Des candidatures (en attente)</option>
+            </select>
+          </div>
+        </div>
+        <p class="aide" role="status">
+          {{ lues.lignes.length }} ligne{{ lues.lignes.length > 1 ? 's' : '' }} lue{{ lues.lignes.length > 1 ? 's' : '' }}<template v-if="lues.entete">, sans compter la ligne de titres</template>.
+          Un numéro déjà dans l'annuaire n'est pas ajouté une seconde fois. Quand une de ces personnes demandera son espace, sa fiche sera reconnue par son numéro.
+        </p>
+        <div v-if="bilanImport && (bilanImport.erreurs.length || bilanImport.doublons.length)" class="alerte alerte-info" role="note">
+          <p v-if="bilanImport.doublons.length">Déjà dans l'annuaire (lignes {{ bilanImport.doublons.join(', ') }}) : laissées de côté.</p>
+          <ul v-if="bilanImport.erreurs.length">
+            <li v-for="e in bilanImport.erreurs.slice(0, 30)" :key="e.ligne">Ligne {{ e.ligne }} : {{ e.message }}</li>
+            <li v-if="bilanImport.erreurs.length > 30">… et {{ bilanImport.erreurs.length - 30 }} autres lignes en erreur.</li>
+          </ul>
+        </div>
+        <div class="boutons">
+          <button type="submit" class="bouton" :disabled="envoi || !lues.lignes.length">Importer {{ lues.lignes.length || '' }} ligne{{ lues.lignes.length > 1 ? 's' : '' }}</button>
+          <button type="button" class="bouton bouton-discret" @click="importe = false">Fermer</button>
+        </div>
+      </form>
 
       <form v-if="edite" class="carte fiche" @submit.prevent="enregistrer">
         <h2>{{ courante ? `${courante.prenom} ${courante.nom}` : 'Nouvelle fiche' }}</h2>
@@ -159,7 +246,10 @@ quandPret(() => lister(), COORDINATION)
             <button v-if="efface" type="button" class="bouton bouton-discret" @click="efface = false">Non</button>
           </template>
         </div>
-        <p v-if="courante" class="aide">Une personne peut demander l'effacement de sa fiche. Avec des missions ou un accès actif, la fiche s'efface avec sa campagne, à la fin de sa conservation.</p>
+        <p v-if="courante" class="aide">
+          Une personne peut demander l'effacement de sa fiche. Sans mission, la fiche disparaît. Avec des missions, elle est vidée :
+          plus de nom ni de numéro, ses missions à venir sont annulées, celles du passé restent sans nom. Un accès actif se retire d'abord, dans « Accès ».
+        </p>
       </form>
 
       <form class="filtres" role="search" @submit.prevent="lister()">
@@ -198,4 +288,7 @@ quandPret(() => lister(), COORDINATION)
 .filtres { display: grid; gap: 0 12px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr)); align-items: end; margin-bottom: 8px; }
 .filtres .bouton { margin-bottom: 1rem; }
 .suite { justify-content: center; margin-top: 14px; }
+textarea { width: 100%; font-family: ui-monospace, monospace; font-size: 0.9rem; }
+.alerte ul { margin: 4px 0 0; padding-left: 1.2em; }
+.alerte p { margin: 0; }
 </style>

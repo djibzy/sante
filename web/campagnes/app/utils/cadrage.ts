@@ -20,6 +20,7 @@ export interface Cadrage {
   relecture_clinique_requise: boolean
   portail_partenaire: boolean
   objectif_partenaire: string
+  recrutement_ouvert: boolean
   conservation_jusqu_au: string
 }
 
@@ -28,7 +29,7 @@ export function cadrageVide(): Cadrage {
     nom: '', theme: '', mode: 'mixte', structure_id: '', region: '', commune: '', lieux: '',
     public: '', taille_audience: null, langues: '', debut_le: '', fin_le: '', objectif: '',
     changement: '', canaux: '', relecture_clinique_requise: true, portail_partenaire: false,
-    objectif_partenaire: '', conservation_jusqu_au: '',
+    objectif_partenaire: '', recrutement_ouvert: false, conservation_jusqu_au: '',
   }
 }
 
@@ -41,6 +42,7 @@ export function cadrageDe(c: Campagne): Cadrage {
     relecture_clinique_requise: c.relecture_clinique_requise,
     portail_partenaire: c.portail_partenaire ?? false,
     objectif_partenaire: c.objectif_partenaire ?? '',
+    recrutement_ouvert: c.recrutement_ouvert ?? false,
     // La date calculée (fin + durée par défaut) n'est pas un choix : on ne renvoie que celle fixée.
     conservation_jusqu_au: c.conservation_fixee ?? '',
   }
