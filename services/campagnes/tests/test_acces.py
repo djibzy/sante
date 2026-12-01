@@ -13,8 +13,10 @@ from campagnes.models import DemandeAcces, Membre
 from .aides import (
     API,
     PROPRIETAIRE,
+    acces_donnes,
     campagne,
     compte,
+    corps_demande,
     demander,
     habiliter,
     journal,
@@ -84,7 +86,8 @@ async def test_notice_accord_puis_decision(app: FastAPI, client: AsyncClient) ->
     assert (await client.get(f"{API}/campagnes", headers=awa)).status_code == 403
 
     a_examiner = await ok(await client.get(f"{API}/admin/demandes", headers=PROPRIETAIRE))
-    assert [d["nom"] for d in a_examiner] == ["Awa Diallo"]
+    assert [d["nom"] for d in a_examiner["demandes"]] == ["Awa Diallo"]
+    assert a_examiner["en_attente"] == 1 and a_examiner["suivant"] is None
     decision = {
         "action": "approuver",
         "revision_attendue": demande["revision"],
@@ -121,14 +124,7 @@ async def test_refus_nouvelle_demande_et_retrait(client: AsyncClient) -> None:
     lecture = await ok(await client.get(f"{API}/demande", headers=awa))
     assert lecture["peut_demander"] and lecture["demande"]["statut"] == "refusee"
 
-    lue = lecture["notice"]
-    corps = {
-        "nom": "Awa Diallo",
-        "type": "benevole",
-        "accord": True,
-        "notice_version": lue["version"],
-        "notice_empreinte": lue["empreinte"],
-    }
+    corps = corps_demande(lecture)
     sans_revision = await client.post(f"{API}/demande", json=corps, headers=awa)
     assert sans_revision.status_code == 409
     corps["revision_attendue"] = lecture["demande"]["revision"]
@@ -159,7 +155,11 @@ async def test_une_habilitation_est_bornee(client: AsyncClient) -> None:
 
     await refuse(20, 422, "benevole", campagnes=ref)  # sans fiche
     await refuse(21, 422, "benevole", toutes=True, profil_id=fiche["id"])  # jamais « toutes »
-    await refuse(22, 422, "benevole", campagnes=ref, profil_id=attente["id"])  # fiche en attente
+    # Une fiche en attente : accepter le bénévole la retient, et retenir une fiche est l'acte
+    # du responsable de l'annuaire, pas de toute personne qui gère les accès.
+    direction = compte(29, "Direction")
+    await habiliter(client, direction, "direction", toutes=True, nom="Direction")
+    await refuse(22, 403, "benevole", campagnes=ref, profil_id=attente["id"], par=direction)
     await refuse(23, 422, "partenaire", campagnes=ref)  # sans structure
     await refuse(24, 422, "partenaire", toutes=True, structure_id=structure["id"])
     await refuse(25, 422, "direction")  # ni campagne, ni toutes
@@ -171,6 +171,10 @@ async def test_une_habilitation_est_bornee(client: AsyncClient) -> None:
     # La même fiche ne se lie pas à un second compte.
     await refuse(31, 409, "benevole", campagnes=ref, profil_id=fiche["id"])
     await habiliter(client, compte(32), "partenaire", campagnes=ref, structure_id=structure["id"])
+    # Le responsable de l'annuaire (ici le propriétaire) accepte Binta : sa fiche est retenue.
+    await habiliter(client, compte(33), "benevole", campagnes=ref, profil_id=attente["id"])
+    retenue = await ok(await client.get(f"{API}/profils/{attente['id']}", headers=PROPRIETAIRE))
+    assert retenue["statut_demande"] == "approuvee"
 
 
 async def test_qui_gere_les_acces(client: AsyncClient) -> None:
@@ -179,7 +183,7 @@ async def test_qui_gere_les_acces(client: AsyncClient) -> None:
     await habiliter(client, limitee, "direction", campagnes=[ca["reference"]], nom="Limitée")
     await habiliter(client, complete, "direction", toutes=True, nom="Complète")
     assert (await client.get(f"{API}/admin/demandes", headers=limitee)).status_code == 403
-    membres = await ok(await client.get(f"{API}/admin/membres", headers=complete))
+    membres = await acces_donnes(client, complete)
     assert {m["nom"] for m in membres} == {"Limitée", "Complète"}
     moi = next(m for m in membres if m["nom"] == "Complète")
     autre = next(m for m in membres if m["nom"] == "Limitée")
@@ -244,7 +248,7 @@ async def test_un_seul_compte_tient_l_annuaire(app: FastAPI, client: AsyncClient
     ).status_code == 201
     assert (await client.post(f"{API}/profils", json=fiche, headers=mariam)).status_code == 403
 
-    membres = await ok(await client.get(f"{API}/admin/membres", headers=PROPRIETAIRE))
+    membres = await acces_donnes(client)
     await nommer_editeur(client, membres[0]["id"])
     assert (await ok(await client.get(url, headers=mariam))) == {
         "defini": True,

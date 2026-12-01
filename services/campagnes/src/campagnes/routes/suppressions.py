@@ -1,0 +1,203 @@
+"""Retirer ce qui a été créé par erreur : une campagne en brouillon, une activité, un contenu, un
+plan digital, une structure.
+
+Rien de ce qui a servi ne se supprime : une campagne lancée se clôture puis s'archive, une
+activité tenue garde son comptage, un plan où des bénévoles ont choisi se ferme. Chaque
+suppression est journalisée.
+"""
+
+from uuid import UUID
+
+from fastapi import APIRouter, Depends, Request, status
+from sqlalchemy import delete, func, select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from campagnes import acces
+from campagnes.acces import Contexte
+from campagnes.models import (
+    Activite,
+    Affectation,
+    Campagne,
+    Contenu,
+    DemandeAcces,
+    Membre,
+    OffreDigitale,
+    PlanDigital,
+    Structure,
+    membres_campagnes,
+)
+from campagnes.referentiel import Cycle, Mode, StatutActivite, StatutContenu, StatutDemande
+from campagnes.routes import COORDINATEUR, PILOTE, conflit, introuvable
+from socle.db import session_db
+
+routeur = APIRouter(prefix="/api/v1", tags=["suppressions"])
+SANS_CONTENU = status.HTTP_204_NO_CONTENT
+
+
+@routeur.delete(
+    "/campagnes/{reference}",
+    status_code=SANS_CONTENU,
+    summary="Supprimer une campagne en brouillon",
+)
+async def supprimer_une_campagne(
+    reference: str,
+    request: Request,
+    ctx: Contexte = Depends(PILOTE),
+    session: AsyncSession = Depends(session_db),
+) -> None:
+    if not ctx.toutes_campagnes:
+        raise acces.refuser("Supprimer une campagne demande un accès à toutes les campagnes.")
+    campagne = await acces.campagne(session, ctx, reference, verrou=True)
+    if campagne.cycle != Cycle.BROUILLON:
+        raise conflit(
+            "Seule une campagne en brouillon se supprime : une campagne lancée se clôture, puis "
+            "s'archive."
+        )
+    if await session.scalar(
+        select(Affectation.id).where(Affectation.campagne_id == campagne.id).limit(1)
+    ):
+        raise conflit("Cette campagne a déjà des missions : elle ne se supprime plus.")
+    if await session.scalar(
+        select(membres_campagnes.c.membre_id)
+        .where(membres_campagnes.c.campagne_id == campagne.id)
+        .limit(1)
+    ):
+        raise conflit(
+            "Des accès nomment cette campagne : retirez-la d'abord de ces accès, dans « Accès »."
+        )
+    if await session.scalar(
+        select(DemandeAcces.id)
+        .where(
+            DemandeAcces.campagne_id == campagne.id,
+            DemandeAcces.statut == StatutDemande.EN_ATTENTE,
+        )
+        .limit(1)
+    ):
+        raise conflit(
+            "Des personnes ont demandé à rejoindre cette campagne : répondez d'abord à leurs "
+            "demandes."
+        )
+    acces.tracer(
+        session, ctx, request, "campagne.supprimee", "campagne", campagne.reference,
+        {"nom": campagne.nom},
+    )  # fmt: skip
+    # Les plans d'abord : leurs offres citent des contenus de la campagne.
+    await session.execute(delete(PlanDigital).where(PlanDigital.campagne_id == campagne.id))
+    await session.delete(campagne)
+    await session.commit()
+
+
+@routeur.delete(
+    "/activites/{activite_id}", status_code=SANS_CONTENU, summary="Supprimer une activité"
+)
+async def supprimer_une_activite(
+    activite_id: UUID,
+    request: Request,
+    ctx: Contexte = Depends(COORDINATEUR),
+    session: AsyncSession = Depends(session_db),
+) -> None:
+    activite = await session.get(Activite, activite_id, with_for_update=True)
+    if activite is None or not ctx.couvre(activite.campagne_id):
+        raise introuvable("Activité inconnue")
+    campagne = await acces.campagne_par_id(session, ctx, activite.campagne_id)
+    acces.ouverte(campagne)
+    tenue = activite.statut == StatutActivite.REALISEE or activite.observe is not None
+    if tenue or activite.observe_petit:
+        raise conflit("Une activité tenue garde son comptage : elle ne se supprime pas.")
+    if await session.scalar(
+        select(Affectation.id).where(Affectation.activite_id == activite.id).limit(1)
+    ):
+        raise conflit(
+            "Des missions sont rattachées à cette activité : passez-la plutôt en « Annulée »."
+        )
+    if campagne.cycle in (Cycle.PRET, Cycle.EN_COURS) and campagne.mode != Mode.DIGITALE:
+        autres = await session.scalar(
+            select(func.count())
+            .select_from(Activite)
+            .where(Activite.campagne_id == campagne.id, Activite.id != activite.id)
+        )
+        if not autres:
+            raise conflit("Une campagne de terrain lancée garde au moins une activité.")
+    acces.tracer(
+        session, ctx, request, "activite.supprimee", "activite", activite.id,
+        {"campagne": campagne.reference},
+    )  # fmt: skip
+    await session.delete(activite)
+    await session.commit()
+
+
+@routeur.delete("/contenus/{contenu_id}", status_code=SANS_CONTENU, summary="Supprimer un contenu")
+async def supprimer_un_contenu(
+    contenu_id: UUID,
+    request: Request,
+    ctx: Contexte = Depends(PILOTE),
+    session: AsyncSession = Depends(session_db),
+) -> None:
+    contenu = await session.get(Contenu, contenu_id, with_for_update=True)
+    if contenu is None or not ctx.couvre(contenu.campagne_id):
+        raise introuvable("Contenu inconnu")
+    campagne = await acces.campagne_par_id(session, ctx, contenu.campagne_id)
+    acces.ouverte(campagne)
+    if contenu.statut == StatutContenu.PUBLIE:
+        raise conflit("Un contenu publié fait partie de la campagne : il ne se supprime pas.")
+    if await session.scalar(
+        select(OffreDigitale.id).where(OffreDigitale.contenu_id == contenu.id).limit(1)
+    ):
+        raise conflit("Ce contenu est cité par un plan digital : retirez-le d'abord du plan.")
+    acces.tracer(
+        session, ctx, request, "contenu.supprime", "contenu", contenu.id,
+        {"campagne": campagne.reference, "version": contenu.version},
+    )  # fmt: skip
+    await session.delete(contenu)
+    await session.commit()
+
+
+@routeur.delete(
+    "/plans-digitaux/{plan_id}", status_code=SANS_CONTENU, summary="Supprimer un plan digital"
+)
+async def supprimer_un_plan(
+    plan_id: UUID,
+    request: Request,
+    ctx: Contexte = Depends(PILOTE),
+    session: AsyncSession = Depends(session_db),
+) -> None:
+    plan = await session.get(PlanDigital, plan_id, with_for_update=True)
+    if plan is None or not ctx.couvre(plan.campagne_id):
+        raise introuvable("Plan inconnu")
+    campagne = await acces.campagne_par_id(session, ctx, plan.campagne_id)
+    acces.ouverte(campagne)
+    if await session.scalar(select(Affectation.id).where(Affectation.plan_id == plan.id).limit(1)):
+        raise conflit(
+            "Des bénévoles ont déjà choisi dans ce plan : fermez-le plutôt que de le supprimer."
+        )
+    acces.tracer(
+        session, ctx, request, "digital.plan_supprime", "plan", plan.id,
+        {"campagne": campagne.reference, "jour": str(plan.jour)},
+    )  # fmt: skip
+    # Les offres partent avec le plan (clé étrangère en cascade).
+    await session.execute(delete(PlanDigital).where(PlanDigital.id == plan.id))
+    await session.commit()
+
+
+@routeur.delete(
+    "/structures/{structure_id}", status_code=SANS_CONTENU, summary="Supprimer une structure"
+)
+async def supprimer_une_structure(
+    structure_id: UUID,
+    request: Request,
+    ctx: Contexte = Depends(PILOTE),
+    session: AsyncSession = Depends(session_db),
+) -> None:
+    structure = await session.get(Structure, structure_id, with_for_update=True)
+    if structure is None:
+        raise introuvable("Structure inconnue")
+    liee = await session.scalar(
+        select(Campagne.id).where(Campagne.structure_id == structure.id).limit(1)
+    ) or await session.scalar(select(Membre.id).where(Membre.structure_id == structure.id).limit(1))
+    if liee:
+        raise conflit(
+            "Cette structure est liée à une campagne ou à un accès : elle ne se supprime pas."
+        )
+    acces.tracer(session, ctx, request, "structure.supprimee", "structure", structure.id)
+    await session.delete(structure)
+    await session.commit()

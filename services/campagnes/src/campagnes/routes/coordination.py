@@ -7,18 +7,17 @@ dans une réponse.
 
 from datetime import date
 from decimal import Decimal
-from typing import Annotated, Any
+from typing import Any
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, Query, Request, status
-from sqlalchemy import or_, select, update
+from sqlalchemy import or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from campagnes import acces, capacite, vues
+from campagnes import acces, annuaire, capacite, vues
 from campagnes.acces import Contexte
 from campagnes.models import Activite, Affectation, Campagne, Membre, Profil
 from campagnes.referentiel import (
-    Disponibilite,
     Genre,
     Presence,
     Reponse,
@@ -26,44 +25,26 @@ from campagnes.referentiel import (
     StatutMembre,
     StatutMission,
 )
-from campagnes.routes import COORDINATEUR, conflit, introuvable, invalide, parametres
-from campagnes.schemas import AffectationEntree, AnnulationEntree, ProfilEntree
+from campagnes.routes import (
+    COORDINATEUR,
+    Limite,
+    Recherche,
+    conflit,
+    contient,
+    introuvable,
+    invalide,
+    parametres,
+)
+from campagnes.schemas import AffectationEntree, AnnulationEntree, ImportProfils, ProfilEntree
 from socle.db import session_db
-from socle.telephones import NumeroInvalide, normaliser_telephone
 
 routeur = APIRouter(prefix="/api/v1", tags=["coordination"])
-Limite = Annotated[int, Query(ge=1, le=50)]
-Recherche = Annotated[str, Query(max_length=80)]
 ACCEPTEES = (StatutMission.ACCEPTEE, StatutMission.BRIEFEE, StatutMission.REALISEE)
 # Changer l'un de ces champs change ce que le bénévole avait accepté : sa réponse repart de zéro.
 ENGAGEMENT = ("profil_id", "activite_id", "jour", "heure_debut", "heure_fin")
 
 
-def _motif(texte: str) -> str:
-    """Pour ILIKE : les caractères jokers de la saisie sont pris au pied de la lettre."""
-    echappe = texte.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
-    return f"%{echappe}%"
-
-
 # --- Annuaire ---------------------------------------------------------------------------------
-
-
-def _remplir_profil(profil: Profil, donnees: ProfilEntree) -> None:
-    disponibilites = [d.value for d in donnees.disponibilites]
-    if len(set(disponibilites)) != len(disponibilites) or (
-        Disponibilite.INDISPONIBLE in disponibilites and len(disponibilites) > 1
-    ):
-        raise invalide("Choisissez des disponibilités cohérentes dans la liste proposée.")
-    telephone = ""
-    if donnees.telephone:
-        try:
-            telephone = normaliser_telephone(donnees.telephone)
-        except NumeroInvalide as exc:
-            raise invalide("Téléphone de coordination invalide.") from exc
-    profil.prenom, profil.nom, profil.telephone = donnees.prenom, donnees.nom, telephone
-    profil.zone, profil.equipe, profil.role = donnees.zone, donnees.equipe, donnees.role
-    profil.disponibilites = disponibilites
-    profil.statut_demande = donnees.statut_demande
 
 
 def _visibles(ctx: Contexte) -> Any:
@@ -89,12 +70,13 @@ async def lister_les_profils(
     ctx: Contexte = Depends(COORDINATEUR),
     session: AsyncSession = Depends(session_db),
 ) -> dict[str, Any]:
-    requete = select(Profil).order_by(Profil.id).limit(limite + 1)
+    # Une fiche vidée à la demande de la personne ne reparaît pas dans l'annuaire.
+    requete = select(Profil).where(Profil.efface_le.is_(None)).order_by(Profil.id).limit(limite + 1)
     perimetre = _visibles(ctx)
     if perimetre is not None:
         requete = requete.where(perimetre)
     if q.strip():
-        motif = _motif(q.strip())
+        motif = contient(q.strip())
         requete = requete.where(
             or_(
                 (Profil.prenom + " " + Profil.nom).ilike(motif, escape="\\"),
@@ -125,19 +107,26 @@ async def creer_un_profil(
     session: AsyncSession = Depends(session_db),
 ) -> dict[str, Any]:
     await acces.exiger_editeur(session, ctx)
-    profil = Profil(cree_par=ctx.compte_id)
-    _remplir_profil(profil, donnees)
-    await capacite.reserver(
-        session,
-        "profils",
-        parametres(request).profils_max,
-        "L'annuaire a atteint son nombre maximal de fiches.",
-    )
-    session.add(profil)
-    await session.flush()
-    acces.tracer(session, ctx, request, "profil.cree", "profil", profil.id)
+    profil = await annuaire.creer(session, ctx, request, parametres(request), donnees)
     await session.commit()
     return vues.profil(profil)
+
+
+@routeur.post("/profils/import", summary="Importer une liste de bénévoles")
+async def importer_des_profils(
+    donnees: ImportProfils,
+    request: Request,
+    ctx: Contexte = Depends(COORDINATEUR),
+    session: AsyncSession = Depends(session_db),
+) -> dict[str, Any]:
+    """Jusqu'à 500 lignes par envoi. Les lignes valides entrent ; les autres sont rendues avec
+    leur numéro de ligne et la raison. Un numéro déjà présent dans l'annuaire n'est pas recréé."""
+    await acces.exiger_editeur(session, ctx)
+    bilan = await annuaire.importer(
+        session, ctx, request, parametres(request), donnees.lignes, donnees.statut_demande
+    )
+    await session.commit()
+    return bilan
 
 
 async def _profil(session: AsyncSession, ctx: Contexte, profil_id: UUID, verrou: bool) -> Profil:
@@ -170,9 +159,11 @@ async def modifier_un_profil(
 ) -> dict[str, Any]:
     await acces.exiger_editeur(session, ctx)
     profil = await _profil(session, ctx, profil_id, verrou=True)
+    if profil.efface_le:
+        raise conflit("Cette fiche a été effacée à la demande de la personne.")
     acces.verifier_revision(profil, donnees.revision_attendue)
     avant = profil.statut_demande
-    _remplir_profil(profil, donnees)
+    annuaire.remplir(profil, donnees)
     profil.revision += 1
     acces.tracer(
         session,
@@ -198,30 +189,21 @@ async def effacer_un_profil(
     ctx: Contexte = Depends(COORDINATEUR),
     session: AsyncSession = Depends(session_db),
 ) -> None:
-    """Une fiche sans mission ni accès actif s'efface tout de suite. Les autres s'effacent avec
-    leur campagne, à la fin de sa conservation (campagnes.conservation)."""
+    """Sans mission, la fiche disparaît. Avec des missions, elle est vidée : plus de nom, plus
+    de numéro, ses missions à venir sont annulées et celles du passé restent sans nom, jusqu'à
+    la fin de conservation de leur campagne. Un accès actif se retire d'abord."""
     await acces.exiger_editeur(session, ctx)
     profil = await _profil(session, ctx, profil_id, verrou=True)
-    if await session.scalar(
-        select(Affectation.id).where(Affectation.profil_id == profil.id).limit(1)
-    ):
-        raise conflit(
-            "Cette fiche porte des missions : elles s'effacent avec leur campagne, à la fin de "
-            "sa conservation. D'ici là, passez la fiche en « Refusée » et retirez son accès."
-        )
+    if profil.efface_le:
+        raise conflit("Cette fiche est déjà effacée.")
     if await session.scalar(
         select(Membre.id)
         .where(Membre.profil_id == profil.id, Membre.statut == StatutMembre.ACTIF)
         .limit(1)
     ):
         raise conflit("Cette fiche est liée à un accès actif : retirez-le d'abord, dans « Accès ».")
-    # Un accès déjà retiré ne retient pas la fiche : il en est détaché.
-    await session.execute(
-        update(Membre).where(Membre.profil_id == profil.id).values(profil_id=None)
-    )
-    await session.delete(profil)
-    await capacite.liberer(session, "profils")
-    acces.tracer(session, ctx, request, "profil.efface", "profil", profil.id)
+    details = await annuaire.effacer(session, profil)
+    acces.tracer(session, ctx, request, "profil.efface", "profil", profil.id, details)
     await session.commit()
 
 
@@ -280,7 +262,7 @@ async def lister_les_missions(
         .limit(limite + 1)
     )
     if q.strip():
-        motif = _motif(q.strip())
+        motif = contient(q.strip())
         requete = requete.where(
             or_(
                 (Profil.prenom + " " + Profil.nom).ilike(motif, escape="\\"),
@@ -317,6 +299,7 @@ async def creer_une_mission(
 ) -> dict[str, Any]:
     campagne = await acces.campagne(session, ctx, reference)
     acces.ouverte(campagne)
+    acces.datee(campagne)
     acces.nominatif_ouvert(campagne, parametres(request))
     mission = Affectation(
         campagne_id=campagne.id, genre=Genre.PHYSIQUE, cree_par=ctx.compte_id, revision=0

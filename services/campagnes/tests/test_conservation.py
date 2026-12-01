@@ -18,6 +18,7 @@ from .aides import (
     API,
     JOUR,
     PROPRIETAIRE,
+    acces_donnes,
     activite,
     benevole,
     campagne,
@@ -124,7 +125,7 @@ async def test_une_demande_refusee_ou_sans_suite_s_efface(
     # Un accès retiré : il s'efface lui aussi, avec sa demande, passé le même délai.
     partie = compte(13, "Partie")
     await habiliter(client, partie, "direction", campagnes=[ca["reference"]])
-    membres = await ok(await client.get(f"{API}/admin/membres", headers=PROPRIETAIRE))
+    membres = await acces_donnes(client)
     retire = next(m for m in membres if m["role"] == "direction")
     await ok(await client.post(f"{API}/admin/membres/{retire['id']}/retrait", headers=PROPRIETAIRE))
     async with app.state.sessions() as session:
@@ -139,7 +140,7 @@ async def test_une_demande_refusee_ou_sans_suite_s_efface(
     _le(monkeypatch, MIDI + timedelta(days=31))
     bilan = await _nettoyer(app)
     assert (bilan.demandes, bilan.acces_retires, bilan.campagnes) == (2, 1, 0)
-    restants = await ok(await client.get(f"{API}/admin/membres", headers=PROPRIETAIRE))
+    restants = await acces_donnes(client)
     assert [m["libelle_role"] for m in restants] == ["Responsable bénévoles"]
     assert (await ok(await client.get(f"{API}/demande", headers=partie)))["peut_demander"]
     async with app.state.sessions() as session:
@@ -328,16 +329,35 @@ async def test_une_conservation_prolongee_ou_sans_date_attend(
     prolongee = await campagne(client, conservation_jusqu_au="2027-06-30")
     sans_date = await campagne(client, nom="En préparation", debut_le=None, fin_le=None)
     fiche = await profil(client)
-    for ca in (prolongee, sans_date):
-        seance = await activite(client, ca["reference"])
-        await _mission(client, ca["reference"], fiche, seance)
+    seance = await activite(client, prolongee["reference"])
+    await _mission(client, prolongee["reference"], fiche, seance)
+    # Sans date de fin, rien ne fixerait l'effacement : la campagne ne reçoit pas de mission, et
+    # une campagne qui en a ne perd pas sa date de fin.
+    ailleurs = await activite(client, sans_date["reference"])
+    refus = await client.post(
+        f"{API}/campagnes/{sans_date['reference']}/affectations",
+        headers=PROPRIETAIRE,
+        json={
+            "profil_id": fiche["id"],
+            "activite_id": ailleurs["id"],
+            "titre": "Accueil",
+            "jour": ailleurs["jour"],
+            "referent": "Mariam",
+        },
+    )
+    assert refus.status_code == 409 and "dates" in refus.json()["detail"]
+    cadrage = {"nom": prolongee["nom"], "fin_le": None, "revision_attendue": prolongee["revision"]}
+    sans_fin = await client.patch(
+        f"{API}/campagnes/{prolongee['reference']}", json=cadrage, headers=PROPRIETAIRE
+    )
+    assert sans_fin.status_code == 409 and "date de fin" in sans_fin.json()["detail"]
 
     _le(monkeypatch, datetime(2027, 6, 30, 12, 0, tzinfo=UTC))
     assert (await _nettoyer(app)).campagnes == 0
     _le(monkeypatch, datetime(2027, 7, 1, 3, 0, tzinfo=UTC))
     bilan = await _nettoyer(app)
-    # La campagne sans date de fin attend qu'on lui en donne une ; la fiche garde sa mission là.
-    assert (bilan.campagnes, bilan.missions, bilan.fiches) == (1, 1, 0)
+    # La fiche n'avait que cette mission et aucun accès : elle part avec la campagne.
+    assert (bilan.campagnes, bilan.missions, bilan.fiches) == (1, 1, 1)
     vue = await ok(
         await client.get(f"{API}/campagnes/{prolongee['reference']}", headers=PROPRIETAIRE)
     )
@@ -360,8 +380,6 @@ async def test_effacer_une_fiche_a_la_demande(app: FastAPI, client: AsyncClient)
     await habiliter(client, mariam, "responsable_benevoles", campagnes=[ca["reference"]])
 
     assert (await client.delete(f"{API}/profils/{libre['id']}", headers=mariam)).status_code == 403
-    avec_mission = await client.delete(f"{API}/profils/{missionnee['id']}", headers=PROPRIETAIRE)
-    assert avec_mission.status_code == 409 and "missions" in avec_mission.json()["detail"]
     avec_acces = await client.delete(f"{API}/profils/{fiche['id']}", headers=PROPRIETAIRE)
     assert avec_acces.status_code == 409 and "accès actif" in avec_acces.json()["detail"]
 
@@ -369,7 +387,7 @@ async def test_effacer_une_fiche_a_la_demande(app: FastAPI, client: AsyncClient)
         await client.delete(f"{API}/profils/{libre['id']}", headers=PROPRIETAIRE)
     ).status_code == 204
     # Son accès retiré, la fiche d'Awa s'efface aussi ; l'accès retiré en est détaché.
-    membres = await ok(await client.get(f"{API}/admin/membres", headers=PROPRIETAIRE))
+    membres = await acces_donnes(client)
     acces_awa = next(m for m in membres if m["profil_id"] == fiche["id"])
     await ok(
         await client.post(f"{API}/admin/membres/{acces_awa['id']}/retrait", headers=PROPRIETAIRE)
@@ -380,7 +398,7 @@ async def test_effacer_une_fiche_a_la_demande(app: FastAPI, client: AsyncClient)
     assert (
         await client.get(f"{API}/profils/{fiche['id']}", headers=PROPRIETAIRE)
     ).status_code == 404
-    membres = await ok(await client.get(f"{API}/admin/membres", headers=PROPRIETAIRE))
+    membres = await acces_donnes(client)
     assert next(m for m in membres if m["id"] == acces_awa["id"])["profil_id"] is None
     assert (await ok(await client.get(f"{API}/moi", headers=awa)))["role"] is None
     async with app.state.sessions() as session:
@@ -388,6 +406,34 @@ async def test_effacer_une_fiche_a_la_demande(app: FastAPI, client: AsyncClient)
         details = (await session.execute(text("SELECT details::text FROM journal_audit"))).scalars()
         assert not any("Fanta" in d or "Diallo" in d for d in details)
     assert (await journal(app)).count("profil.efface") == 2
+
+    # Une fiche qui porte des missions est vidée : plus de nom ni de numéro, la mission à venir
+    # est annulée, la ligne reste pour les totaux. Elle sort de l'annuaire.
+    assert (
+        await client.delete(f"{API}/profils/{missionnee['id']}", headers=PROPRIETAIRE)
+    ).status_code == 204
+    videe = await ok(await client.get(f"{API}/profils/{missionnee['id']}", headers=PROPRIETAIRE))
+    assert (videe["prenom"], videe["nom"], videe["telephone"]) == ("Fiche", "effacée", "")
+    assert videe["zone"] == videe["equipe"] == videe["role"] == ""
+    assert videe["disponibilites"] == [] and videe["statut_demande"] == "refusee"
+    annuaire = await ok(await client.get(f"{API}/profils", headers=PROPRIETAIRE))
+    assert annuaire["profils"] == []
+    missions = await ok(
+        await client.get(f"{API}/campagnes/{ca['reference']}/affectations", headers=PROPRIETAIRE)
+    )
+    assert [(m["benevole"], m["statut"]) for m in missions["affectations"]] == [
+        ("Fiche effacée", "annulee")
+    ]
+    deja = await client.delete(f"{API}/profils/{missionnee['id']}", headers=PROPRIETAIRE)
+    assert deja.status_code == 409
+    corrigee = await client.patch(
+        f"{API}/profils/{missionnee['id']}",
+        headers=PROPRIETAIRE,
+        json={"prenom": "Dédé", "nom": "Diallo", "revision_attendue": videe["revision"]},
+    )
+    assert corrigee.status_code == 409 and "effacée" in corrigee.json()["detail"]
+    async with app.state.sessions() as session:
+        assert await capacite.valeur(session, "profils") == 1  # la fiche vidée compte encore
 
 
 async def test_les_adresses_ip_du_journal_partent_apres_un_an(

@@ -14,7 +14,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from campagnes import acces, horloge, liens, vues
 from campagnes.acces import Contexte
 from campagnes.comptages import decomposer
-from campagnes.models import Activite, Campagne, Contenu, Structure
+from campagnes.models import Activite, Affectation, Campagne, Contenu, Structure
 from campagnes.referentiel import PILOTAGE, Cycle, StatutActivite, StatutContenu
 from campagnes.routes import COORDINATEUR, PILOTE, conflit, introuvable, invalide, parametres
 from campagnes.schemas import (
@@ -42,7 +42,7 @@ CADRAGE = (
     "nom", "theme", "mode", "structure_id", "region", "commune", "lieux", "public",
     "taille_audience", "langues", "debut_le", "fin_le", "objectif", "changement", "canaux",
     "relecture_clinique_requise", "portail_partenaire", "objectif_partenaire",
-    "conservation_jusqu_au",
+    "recrutement_ouvert", "conservation_jusqu_au",
 )  # fmt: skip
 
 
@@ -181,6 +181,12 @@ async def modifier_une_campagne(
     acces.verifier_revision(campagne, donnees.revision_attendue)
     acces.ouverte(campagne)
     await _cadrer(session, campagne, donnees)
+    if campagne.fin_le is None and await session.scalar(
+        select(Affectation.id).where(Affectation.campagne_id == campagne.id).limit(1)
+    ):
+        raise conflit(
+            "Des missions existent : la campagne garde une date de fin, qui fixe leur effacement."
+        )
     if campagne.cycle in (Cycle.PRET, Cycle.EN_COURS):
         manquants = vues.prerequis(campagne, await _activites(session, campagne))["manquants"]
         if manquants:

@@ -8,10 +8,12 @@ from campagnes.config import ParametresCampagnes
 from campagnes.routes import (
     bilan,
     campagnes,
+    compte,
     coordination,
     espaces,
     habilitations,
     missions_digitales,
+    suppressions,
 )
 from socle.application import creer_application
 
@@ -28,6 +30,8 @@ def creer_app(parametres: ParametresCampagnes | None = None) -> FastAPI:
             missions_digitales.routeur,
             espaces.routeur,
             bilan.routeur,
+            compte.routeur,
+            suppressions.routeur,
         ],
     )
 

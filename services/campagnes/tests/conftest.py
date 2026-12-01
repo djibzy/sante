@@ -37,7 +37,10 @@ MIDI = datetime(2026, 12, 1, 12, 0, tzinfo=UTC)
 
 
 def jeton(
-    roles: list[str] | None = None, nom: str = "Compte", compte: UUID | None = None
+    roles: list[str] | None = None,
+    nom: str = "Compte",
+    compte: UUID | None = None,
+    telephone: str = "",
 ) -> dict[str, str]:
     """En-tête d'autorisation avec un jeton signé comme le ferait le service Comptes."""
     maintenant = datetime.now(UTC)
@@ -49,6 +52,7 @@ def jeton(
             "iat": maintenant,
             "exp": maintenant + timedelta(minutes=15),
             "name": nom,
+            "phone_number": telephone,
             "lang": "fr",
             "roles": roles or [],
         },

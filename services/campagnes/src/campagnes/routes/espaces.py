@@ -3,6 +3,7 @@ missions digitales et déclare ses compteurs ; le partenaire voit ce qui est par
 structure. Ni l'un ni l'autre ne reçoit l'annuaire, le cadrage interne ou les relevés d'autrui.
 """
 
+from datetime import timedelta
 from typing import Any
 from uuid import UUID
 
@@ -26,12 +27,14 @@ from campagnes.referentiel import (
 from campagnes.routes import BENEVOLE, PARTENAIRE, conflit, introuvable, parametres
 from campagnes.schemas import AVERTISSEMENT, ChoixEntree, ReleveEntree, ReponseEntree
 from socle.db import session_db
-from socle.limites import LimiteDebit
+from socle.limites import LimiteParCompte
 
 routeur = APIRouter(prefix="/api/v1", tags=["espaces"])
-# Par adresse IP ; large, car des bénévoles réunis partagent souvent la même connexion.
-LIMITE_SAISIES = Depends(LimiteDebit("saisies-benevole", nombre=600, secondes=600))
+# Par compte : des bénévoles réunis derrière la même connexion ne se bloquent pas entre eux.
+LIMITE_SAISIES = Depends(LimiteParCompte("saisies-benevole", nombre=120, secondes=600))
 PAS_A_MOI = "Cette mission ne vous est pas confiée."
+# La page du bénévole montre les jours récents et à venir ; le reste se demande.
+RECENT = timedelta(days=7)
 
 
 async def _profil(session: AsyncSession, ctx: Contexte) -> Profil:
@@ -152,18 +155,31 @@ def _mission_digitale(mission: Affectation) -> dict[str, Any]:
 
 @routeur.get("/espace-benevole/digital", summary="Les offres du jour et mes missions digitales")
 async def espace_digital(
-    ctx: Contexte = Depends(BENEVOLE), session: AsyncSession = Depends(session_db)
+    tout: bool = False,
+    ctx: Contexte = Depends(BENEVOLE),
+    session: AsyncSession = Depends(session_db),
 ) -> dict[str, Any]:
+    """Par défaut, les jours récents et à venir : la page d'un téléphone ne grossit pas avec la
+    durée de la campagne. `tout` rend aussi les publications plus anciennes."""
     profil = await _profil(session, ctx)
+    depuis = None if tout else horloge.aujourd_hui() - RECENT
+    miennes = (
+        Affectation.profil_id == profil.id,
+        Affectation.genre == Genre.DIGITALE,
+        Affectation.campagne_id.in_(ctx.campagnes),
+    )
+    plus_anciennes = False
+    if depuis:
+        plus_anciennes = bool(
+            await session.scalar(
+                select(Affectation.id).where(*miennes, Affectation.jour < depuis).limit(1)
+            )
+        )
     missions = list(
         await session.scalars(
             select(Affectation)
             .join(OffreDigitale, OffreDigitale.id == Affectation.offre_id)
-            .where(
-                Affectation.profil_id == profil.id,
-                Affectation.genre == Genre.DIGITALE,
-                Affectation.campagne_id.in_(ctx.campagnes),
-            )
+            .where(*miennes, *([Affectation.jour >= depuis] if depuis else []))
             .options(
                 selectinload(Affectation.releve),
                 selectinload(Affectation.offre).selectinload(OffreDigitale.contenu),
@@ -178,7 +194,9 @@ async def espace_digital(
         ouverte = campagne.cycle not in FERMEES
         propres = {m.offre_id: m for m in missions if m.campagne_id == campagne.id}
         plans = []
-        for plan in await digital.plans(session, campagne.id, StatutPlan.PUBLIE, StatutPlan.FERME):
+        for plan in await digital.plans(
+            session, campagne.id, StatutPlan.PUBLIE, StatutPlan.FERME, depuis=depuis
+        ):
             ouvert = ouverte and plan.statut == StatutPlan.PUBLIE
             offres = []
             for offre in plan.offres:
@@ -214,7 +232,13 @@ async def espace_digital(
                 "missions": [_mission_digitale(m) for m in propres.values()],
             }
         )
-    return {"campagnes": resultat, "petit_nombre": "moins de 5", "avertissement": AVERTISSEMENT}
+    return {
+        "campagnes": resultat,
+        "depuis": depuis,
+        "plus_anciennes": plus_anciennes,
+        "petit_nombre": "moins de 5",
+        "avertissement": AVERTISSEMENT,
+    }
 
 
 @routeur.post(

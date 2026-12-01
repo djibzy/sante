@@ -162,6 +162,7 @@ def campagne_detail(
             "reference_validations": c.reference_validations,
             "portail_partenaire": c.portail_partenaire,
             "objectif_partenaire": c.objectif_partenaire,
+            "recrutement_ouvert": c.recrutement_ouvert,
             "prerequis": prerequis(c, activites),
         }
     return vue
@@ -282,13 +283,40 @@ def membre(m: Membre) -> dict[str, Any]:
     }
 
 
-def demande(d: DemandeAcces, *, propre: bool = False) -> dict[str, Any]:
+def fiche_trouvee(p: Profil) -> dict[str, Any]:
+    """La fiche de l'annuaire qui porte le numéro du compte : ce qu'il faut pour la reconnaître."""
+    return {
+        "id": p.id,
+        "prenom": p.prenom,
+        "nom": p.nom,
+        "zone": p.zone,
+        "equipe": p.equipe,
+        "statut_demande": p.statut_demande,
+        "libelle_statut": LIBELLES_DEMANDE[StatutDemande(p.statut_demande)],
+    }
+
+
+def demande(
+    d: DemandeAcces,
+    *,
+    propre: bool = False,
+    campagne_: Campagne | None = None,
+    trouvee: Profil | None = None,
+) -> dict[str, Any]:
+    """`propre` : la demande telle que la personne la relit. Sinon, pour qui l'examine : avec le
+    numéro du compte et la fiche de l'annuaire qui porte ce numéro."""
     vue = {
         "id": d.id,
         "nom": d.nom,
         "type": d.type,
         "libelle_type": LIBELLES_TYPE_DEMANDE[TypeDemande(d.type)],
         "localite": d.localite,
+        "campagne": (
+            {"reference": campagne_.reference, "nom": campagne_.nom} if campagne_ else None
+        ),
+        "fiche": d.fiche,
+        "majorite_declaree": d.majorite_declaree,
+        "charte_version": d.charte_version,
         "statut": d.statut,
         "libelle_statut": LIBELLES_DEMANDE[StatutDemande(d.statut)],
         "revision": d.revision,
@@ -305,6 +333,8 @@ def demande(d: DemandeAcces, *, propre: bool = False) -> dict[str, Any]:
     }
     if not propre:
         vue["compte_id"] = d.compte_id
+        vue["telephone"] = d.telephone
+        vue["fiche_trouvee"] = fiche_trouvee(trouvee) if trouvee else None
     return vue
 
 

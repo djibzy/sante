@@ -51,13 +51,34 @@ class Entree(BaseModel):
 # --- Accès ------------------------------------------------------------------------------------
 
 
+Prenom = Annotated[str, StringConstraints(min_length=1, max_length=80), AfterValidator(_propre)]
+Reference = Annotated[str, StringConstraints(max_length=20)]
+Empreinte = Annotated[str, StringConstraints(pattern=r"^[a-f0-9]{64}$")]
+
+
+class FicheProposee(Entree):
+    """Ce qu'un bénévole propose pour sa fiche. Le numéro n'y est pas : c'est celui de son
+    compte. L'équipe et le rôle sont décidés par le responsable de l'annuaire."""
+
+    prenom: Prenom
+    nom: Prenom
+    zone: Mot = ""
+    disponibilites: list[Disponibilite] = Field(default_factory=list, max_length=5)
+
+
 class DemandeEntree(Entree):
     nom: Annotated[str, StringConstraints(min_length=2, max_length=120), AfterValidator(_propre)]
     type: TypeDemande
     localite: Mot = ""
     accord: Literal[True] = Field(description="Case d'accord, décochée au départ")
     notice_version: Annotated[str, StringConstraints(max_length=40)]
-    notice_empreinte: Annotated[str, StringConstraints(pattern=r"^[a-f0-9]{64}$")]
+    notice_empreinte: Empreinte
+    campagne: Reference | None = Field(None, description="Campagne dont le recrutement est ouvert")
+    # Pour un bénévole : sa fiche proposée, sa majorité déclarée, la charte lue.
+    fiche: FicheProposee | None = None
+    majeur: bool = False
+    charte_version: Annotated[str, StringConstraints(max_length=40)] = ""
+    charte_empreinte: Empreinte | Literal[""] = ""
     revision_attendue: Revision | None = None
 
 
@@ -77,6 +98,27 @@ class DecisionEntree(Entree):
     revision_attendue: Revision
     note: Court = ""
     habilitation: Habilitation | None = None
+    creer_fiche: bool = Field(
+        False,
+        description="Bénévole sans fiche : la créer à partir de sa demande (responsable de "
+        "l'annuaire seulement)",
+    )
+
+
+class DemandeChoisie(Entree):
+    id: UUID
+    revision_attendue: Revision
+
+
+class DecisionsEntree(Entree):
+    """Accepter d'un coup plusieurs demandes de bénévoles."""
+
+    demandes: list[DemandeChoisie] = Field(min_length=1, max_length=50)
+    campagnes: list[Reference] = Field(
+        default_factory=list,
+        max_length=20,
+        description="Vide : chaque bénévole reçoit la campagne nommée par sa demande",
+    )
 
 
 class MembreModif(Habilitation):
@@ -121,6 +163,7 @@ class CampagneEntree(Entree):
     relecture_clinique_requise: bool = True
     portail_partenaire: bool = False
     objectif_partenaire: Court = ""
+    recrutement_ouvert: bool = False
     conservation_jusqu_au: date | None = None
     revision_attendue: Revision | None = None
 
@@ -185,6 +228,27 @@ class ProfilEntree(Entree):
     role: Annotated[str, StringConstraints(max_length=80), AfterValidator(_propre)] = ""
     statut_demande: StatutDemande = StatutDemande.EN_ATTENTE
     revision_attendue: Revision | None = None
+
+
+Cellule = Annotated[str, StringConstraints(max_length=200)]
+
+
+class LigneImport(Entree):
+    """Une ligne d'une liste importée : du texte brut, contrôlé ligne par ligne, pour qu'une
+    erreur dans une ligne ne rejette pas toute la liste."""
+
+    prenom: Cellule = ""
+    nom: Cellule = ""
+    telephone: Cellule = ""
+    zone: Cellule = ""
+    equipe: Cellule = ""
+    disponibilites: Cellule = ""
+    role: Cellule = ""
+
+
+class ImportProfils(Entree):
+    lignes: list[LigneImport] = Field(min_length=1, max_length=500)
+    statut_demande: StatutDemande = StatutDemande.APPROUVEE
 
 
 class AffectationEntree(Entree):

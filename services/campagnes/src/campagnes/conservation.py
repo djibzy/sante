@@ -7,6 +7,8 @@ par `python -m campagnes.entretien`. C'est ce que la notice promet à chaque per
   fixée par la direction), ce qui y désigne des bénévoles est effacé : missions, relevés, accès
   des bénévoles qui n'avaient qu'elle (avec leur demande), fiches de ceux qui n'ont plus ni
   mission ni accès ailleurs. Son bilan est figé juste avant : il ne contient que des totaux ;
+- une fiche sans mission ni accès, que personne n'a reprise depuis `fiches_sans_suite_jours`
+  (une liste importée dont les personnes ne sont pas venues), est effacée ;
 - les adresses IP du journal d'audit sont retirées après un an ; l'action reste tracée.
 
 Le cadrage, les activités, les contenus et les plans restent : ils ne désignent aucun bénévole.
@@ -52,6 +54,7 @@ class Bilan:
     releves: int = 0
     acces: int = 0
     fiches: int = 0
+    fiches_sans_suite: int = 0
     adresses_ip: int = 0
 
 
@@ -96,6 +99,24 @@ async def conserver(
                 )
             )
         )
+        # Une fiche que rien ne rattache à une campagne ne reste pas indéfiniment.
+        ancienne = maintenant - timedelta(days=parametres.fiches_sans_suite_jours)
+        sans_suite = list(
+            await session.scalars(
+                select(Profil.id)
+                .where(
+                    Profil.modifie_le < ancienne,
+                    ~select(Affectation.id).where(Affectation.profil_id == Profil.id).exists(),
+                    ~select(Membre.id).where(Membre.profil_id == Profil.id).exists(),
+                )
+                .with_for_update()
+            )
+        )
+        if sans_suite:
+            bilan.fiches_sans_suite = _lignes(
+                await session.execute(delete(Profil).where(Profil.id.in_(sans_suite)))
+            )
+            await capacite.liberer(session, "profils", bilan.fiches_sans_suite)
         bilan.adresses_ip = _lignes(
             await session.execute(
                 update(JournalAudit)
@@ -105,7 +126,7 @@ async def conserver(
                 .values(adresse_ip=None)
             )
         )
-        if bilan.demandes or bilan.acces_retires:
+        if bilan.demandes or bilan.acces_retires or bilan.fiches_sans_suite:
             journaliser(
                 session,
                 JournalAudit,
@@ -115,6 +136,7 @@ async def conserver(
                     "par": "conservation",
                     "demandes": bilan.demandes,
                     "acces_retires": bilan.acces_retires,
+                    "fiches_sans_suite": bilan.fiches_sans_suite,
                 },
             )
         echues = list(

@@ -1,12 +1,18 @@
 """Routes de l'API Campagnes. Chaque route nomme les rôles qu'elle admet et vérifie le périmètre
 de campagne sur le serveur."""
 
-from fastapi import Depends, HTTPException, Request, status
+from typing import Annotated
+
+from fastapi import Depends, HTTPException, Query, Request, status
 
 from campagnes import acces
 from campagnes.acces import Contexte
 from campagnes.config import ParametresCampagnes
 from campagnes.referentiel import COORDINATION, PILOTAGE, Role
+
+# Listes : jamais une table entière dans une réponse. Une page, puis `apres` pour la suivante.
+Limite = Annotated[int, Query(ge=1, le=50)]
+Recherche = Annotated[str, Query(max_length=80)]
 
 PILOTE = acces.exiger(*PILOTAGE)
 COORDINATEUR = acces.exiger(*COORDINATION)
@@ -39,3 +45,9 @@ def conflit(message: str) -> HTTPException:
 
 def introuvable(message: str = "Fiche inconnue") -> HTTPException:
     return HTTPException(status.HTTP_404_NOT_FOUND, message)
+
+
+def contient(texte: str) -> str:
+    """Pour ILIKE : les caractères jokers de la saisie sont pris au pied de la lettre."""
+    echappe = texte.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+    return f"%{echappe}%"

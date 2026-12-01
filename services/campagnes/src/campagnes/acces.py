@@ -42,6 +42,7 @@ class Contexte:
     membre_id: UUID | None = None
     structure_id: UUID | None = None
     profil_id: UUID | None = None
+    telephone: str = ""  # celui du compte, lu dans son jeton
 
     def a(self, *roles: Role) -> bool:
         return self.role in roles
@@ -65,14 +66,20 @@ async def contexte(
     # Rôle explicite : `a_role` accepterait aussi l'administrateur du socle, qui n'a pas à lire
     # l'annuaire des bénévoles.
     if ROLE_PROPRIETAIRE in principal.roles:
-        return Contexte(principal.id, nom, Role.PROPRIETAIRE, toutes_campagnes=True)
+        return Contexte(
+            principal.id,
+            nom,
+            Role.PROPRIETAIRE,
+            toutes_campagnes=True,
+            telephone=principal.telephone,
+        )
     membre = await session.scalar(
         select(Membre)
         .where(Membre.compte_id == principal.id, Membre.statut == StatutMembre.ACTIF)
         .options(selectinload(Membre.campagnes))
     )
     if membre is None or (membre.expire_le and membre.expire_le <= horloge.maintenant()):
-        return Contexte(principal.id, nom)
+        return Contexte(principal.id, nom, telephone=principal.telephone)
     return Contexte(
         principal.id,
         membre.nom or nom,
@@ -82,6 +89,7 @@ async def contexte(
         membre.id,
         membre.structure_id,
         membre.profil_id,
+        principal.telephone,
     )
 
 
@@ -147,6 +155,16 @@ def fin_de_conservation(campagne_: Campagne, parametres: ParametresCampagnes) ->
     if campagne_.fin_le:
         return campagne_.fin_le + timedelta(days=parametres.conservation_jours)
     return None
+
+
+def datee(campagne_: Campagne) -> None:
+    """Une mission ne se confie que dans une campagne qui a une fin : c'est elle qui fixe
+    l'effacement des missions et des fiches."""
+    if campagne_.fin_le is None:
+        raise HTTPException(
+            status.HTTP_409_CONFLICT,
+            "Donnez d'abord ses dates à la campagne : sa fin fixe l'effacement des missions.",
+        )
 
 
 def nominatif_ouvert(campagne_: Campagne, parametres: ParametresCampagnes) -> None:

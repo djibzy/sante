@@ -19,9 +19,14 @@ class ParametresCampagnes(ParametresService):
     responsable_traitement: str = ""
     contact_donnees: str = ""
 
+    # La charte du bénévole a été relue par la direction : elle ne se présente plus comme un
+    # projet.
+    charte_validee: bool = False
+
     # Plafonds, vérifiés par un compteur dans la transaction (coût constant).
     profils_max: int = 1000
-    affectations_max: int = 20000
+    # 1 000 bénévoles et une mission par jour pendant huit semaines : 56 000. Mesuré à 58 567.
+    affectations_max: int = 100_000
     activites_max_par_campagne: int = 60
 
     # Données nominatives d'une campagne (missions, relevés) : fermées en écriture ce nombre de
@@ -29,3 +34,9 @@ class ParametresCampagnes(ParametresService):
     conservation_jours: int = 30
     # Une demande d'accès refusée ou sans suite n'est plus gardée après ce délai.
     demandes_conservation_jours: int = 30
+    # Une fiche sans mission ni accès, jamais reprise : effacée après ce délai (liste importée
+    # dont les personnes ne sont pas venues).
+    fiches_sans_suite_jours: int = 90
+    # Durée la plus longue pendant laquelle une sauvegarde chiffrée garde une copie (hors du
+    # serveur). Dite dans la notice ; à tenir égale au réglage de la sauvegarde.
+    sauvegardes_jours: int = 90

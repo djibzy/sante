@@ -132,6 +132,10 @@ class Campagne(IdMixin, HorodatageMixin, Base):
         nullable=False, default=False, server_default=false()
     )
     objectif_partenaire: Mapped[str] = mapped_column(String(TEXTE), nullable=False, default="")
+    # Ouvert : la campagne est proposée à qui demande un espace de bénévole (lien d'inscription).
+    recrutement_ouvert: Mapped[bool] = mapped_column(
+        nullable=False, default=False, server_default=false()
+    )
     # Fin de conservation des données nominatives ; vide : fin de campagne + délai réglé.
     conservation_jusqu_au: Mapped[date | None] = mapped_column(Date)
     # Passé cette date, missions, relevés et accès de la campagne sont effacés
@@ -219,10 +223,16 @@ class Contenu(IdMixin, HorodatageMixin, Base):
 
 
 class Profil(IdMixin, HorodatageMixin, Base):
-    """Fiche de coordination d'un bénévole : huit champs, pas un de plus."""
+    """Fiche de coordination d'un bénévole : huit champs, pas un de plus.
+
+    « efface_le » n'est pas un neuvième champ : il marque une fiche vidée à la demande de la
+    personne alors qu'elle portait des missions. Ses missions restent, sans nom."""
 
     __tablename__ = "profils"
-    __table_args__ = (CheckConstraint(_dans("statut_demande", StatutDemande), name="statut"),)
+    __table_args__ = (
+        CheckConstraint(_dans("statut_demande", StatutDemande), name="statut"),
+        Index("ix_profils_telephone", "telephone"),
+    )
 
     prenom: Mapped[str] = mapped_column(String(80), nullable=False)
     nom: Mapped[str] = mapped_column(String(80), nullable=False)
@@ -236,6 +246,7 @@ class Profil(IdMixin, HorodatageMixin, Base):
     )
     revision: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
     cree_par: Mapped[UUID | None] = mapped_column(Uuid)
+    efface_le: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 
 membres_campagnes = Table(
@@ -292,6 +303,7 @@ class DemandeAcces(IdMixin, HorodatageMixin, Base):
         CheckConstraint(_dans("statut", StatutDemande), name="statut_valide"),
         CheckConstraint(_dans("type", TypeDemande), name="type_valide"),
         Index("ix_demandes_acces_statut", "statut", "modifie_le"),
+        Index("ix_demandes_acces_campagne", "campagne_id"),
     )
 
     compte_id: Mapped[UUID] = mapped_column(Uuid, nullable=False, unique=True)
@@ -310,6 +322,27 @@ class DemandeAcces(IdMixin, HorodatageMixin, Base):
     decide_le: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     note_decision: Mapped[str] = mapped_column(String(TEXTE), nullable=False, default="")
     membre_id: Mapped[UUID | None] = mapped_column(ForeignKey("membres.id", ondelete="SET NULL"))
+    # La campagne pour laquelle la personne se propose (recrutement ouvert).
+    campagne_id: Mapped[UUID | None] = mapped_column(
+        ForeignKey("campagnes.id", ondelete="SET NULL")
+    )
+    # Le numéro du compte, lu dans son jeton à l'envoi : jamais saisi, il sert à rappeler la
+    # personne avant de décider et à retrouver sa fiche dans l'annuaire.
+    telephone: Mapped[str] = mapped_column(
+        String(20), nullable=False, default="", server_default=""
+    )
+    # Ce que le bénévole propose pour sa fiche (prénom, nom, zone, disponibilités).
+    fiche: Mapped[dict[str, Any] | None] = mapped_column(JSONB)
+    # Engagements pris à la demande (bénévole) : la charte lue, la majorité déclarée.
+    charte_version: Mapped[str] = mapped_column(
+        String(40), nullable=False, default="", server_default=""
+    )
+    charte_empreinte: Mapped[str] = mapped_column(
+        String(64), nullable=False, default="", server_default=""
+    )
+    majorite_declaree: Mapped[bool] = mapped_column(
+        nullable=False, default=False, server_default=false()
+    )
 
 
 class PlanDigital(IdMixin, HorodatageMixin, Base):

@@ -7,12 +7,13 @@ remplace le précédent (les compteurs sont cumulatifs) ; une publication ne com
 """
 
 from collections import defaultdict
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
 from typing import Any
 from uuid import UUID
 
 from fastapi import HTTPException, Request, status
 from sqlalchemy import func, select, text
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
@@ -64,7 +65,7 @@ def _utc(instant: datetime) -> datetime:
 
 
 async def plans(
-    session: AsyncSession, campagne_id: UUID, *statuts: StatutPlan
+    session: AsyncSession, campagne_id: UUID, *statuts: StatutPlan, depuis: date | None = None
 ) -> list[PlanDigital]:
     requete = (
         select(PlanDigital)
@@ -74,6 +75,8 @@ async def plans(
     )
     if statuts:
         requete = requete.where(PlanDigital.statut.in_(statuts))
+    if depuis:
+        requete = requete.where(PlanDigital.jour >= depuis)
     return list(await session.scalars(requete))
 
 
@@ -221,6 +224,7 @@ async def choisir(
         raise _conflit(INDISPONIBLE)
     campagne = await acces.campagne_par_id(session, ctx, plan.campagne_id)
     acces.ouverte(campagne)
+    acces.datee(campagne)
     acces.nominatif_ouvert(campagne, parametres)
     offres = {o.id: o for o in plan.offres}
     for offre_id in donnees.offres:
@@ -378,7 +382,13 @@ async def declarer(
     releve.soumis_par, releve.soumis_le = ctx.compte_id, maintenant
     releve.relu_par = releve.relu_le = None  # « approuve » garde la dernière version relue
     releve.revision += 1
-    await session.flush()
+    try:
+        await session.flush()
+    except IntegrityError as exc:
+        # Le même lien déclaré par deux bénévoles au même instant : la base n'en garde qu'un,
+        # et le second reçoit le même message que s'il était arrivé après.
+        await session.rollback()
+        raise _conflit("Cette publication est déjà déclarée pour une autre mission.") from exc
     acces.tracer(
         session,
         ctx,

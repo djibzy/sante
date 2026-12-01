@@ -16,9 +16,14 @@ PROPRIETAIRE = jeton(["campagnes:proprietaire"], "Fatoumata, propriétaire", UUI
 JOUR = "2026-12-01"  # le jour de conftest.MIDI
 
 
+def numero_de(numero: int) -> str:
+    """Le numéro de téléphone du compte de test n° `numero`, au format E.164."""
+    return f"+2237600{numero:04d}"
+
+
 def compte(numero: int, nom: str = "") -> dict[str, str]:
     """Un compte YASAL sans rôle dans son jeton : ses droits viennent de Campagnes."""
-    return jeton([], nom or f"Compte {numero}", UUID(int=numero))
+    return jeton([], nom or f"Compte {numero}", UUID(int=numero), numero_de(numero))
 
 
 async def ok(reponse: Any, attendu: int = 200) -> Any:
@@ -26,20 +31,55 @@ async def ok(reponse: Any, attendu: int = 200) -> Any:
     return reponse.json() if reponse.content else None
 
 
-async def demander(
-    client: AsyncClient, entetes: dict[str, str], type_: str = "benevole", nom: str = "Awa Diallo"
+async def acces_donnes(
+    client: AsyncClient, entetes: dict[str, str] = PROPRIETAIRE, **filtres: Any
+) -> list[dict[str, Any]]:
+    """La première page des accès donnés."""
+    page = await ok(await client.get(f"{API}/admin/membres", headers=entetes, params=filtres))
+    resultat: list[dict[str, Any]] = page["membres"]
+    return resultat
+
+
+def corps_demande(
+    lecture: dict[str, Any], type_: str = "benevole", nom: str = "Awa Diallo", **autres: Any
 ) -> dict[str, Any]:
-    lue = (await ok(await client.get(f"{API}/demande", headers=entetes)))["notice"]
-    corps = {
+    """Ce qu'envoie le formulaire « Ma demande », d'après la notice et la charte lues."""
+    corps: dict[str, Any] = {
         "nom": nom,
         "type": type_,
         "localite": "Lafiabougou",
         "accord": True,
-        "notice_version": lue["version"],
-        "notice_empreinte": lue["empreinte"],
+        "notice_version": lecture["notice"]["version"],
+        "notice_empreinte": lecture["notice"]["empreinte"],
     }
+    if type_ == "benevole":
+        prenom, _, famille = nom.partition(" ")
+        corps |= {
+            "fiche": {
+                "prenom": prenom,
+                "nom": famille or prenom,
+                "zone": "Lafiabougou",
+                "disponibilites": ["matin", "week_end"],
+            },
+            "majeur": True,
+            "charte_version": lecture["charte"]["version"],
+            "charte_empreinte": lecture["charte"]["empreinte"],
+        }
+    return {**corps, **autres}
+
+
+async def demander(
+    client: AsyncClient,
+    entetes: dict[str, str],
+    type_: str = "benevole",
+    nom: str = "Awa Diallo",
+    **autres: Any,
+) -> dict[str, Any]:
+    lecture = await ok(await client.get(f"{API}/demande", headers=entetes))
     resultat: dict[str, Any] = await ok(
-        await client.post(f"{API}/demande", json=corps, headers=entetes)
+        await client.post(
+            f"{API}/demande", json=corps_demande(lecture, type_, nom, **autres), headers=entetes
+        )
     )
     return resultat
 
@@ -112,6 +152,33 @@ async def activite(client: AsyncClient, reference: str, **autres: Any) -> dict[s
     resultat: dict[str, Any] = await ok(
         await client.post(
             f"{API}/campagnes/{reference}/activites", json=corps, headers=PROPRIETAIRE
+        ),
+        201,
+    )
+    return resultat
+
+
+async def mission(
+    client: AsyncClient,
+    reference: str,
+    fiche: dict[str, Any],
+    seance: dict[str, Any],
+    **autres: Any,
+) -> dict[str, Any]:
+    """Une mission de terrain confiée à ce bénévole pour cette activité."""
+    corps = {
+        "profil_id": fiche["id"],
+        "activite_id": seance["id"],
+        "titre": "Accueil des participants",
+        "jour": seance["jour"],
+        "heure_debut": "08:30",
+        "heure_fin": "11:30",
+        "referent": "Mariam",
+        **autres,
+    }
+    resultat: dict[str, Any] = await ok(
+        await client.post(
+            f"{API}/campagnes/{reference}/affectations", json=corps, headers=PROPRIETAIRE
         ),
         201,
     )

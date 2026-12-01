@@ -7,26 +7,34 @@ Une demande ne donne aucun droit avant une décision. Personne ne modifie son pr
 from typing import Any
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, Request, status
-from sqlalchemy import select
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
+from pydantic import ValidationError
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
-from campagnes import acces, horloge, referentiel, vues
+from campagnes import acces, annuaire, horloge, referentiel, vues
 from campagnes.acces import Contexte
+from campagnes.charte import charte
 from campagnes.models import Campagne, DemandeAcces, Membre, Profil, Reglage, Structure
 from campagnes.notice import notice
 from campagnes.referentiel import (
     COORDINATION,
+    FERMEES,
     LIBELLES_ROLE,
     ROLES_LOCAUX,
+    Disponibilite,
     Role,
     StatutDemande,
     StatutMembre,
+    TypeDemande,
 )
 from campagnes.routes import (
     COORDINATEUR,
+    Limite,
+    Recherche,
     conflit,
+    contient,
     gestion_des_acces,
     introuvable,
     invalide,
@@ -35,17 +43,19 @@ from campagnes.routes import (
 from campagnes.schemas import (
     AVERTISSEMENT,
     DecisionEntree,
+    DecisionsEntree,
     DemandeEntree,
     EditeurEntree,
     Habilitation,
     MembreModif,
+    ProfilEntree,
 )
 from socle.db import session_db
-from socle.limites import LimiteDebit
+from socle.limites import LimiteParCompte
 
 routeur = APIRouter(prefix="/api/v1", tags=["accès"])
-# Par adresse IP. Large : à une réunion de lancement, tous les bénévoles partagent une connexion.
-LIMITE_DEMANDES = Depends(LimiteDebit("demandes-acces", nombre=120, secondes=600))
+# Par compte : à une réunion de lancement, toute la salle partage la même connexion.
+LIMITE_DEMANDES = Depends(LimiteParCompte("demandes-acces", nombre=10, secondes=600))
 TENTATIVES_MAX = 20
 CHARGEMENT = (selectinload(Membre.campagnes), selectinload(Membre.structure))
 
@@ -75,7 +85,7 @@ async def moi(
         "gere_les_acces": ctx.gere_les_acces,
         "editeur_annuaire": editeur is not None and editeur == ctx.compte_id,
         "annuaire_sans_editeur": editeur is None if ctx.role in COORDINATION else None,
-        "demande": vues.demande(demande, propre=True) if demande else None,
+        "demande": await _ma_demande(session, demande) if demande else None,
         "avertissement": AVERTISSEMENT,
     }
 
@@ -139,6 +149,33 @@ async def _blocage(session: AsyncSession, ctx: Contexte, demande: DemandeAcces |
     return ""
 
 
+async def _recrutements(session: AsyncSession) -> list[Campagne]:
+    """Les campagnes proposées à qui demande un espace de bénévole."""
+    return list(
+        await session.scalars(
+            select(Campagne)
+            .where(Campagne.recrutement_ouvert, Campagne.cycle.not_in(FERMEES))
+            .order_by(Campagne.numero)
+        )
+    )
+
+
+async def _campagnes_nommees(
+    session: AsyncSession, demandes: list[DemandeAcces]
+) -> dict[UUID, Campagne]:
+    identifiants = {d.campagne_id for d in demandes if d.campagne_id}
+    if not identifiants:
+        return {}
+    campagnes = await session.scalars(select(Campagne).where(Campagne.id.in_(identifiants)))
+    return {c.id: c for c in campagnes}
+
+
+async def _ma_demande(session: AsyncSession, demande: DemandeAcces) -> dict[str, Any]:
+    nommees = await _campagnes_nommees(session, [demande])
+    nommee = nommees.get(demande.campagne_id) if demande.campagne_id else None
+    return vues.demande(demande, propre=True, campagne_=nommee)
+
+
 @routeur.get("/demande", summary="La notice à lire, et ma demande si elle existe")
 async def lire_ma_demande(
     request: Request,
@@ -149,10 +186,54 @@ async def lire_ma_demande(
     motif = await _blocage(session, ctx, demande)
     return {
         "notice": notice(parametres(request)),
-        "demande": vues.demande(demande, propre=True) if demande else None,
+        "charte": charte(parametres(request)),
+        # Le numéro du compte : celui que la direction rappellera, et celui de la future fiche.
+        "telephone": ctx.telephone,
+        "campagnes_ouvertes": [
+            {
+                "reference": c.reference,
+                "nom": c.nom,
+                "commune": c.commune,
+                "debut_le": c.debut_le,
+                "fin_le": c.fin_le,
+            }
+            for c in await _recrutements(session)
+        ],
+        "demande": await _ma_demande(session, demande) if demande else None,
         "peut_demander": not motif,
         "motif": motif,
     }
+
+
+async def _controler_la_demande(
+    session: AsyncSession, request: Request, donnees: DemandeEntree
+) -> tuple[Campagne | None, dict[str, str]]:
+    """La campagne nommée (son recrutement doit être ouvert) et, pour un bénévole, les
+    engagements pris : fiche proposée, majorité déclarée, charte lue dans sa version actuelle."""
+    campagne = None
+    if donnees.campagne:
+        numero = acces.numero(donnees.campagne)
+        campagne = next((c for c in await _recrutements(session) if c.numero == numero), None)
+        if campagne is None:
+            raise conflit("Cette campagne ne recrute pas en ce moment.")
+    engagements = {"version": "", "empreinte": ""}
+    if donnees.type == TypeDemande.BENEVOLE:
+        if donnees.fiche is None:
+            raise invalide("Indiquez votre prénom, votre nom et vos disponibilités.")
+        dispos = donnees.fiche.disponibilites
+        if len(set(dispos)) != len(dispos) or (
+            Disponibilite.INDISPONIBLE in dispos and len(dispos) > 1
+        ):
+            raise invalide("Choisissez des disponibilités cohérentes dans la liste proposée.")
+        if not donnees.majeur:
+            raise invalide("Un espace de bénévole se demande à partir de 18 ans.")
+        lue = charte(parametres(request))
+        if (donnees.charte_version, donnees.charte_empreinte) != (lue["version"], lue["empreinte"]):
+            raise conflit("La charte du bénévole a changé : relisez-la avant d'envoyer.")
+        engagements = {"version": lue["version"], "empreinte": lue["empreinte"]}
+    elif donnees.fiche is not None:
+        raise invalide("Seul un bénévole propose une fiche.")
+    return campagne, engagements
 
 
 @routeur.post(
@@ -173,6 +254,7 @@ async def envoyer_ma_demande(
     lue = notice(parametres(request))
     if (donnees.notice_version, donnees.notice_empreinte) != (lue["version"], lue["empreinte"]):
         raise conflit("La notice a changé : relisez-la avant d'envoyer votre demande.")
+    campagne, engagements = await _controler_la_demande(session, request, donnees)
     maintenant = horloge.maintenant()
     if demande is None:
         demande = DemandeAcces(compte_id=ctx.compte_id, nom=donnees.nom, type=donnees.type)
@@ -186,6 +268,16 @@ async def envoyer_ma_demande(
             demande.note_decision = ""
         demande.revision += 1
     demande.nom, demande.type, demande.localite = donnees.nom, donnees.type, donnees.localite
+    if donnees.fiche:
+        # Pour un bénévole, le nom de la demande est celui de sa fiche.
+        demande.nom = f"{donnees.fiche.prenom} {donnees.fiche.nom}"[:120]
+        demande.localite = donnees.localite or donnees.fiche.zone
+    demande.campagne_id = campagne.id if campagne else None
+    demande.telephone = ctx.telephone  # lu dans le jeton, jamais saisi
+    demande.fiche = donnees.fiche.model_dump(mode="json") if donnees.fiche else None
+    demande.majorite_declaree = donnees.type == TypeDemande.BENEVOLE and donnees.majeur
+    demande.charte_version = engagements["version"]
+    demande.charte_empreinte = engagements["empreinte"]
     demande.notice_version = lue["version"]
     demande.notice_empreinte = lue["empreinte"]
     demande.consenti_le = maintenant
@@ -197,10 +289,16 @@ async def envoyer_ma_demande(
         "demande.envoyee",
         "demande",
         demande.id,
-        {"type": demande.type, "tentative": demande.tentative, "notice": lue["version"]},
+        {
+            "type": demande.type,
+            "tentative": demande.tentative,
+            "notice": lue["version"],
+            "charte": demande.charte_version,
+            "campagne": campagne.reference if campagne else "",
+        },
     )
     await session.commit()
-    return vues.demande(demande, propre=True)
+    return vues.demande(demande, propre=True, campagne_=campagne)
 
 
 @routeur.post(
@@ -317,16 +415,159 @@ def _details(membre: Membre) -> dict[str, Any]:
     }
 
 
-@routeur.get("/admin/demandes", summary="Demandes d'espace à examiner")
+async def _vues_demandes(
+    session: AsyncSession, demandes: list[DemandeAcces]
+) -> list[dict[str, Any]]:
+    """Pour qui examine : chaque demande avec sa campagne et la fiche de l'annuaire qui porte le
+    numéro du compte (un bénévole déjà connu, une liste importée)."""
+    nommees = await _campagnes_nommees(session, demandes)
+    fiches = await annuaire.par_numero(
+        session,
+        (
+            d.telephone
+            for d in demandes
+            if d.type == TypeDemande.BENEVOLE and d.statut == StatutDemande.EN_ATTENTE
+        ),
+    )
+    return [
+        vues.demande(
+            d,
+            campagne_=nommees.get(d.campagne_id) if d.campagne_id else None,
+            trouvee=fiches.get(d.telephone) if d.type == TypeDemande.BENEVOLE else None,
+        )
+        for d in demandes
+    ]
+
+
+@routeur.get("/admin/demandes", summary="Demandes d'espace, page par page")
 async def lister_les_demandes(
     statut: StatutDemande | None = None,
+    type: TypeDemande | None = None,  # noqa: A002 - le nom du paramètre d'URL
+    campagne: str = Query("", max_length=20),
+    q: Recherche = "",
+    apres: UUID | None = None,
+    limite: Limite = 25,
     _: Contexte = Depends(gestion_des_acces),
     session: AsyncSession = Depends(session_db),
-) -> list[dict[str, Any]]:
-    requete = select(DemandeAcces).order_by(DemandeAcces.modifie_le.desc()).limit(200)
+) -> dict[str, Any]:
+    """Les demandes en attente se lisent dans l'ordre d'arrivée : la première arrivée est la
+    première examinée. Les autres, de la plus récente à la plus ancienne."""
+    file_d_attente = statut == StatutDemande.EN_ATTENTE
+    requete = select(DemandeAcces).limit(limite + 1)
+    if file_d_attente:
+        requete = requete.order_by(DemandeAcces.id)
+        if apres:
+            requete = requete.where(DemandeAcces.id > apres)
+    else:
+        requete = requete.order_by(DemandeAcces.id.desc())
+        if apres:
+            requete = requete.where(DemandeAcces.id < apres)
     if statut:
         requete = requete.where(DemandeAcces.statut == statut)
-    return [vues.demande(d) for d in await session.scalars(requete)]
+    if type:
+        requete = requete.where(DemandeAcces.type == type)
+    if campagne:
+        requete = requete.where(
+            DemandeAcces.campagne_id.in_(
+                select(Campagne.id).where(Campagne.numero == acces.numero(campagne))
+            )
+        )
+    if q.strip():
+        requete = requete.where(DemandeAcces.nom.ilike(contient(q.strip()), escape="\\"))
+    demandes = list(await session.scalars(requete))
+    page = demandes[:limite]
+    en_attente = await session.scalar(
+        select(func.count())
+        .select_from(DemandeAcces)
+        .where(DemandeAcces.statut == StatutDemande.EN_ATTENTE)
+    )
+    return {
+        "demandes": await _vues_demandes(session, page),
+        "suivant": page[-1].id if len(demandes) > limite else None,
+        "en_attente": en_attente or 0,
+    }
+
+
+async def _fiche_du_benevole(
+    session: AsyncSession,
+    ctx: Contexte,
+    request: Request,
+    demande: DemandeAcces,
+    profil_id: UUID | None,
+    creer: bool,
+) -> UUID | None:
+    """La fiche à lier au compte accepté comme bénévole.
+
+    Celle que la décision nomme, sinon celle de l'annuaire qui porte le numéro du compte (pas
+    de doublon), sinon — si la décision le demande — une fiche créée à partir de la demande.
+    Créer ou approuver une fiche reste l'acte du responsable de l'annuaire."""
+    connue = (await annuaire.par_numero(session, [demande.telephone])).get(demande.telephone)
+    if profil_id is None and connue is not None:
+        profil_id = connue.id
+    if profil_id is not None:
+        fiche = await session.get(Profil, profil_id, with_for_update=True)
+        if fiche is not None and fiche.statut_demande == StatutDemande.EN_ATTENTE:
+            # Accepter le bénévole, c'est aussi retenir sa fiche : le responsable de l'annuaire.
+            await acces.exiger_editeur(session, ctx)
+            fiche.statut_demande = StatutDemande.APPROUVEE
+            fiche.revision += 1
+            acces.tracer(
+                session, ctx, request, "profil.modifie", "profil", fiche.id,
+                {"statut": fiche.statut_demande},
+            )  # fmt: skip
+        return profil_id
+    if not creer:
+        return None
+    if not demande.fiche:
+        raise invalide("Cette demande ne propose pas de fiche : créez-la dans l'annuaire.")
+    await acces.exiger_editeur(session, ctx)
+    proposee = demande.fiche
+    try:
+        donnees = ProfilEntree(
+            prenom=proposee.get("prenom", ""),
+            nom=proposee.get("nom", ""),
+            telephone=demande.telephone,
+            zone=proposee.get("zone", ""),
+            disponibilites=proposee.get("disponibilites", []),
+            statut_demande=StatutDemande.APPROUVEE,
+        )
+    except ValidationError as exc:
+        raise invalide("La fiche proposée est incomplète : créez-la dans l'annuaire.") from exc
+    fiche = await annuaire.creer(
+        session, ctx, request, parametres(request), donnees, origine="demande"
+    )
+    return fiche.id
+
+
+async def _accepter(
+    session: AsyncSession,
+    ctx: Contexte,
+    request: Request,
+    demande: DemandeAcces,
+    habilitation: Habilitation,
+    creer_fiche: bool,
+) -> Membre:
+    if habilitation.role == Role.BENEVOLE:
+        profil_id = await _fiche_du_benevole(
+            session, ctx, request, demande, habilitation.profil_id, creer_fiche
+        )
+        habilitation = habilitation.model_copy(update={"profil_id": profil_id})
+    elif creer_fiche:
+        raise invalide("Seul un bénévole a une fiche dans l'annuaire.")
+    membre = await _habiliter(session, ctx, None, demande.compte_id, demande.nom, habilitation)
+    demande.statut, demande.membre_id = StatutDemande.APPROUVEE, membre.id
+    return membre
+
+
+def _examinable(ctx: Contexte, demande: DemandeAcces | None, attendue: int) -> DemandeAcces:
+    if demande is None:
+        raise introuvable("Demande inconnue")
+    acces.verifier_revision(demande, attendue)
+    if demande.statut != StatutDemande.EN_ATTENTE:
+        raise conflit("Cette demande a déjà reçu une décision.")
+    if demande.compte_id == ctx.compte_id:
+        raise acces.refuser("Personne ne décide de sa propre demande.")
+    return demande
 
 
 @routeur.post("/admin/demandes/{demande_id}/decision", summary="Accepter ou refuser une demande")
@@ -337,22 +578,18 @@ async def decider(
     ctx: Contexte = Depends(gestion_des_acces),
     session: AsyncSession = Depends(session_db),
 ) -> dict[str, Any]:
-    demande = await session.get(DemandeAcces, demande_id, with_for_update=True)
-    if demande is None:
-        raise introuvable("Demande inconnue")
-    acces.verifier_revision(demande, donnees.revision_attendue)
-    if demande.statut != StatutDemande.EN_ATTENTE:
-        raise conflit("Cette demande a déjà reçu une décision.")
-    if demande.compte_id == ctx.compte_id:
-        raise acces.refuser("Personne ne décide de sa propre demande.")
+    demande = _examinable(
+        ctx,
+        await session.get(DemandeAcces, demande_id, with_for_update=True),
+        donnees.revision_attendue,
+    )
     details: dict[str, Any] = {}
     if donnees.action == "approuver":
         if donnees.habilitation is None:
             raise invalide("Précisez le rôle et les campagnes accordés.")
-        membre = await _habiliter(
-            session, ctx, None, demande.compte_id, demande.nom, donnees.habilitation
+        membre = await _accepter(
+            session, ctx, request, demande, donnees.habilitation, donnees.creer_fiche
         )
-        demande.statut, demande.membre_id = StatutDemande.APPROUVEE, membre.id
         details = _details(membre)
     else:
         demande.statut = StatutDemande.REFUSEE
@@ -361,15 +598,99 @@ async def decider(
     demande.note_decision = donnees.note
     acces.tracer(session, ctx, request, f"demande.{demande.statut}", "demande", demande.id, details)
     await session.commit()
-    return vues.demande(demande)
+    return (await _vues_demandes(session, [demande]))[0]
 
 
-@routeur.get("/admin/membres", summary="Les accès donnés")
+@routeur.post("/admin/demandes/decisions", summary="Accepter plusieurs bénévoles d'un coup")
+async def decider_en_lot(
+    donnees: DecisionsEntree,
+    request: Request,
+    ctx: Contexte = Depends(gestion_des_acces),
+    session: AsyncSession = Depends(session_db),
+) -> dict[str, Any]:
+    """Chaque demande de bénévole choisie est acceptée sur sa campagne (ou sur celles nommées
+    ici), avec la fiche de l'annuaire qui porte son numéro ou, à défaut, une fiche créée à partir
+    de sa demande. Une demande qui ne passe pas est rendue avec sa raison ; les autres entrent."""
+    voulues = {d.id: d.revision_attendue for d in donnees.demandes}
+    demandes = list(
+        await session.scalars(
+            select(DemandeAcces)
+            .where(DemandeAcces.id.in_(voulues))
+            .order_by(DemandeAcces.id)
+            .with_for_update()
+        )
+    )
+    nommees = await _campagnes_nommees(session, demandes)
+    acceptees: list[UUID] = []
+    refus: list[dict[str, Any]] = []
+    for demande in demandes:
+        try:
+            async with session.begin_nested():
+                _examinable(ctx, demande, voulues[demande.id])
+                if demande.type != TypeDemande.BENEVOLE:
+                    raise invalide("Seules les demandes de bénévoles s'acceptent en lot.")
+                references = list(donnees.campagnes)
+                if not references and demande.campagne_id in nommees:
+                    references = [nommees[demande.campagne_id].reference]
+                if not references:
+                    raise invalide("Cette demande ne nomme pas de campagne : choisissez-en une.")
+                membre = await _accepter(
+                    session,
+                    ctx,
+                    request,
+                    demande,
+                    Habilitation(role=Role.BENEVOLE, campagnes=references),
+                    creer_fiche=True,
+                )
+                demande.revision += 1
+                demande.decide_par, demande.decide_le = ctx.compte_id, horloge.maintenant()
+                acces.tracer(
+                    session, ctx, request, "demande.approuvee", "demande", demande.id,
+                    {**_details(membre), "lot": True},
+                )  # fmt: skip
+        except HTTPException as exc:
+            await session.refresh(demande)
+            detail = exc.detail
+            motif = detail.get("message", "") if isinstance(detail, dict) else str(detail)
+            refus.append({"id": demande.id, "nom": demande.nom, "motif": motif})
+            continue
+        acceptees.append(demande.id)
+    for inconnue in voulues.keys() - {d.id for d in demandes}:
+        refus.append({"id": inconnue, "nom": "", "motif": "Demande inconnue"})
+    await session.commit()
+    return {"acceptees": acceptees, "refus": refus}
+
+
+@routeur.get("/admin/membres", summary="Les accès donnés, page par page")
 async def lister_les_membres(
-    _: Contexte = Depends(gestion_des_acces), session: AsyncSession = Depends(session_db)
-) -> list[dict[str, Any]]:
-    membres = await session.scalars(select(Membre).options(*CHARGEMENT).order_by(Membre.nom))
-    return [vues.membre(m) for m in membres]
+    q: Recherche = "",
+    role: Role | None = None,
+    coordination: bool = False,
+    apres: UUID | None = None,
+    limite: Limite = 25,
+    _: Contexte = Depends(gestion_des_acces),
+    session: AsyncSession = Depends(session_db),
+) -> dict[str, Any]:
+    """`coordination` : seulement les accès actifs de direction ou de responsable des bénévoles
+    (ceux qui peuvent tenir l'annuaire)."""
+    requete = select(Membre).options(*CHARGEMENT).order_by(Membre.id).limit(limite + 1)
+    if q.strip():
+        requete = requete.where(Membre.nom.ilike(contient(q.strip()), escape="\\"))
+    if role:
+        requete = requete.where(Membre.role == role)
+    if coordination:
+        requete = requete.where(
+            Membre.role.in_([Role.DIRECTION, Role.RESPONSABLE]),
+            Membre.statut == StatutMembre.ACTIF,
+        )
+    if apres:
+        requete = requete.where(Membre.id > apres)
+    membres = list(await session.scalars(requete))
+    page = membres[:limite]
+    return {
+        "membres": [vues.membre(m) for m in page],
+        "suivant": page[-1].id if len(membres) > limite else None,
+    }
 
 
 @routeur.patch("/admin/membres/{membre_id}", summary="Changer un rôle ou un périmètre")
