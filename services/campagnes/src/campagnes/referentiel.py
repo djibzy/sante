@@ -400,3 +400,133 @@ LIBELLES_AVIS = {
     QuestionAvis.SUITE: "Je participerais à une prochaine campagne",
 }
 NOTES_AVIS = {1: "Pas du tout", 2: "Plutôt non", 3: "Plutôt oui", 4: "Tout à fait"}
+
+
+# --- Pilotage -------------------------------------------------------------------------------------
+# Les étapes d'une campagne de communication pour la santé (P-Process) : chaque action du plan
+# appartient à l'une d'elles.
+
+
+class Phase(StrEnum):
+    ANALYSE = "analyse"
+    STRATEGIE = "strategie"
+    CREATION = "creation"
+    MISE_EN_OEUVRE = "mise_en_oeuvre"
+    EVALUATION = "evaluation"
+
+
+LIBELLES_PHASE = {
+    Phase.ANALYSE: "Analyse de la situation",
+    Phase.STRATEGIE: "Stratégie",
+    Phase.CREATION: "Création et pré-test",
+    Phase.MISE_EN_OEUVRE: "Mise en œuvre et suivi",
+    Phase.EVALUATION: "Évaluation et suite",
+}
+
+
+class StatutAction(StrEnum):
+    A_FAIRE = "a_faire"
+    EN_COURS = "en_cours"
+    FAITE = "faite"
+    BLOQUEE = "bloquee"
+    ABANDONNEE = "abandonnee"
+
+
+LIBELLES_ACTION = {
+    StatutAction.A_FAIRE: "À faire",
+    StatutAction.EN_COURS: "En cours",
+    StatutAction.FAITE: "Faite",
+    StatutAction.BLOQUEE: "Bloquée",
+    StatutAction.ABANDONNEE: "Abandonnée",
+}
+ACTIONS_OUVERTES = (StatutAction.A_FAIRE, StatutAction.EN_COURS, StatutAction.BLOQUEE)
+
+
+class Niveau(StrEnum):
+    """La place d'un indicateur dans le modèle logique : ce qu'on engage, ce qu'on fait, ce
+    qui est produit, ce qui change."""
+
+    MOYENS = "moyens"
+    ACTIVITES = "activites"
+    REALISATIONS = "realisations"
+    EFFETS = "effets"
+
+
+LIBELLES_NIVEAU = {
+    Niveau.MOYENS: "Moyens",
+    Niveau.ACTIVITES: "Activités",
+    Niveau.REALISATIONS: "Réalisations",
+    Niveau.EFFETS: "Effets",
+}
+
+
+class Calcul(StrEnum):
+    """Un indicateur se saisit chaque semaine, ou se calcule sur ce que l'outil sait déjà."""
+
+    SAISIE = ""
+    CONTENUS_PUBLIES = "contenus_publies"
+    DIRECTS_TENUS = "directs_tenus"
+    SEANCES_TENUES = "seances_tenues"
+    PARTICIPATIONS = "participations"
+    BENEVOLES_FORMES = "benevoles_formes"
+    MISSIONS_REALISEES = "missions_realisees"
+    PUBLICATIONS_DECLAREES = "publications_declarees"
+
+
+LIBELLES_CALCUL = {
+    Calcul.SAISIE: "Saisi chaque semaine",
+    Calcul.CONTENUS_PUBLIES: "Contenus publiés (calendrier des publications)",
+    Calcul.DIRECTS_TENUS: "Directs en ligne tenus",
+    Calcul.SEANCES_TENUES: "Séances de terrain tenues",
+    Calcul.PARTICIPATIONS: "Participations observées aux séances de terrain",
+    Calcul.BENEVOLES_FORMES: "Bénévoles présents à une formation",
+    Calcul.MISSIONS_REALISEES: "Missions de terrain réalisées",
+    Calcul.PUBLICATIONS_DECLAREES: "Publications déclarées par les bénévoles",
+}
+
+
+class ModeCumul(StrEnum):
+    """Le total d'un indicateur saisi : la somme des semaines, ou la dernière valeur relevée
+    (un compteur qui ne redescend pas, comme un nombre d'abonnés)."""
+
+    SOMME = "somme"
+    DERNIER = "dernier"
+
+
+class Gravite(StrEnum):
+    FAIBLE = "faible"
+    MOYENNE = "moyenne"
+    FORTE = "forte"
+
+
+LIBELLES_GRAVITE = {Gravite.FAIBLE: "Faible", Gravite.MOYENNE: "Moyenne", Gravite.FORTE: "Forte"}
+
+
+class StatutRisque(StrEnum):
+    OUVERT = "ouvert"
+    SURVEILLE = "surveille"
+    CLOS = "clos"
+
+
+LIBELLES_RISQUE = {
+    StatutRisque.OUVERT: "À traiter",
+    StatutRisque.SURVEILLE: "Sous surveillance",
+    StatutRisque.CLOS: "Clos",
+}
+
+
+class Autorisation(StrEnum):
+    """L'accord du lieu qui accueille une activité."""
+
+    SANS_OBJET = "sans_objet"
+    A_DEMANDER = "a_demander"
+    DEMANDEE = "demandee"
+    OBTENUE = "obtenue"
+
+
+LIBELLES_AUTORISATION = {
+    Autorisation.SANS_OBJET: "Pas d'autorisation nécessaire",
+    Autorisation.A_DEMANDER: "Autorisation à demander",
+    Autorisation.DEMANDEE: "Autorisation demandée",
+    Autorisation.OBTENUE: "Autorisation obtenue",
+}

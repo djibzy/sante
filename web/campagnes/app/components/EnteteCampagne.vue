@@ -31,6 +31,7 @@ const couleur = computed(() => ({
     </p>
     <nav v-if="campagne" class="onglets" aria-label="Rubriques de la campagne">
       <NuxtLink :to="base" :class="{ actif: $route.path.toUpperCase() === base.toUpperCase() }">Vue d'ensemble</NuxtLink>
+      <NuxtLink :to="`${base}/plan`" active-class="actif">Plan</NuxtLink>
       <!-- Une campagne digitale a aussi ses formations et ses directs : les activités et leurs
            missions sont de tous les modes. -->
       <NuxtLink :to="`${base}/activites`" active-class="actif">Activités</NuxtLink>
@@ -38,6 +39,7 @@ const couleur = computed(() => ({
       <NuxtLink v-if="pilote" :to="`${base}/contenus`" active-class="actif">Contenus</NuxtLink>
       <NuxtLink v-if="digital" :to="`${base}/digital`" active-class="actif">Digital</NuxtLink>
       <NuxtLink v-if="pilote && digital" :to="`${base}/releves`" active-class="actif">Relevés</NuxtLink>
+      <NuxtLink :to="`${base}/indicateurs`" active-class="actif">Indicateurs</NuxtLink>
       <NuxtLink v-if="pilote" :to="`${base}/signalements`" active-class="actif">Signalements</NuxtLink>
       <NuxtLink v-if="pilote" :to="`${base}/bilan`" active-class="actif">Bilan</NuxtLink>
     </nav>

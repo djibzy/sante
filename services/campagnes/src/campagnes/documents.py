@@ -271,3 +271,333 @@ def feuille_pdf(f: Feuille) -> bytes:
         couleur=DOUX,
     )
     return bytes(pdf.output())
+
+
+# --- Rapport de campagne -----------------------------------------------------------------------
+
+
+@dataclass(frozen=True)
+class Rapport:
+    """Tout ce que le rapport reprend, déjà projeté (campagnes.vues, campagnes.bilans…) : des
+    textes, des nombres, des libellés. Aucune fiche de bénévole."""
+
+    emetteur: str
+    campagne: dict[str, Any]
+    bilan: dict[str, Any]
+    actions: Sequence[dict[str, Any]]
+    risques: Sequence[dict[str, Any]]
+    indicateurs: dict[str, Any]
+    editee_le: date
+    # Rubriques ajoutées par les moyens de la campagne (budget, partenariats), si elles existent.
+    annexes: Sequence[tuple[str, Sequence[str], Sequence[Sequence[str]], Sequence[float]]] = ()
+
+
+def _jour(valeur: date | str | None) -> str:
+    if not valeur:
+        return ""
+    return date_longue(valeur if isinstance(valeur, date) else date.fromisoformat(valeur[:10]))
+
+
+def _milliers(valeur: int | float | None) -> str:
+    if valeur is None:
+        return "–"
+    return f"{valeur:,.0f}".replace(",", " ")
+
+
+def _somme(cumul: dict[str, Any]) -> str:
+    """Un total du bilan tel qu'il peut se dire : exact, « au moins N », ou non mesuré."""
+    if cumul["exact"] and cumul["valeur"] is not None:
+        return _milliers(cumul["valeur"])
+    if cumul["parts"] == 0 or cumul["parts"] == cumul["non_mesures"]:
+        return "Non mesuré"
+    if cumul["minimum_connu"] > 0:
+        return f"au moins {_milliers(cumul['minimum_connu'])}"
+    return f"moins de {5 * max(cumul['petits'], 1)}"
+
+
+def _section(pdf: Document, titre: str) -> None:
+    # Un titre ne reste pas seul en bas de page : il passe à la suivante avec son tableau.
+    if pdf.get_y() > pdf.h - 62:
+        pdf.add_page()
+    else:
+        pdf.ln(5)
+    pdf.ecrire(titre, 13, gras=True, couleur=VERT)
+    pdf.ln(1)
+
+
+def _cellule(cellule: dict[str, Any] | None) -> str:
+    """Une valeur d'indicateur : le nombre écrit à la française, ou ce qui peut s'en dire."""
+    if not cellule:
+        return ""
+    return _milliers(cellule["valeur"]) if cellule["valeur"] is not None else cellule["affichage"]
+
+
+def _lignes(
+    pdf: Document,
+    entetes: Sequence[str],
+    lignes: Sequence[Sequence[str]],
+    largeurs: Sequence[float],
+    droite: Sequence[int] = (),
+) -> None:
+    """Un tableau sur toute la largeur ; `droite` : les colonnes de nombres."""
+    pdf.set_font("Liberation", "", 9)
+    pdf.set_text_color(*ENCRE)
+    pdf.set_draw_color(205, 212, 208)
+    pdf.set_line_width(0.2)
+    with pdf.table(
+        col_widths=tuple(largeurs),
+        text_align=tuple("RIGHT" if i in droite else "LEFT" for i in range(len(entetes))),
+        headings_style=FontFace(emphasis="BOLD", color=(255, 255, 255), fill_color=VERT),
+        borders_layout="HORIZONTAL_LINES",
+        line_height=4.6,
+        padding=(1.3, 1.2),
+    ) as tableau:
+        entete = tableau.row()
+        for titre in entetes:
+            entete.cell(titre)
+        for ligne in lignes:
+            rangee = tableau.row()
+            for cellule in ligne:
+                rangee.cell(cellule)
+
+
+def _definitions(pdf: Document, paires: Sequence[tuple[str, str]]) -> None:
+    """« Libellé : valeur », une ligne par élément renseigné."""
+    for libelle, valeur in paires:
+        if not valeur:
+            continue
+        pdf.set_font("Liberation", "B", 10)
+        pdf.set_text_color(*DOUX)
+        pdf.cell(46, 5.4, libelle)
+        pdf.set_font("Liberation", "", 10)
+        pdf.set_text_color(*ENCRE)
+        pdf.multi_cell(0, 5.4, valeur, new_x="LMARGIN", new_y="NEXT")
+
+
+def _fait(bilan: dict[str, Any]) -> list[tuple[str, str]]:
+    """Ce qui a été fait, en une ligne par mesure."""
+    missions = {
+        genre: {m["statut"]: m["nombre"] for m in etats}
+        for genre, etats in bilan["missions"].items()
+    }
+    terrain = bilan["activites"]
+    lignes = [
+        ("Séances de terrain tenues", f"{terrain['realisees']} sur {terrain['nombre']}"),
+        ("Participations prévues", _milliers(terrain["participations_prevues"])),
+        ("Participations observées", _somme(terrain["participations_observees"])),
+    ]
+    if bilan.get("formations"):
+        formations = bilan["formations"]
+        lignes += [
+            ("Formations tenues", f"{formations['realisees']} sur {formations['nombre']}"),
+            ("Bénévoles formés", _milliers(formations["benevoles_formes"])),
+        ]
+    if bilan.get("directs"):
+        directs = bilan["directs"]
+        lignes.append(("Directs en ligne tenus", f"{directs['realisees']} sur {directs['nombre']}"))
+        if directs["nombre"]:
+            lignes.append(
+                ("Vues ou participations aux directs", _somme(directs["participations_observees"]))
+            )
+    if bilan.get("contenus"):
+        contenus = bilan["contenus"]
+        lignes.append(("Contenus publiés", f"{contenus['publies']} sur {contenus['nombre']}"))
+    physiques, digitales = missions.get("physique", {}), missions.get("digitale", {})
+    lignes += [
+        ("Bénévoles avec au moins une mission", _milliers(bilan["benevoles_mobilises"])),
+        ("Missions réalisées (terrain, formations)", _milliers(physiques.get("realisee", 0))),
+        ("Heures déclarées par la coordination", nombre(bilan["heures_declarees"])),
+        (
+            "Missions digitales choisies",
+            _milliers(sum(n for s, n in digitales.items() if s != "annulee")),
+        ),
+    ]
+    return lignes
+
+
+def rapport_pdf(r: Rapport) -> bytes:
+    c = r.campagne
+    pdf = Document(
+        r.emetteur,
+        f"{r.emetteur} – {c['nom']} ({c['reference']}) – rapport édité le "
+        f"{date_longue(r.editee_le)}",
+    )
+    pdf.set_title(f"Rapport de campagne – {c['nom']}")
+    pdf.add_page()
+    pdf.marque(r.emetteur, f"{c['reference']} · {c['libelle_cycle']}")
+    pdf.ecrire("Rapport de campagne", 11, couleur=DOUX)
+    pdf.ecrire(c["nom"], 20, gras=True, couleur=VERT)
+    quand = periode(
+        date.fromisoformat(str(c["debut_le"])) if c["debut_le"] else None,
+        date.fromisoformat(str(c["fin_le"])) if c["fin_le"] else None,
+    )
+    pdf.ecrire(" · ".join(x for x in (c["theme"], quand, c["commune"]) if x), 10, couleur=DOUX)
+
+    _section(pdf, "Cadrage")
+    _definitions(
+        pdf,
+        [
+            ("Public visé", c["public"]),
+            ("Objectif", c["objectif"]),
+            ("Changement attendu", c["changement"]),
+            ("Lieux", c["lieux"]),
+            ("Canaux", ", ".join(c["canaux"])),
+            ("Langues", c["langues"]),
+            ("Situation de départ", c["constat"]),
+            ("Sources", c["sources_constat"]),
+            (
+                "Validations",
+                " ; ".join(
+                    x
+                    for x in (
+                        "direction" if c.get("validation_direction") else "",
+                        f"relecture par {c['relecteur_clinique']}"
+                        if c.get("validation_medicale") and c.get("relecteur_clinique")
+                        else "",
+                        "structure" if c.get("validation_structure") else "",
+                        c.get("reference_validations", ""),
+                    )
+                    if x
+                ),
+            ),
+        ],
+    )
+
+    _section(pdf, "Ce qui a été fait")
+    if r.bilan.get("fige_le"):
+        pdf.ecrire(
+            f"Bilan figé le {_jour(str(r.bilan['fige_le']))}, avant l'effacement des données "
+            "nominatives.",
+            9,
+            couleur=DOUX,
+        )
+    _lignes(pdf, ("Mesure", "Valeur"), _fait(r.bilan), (120, 58), droite=(1,))
+    digital = [
+        (
+            f"{ligne['nom_reseau']} – {ligne['nom_format']}",
+            ligne["libelle"],
+            _milliers(ligne["cible"]) if ligne["cible"] is not None else "–",
+            _somme(ligne["declare"]),
+            _somme(ligne["relu"]),
+        )
+        for ligne in r.bilan["digital"]["lignes"]
+        if ligne["declare"]["parts"] or ligne["cible"] is not None
+    ]
+    if digital:
+        pdf.ln(3)
+        _lignes(
+            pdf,
+            ("Réseau et format", "Compteur", "Cible", "Déclaré", "Relu"),
+            digital,
+            (50, 48, 24, 28, 28),
+            droite=(2, 3, 4),
+        )
+    pdf.ln(2)
+    pdf.ecrire(r.bilan["lecture"], 8.5, couleur=DOUX)
+
+    if r.indicateurs["indicateurs"]:
+        _section(pdf, "Indicateurs")
+        _lignes(
+            pdf,
+            ("Code", "Indicateur", "Cible", "Total", "Atteint"),
+            [
+                (
+                    i["code"],
+                    i["libelle"],
+                    _milliers(i["cible"]) if i["cible"] is not None else "–",
+                    _cellule(i["total"]),
+                    f"{i['atteint']} %" if i["atteint"] is not None else "–",
+                )
+                for i in r.indicateurs["indicateurs"]
+            ],
+            (14, 92, 24, 28, 20),
+            droite=(2, 3, 4),
+        )
+        # Les semaines où quelque chose a été compté, dix par tableau.
+        remplies = sorted({int(n) for i in r.indicateurs["indicateurs"] for n in i["valeurs"]})
+        for debut in range(0, len(remplies), 10):
+            lot = remplies[debut : debut + 10]
+            pdf.ln(3)
+            _lignes(
+                pdf,
+                ("Code", *("Avant" if n == 0 else f"S{n}" for n in lot)),
+                [
+                    (i["code"], *(_cellule(i["valeurs"].get(str(n))) for n in lot))
+                    for i in r.indicateurs["indicateurs"]
+                ],
+                (16, *(162 / len(lot) for _ in lot)),
+                droite=tuple(range(1, len(lot) + 1)),
+            )
+        pdf.ln(2)
+        pdf.ecrire(r.indicateurs["regle"], 8.5, couleur=DOUX)
+
+    if r.actions:
+        _section(pdf, "Plan d'action")
+        faites = sum(1 for a in r.actions if a["statut"] == "faite")
+        pdf.ecrire(
+            f"{accorde(faites, 'action faite', 'actions faites')} sur {len(r.actions)}.",
+            9,
+            couleur=DOUX,
+        )
+        _lignes(
+            pdf,
+            ("Étape", "Action", "Responsable", "Échéance", "État", "Preuve ou blocage"),
+            [
+                (
+                    a["libelle_phase"],
+                    a["titre"],
+                    a["responsable"],
+                    a["echeance"].strftime("%d/%m/%Y") if a["echeance"] else "",
+                    a["libelle_statut"],
+                    a["preuve"] or a["blocage"],
+                )
+                for a in r.actions
+            ],
+            (26, 56, 24, 19, 17, 36),
+        )
+
+    if r.risques:
+        _section(pdf, "Risques")
+        _lignes(
+            pdf,
+            ("Risque", "Probabilité", "Gravité", "Parade", "Suivi"),
+            [
+                (
+                    x["titre"],
+                    x["libelle_probabilite"],
+                    x["libelle_gravite"],
+                    x["parade"],
+                    x["libelle_statut"],
+                )
+                for x in r.risques
+            ],
+            (52, 20, 18, 60, 28),
+        )
+
+    for titre, entetes, lignes, largeurs in r.annexes:
+        _section(pdf, titre)
+        _lignes(pdf, entetes, lignes, largeurs)
+
+    avis = r.bilan.get("avis")
+    if avis and avis["reponses"]:
+        _section(pdf, "Avis des bénévoles")
+        pdf.ecrire(
+            f"{avis['reponses']} avis reçus, comptés sans nom. Part des réponses « Plutôt oui » "
+            "et « Tout à fait » :",
+            10,
+        )
+        for question in avis["questions"]:
+            pdf.ecrire(f"–  {question['favorables']} % : {question['libelle']}", 10)
+
+    if c["lecons"] or c["suites"]:
+        _section(pdf, "Évaluation")
+        _definitions(pdf, [("Ce que l'on retient", c["lecons"]), ("Suites à donner", c["suites"])])
+
+    pdf.ln(6)
+    pdf.ecrire(
+        "Ce rapport ne contient aucune fiche de bénévole ni aucune information de santé. Les "
+        "personnes touchées n'y sont que des nombres ; un nombre de 0 à 4 s'écrit « moins de 5 ».",
+        8.5,
+        couleur=DOUX,
+    )
+    return bytes(pdf.output())

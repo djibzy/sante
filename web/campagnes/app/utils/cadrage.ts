@@ -17,6 +17,8 @@ export interface Cadrage {
   objectif: string
   changement: string
   canaux: string
+  constat: string
+  sources_constat: string
   relecture_clinique_requise: boolean
   portail_partenaire: boolean
   objectif_partenaire: string
@@ -28,7 +30,8 @@ export function cadrageVide(): Cadrage {
   return {
     nom: '', theme: '', mode: 'mixte', structure_id: '', region: '', commune: '', lieux: '',
     public: '', taille_audience: null, langues: '', debut_le: '', fin_le: '', objectif: '',
-    changement: '', canaux: '', relecture_clinique_requise: true, portail_partenaire: false,
+    changement: '', canaux: '', constat: '', sources_constat: '',
+    relecture_clinique_requise: true, portail_partenaire: false,
     objectif_partenaire: '', recrutement_ouvert: false, conservation_jusqu_au: '',
   }
 }
@@ -39,6 +42,7 @@ export function cadrageDe(c: Campagne): Cadrage {
     commune: c.commune, lieux: c.lieux, public: c.public, taille_audience: c.taille_audience,
     langues: c.langues, debut_le: c.debut_le ?? '', fin_le: c.fin_le ?? '', objectif: c.objectif,
     changement: c.changement, canaux: c.canaux.join(', '),
+    constat: c.constat, sources_constat: c.sources_constat,
     relecture_clinique_requise: c.relecture_clinique_requise,
     portail_partenaire: c.portail_partenaire ?? false,
     objectif_partenaire: c.objectif_partenaire ?? '',

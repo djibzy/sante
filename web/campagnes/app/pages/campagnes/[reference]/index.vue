@@ -1,12 +1,14 @@
 <script setup lang="ts">
-import type { Campagne, Cycle } from '~/types/campagnes'
+import type { Campagne, Cycle, PointDuJour } from '~/types/campagnes'
 
 // Vue d'ensemble : le cadrage, ce qui manque avant le lancement, les accords consignés et
 // l'état de la campagne. Passer à « Prêt » ou « En cours » exige tous les prérequis.
 const { reference, campagne, chargerCampagne, erreurCampagne } = useCampagne()
 useSeoMeta({ title: () => campagne.value?.nom ?? 'Campagne', robots: 'noindex' })
-const { appeler } = useApiCampagnes()
+const { appeler, telecharger } = useApiCampagnes()
 const { quandPret, pilote } = useMoi()
+const point = ref<PointDuJour | null>(null)
+const evaluation = reactive({ lecons: '', suites: '' })
 const erreur = ref('')
 const message = ref('')
 const envoi = ref(false)
@@ -23,7 +25,7 @@ const SUITES: Record<Cycle, { vers: Cycle; libelle: string; grave?: string; disc
     { vers: 'en_cours', libelle: 'Lancer la campagne' },
     { vers: 'brouillon', libelle: 'Revenir au brouillon', discret: true },
   ],
-  en_cours: [{ vers: 'cloturee', libelle: 'Clôturer la campagne', grave: 'Clôturer ? Plus rien ne pourra être modifié : ni activités, ni missions, ni relevés.' }],
+  en_cours: [{ vers: 'cloturee', libelle: 'Clôturer la campagne', grave: 'Clôturer ? Activités, missions et relevés ne pourront plus être modifiés. Le plan, les indicateurs et l\'évaluation restent ouverts jusqu\'à l\'archivage.' }],
   cloturee: [{ vers: 'archivee', libelle: 'Archiver', grave: 'Archiver cette campagne clôturée ?' }],
   archivee: [],
 }
@@ -39,8 +41,67 @@ function recopier(c: Campagne | null) {
     relecteur_clinique: c.relecteur_clinique ?? '',
     reference_validations: c.reference_validations ?? '',
   })
+  Object.assign(evaluation, { lecons: c.lecons, suites: c.suites })
 }
 watch(campagne, recopier)
+
+/** Le point du jour : ce qui est en retard, bloqué ou attend une décision. */
+async function chargerPoint() {
+  if (!pilote.value) return
+  try {
+    point.value = await appeler<PointDuJour>(`/api/v1/campagnes/${reference.value}/pilotage`)
+  } catch (e) {
+    erreur.value = messageApi(e)
+  }
+}
+const aTraiter = computed(() => {
+  const p = point.value
+  if (!p) return []
+  const base = `/campagnes/${reference.value}`
+  const pluriel = (n: number, un: string, plusieurs: string) => `${n} ${n > 1 ? plusieurs : un}`
+  // Trois titres suffisent pour s'y retrouver ; la page liée montre le reste.
+  const citer = (titres: string[], total = titres.length) =>
+    titres.slice(0, 3).join(' ; ') + (total > 3 ? ` ; et ${total - 3} autre${total - 3 > 1 ? 's' : ''}` : '')
+  return [
+    { n: p.actions.nombre_en_retard, texte: pluriel(p.actions.nombre_en_retard, 'action en retard', 'actions en retard'), detail: citer(p.actions.en_retard.map(a => a.titre), p.actions.nombre_en_retard), vers: `${base}/plan` },
+    { n: p.actions.bloquees.length, texte: pluriel(p.actions.bloquees.length, 'action bloquée', 'actions bloquées'), detail: citer(p.actions.bloquees.map(a => `${a.titre} (${a.blocage})`)), vers: `${base}/plan` },
+    { n: p.activites.a_preparer.length, texte: pluriel(p.activites.a_preparer.length, 'activité à préparer dans les sept jours', 'activités à préparer dans les sept jours'), detail: citer(p.activites.a_preparer.map(a => a.titre)), vers: `${base}/activites` },
+    { n: p.activites.sans_autorisation.length, texte: pluriel(p.activites.sans_autorisation.length, 'lieu sans autorisation obtenue', 'lieux sans autorisation obtenue'), detail: citer(p.activites.sans_autorisation.map(a => a.titre)), vers: `${base}/activites` },
+    { n: p.contenus.a_valider, texte: pluriel(p.contenus.a_valider, 'contenu à valider', 'contenus à valider'), detail: '', vers: `${base}/contenus` },
+    { n: p.contenus.en_retard, texte: pluriel(p.contenus.en_retard, 'publication prévue et pas encore diffusée', 'publications prévues et pas encore diffusées'), detail: '', vers: `${base}/contenus` },
+    { n: p.signalements, texte: pluriel(p.signalements, 'signalement à traiter', 'signalements à traiter'), detail: '', vers: `${base}/signalements` },
+    { n: p.demandes, texte: pluriel(p.demandes, 'demande de bénévole en attente', 'demandes de bénévoles en attente'), detail: '', vers: `/acces?onglet=demandes&campagne=${reference.value}` },
+    { n: p.releves, texte: pluriel(p.releves, 'relevé à relire', 'relevés à relire'), detail: '', vers: `${base}/releves` },
+    { n: p.risques, texte: pluriel(p.risques, 'risque à traiter', 'risques à traiter'), detail: '', vers: `${base}/plan` },
+  ].filter(ligne => ligne.n > 0)
+})
+
+async function evaluer() {
+  if (!campagne.value) return
+  erreur.value = message.value = ''
+  envoi.value = true
+  try {
+    await appeler(`/api/v1/campagnes/${reference.value}/evaluation`, {
+      method: 'PUT', body: { ...evaluation, revision_attendue: campagne.value.revision },
+    })
+    message.value = 'Évaluation consignée : elle figure dans le rapport.'
+    await chargerCampagne()
+  } catch (e) {
+    erreur.value = messageApi(e)
+    if (estConflit(e)) await chargerCampagne()
+  } finally {
+    envoi.value = false
+  }
+}
+
+async function rapport() {
+  erreur.value = ''
+  try {
+    await telecharger(`/api/v1/campagnes/${reference.value}/rapport.pdf`, `rapport-${reference.value}.pdf`)
+  } catch (e) {
+    erreur.value = messageApi(e)
+  }
+}
 
 async function ecrire(chemin: string, method: 'PUT' | 'POST', body: Record<string, unknown>, fait: string) {
   if (!campagne.value) return
@@ -120,6 +181,7 @@ async function supprimer() {
 quandPret(async () => {
   await chargerCampagne()
   recopier(campagne.value)
+  await chargerPoint()
 }, COORDINATION)
 </script>
 
@@ -131,6 +193,19 @@ quandPret(async () => {
       <div v-if="message" class="alerte alerte-succes" role="status">{{ message }}</div>
 
       <template v-if="campagne">
+        <div v-if="pilote && point" class="carte fiche point">
+          <div class="entete-page">
+            <h2>À traiter</h2>
+            <button type="button" class="bouton bouton-secondaire bouton-petit" @click="rapport">Rapport de campagne (PDF)</button>
+          </div>
+          <p v-if="!aTraiter.length" class="aide">Rien n'attend aujourd'hui.<template v-if="point.actions.nombre"> {{ point.actions.faites }} action{{ point.actions.faites > 1 ? 's' : '' }} faite{{ point.actions.faites > 1 ? 's' : '' }} sur {{ point.actions.nombre }}.</template></p>
+          <ul v-else class="attentes">
+            <li v-for="ligne in aTraiter" :key="ligne.texte">
+              <NuxtLink :to="ligne.vers">{{ ligne.texte }}</NuxtLink><template v-if="ligne.detail"> : {{ ligne.detail }}</template>
+            </li>
+          </ul>
+        </div>
+
         <div class="carte fiche">
           <div class="entete-page">
             <h2>Cadrage</h2>
@@ -145,6 +220,7 @@ quandPret(async () => {
             <div v-if="campagne.mode !== 'digitale'"><dt>Lieux de terrain</dt><dd>{{ campagne.lieux || 'À préciser' }}</dd></div>
             <div v-if="campagne.mode !== 'physique'"><dt>Canaux</dt><dd>{{ campagne.canaux.join(', ') || 'À préciser' }}</dd></div>
             <div v-if="campagne.langues"><dt>Langues</dt><dd>{{ campagne.langues }}</dd></div>
+            <div v-if="campagne.constat"><dt>Situation de départ</dt><dd>{{ campagne.constat }}<template v-if="campagne.sources_constat"> ({{ campagne.sources_constat }})</template></dd></div>
             <div v-if="campagne.structure"><dt>Structure</dt><dd>{{ campagne.structure.nom }}</dd></div>
             <div><dt>Relecture par un professionnel</dt><dd>{{ campagne.relecture_clinique_requise ? 'Exigée' : 'Non exigée' }}</dd></div>
             <div v-if="campagne.conservation_jusqu_au"><dt>Données nominatives modifiables jusqu'au</dt><dd>{{ formaterDate(campagne.conservation_jusqu_au) }}</dd></div>
@@ -217,7 +293,8 @@ quandPret(async () => {
             <p v-if="campagne.cycle === 'brouillon'">En brouillon, rien n'est proposé aux bénévoles. « Prête » fige les prérequis ; « En cours » ouvre les missions.</p>
             <p v-else-if="campagne.cycle === 'pret'">La campagne est prête. Lancez-la le jour où les missions commencent.</p>
             <p v-else-if="campagne.cycle === 'en_cours'">La campagne est en cours : missions, relevés et relectures sont ouverts.</p>
-            <p v-else>La campagne ne reçoit plus de modification. Son bilan reste consultable.</p>
+            <p v-else-if="campagne.cycle === 'cloturee'">La campagne est clôturée : activités, missions et relevés ne changent plus. Le plan, les indicateurs et l'évaluation se complètent encore, jusqu'à l'archivage.</p>
+            <p v-else>La campagne est archivée : elle ne reçoit plus de modification. Son bilan et son rapport restent consultables.</p>
             <p v-if="!campagne.prerequis.pret && ['brouillon', 'pret'].includes(campagne.cycle)" class="aide">
               Il manque : {{ campagne.prerequis.manquants.join(' ; ') }}.
             </p>
@@ -238,6 +315,27 @@ quandPret(async () => {
             </div>
             <p v-if="campagne.cycle === 'brouillon'" class="aide">Un brouillon créé par erreur se supprime tant qu'il n'a ni mission, ni accès, ni demande en attente.</p>
           </div>
+
+          <form v-if="campagne.evaluable" class="carte fiche" @submit.prevent="evaluer">
+            <h2>Évaluation</h2>
+            <p class="rappel">Ce que la campagne apprend, pendant qu'on s'en souvient. Deux phrases suffisent ; elles figurent dans le rapport. L'avis des bénévoles et les indicateurs sont dans le bilan.</p>
+            <div class="champ large-champ">
+              <label for="lecons">Ce que l'on retient</label>
+              <textarea id="lecons" v-model="evaluation.lecons" rows="2" maxlength="200" placeholder="Les causeries du soir attirent davantage que celles du matin" />
+            </div>
+            <div class="champ large-champ">
+              <label for="suites">Suites à donner</label>
+              <textarea id="suites" v-model="evaluation.suites" rows="2" maxlength="200" placeholder="Refaire en mars avec deux lycées de plus" />
+            </div>
+            <div class="boutons"><button type="submit" class="bouton bouton-secondaire" :disabled="envoi">Consigner l'évaluation</button></div>
+          </form>
+          <div v-else-if="campagne.lecons || campagne.suites" class="carte fiche">
+            <h2>Évaluation</h2>
+            <dl class="definitions">
+              <div v-if="campagne.lecons"><dt>Ce que l'on retient</dt><dd>{{ campagne.lecons }}</dd></div>
+              <div v-if="campagne.suites"><dt>Suites à donner</dt><dd>{{ campagne.suites }}</dd></div>
+            </dl>
+          </div>
         </template>
       </template>
     </AccesRole>
@@ -254,4 +352,7 @@ quandPret(async () => {
 .fiche .invitation { max-width: 640px; }
 .invitation textarea { width: 100%; }
 .suppression { margin-top: 10px; padding-top: 10px; border-top: 1px dashed var(--bordure); }
+.attentes { margin: 0; padding-left: 1.2em; display: grid; gap: 4px; }
+.fiche .large-champ { max-width: 640px; }
+.large-champ textarea { width: 100%; }
 </style>

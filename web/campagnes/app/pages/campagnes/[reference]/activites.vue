@@ -33,8 +33,12 @@ const COMPTES = {
 const VIDE = {
   titre: '', nature: 'terrain' as NatureActivite, jour: '', heure_debut: '', heure_fin: '', lieu: '', responsable: '',
   prevu: null as number | null, observe: null as Comptage, preuve: '', statut: 'a_preparer',
-  partage_partenaire: false,
+  partage_partenaire: false, autorisation: 'sans_objet', materiel: '', secours: '',
 }
+const AUTORISATIONS = [
+  { cle: 'sans_objet', libelle: 'Pas d\'autorisation nécessaire' }, { cle: 'a_demander', libelle: 'À demander' },
+  { cle: 'demandee', libelle: 'Demandée' }, { cle: 'obtenue', libelle: 'Obtenue' },
+]
 const fiche = reactive({ ...VIDE })
 
 async function charger() {
@@ -53,6 +57,7 @@ function editer(a: Activite | null) {
         titre: a.titre, nature: a.nature, jour: a.jour ?? '', heure_debut: pourChampHeure(a.heure_debut),
         heure_fin: pourChampHeure(a.heure_fin), lieu: a.lieu, responsable: a.responsable, prevu: a.prevu,
         observe: a.observe, preuve: a.preuve, statut: a.statut, partage_partenaire: a.partage_partenaire,
+        autorisation: a.autorisation, materiel: a.materiel, secours: a.secours,
       }
     : { ...VIDE, jour: campagne.value?.debut_le ?? '' })
 }
@@ -145,6 +150,17 @@ quandPret(() => Promise.all([chargerCampagne(), charger()]), COORDINATION)
             <span class="aide">Où ce total est noté. Obligatoire avec un comptage.</span>
           </div>
         </div>
+        <fieldset>
+          <legend>Préparation</legend>
+          <div class="grille-champs">
+            <div class="champ">
+              <label for="autorisation">Autorisation du lieu</label>
+              <select id="autorisation" v-model="fiche.autorisation"><option v-for="x in AUTORISATIONS" :key="x.cle" :value="x.cle">{{ x.libelle }}</option></select>
+            </div>
+            <div class="champ"><label for="materiel">Matériel à emporter</label><input id="materiel" v-model="fiche.materiel" maxlength="200" placeholder="Mégaphone, 200 dépliants, 2 tables"></div>
+            <div class="champ large"><label for="secours">Si tout change</label><input id="secours" v-model="fiche.secours" maxlength="200" placeholder="Repli : cour de la mairie ; prévenir le chef de quartier"></div>
+          </div>
+        </fieldset>
         <label v-if="pilote" class="case">
           <input v-model="fiche.partage_partenaire" type="checkbox">
           <span>Montrer cette activité aux partenaires (sans le responsable ni la preuve).</span>
@@ -170,6 +186,11 @@ quandPret(() => Promise.all([chargerCampagne(), charger()]), COORDINATION)
             <template v-if="a.preuve"> ({{ a.preuve }})</template>
             <template v-if="a.partage_partenaire"> · visible des partenaires</template>
           </p>
+          <p v-if="a.autorisation !== 'sans_objet' || a.materiel || a.secours" class="aide">
+            <template v-if="a.autorisation !== 'sans_objet'"><span :class="{ attention: a.autorisation !== 'obtenue' }">{{ a.libelle_autorisation }}</span><template v-if="a.materiel || a.secours"> · </template></template>
+            <template v-if="a.materiel">Matériel : {{ a.materiel }}<template v-if="a.secours"> · </template></template>
+            <template v-if="a.secours">Repli : {{ a.secours }}</template>
+          </p>
           <div class="boutons">
             <button v-if="campagne?.ouverte" type="button" class="bouton bouton-discret" @click="editer(a)">Modifier, saisir le comptage</button>
             <NuxtLink v-if="a.statut !== 'annulee'" class="bouton bouton-discret" :to="{ path: `/campagnes/${reference}/presences`, query: { activite: a.id } }">Équipe et présences</NuxtLink>
@@ -182,4 +203,5 @@ quandPret(() => Promise.all([chargerCampagne(), charger()]), COORDINATION)
 
 <style scoped>
 h2 { margin: 0; }
+.attention { color: var(--danger); font-weight: 600; }
 </style>

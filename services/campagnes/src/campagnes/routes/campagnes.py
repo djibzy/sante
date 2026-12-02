@@ -41,8 +41,8 @@ TRANSITIONS: dict[str, tuple[Cycle, ...]] = {
 CADRAGE = (
     "nom", "theme", "mode", "structure_id", "region", "commune", "lieux", "public",
     "taille_audience", "langues", "debut_le", "fin_le", "objectif", "changement", "canaux",
-    "relecture_clinique_requise", "portail_partenaire", "objectif_partenaire",
-    "recrutement_ouvert", "conservation_jusqu_au",
+    "constat", "sources_constat", "relecture_clinique_requise", "portail_partenaire",
+    "objectif_partenaire", "recrutement_ouvert", "conservation_jusqu_au",
 )  # fmt: skip
 
 
@@ -293,7 +293,7 @@ def _controler_activite(donnees: ActiviteEntree) -> None:
 def _remplir_activite(activite: Activite, donnees: ActiviteEntree, ctx: Contexte) -> None:
     for champ in (
         "titre", "nature", "jour", "heure_debut", "heure_fin", "lieu", "responsable", "prevu",
-        "preuve", "statut",
+        "preuve", "statut", "autorisation", "materiel", "secours",
     ):  # fmt: skip
         setattr(activite, champ, getattr(donnees, champ))
     activite.observe, activite.observe_petit = decomposer(donnees.observe)
@@ -404,6 +404,14 @@ def _controler_contenu(contenu: Contenu, campagne: Campagne) -> None:
         )
     if contenu.statut == StatutContenu.PUBLIE and not contenu.lien:
         raise invalide("Un contenu publié a son lien de diffusion.")
+    # Le calendrier : un contenu publié a son jour de diffusion (aujourd'hui, s'il n'est pas dit).
+    aujourd_hui = horloge.aujourd_hui()
+    if contenu.statut == StatutContenu.PUBLIE:
+        contenu.publie_le = contenu.publie_le or aujourd_hui
+        if contenu.publie_le > aujourd_hui:
+            raise invalide("Le jour de diffusion d'un contenu publié n'est pas dans l'avenir.")
+    else:
+        contenu.publie_le = None
 
 
 @routeur.get("/campagnes/{reference}/contenus", summary="Contenus de la campagne")
@@ -509,7 +517,7 @@ async def valider_un_contenu(
         # Réouverture : le texte n'est plus remis aux bénévoles tant qu'il n'est pas revalidé.
         contenu.version_approuvee = contenu.approuve_le = contenu.approuve_par = None
         if contenu.statut in (StatutContenu.PRET, StatutContenu.PUBLIE):
-            contenu.statut = StatutContenu.A_VALIDER
+            contenu.statut, contenu.publie_le = StatutContenu.A_VALIDER, None
     contenu.valide_direction = donnees.valide_direction
     contenu.valide_medical = donnees.valide_medical and donnees.valide_direction
     contenu.relecteur, contenu.reference = donnees.relecteur, donnees.reference

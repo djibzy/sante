@@ -12,7 +12,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
-from campagnes import acces, bilans, digital, horloge, vues
+from campagnes import acces, bilans, digital, horloge, indicateurs, vues
 from campagnes.acces import Contexte
 from campagnes.models import Activite, Affectation, OffreDigitale, Structure
 from campagnes.referentiel import (
@@ -289,6 +289,7 @@ async def espace_partenaire(
             .order_by(Activite.jour.nulls_last(), Activite.id)
         )
         synthese = await bilans.synthese_digitale(session, campagne)
+        tableau = await indicateurs.lire(session, campagne)
         campagnes.append(
             {
                 "reference": campagne.reference,
@@ -310,6 +311,19 @@ async def espace_partenaire(
                     }
                     for ligne in synthese["lignes"]
                     if ligne["relu"]["parts"]
+                ],
+                # Les indicateurs que la direction partage : leur définition et leur total.
+                "indicateurs": [
+                    {
+                        "code": i["code"],
+                        "libelle": i["libelle"],
+                        "definition": i["definition"],
+                        "cible": i["cible"],
+                        "total": i["total"]["affichage"],
+                        "atteint": i["atteint"],
+                    }
+                    for i in tableau["indicateurs"]
+                    if i["partage_partenaire"]
                 ],
             }
         )

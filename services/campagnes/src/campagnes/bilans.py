@@ -10,7 +10,7 @@ from typing import Any
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from campagnes import digital, engagements, vues
+from campagnes import digital, engagements, indicateurs, vues
 from campagnes.comptages import Cumul, composer
 from campagnes.models import Activite, Affectation, Campagne, Contenu
 from campagnes.referentiel import (
@@ -35,6 +35,7 @@ RUBRIQUES_RECENTES: dict[str, Any] = {
     "directs": None,
     "contenus": None,
     "avis": None,
+    "indicateurs": None,
 }
 
 
@@ -126,6 +127,7 @@ async def calculer(session: AsyncSession, campagne: Campagne) -> dict[str, Any]:
         "heures_declarees": float(heures or 0),
         "digital": await digital.synthese(session, campagne),
         "avis": await engagements.avis(session, campagne),
+        "indicateurs": await indicateurs.tableau(session, campagne),
         "lecture": LECTURE,
     }
 

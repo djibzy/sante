@@ -24,6 +24,14 @@ async function exporter() {
   }
 }
 
+async function rapport() {
+  try {
+    await telecharger(`/api/v1/campagnes/${reference.value}/rapport.pdf`, `rapport-${reference.value}.pdf`)
+  } catch (e) {
+    erreur.value = messageApi(e)
+  }
+}
+
 quandPret(async () => {
   await chargerCampagne()
   try {
@@ -41,6 +49,7 @@ quandPret(async () => {
       <div class="entete-page">
         <h2>Bilan</h2>
         <div class="boutons actions">
+          <button type="button" class="bouton bouton-secondaire bouton-petit" @click="rapport">Rapport (PDF)</button>
           <button type="button" class="bouton bouton-secondaire bouton-petit" @click="exporter">Exporter le digital (CSV)</button>
           <button type="button" class="bouton bouton-discret" @click="imprimer">Imprimer</button>
         </div>

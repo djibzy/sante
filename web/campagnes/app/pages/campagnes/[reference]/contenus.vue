@@ -20,7 +20,10 @@ const STATUTS = [
   { cle: 'a_valider', libelle: 'À valider' }, { cle: 'pret', libelle: 'Prêt' },
   { cle: 'publie', libelle: 'Publié' },
 ]
-const VIDE = { titre: '', format: '', canal: '', statut: 'idee', texte_publication: '', lien: '' }
+const VIDE = {
+  titre: '', format: '', canal: '', statut: 'idee', texte_publication: '', lien: '',
+  prevu_le: '', publie_le: '', pretest: '',
+}
 const fiche = reactive({ ...VIDE })
 const accord = reactive({ valide_direction: true, valide_medical: false, relecteur: '', reference: '' })
 const courant = computed(() => contenus.value?.find(c => c.id === edite.value) ?? null)
@@ -37,12 +40,20 @@ async function charger() {
   }
 }
 
+// Le calendrier des publications : dans l'ordre des jours prévus, ce qui n'a pas de date à la fin.
+const calendrier = computed(() => [...(contenus.value ?? [])].sort((a, b) =>
+  (a.prevu_le ?? a.publie_le ?? '9999').localeCompare(b.prevu_le ?? b.publie_le ?? '9999')))
+const enRetard = (c: Contenu) => !!c.prevu_le && c.statut !== 'publie' && c.prevu_le < aujourdHui()
+
 function editer(c: Contenu | null) {
   erreur.value = message.value = ''
   valide.value = null
   edite.value = c?.id ?? 'nouveau'
   Object.assign(fiche, c
-    ? { titre: c.titre, format: c.format, canal: c.canal, statut: c.statut, texte_publication: c.texte_publication, lien: c.lien }
+    ? {
+        titre: c.titre, format: c.format, canal: c.canal, statut: c.statut, texte_publication: c.texte_publication,
+        lien: c.lien, prevu_le: c.prevu_le ?? '', publie_le: c.publie_le ?? '', pretest: c.pretest,
+      }
     : VIDE)
 }
 
@@ -92,10 +103,16 @@ async function envoyer(action: () => Promise<Contenu>, fait: (c: Contenu) => str
   }
 }
 
+/** Le corps envoyé : une date vide devient « rien » ; le jour de diffusion ne vaut que publié. */
+const corps = () => ({
+  ...fiche, prevu_le: fiche.prevu_le || null,
+  publie_le: fiche.statut === 'publie' ? fiche.publie_le || null : null,
+})
+
 const enregistrer = () => envoyer(
   () => courant.value
-    ? appeler<Contenu>(`/api/v1/contenus/${courant.value.id}`, { method: 'PATCH', body: { ...fiche, revision_attendue: courant.value.revision } })
-    : appeler<Contenu>(`/api/v1/campagnes/${reference.value}/contenus`, { method: 'POST', body: { ...fiche } }),
+    ? appeler<Contenu>(`/api/v1/contenus/${courant.value.id}`, { method: 'PATCH', body: { ...corps(), revision_attendue: courant.value.revision } })
+    : appeler<Contenu>(`/api/v1/campagnes/${reference.value}/contenus`, { method: 'POST', body: corps() }),
   c => `« ${c.titre} » enregistré${c.approuve ? '' : ' : cette version reste à valider'}.`,
 )
 
@@ -120,7 +137,7 @@ quandPret(() => Promise.all([chargerCampagne(), charger()]), PILOTAGE)
         <h2>Contenus</h2>
         <button v-if="campagne?.ouverte && edite !== 'nouveau'" type="button" class="bouton" @click="editer(null)">Ajouter un contenu</button>
       </div>
-      <p class="rappel">Un bénévole ne reçoit que le texte d'une version validée. Les supports (visuel, vidéo) se partagent par un lien public.</p>
+      <p class="rappel">Un bénévole ne reçoit que le texte d'une version validée. Les supports (visuel, vidéo) se partagent par un lien public. Les contenus sont rangés dans l'ordre de leur jour prévu : c'est le calendrier des publications.</p>
       <div v-if="erreur" class="alerte alerte-erreur" role="alert">{{ erreur }}</div>
       <div v-if="message" class="alerte alerte-succes" role="status">{{ message }}</div>
 
@@ -144,6 +161,20 @@ quandPret(() => Promise.all([chargerCampagne(), charger()]), PILOTAGE)
             <select id="statut" v-model="fiche.statut"><option v-for="s in STATUTS" :key="s.cle" :value="s.cle">{{ s.libelle }}</option></select>
             <span class="aide">« Prêt » et « Publié » demandent une version validée.</span>
           </div>
+          <div class="champ">
+            <label for="prevu">Jour prévu de publication</label>
+            <input id="prevu" v-model="fiche.prevu_le" type="date">
+          </div>
+          <div v-if="fiche.statut === 'publie'" class="champ">
+            <label for="publie">Jour de diffusion</label>
+            <input id="publie" v-model="fiche.publie_le" type="date" :max="aujourdHui()">
+            <span class="aide">Vide : aujourd'hui.</span>
+          </div>
+          <div class="champ large">
+            <label for="pretest">Pré-test</label>
+            <input id="pretest" v-model="fiche.pretest" maxlength="200" placeholder="Essayé le 20 novembre auprès de 8 jeunes : « sérologie » remplacé par « test »">
+            <span class="aide">Auprès de qui le message a été essayé, et ce qui a changé. Jamais le nom ni la situation d'une personne.</span>
+          </div>
         </div>
         <p v-if="texteChange && courant?.approuve" class="alerte alerte-info" role="note">
           Vous modifiez un texte validé : ce sera une nouvelle version, à faire valider de nouveau. D'ici là, il n'est plus remis aux bénévoles.
@@ -157,15 +188,20 @@ quandPret(() => Promise.all([chargerCampagne(), charger()]), PILOTAGE)
 
       <p v-if="contenus && !contenus.length" class="aide">Aucun contenu. Ajoutez le premier texte à faire valider.</p>
       <div class="liste-cartes">
-        <article v-for="c in contenus ?? []" :key="c.id" class="carte ligne">
+        <article v-for="c in calendrier" :key="c.id" class="carte ligne">
           <header>
             <h3>{{ c.titre }}</h3>
             <span class="pastille" :class="c.approuve ? 'pastille-succes' : 'pastille-attente'">{{ c.approuve ? `Version ${c.version} validée` : `Version ${c.version} à valider` }}</span>
           </header>
-          <p class="aide">{{ c.libelle_statut }}<template v-if="c.format"> · {{ c.format }}</template><template v-if="c.canal"> · {{ c.canal }}</template></p>
+          <p class="aide">
+            {{ c.libelle_statut }}<template v-if="c.format"> · {{ c.format }}</template><template v-if="c.canal"> · {{ c.canal }}</template>
+            <template v-if="c.publie_le"> · diffusé le {{ jourLong(c.publie_le) }}</template>
+            <template v-else-if="c.prevu_le"> · prévu le {{ jourLong(c.prevu_le) }}<strong v-if="enRetard(c)" class="retard"> (en retard)</strong></template>
+          </p>
           <blockquote v-if="c.texte_publication">{{ c.texte_publication }}</blockquote>
           <p v-else class="aide">Texte de publication à écrire.</p>
           <p v-if="c.lien"><a :href="c.lien" target="_blank" rel="noopener noreferrer">Voir le support</a></p>
+          <p v-if="c.pretest" class="aide">Pré-test : {{ c.pretest }}</p>
           <p v-if="c.approuve" class="aide">
             Validé le {{ c.approuve_le ? formaterDateHeure(c.approuve_le) : '' }} · {{ c.reference }}<template v-if="c.valide_medical"> · relu par {{ c.relecteur }}</template>
           </p>
@@ -204,4 +240,5 @@ h2 { margin: 0; }
 blockquote { margin: 4px 0; padding: 8px 12px; border-left: 3px solid var(--primaire); background: var(--fond-doux); border-radius: 0 8px 8px 0; }
 .validation { border-top: 1px dashed var(--bordure); margin-top: 8px; padding-top: 12px; }
 .validation .champ { max-width: 480px; }
+.retard { color: var(--danger); }
 </style>

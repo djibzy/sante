@@ -22,7 +22,7 @@ from sqlalchemy.orm import selectinload
 from campagnes import horloge
 from campagnes.config import ROLE_PROPRIETAIRE, ParametresCampagnes
 from campagnes.models import Campagne, JournalAudit, Membre, Reglage
-from campagnes.referentiel import COORDINATION, FERMEES, Role, StatutMembre
+from campagnes.referentiel import COORDINATION, FERMEES, Cycle, Role, StatutMembre
 from socle.audit import journaliser
 from socle.db import session_db
 from socle.security import Principal, principal_requis
@@ -145,6 +145,16 @@ def ouverte(campagne_: Campagne) -> None:
         raise HTTPException(
             status.HTTP_409_CONFLICT,
             "Cette campagne est clôturée : elle ne reçoit plus de modifications.",
+        )
+
+
+def evaluable(campagne_: Campagne) -> None:
+    """Mesurer et évaluer continuent après la clôture : les derniers chiffres et les leçons
+    arrivent une fois la campagne finie. Une campagne archivée, elle, ne bouge plus."""
+    if campagne_.cycle == Cycle.ARCHIVEE:
+        raise HTTPException(
+            status.HTTP_409_CONFLICT,
+            "Cette campagne est archivée : elle ne reçoit plus de modifications.",
         )
 
 

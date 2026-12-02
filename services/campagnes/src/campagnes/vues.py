@@ -1,13 +1,15 @@
 """Ce que l'API rend : des projections écrites champ par champ. Un rôle ne reçoit que ce que sa
 vue nomme — le bénévole sa fiche et ses missions, le partenaire ce qui lui est partagé."""
 
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from typing import Any
+from uuid import UUID
 
 from campagnes import acces, horloge
 from campagnes.comptages import composer
 from campagnes.config import ParametresCampagnes
 from campagnes.models import (
+    Action,
     Activite,
     Affectation,
     Campagne,
@@ -19,43 +21,55 @@ from campagnes.models import (
     PlanDigital,
     Profil,
     ReleveDigital,
+    Risque,
     Signalement,
     Structure,
 )
 from campagnes.referentiel import (
+    ACTIONS_OUVERTES,
     FERMEES,
     FORMATS,
+    LIBELLES_ACTION,
     LIBELLES_ACTIVITE,
+    LIBELLES_AUTORISATION,
     LIBELLES_CONTENU,
     LIBELLES_CYCLE,
     LIBELLES_DEMANDE,
     LIBELLES_DISPONIBILITE,
+    LIBELLES_GRAVITE,
     LIBELLES_MISSION,
     LIBELLES_MOTIF,
     LIBELLES_NATURE,
+    LIBELLES_PHASE,
     LIBELLES_PLAN,
     LIBELLES_PRESENCE,
     LIBELLES_RELEVE,
+    LIBELLES_RISQUE,
     LIBELLES_ROLE,
     LIBELLES_SIGNALEMENT,
     LIBELLES_SUIVI,
     LIBELLES_TYPE_DEMANDE,
     MESURES,
     SANS_LIEN,
+    Autorisation,
     Cycle,
     Disponibilite,
+    Gravite,
     Mode,
     MotifRevue,
     NatureActivite,
     NatureSignalement,
+    Phase,
     Presence,
     Role,
+    StatutAction,
     StatutActivite,
     StatutContenu,
     StatutDemande,
     StatutMission,
     StatutPlan,
     StatutReleve,
+    StatutRisque,
     StatutSignalement,
     TypeDemande,
     mesures_admises,
@@ -155,6 +169,13 @@ def campagne_detail(
         "objectif": c.objectif,
         "changement": c.changement,
         "canaux": c.canaux,
+        # L'analyse de départ et l'évaluation finale (étapes 1 et 5 d'une campagne).
+        "constat": c.constat,
+        "sources_constat": c.sources_constat,
+        "lecons": c.lecons,
+        "suites": c.suites,
+        "evaluee_le": c.evaluee_le,
+        "evaluable": c.cycle in (Cycle.EN_COURS, Cycle.CLOTUREE),
         "relecture_clinique_requise": c.relecture_clinique_requise,
         # La date appliquée, et celle que la direction a fixée (rien : fin + durée par défaut).
         "conservation_jusqu_au": acces.fin_de_conservation(c, parametres),
@@ -192,6 +213,10 @@ def activite(a: Activite) -> dict[str, Any]:
         "statut": a.statut,
         "libelle_statut": LIBELLES_ACTIVITE[StatutActivite(a.statut)],
         "partage_partenaire": a.partage_partenaire,
+        "autorisation": a.autorisation,
+        "libelle_autorisation": LIBELLES_AUTORISATION[Autorisation(a.autorisation)],
+        "materiel": a.materiel,
+        "secours": a.secours,
         "revision": a.revision,
     }
 
@@ -231,6 +256,9 @@ def contenu(c: Contenu, campagne_: Campagne) -> dict[str, Any]:
         "libelle_statut": LIBELLES_CONTENU[StatutContenu(c.statut)],
         "texte_publication": c.texte_publication,
         "lien": c.lien,
+        "prevu_le": c.prevu_le,
+        "publie_le": c.publie_le,
+        "pretest": c.pretest,
         "valide_direction": c.valide_direction,
         "valide_medical": c.valide_medical,
         "relecteur": c.relecteur,
@@ -497,3 +525,42 @@ def signalement(
     if auteur is not None:
         vue["auteur"] = auteur
     return vue
+
+
+def action(a: Action, titres: Mapping[UUID, str] | None = None) -> dict[str, Any]:
+    """`titres` : ceux des actions de la campagne, pour dire ce que celle-ci attend."""
+    return {
+        "id": a.id,
+        "position": a.position,
+        "titre": a.titre,
+        "phase": a.phase,
+        "libelle_phase": LIBELLES_PHASE[Phase(a.phase)],
+        "responsable": a.responsable,
+        "echeance": a.echeance,
+        "statut": a.statut,
+        "libelle_statut": LIBELLES_ACTION[StatutAction(a.statut)],
+        "depend_de": a.depend_de,
+        "attend": (titres or {}).get(a.depend_de, "") if a.depend_de else "",
+        "preuve": a.preuve,
+        "blocage": a.blocage,
+        "en_retard": bool(
+            a.echeance and a.echeance < horloge.aujourd_hui() and a.statut in ACTIONS_OUVERTES
+        ),
+        "revision": a.revision,
+    }
+
+
+def risque(r: Risque) -> dict[str, Any]:
+    return {
+        "id": r.id,
+        "titre": r.titre,
+        "probabilite": r.probabilite,
+        "libelle_probabilite": LIBELLES_GRAVITE[Gravite(r.probabilite)],
+        "gravite": r.gravite,
+        "libelle_gravite": LIBELLES_GRAVITE[Gravite(r.gravite)],
+        "parade": r.parade,
+        "responsable": r.responsable,
+        "statut": r.statut,
+        "libelle_statut": LIBELLES_RISQUE[StatutRisque(r.statut)],
+        "revision": r.revision,
+    }

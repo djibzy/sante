@@ -9,11 +9,13 @@ voit le numéro de son compte, l'accepte (sa fiche est créée à partir de sa d
 une mission ; elle confirme, prend une publication et déclare ses compteurs ; le propriétaire
 relit ; une formation est confiée d'un coup aux bénévoles de la campagne, leurs présences notées
 ensemble ; la bénévole télécharge son attestation et signale un problème, la direction répond ;
-le propriétaire corrige le cadrage, fixe une cible, ferme le plan ; une responsable des bénévoles,
-refusée puis acceptée, lit sans pouvoir valider, puis perd son accès ; une liste est importée
-dans l'annuaire, deux bénévoles sont acceptés d'un coup (l'un reconnu par son numéro), l'un d'eux
-supprime son compte ; un brouillon créé par erreur est supprimé ; un partenaire, accepté pour sa
-structure, ne voit que ce qui est partagé et relu.
+le propriétaire fait proposer un plan d'action et des indicateurs, saisit une valeur, lit le
+point du jour, consigne l'évaluation et télécharge le rapport ; il corrige le cadrage, fixe une
+cible, ferme le plan ; une responsable des bénévoles, refusée puis acceptée, lit sans pouvoir
+valider, puis perd son accès ; une liste est importée dans l'annuaire, deux bénévoles sont
+acceptés d'un coup (l'un reconnu par son numéro), l'un d'eux supprime son compte ; un brouillon
+créé par erreur est supprimé ; un partenaire, accepté pour sa structure, ne voit que ce qui est
+partagé et relu.
 
 Les services Comptes et Campagnes, l'interface construite et le compte du propriétaire (rôle
 campagnes:proprietaire) doivent exister (voir .github/workflows/ci.yml).
@@ -160,6 +162,13 @@ def chercher_demande(page: Page, nom: str) -> None:
     expect(page.locator("article", has_text=nom)).to_be_visible()
 
 
+def chercher_acces(page: Page, nom: str) -> None:
+    """Les accès donnés se lisent page par page : un accès se retrouve par son nom."""
+    page.get_by_label("Chercher un accès par son nom").fill(nom)
+    page.get_by_label("Chercher un accès par son nom").press("Enter")
+    expect(page.locator("article", has_text=nom)).to_be_visible()
+
+
 def succes(page: Page, texte: str) -> None:
     expect(page.locator(".alerte-succes")).to_contain_text(texte)
 
@@ -233,7 +242,7 @@ def main() -> int:
         proprio.get_by_label("Jour").fill(aujourd_hui.isoformat())
         proprio.get_by_label("Début", exact=True).fill("09:00")
         proprio.get_by_label("Fin", exact=True).fill("11:00")
-        proprio.get_by_label("Lieu").fill("Lycée de Lafiabougou")
+        proprio.get_by_label("Lieu", exact=True).fill("Lycée de Lafiabougou")
         proprio.get_by_label("Responsable sur place").fill("Mariam Référente")
         proprio.get_by_label("Participation prévue").fill("60")
         proprio.get_by_label(re.compile("Montrer cette activité aux partenaires")).check()
@@ -436,7 +445,7 @@ def main() -> int:
         proprio.get_by_label("Titre").fill("Formation des relais")
         proprio.get_by_label("Nature").select_option("formation")
         proprio.get_by_label("Jour").fill(aujourd_hui.isoformat())
-        proprio.get_by_label("Lieu").fill("Maison des jeunes")
+        proprio.get_by_label("Lieu", exact=True).fill("Maison des jeunes")
         proprio.get_by_label("Responsable sur place").fill("Mariam Référente")
         expect(proprio.get_by_label("Bénévoles attendus")).to_be_visible()
         controle.verifier(proprio, "formation")
@@ -498,6 +507,56 @@ def main() -> int:
         controle.aller(awa, "/benevole/signalement", "réponse au signalement")
         expect(awa.get_by_text("Un autre mégaphone arrive demain matin.")).to_be_visible()
         controle.verifier(awa, "réponse au signalement")
+
+        # Le pilotage : un plan type, une action faite avec sa preuve, un risque noté.
+        controle.aller(proprio, f"{base}/plan", "plan d'action")
+        proprio.get_by_role("button", name="Proposer un plan type").click()
+        succes(proprio, "Plan type proposé")
+        action = proprio.locator("article", has_text="Former les bénévoles")
+        action.get_by_role("button", name="Modifier, noter l'avancement").click()
+        proprio.get_by_label("État").select_option("faite")
+        proprio.get_by_label("Preuve").fill("Feuille de présence du jour")
+        controle.verifier(proprio, "plan d'action")
+        proprio.get_by_role("button", name="Enregistrer").click()
+        succes(proprio, "« Former les bénévoles » enregistrée")
+        expect(proprio.get_by_role("heading", name=re.compile("1 sur 17 faite"))).to_be_visible()
+        proprio.get_by_role("button", name="Noter un risque").click()
+        proprio.get_by_label("Ce qui peut arriver").fill("Pluie le jour de la séance")
+        proprio.get_by_label("Parade prévue").fill("Salle de repli à la mairie")
+        proprio.get_by_role("button", name="Enregistrer").click()
+        succes(proprio, "« Pluie le jour de la séance » enregistré")
+        controle.verifier(proprio, "risques")
+
+        # Les indicateurs : cinq se calculent, deux se saisissent chaque semaine.
+        controle.aller(proprio, f"{base}/indicateurs", "indicateurs")
+        proprio.get_by_role("button", name="Proposer les indicateurs types").click()
+        succes(proprio, "Indicateurs types proposés")
+        expect(proprio.locator("tr", has_text="Bénévoles formés").locator(".total")).to_have_text(
+            "1"
+        )
+        portee = proprio.locator("tr", has_text="Portée du compte officiel")
+        portee.get_by_role("button", name="Saisir").click()
+        proprio.get_by_label(re.compile(r"^S1 ")).fill("4200")
+        controle.verifier(proprio, "saisie d'un indicateur")
+        proprio.get_by_role("button", name="Enregistrer les valeurs").click()
+        succes(proprio, "1 semaine enregistrée")
+        expect(portee.locator(".total")).to_contain_text("4 200")
+        controle.verifier(proprio, "indicateurs")
+
+        # Le point du jour dit ce qui attend ; le rapport rassemble le tout.
+        controle.aller(proprio, base, "à traiter")
+        attentes = proprio.locator(".point")
+        expect(attentes.get_by_role("link", name=re.compile("en retard"))).to_be_visible()
+        proprio.get_by_label("Ce que l'on retient").fill("Les causeries du soir attirent davantage")
+        proprio.get_by_role("button", name="Consigner l'évaluation").click()
+        succes(proprio, "Évaluation consignée")
+        controle.verifier(proprio, "à traiter")
+        with proprio.expect_download() as rapport:
+            proprio.get_by_role("button", name="Rapport de campagne (PDF)").click()
+        if rapport.value.suggested_filename != f"rapport-{reference}.pdf":
+            controle.erreurs.append("rapport : nom du fichier inattendu")
+        if CAPTURES:
+            rapport.value.save_as(f"{CAPTURES}/rapport.pdf")
 
         # Le cadrage se corrige, une cible se fixe, le plan s'enrichit puis se ferme.
         controle.aller(proprio, f"{base}/cadrage", "cadrage")
@@ -590,6 +649,7 @@ def main() -> int:
 
         # Son périmètre s'élargit, puis son accès est retiré : son espace se referme.
         controle.aller(proprio, "/acces?onglet=membres", "modifier un accès")
+        chercher_acces(proprio, responsable)
         acces = proprio.locator("article", has_text=responsable)
         acces.get_by_role("button", name="Modifier").click()
         acces.get_by_label("Toutes les campagnes, y compris les futures").check()
@@ -750,6 +810,7 @@ def main() -> int:
         demande.get_by_role("button", name="Accepter et donner cet accès").click()
         succes(proprio, f"{partenaire} : accès donné")
         controle.aller(proprio, "/acces?onglet=membres", "accès donnés")
+        chercher_acces(proprio, partenaire)
         expect(proprio.locator("article", has_text=partenaire)).to_contain_text(structure)
         controle.verifier(proprio, "accès donnés")
         controle.aller(proprio, "/acces?onglet=annuaire", "responsable de l'annuaire")

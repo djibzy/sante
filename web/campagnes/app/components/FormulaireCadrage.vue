@@ -74,6 +74,15 @@ watch(() => props.initial, valeur => Object.assign(fiche, valeur))
         <input id="changement" v-model="fiche.changement" maxlength="200">
         <span class="aide">Ce que le public saura ou fera de différent après la campagne.</span>
       </div>
+      <div class="champ large">
+        <label for="constat">Situation de départ</label>
+        <input id="constat" v-model="fiche.constat" maxlength="200" placeholder="Un jeune sur trois ne sait pas où se faire dépister dans la commune">
+        <span class="aide">Ce que l'on sait avant de commencer : le problème, en une phrase. Un constat général, jamais un cas.</span>
+      </div>
+      <div class="champ large">
+        <label for="sources">Sources de ce constat</label>
+        <input id="sources" v-model="fiche.sources_constat" maxlength="200" placeholder="Enquête de la mairie, 2025 ; entretiens avec deux centres de santé">
+      </div>
       <div v-if="fiche.mode !== 'physique'" class="champ large">
         <label for="canaux">Canaux de diffusion</label>
         <input id="canaux" v-model="fiche.canaux" maxlength="400" placeholder="Facebook, WhatsApp, radio">

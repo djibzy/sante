@@ -21,9 +21,10 @@ Le propriétaire est le seul rôle donné depuis le serveur. Tous les autres se 
 
 | Étape | Où | Ce que l'outil exige |
 |---|---|---|
-| Ouvrir la campagne | Campagnes → Ouvrir une campagne | Le nom suffit ; elle naît en brouillon, invisible des bénévoles |
-| Cadrer | Vue d'ensemble → Modifier le cadrage | Objectif et public, dates, lieux (terrain), canaux (digital) |
-| Planifier le terrain | Activités | Au moins une activité avec son lieu |
+| Ouvrir la campagne | Campagnes → Ouvrir une campagne | Le nom suffit ; elle naît en brouillon, invisible des bénévoles. La page rappelle les journées mondiales de la santé, pour choisir une date d'appui |
+| Cadrer | Vue d'ensemble → Modifier le cadrage | Objectif et public, dates, lieux (terrain), canaux (digital) ; la situation de départ et ses sources se notent ici |
+| Planifier | Plan | Rien d'exigé : « Proposer un plan type » donne dix-sept actions à corriger (section 3) |
+| Planifier le terrain | Activités | Au moins une activité avec son lieu ; pour chacune, l'autorisation du lieu, le matériel à emporter et le repli |
 | Consigner les accords | Vue d'ensemble → Accords obtenus | L'accord de la direction, la relecture par un professionnel nommé si les messages parlent de santé, la référence écrite de ces décisions |
 | Écrire les messages | Contenus | Un texte de 200 caractères au plus, puis « Valider cette version » (direction, relecteur, référence) |
 | Lancer | Vue d'ensemble → Déclarer prête, puis Lancer | Tous les points de « Avant le lancement » cochés |
@@ -31,7 +32,42 @@ Le propriétaire est le seul rôle donné depuis le serveur. Tous les autres se 
 Corriger un texte déjà validé crée une nouvelle version : elle n'est plus remise aux bénévoles
 tant qu'elle n'est pas validée de nouveau.
 
-## 3. Faire entrer l'équipe, les bénévoles, les partenaires
+## 3. Piloter : plan, calendrier, indicateurs
+
+**Le plan d'action** (onglet **Plan**) range les actions par étape : analyse de la situation,
+stratégie, création et pré-test, mise en œuvre et suivi, évaluation. Chaque action a un
+responsable, une échéance, l'action qu'elle attend, et un état. « Faite » exige une **preuve**
+(un compte rendu, un document, une date de réunion) ; « Bloquée » exige de dire ce qui bloque.
+Le plan type est une proposition, datée d'après le début et la fin de la campagne : corrigez-le.
+La direction écrit ; le responsable des bénévoles lit. Sous le plan, les **risques** : ce qui
+peut arriver, sa probabilité, sa gravité, la parade prévue, qui s'en occupe.
+
+**Le calendrier des publications** est la liste des **Contenus**, rangée par jour prévu. Un
+contenu a son jour prévu, puis son jour de diffusion quand il passe à « Publié » (aujourd'hui
+par défaut). Le **pré-test** se note sur le contenu : auprès de qui le message a été essayé, ce
+qui a changé. Noter le pré-test ou déplacer la date ne touche pas à la version validée.
+
+**Les indicateurs** (onglet **Indicateurs**) : une définition, une source, une cible, une valeur
+par semaine (S1 commence le jour du début). « Proposer les indicateurs types » en crée sept :
+
+| Indicateur | Valeurs |
+|---|---|
+| Publications diffusées, directs tenus, séances de proximité, participations de proximité, bénévoles formés | Calculées sur ce que l'outil sait déjà |
+| Portée du compte officiel, clics vers les services | Saisies chaque semaine, d'après les statistiques du compte officiel |
+
+Vous ajoutez les vôtres. Trois règles : un indicateur est toujours un **total** ; s'il compte des
+personnes, une valeur de 0 à 4 s'écrit « moins de 5 » ; il ne compte **jamais des résultats de
+test, des diagnostics ou des statuts**, même en total (l'outil refuse ces libellés). Saisir les
+totaux qu'un partenaire de santé vous transmet (personnes orientées, dépistages réalisés) reste
+une décision de la direction et du juriste : aucun n'est proposé d'office. Un indicateur
+« partagé » montre son total aux partenaires, dans leur espace.
+
+**Le point du jour.** La vue d'ensemble s'ouvre sur **À traiter** : actions en retard ou
+bloquées, activités à préparer dans les sept jours, lieux sans autorisation, contenus à valider
+ou en retard, signalements, demandes de bénévoles, relevés à relire, risques. C'est l'ordre du
+jour du point d'équipe.
+
+## 4. Faire entrer l'équipe, les bénévoles, les partenaires
 
 **Ouvrir le recrutement.** Dans la vue d'ensemble de la campagne, « Ouvrir le recrutement » donne
 son lien d'inscription et un message prêt à copier (WhatsApp, SMS). Toute personne qui a ce lien
@@ -71,7 +107,7 @@ par nom). Personne ne décide de sa propre demande ni ne modifie son propre acc�
 **Mot de passe oublié.** Avec un compte SMS, la personne reçoit un code. Sans, l'exploitant du
 serveur lui lit un code de secours (`docs/exploitation.md`) : elle choisit « J'ai déjà un code ».
 
-## 4. Pendant la campagne
+## 5. Pendant la campagne
 
 **Trois natures d'activité.** Une activité est une **séance de terrain** (causerie, stand), une
 **formation des bénévoles** ou un **direct en ligne** (le canal se note comme lieu). Le bilan les
@@ -116,12 +152,22 @@ Trois règles que l'outil applique seul :
 - un nouveau relevé remplace le précédent (les compteurs des réseaux sont cumulatifs), et seul
   ce que vous avez confirmé entre dans la colonne « Relu ».
 
-## 5. Mesurer et clore
+## 6. Mesurer et clore
 
 **Digital** montre, par réseau, format et compteur : la cible (« Fixer les cibles »), le déclaré
 et le relu. **Bilan** rassemble le terrain (séances, participations prévues et observées), la
 diffusion (contenus publiés, directs tenus), les bénévoles (missions, heures, bénévoles formés),
 l'avis des bénévoles et le digital ; il s'imprime et son tableau digital s'exporte en CSV.
+
+**Le rapport de campagne** (PDF, depuis la vue d'ensemble ou le bilan) rassemble le cadrage, ce
+qui a été fait, les indicateurs par semaine, le plan d'action, les risques, l'avis des bénévoles
+et l'évaluation. Il ne contient aucune fiche de bénévole : il se remet à une structure ou à un
+partenaire.
+
+**L'évaluation.** Dans la vue d'ensemble, « Évaluation » : ce que l'on retient, les suites à
+donner. Elle s'écrit pendant la campagne ou après sa clôture. **Clôturer** arrête les activités,
+les missions et les relevés ; le plan, les risques, les valeurs des indicateurs et l'évaluation
+se complètent encore, jusqu'à l'**archivage**, qui fige tout.
 
 **L'attestation.** Chaque bénévole télécharge son attestation de participation (PDF) depuis
 **Mes missions → Mon engagement**, dès une première mission tenue ou une première publication
@@ -139,8 +185,8 @@ relevés restent modifiables jusqu'à la fin de conservation (30 jours après la
 campagne, ou la date fixée dans le cadrage). Le lendemain, la nuit, l'outil efface ce qui
 désigne des bénévoles dans cette campagne : missions, relevés, signalements, accès des bénévoles
 qui n'avaient qu'elle (avec leur demande), fiches de ceux qui n'ont plus ni mission ni accès
-ailleurs. Le bilan
-est figé juste avant et reste lisible ; la direction, le responsable et le partenaire gardent
+ailleurs. Le bilan et le tableau des indicateurs
+sont figés juste avant et restent lisibles ; la direction, le responsable et le partenaire gardent
 leur accès à la campagne close. Une campagne sans date de fin n'est jamais effacée : donnez-lui
 des dates.
 
@@ -159,7 +205,7 @@ brouillon (sans mission, ni accès, ni demande en attente), une activité sans m
 comptage, un contenu que ni un plan ni une publication ne cite, un plan où personne n'a choisi,
 une structure que rien ne cite. Le reste se clôture, s'annule ou se ferme.
 
-## 6. Ce que l'équipe doit savoir
+## 7. Ce que l'équipe doit savoir
 
 - Jamais d'information de santé, sur personne : ni dans un nom d'activité, ni dans une consigne,
   ni dans le mot écrit à une personne refusée. L'outil refuse les champs imprévus et limite les
@@ -170,7 +216,7 @@ une structure que rien ne cite. Le reste se clôture, s'annule ou se ferme.
 - Un message d'erreur « Cette fiche a changé depuis votre lecture » veut dire que quelqu'un
   d'autre a enregistré entre-temps : rien n'est perdu chez lui, votre saisie est à refaire.
 
-## 7. Ce que l'outil ne fait pas encore
+## 8. Ce que l'outil ne fait pas encore
 
 | Manque | En attendant |
 |---|---|
@@ -178,6 +224,6 @@ une structure que rien ne cite. Le reste se clôture, s'annule ou se ferme.
 | Numéro vérifié par SMS à la création du compte | Rappeler le numéro du compte avant d'accepter une demande |
 | Supports en fichiers (visuels, vidéos) | Un lien public dans le contenu ou dans l'offre |
 | Export complet d'une campagne (archive) | Le bilan et son export CSV |
-| Plan d'action, budget, partenariats | Outils habituels ; lots suivants (`docs/campagnes-reprise.md`) |
+| Budget, partenariats | Outils habituels ; lot suivant (`docs/campagnes-reprise.md`) |
 | Hors ligne | La feuille de présence imprimée ; la saisie se fait au retour du réseau |
 | Notice et charte validées, déclaration à l'APDP | Elles se présentent comme des projets : essais seulement, pas de collecte réelle à grande échelle |

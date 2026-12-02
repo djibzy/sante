@@ -29,6 +29,9 @@ class ParametresCampagnes(ParametresService):
     affectations_max: int = 100_000
     activites_max_par_campagne: int = 60
     signalements_max_par_campagne: int = 2000
+    actions_max_par_campagne: int = 200
+    risques_max_par_campagne: int = 60
+    indicateurs_max_par_campagne: int = 30
 
     # Données nominatives d'une campagne (missions, relevés) : fermées en écriture ce nombre de
     # jours après sa fin. Valeur du pilote, à faire valider.

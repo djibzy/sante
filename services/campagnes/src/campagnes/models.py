@@ -40,15 +40,22 @@ from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
 
 from campagnes.referentiel import (
+    Autorisation,
+    Calcul,
     Cycle,
     Genre,
+    Gravite,
     Mode,
     ModeChoix,
+    ModeCumul,
     NatureActivite,
     NatureSignalement,
+    Niveau,
+    Phase,
     Presence,
     Role,
     SourceObjectif,
+    StatutAction,
     StatutActivite,
     StatutContenu,
     StatutDemande,
@@ -56,6 +63,7 @@ from campagnes.referentiel import (
     StatutMission,
     StatutPlan,
     StatutReleve,
+    StatutRisque,
     StatutSignalement,
     TypeDemande,
 )
@@ -115,6 +123,21 @@ class Campagne(IdMixin, HorodatageMixin, Base):
     objectif: Mapped[str] = mapped_column(String(TEXTE), nullable=False, default="")
     changement: Mapped[str] = mapped_column(String(TEXTE), nullable=False, default="")
     canaux: Mapped[list[str]] = mapped_column(JSONB, nullable=False, default=list)
+    # L'analyse de départ : ce que l'on sait avant de commencer, et d'où on le tient.
+    constat: Mapped[str] = mapped_column(
+        String(TEXTE), nullable=False, default="", server_default=""
+    )
+    sources_constat: Mapped[str] = mapped_column(
+        String(TEXTE), nullable=False, default="", server_default=""
+    )
+    # L'évaluation finale : ce que l'on retient, ce que l'on fera ensuite.
+    lecons: Mapped[str] = mapped_column(
+        String(TEXTE), nullable=False, default="", server_default=""
+    )
+    suites: Mapped[str] = mapped_column(
+        String(TEXTE), nullable=False, default="", server_default=""
+    )
+    evaluee_le: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     cycle: Mapped[str] = mapped_column(String(10), nullable=False, default=Cycle.BROUILLON)
     # Validations consignées : l'accord lui-même se donne hors de l'outil, on en garde la trace.
     relecture_clinique_requise: Mapped[bool] = mapped_column(
@@ -163,6 +186,7 @@ class Activite(IdMixin, HorodatageMixin, Base):
     __table_args__ = (
         CheckConstraint(_dans("statut", StatutActivite), name="statut_valide"),
         CheckConstraint(_dans("nature", NatureActivite), name="nature_valide"),
+        CheckConstraint(_dans("autorisation", Autorisation), name="autorisation_valide"),
         CheckConstraint("observe IS NULL OR observe >= 5", name="pas_de_petit_nombre"),
         CheckConstraint("NOT (observe_petit AND observe IS NOT NULL)", name="observe_coherent"),
         Index("ix_activites_campagne", "campagne_id", "jour"),
@@ -193,6 +217,16 @@ class Activite(IdMixin, HorodatageMixin, Base):
     partage_partenaire: Mapped[bool] = mapped_column(
         nullable=False, default=False, server_default=false()
     )
+    # La préparation du lieu : son accord, le matériel à emporter, le repli si tout change.
+    autorisation: Mapped[str] = mapped_column(
+        String(12), nullable=False, default=Autorisation.SANS_OBJET, server_default="sans_objet"
+    )
+    materiel: Mapped[str] = mapped_column(
+        String(TEXTE), nullable=False, default="", server_default=""
+    )
+    secours: Mapped[str] = mapped_column(
+        String(TEXTE), nullable=False, default="", server_default=""
+    )
     revision: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
 
 
@@ -215,6 +249,13 @@ class Contenu(IdMixin, HorodatageMixin, Base):
     statut: Mapped[str] = mapped_column(String(10), nullable=False, default=StatutContenu.IDEE)
     texte_publication: Mapped[str] = mapped_column(String(TEXTE), nullable=False, default="")
     lien: Mapped[str] = mapped_column(String(1500), nullable=False, default="")
+    # Le calendrier des publications : le jour prévu, puis le jour de diffusion.
+    prevu_le: Mapped[date | None] = mapped_column(Date)
+    publie_le: Mapped[date | None] = mapped_column(Date)
+    # Le pré-test : auprès de qui le message a été essayé, et ce qui a changé.
+    pretest: Mapped[str] = mapped_column(
+        String(TEXTE), nullable=False, default="", server_default=""
+    )
     valide_direction: Mapped[bool] = mapped_column(
         nullable=False, default=False, server_default=false()
     )
@@ -561,6 +602,117 @@ class Signalement(IdMixin, HorodatageMixin, Base):
     traite_par: Mapped[UUID | None] = mapped_column(Uuid)
     traite_le: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     revision: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
+
+
+class Action(IdMixin, HorodatageMixin, Base):
+    """Une action du plan de la campagne : qui, pour quand, après quoi, avec quelle preuve."""
+
+    __tablename__ = "actions"
+    __table_args__ = (
+        CheckConstraint(_dans("phase", Phase), name="phase_valide"),
+        CheckConstraint(_dans("statut", StatutAction), name="statut_valide"),
+        CheckConstraint("depend_de IS NULL OR depend_de <> id", name="pas_d_elle_meme"),
+        Index("ix_actions_campagne", "campagne_id", "position"),
+    )
+
+    campagne_id: Mapped[UUID] = mapped_column(
+        ForeignKey("campagnes.id", ondelete="CASCADE"), nullable=False
+    )
+    position: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    titre: Mapped[str] = mapped_column(String(TEXTE), nullable=False)
+    phase: Mapped[str] = mapped_column(String(16), nullable=False, default=Phase.MISE_EN_OEUVRE)
+    responsable: Mapped[str] = mapped_column(String(NOM), nullable=False, default="")
+    echeance: Mapped[date | None] = mapped_column(Date)
+    statut: Mapped[str] = mapped_column(String(10), nullable=False, default=StatutAction.A_FAIRE)
+    # L'action qui doit être faite avant celle-ci.
+    depend_de: Mapped[UUID | None] = mapped_column(ForeignKey("actions.id", ondelete="SET NULL"))
+    preuve: Mapped[str] = mapped_column(String(TEXTE), nullable=False, default="")
+    blocage: Mapped[str] = mapped_column(String(TEXTE), nullable=False, default="")
+    revision: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
+
+
+class Risque(IdMixin, HorodatageMixin, Base):
+    """Ce qui peut empêcher la campagne, et la parade prévue."""
+
+    __tablename__ = "risques"
+    __table_args__ = (
+        CheckConstraint(_dans("probabilite", Gravite), name="probabilite_valide"),
+        CheckConstraint(_dans("gravite", Gravite), name="gravite_valide"),
+        CheckConstraint(_dans("statut", StatutRisque), name="statut_valide"),
+        Index("ix_risques_campagne", "campagne_id"),
+    )
+
+    campagne_id: Mapped[UUID] = mapped_column(
+        ForeignKey("campagnes.id", ondelete="CASCADE"), nullable=False
+    )
+    titre: Mapped[str] = mapped_column(String(TEXTE), nullable=False)
+    probabilite: Mapped[str] = mapped_column(String(8), nullable=False, default=Gravite.MOYENNE)
+    gravite: Mapped[str] = mapped_column(String(8), nullable=False, default=Gravite.MOYENNE)
+    parade: Mapped[str] = mapped_column(String(TEXTE), nullable=False, default="")
+    responsable: Mapped[str] = mapped_column(String(NOM), nullable=False, default="")
+    statut: Mapped[str] = mapped_column(String(10), nullable=False, default=StatutRisque.OUVERT)
+    revision: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
+
+
+class Indicateur(IdMixin, HorodatageMixin, Base):
+    """Ce que la campagne mesure : une définition, une source, une cible, une valeur par
+    semaine. Toujours un total, jamais une personne ; un indicateur qui compte des personnes ne
+    garde pas un nombre de 0 à 4."""
+
+    __tablename__ = "indicateurs"
+    __table_args__ = (
+        CheckConstraint(_dans("niveau", Niveau), name="niveau_valide"),
+        CheckConstraint(_dans("calcul", Calcul), name="calcul_valide"),
+        CheckConstraint(_dans("cumul", ModeCumul), name="cumul_valide"),
+        CheckConstraint("cible IS NULL OR cible >= 0", name="cible_positive"),
+        Index("ix_indicateurs_campagne", "campagne_id", "position"),
+    )
+
+    campagne_id: Mapped[UUID] = mapped_column(
+        ForeignKey("campagnes.id", ondelete="CASCADE"), nullable=False
+    )
+    position: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    code: Mapped[str] = mapped_column(String(8), nullable=False, default="")
+    libelle: Mapped[str] = mapped_column(String(TEXTE), nullable=False)
+    definition: Mapped[str] = mapped_column(String(TEXTE), nullable=False, default="")
+    source: Mapped[str] = mapped_column(String(TEXTE), nullable=False, default="")
+    niveau: Mapped[str] = mapped_column(String(14), nullable=False, default=Niveau.REALISATIONS)
+    calcul: Mapped[str] = mapped_column(String(24), nullable=False, default=Calcul.SAISIE)
+    cumul: Mapped[str] = mapped_column(String(8), nullable=False, default=ModeCumul.SOMME)
+    personnes: Mapped[bool] = mapped_column(nullable=False, default=False, server_default=false())
+    cible: Mapped[int | None] = mapped_column(BigInteger)
+    # Montré aux partenaires de la campagne, en totaux, dans leur espace.
+    partage_partenaire: Mapped[bool] = mapped_column(
+        nullable=False, default=False, server_default=false()
+    )
+    revision: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
+
+    valeurs: Mapped[list["ValeurIndicateur"]] = relationship(
+        lazy="raise", order_by="ValeurIndicateur.semaine", cascade="all, delete-orphan"
+    )
+
+
+class ValeurIndicateur(IdMixin, Base):
+    """La valeur d'un indicateur saisi, pour une semaine de la campagne (1 : celle du début)."""
+
+    __tablename__ = "valeurs_indicateurs"
+    __table_args__ = (
+        CheckConstraint("semaine BETWEEN 0 AND 104", name="semaine_valide"),
+        CheckConstraint("valeur IS NULL OR valeur >= 0", name="valeur_positive"),
+        CheckConstraint("NOT (petit AND valeur IS NOT NULL)", name="valeur_coherente"),
+        UniqueConstraint("indicateur_id", "semaine", name="uq_valeurs_indicateurs_semaine"),
+    )
+
+    indicateur_id: Mapped[UUID] = mapped_column(
+        ForeignKey("indicateurs.id", ondelete="CASCADE"), nullable=False
+    )
+    semaine: Mapped[int] = mapped_column(SmallInteger, nullable=False)
+    valeur: Mapped[int | None] = mapped_column(BigInteger)
+    petit: Mapped[bool] = mapped_column(nullable=False, default=False, server_default=false())
+    saisi_par: Mapped[UUID | None] = mapped_column(Uuid)
+    saisi_le: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), nullable=False
+    )
 
 
 class AvisDonne(IdMixin, Base):

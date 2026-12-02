@@ -44,6 +44,16 @@ quandPret(async () => {
             </li>
           </ul>
 
+          <template v-if="c.indicateurs.length">
+            <h3>Indicateurs partagés</h3>
+            <ul class="activites">
+              <li v-for="i in c.indicateurs" :key="i.code">
+                <p><strong>{{ i.libelle }}</strong> · {{ i.total }}<template v-if="i.cible !== null"> sur une cible de {{ nombre(i.cible) }}<template v-if="i.atteint !== null"> ({{ i.atteint }} %)</template></template></p>
+                <p v-if="i.definition" class="aide">{{ i.definition }}</p>
+              </li>
+            </ul>
+          </template>
+
           <h3>Diffusion digitale, relue par la direction</h3>
           <p v-if="!c.digital.length" class="aide">Aucun total relu pour le moment.</p>
           <div v-else class="tableau-defilant" tabindex="0" role="region" :aria-label="`Totaux relus de ${c.nom}`">

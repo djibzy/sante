@@ -11,21 +11,29 @@ from pydantic import AfterValidator, BaseModel, ConfigDict, Field, StringConstra
 
 from campagnes.comptages import Comptage
 from campagnes.referentiel import (
+    Autorisation,
+    Calcul,
     Cycle,
     Disponibilite,
+    Gravite,
     Mode,
     ModeChoix,
+    ModeCumul,
     MotifRevue,
     NatureActivite,
     NatureSignalement,
+    Niveau,
+    Phase,
     Presence,
     Role,
     SourceObjectif,
+    StatutAction,
     StatutActivite,
     StatutContenu,
     StatutDemande,
     StatutMission,
     StatutPlan,
+    StatutRisque,
     StatutSignalement,
     TypeDemande,
 )
@@ -163,6 +171,8 @@ class CampagneEntree(Entree):
     canaux: list[Annotated[str, StringConstraints(min_length=1, max_length=60)]] = Field(
         default_factory=list, max_length=20
     )
+    constat: Court = ""
+    sources_constat: Court = ""
     relecture_clinique_requise: bool = True
     portail_partenaire: bool = False
     objectif_partenaire: Court = ""
@@ -198,6 +208,9 @@ class ActiviteEntree(Entree):
     preuve: Court = ""
     statut: StatutActivite = StatutActivite.A_PREPARER
     partage_partenaire: bool = False
+    autorisation: Autorisation = Autorisation.SANS_OBJET
+    materiel: Court = ""
+    secours: Court = ""
     revision_attendue: Revision | None = None
 
 
@@ -208,6 +221,9 @@ class ContenuEntree(Entree):
     statut: StatutContenu = StatutContenu.IDEE
     texte_publication: Court = ""
     lien: Lien = ""
+    prevu_le: date | None = None
+    publie_le: date | None = None
+    pretest: Court = ""
     revision_attendue: Revision | None = None
 
 
@@ -394,3 +410,59 @@ class AvisEntree(Entree):
     soutien: Note
     outil: Note
     suite: Note
+
+
+# --- Pilotage -------------------------------------------------------------------------------------
+
+
+class EvaluationEntree(Entree):
+    lecons: Court = ""
+    suites: Court = ""
+    revision_attendue: Revision
+
+
+class ActionEntree(Entree):
+    titre: Titre
+    phase: Phase = Phase.MISE_EN_OEUVRE
+    responsable: Nom = ""
+    echeance: date | None = None
+    statut: StatutAction = StatutAction.A_FAIRE
+    depend_de: UUID | None = None
+    preuve: Court = ""
+    blocage: Court = ""
+    revision_attendue: Revision | None = None
+
+
+class RisqueEntree(Entree):
+    titre: Titre
+    probabilite: Gravite = Gravite.MOYENNE
+    gravite: Gravite = Gravite.MOYENNE
+    parade: Court = ""
+    responsable: Nom = ""
+    statut: StatutRisque = StatutRisque.OUVERT
+    revision_attendue: Revision | None = None
+
+
+class IndicateurEntree(Entree):
+    code: Annotated[str, StringConstraints(max_length=8), AfterValidator(_propre)] = ""
+    libelle: Titre
+    definition: Court = ""
+    source: Court = ""
+    niveau: Niveau = Niveau.REALISATIONS
+    calcul: Calcul = Calcul.SAISIE
+    cumul: ModeCumul = ModeCumul.SOMME
+    personnes: bool = False
+    cible: Annotated[int, Field(ge=0, le=10**12)] | None = None
+    partage_partenaire: bool = False
+    revision_attendue: Revision | None = None
+
+
+class ValeurSemaine(Entree):
+    semaine: Annotated[int, Field(ge=0, le=104)]
+    # Un nombre, « moins de 5 » pour un indicateur qui compte des personnes, ou rien (efface).
+    valeur: Annotated[int, Field(ge=0, le=10**12)] | Literal["moins de 5"] | None = None
+
+
+class ValeursEntree(Entree):
+    valeurs: list[ValeurSemaine] = Field(min_length=1, max_length=105)
+    revision_attendue: Revision

@@ -187,6 +187,14 @@ export interface Campagne extends CampagneResume {
   objectif: string
   changement: string
   canaux: string[]
+  /** L'analyse de départ, et d'où on la tient. */
+  constat: string
+  sources_constat: string
+  /** L'évaluation : ce que l'on retient, ce que l'on fera ensuite. */
+  lecons: string
+  suites: string
+  evaluee_le: string | null
+  evaluable: boolean
   relecture_clinique_requise: boolean
   conservation_jusqu_au: string | null
   conservation_fixee: string | null
@@ -220,6 +228,11 @@ export interface Activite {
   statut: 'a_preparer' | 'confirmee' | 'realisee' | 'reportee' | 'annulee'
   libelle_statut: string
   partage_partenaire: boolean
+  /** La préparation du lieu : son accord, le matériel, le repli. */
+  autorisation: 'sans_objet' | 'a_demander' | 'demandee' | 'obtenue'
+  libelle_autorisation: string
+  materiel: string
+  secours: string
   revision: number
 }
 
@@ -232,6 +245,11 @@ export interface Contenu {
   libelle_statut: string
   texte_publication: string
   lien: string
+  /** Le calendrier des publications : le jour prévu, puis le jour de diffusion. */
+  prevu_le: string | null
+  publie_le: string | null
+  /** Auprès de qui le message a été essayé, et ce qui a changé. */
+  pretest: string
   valide_direction: boolean
   valide_medical: boolean
   relecteur: string
@@ -497,6 +515,8 @@ export interface EspacePartenaire {
       libelle_statut: string
     }[]
     digital: { nom_reseau: string; nom_format: string; libelle: string; relu: Cumul }[]
+    /** Les indicateurs que la direction partage : leur définition et leur total. */
+    indicateurs: { code: string; libelle: string; definition: string; cible: number | null; total: string; atteint: number | null }[]
   }[]
   note: string
 }
@@ -526,6 +546,8 @@ export interface Bilan {
   directs: BilanActivites | null
   contenus: { nombre: number; prets: number; publies: number } | null
   avis: BilanAvis | null
+  /** Le tableau des indicateurs, figé avec le bilan quand les données nominatives s'effacent. */
+  indicateurs?: Omit<TableauIndicateurs, 'fige' | 'niveaux' | 'calculs'> | null
   missions: Record<'physique' | 'digitale', { statut: StatutMission; libelle: string; nombre: number }[]>
   benevoles_mobilises: number
   heures_declarees: number
@@ -602,3 +624,95 @@ export interface PageSignalements { signalements: Signalement[]; suivant: string
 
 export interface ResultatEquipe { creees: number; deja: number }
 export interface ResultatPresences { enregistrees: number; conflits: string[] }
+
+// --- Pilotage : plan d'action, risques, indicateurs --------------------------------------------------
+
+export interface Action {
+  id: string
+  position: number
+  titre: string
+  phase: string
+  libelle_phase: string
+  responsable: string
+  echeance: string | null
+  statut: 'a_faire' | 'en_cours' | 'faite' | 'bloquee' | 'abandonnee'
+  libelle_statut: string
+  depend_de: string | null
+  /** Le titre de l'action qui doit être faite avant celle-ci. */
+  attend: string
+  preuve: string
+  blocage: string
+  en_retard: boolean
+  revision: number
+}
+
+export interface PlanAction { actions: Action[]; phases: Choix[]; statuts: Choix[]; avertissement: string }
+
+export interface Risque {
+  id: string
+  titre: string
+  probabilite: string
+  libelle_probabilite: string
+  gravite: string
+  libelle_gravite: string
+  parade: string
+  responsable: string
+  statut: 'ouvert' | 'surveille' | 'clos'
+  libelle_statut: string
+  revision: number
+}
+
+export interface Risques { risques: Risque[]; niveaux: Choix[]; statuts: Choix[] }
+
+/** Une valeur telle qu'elle peut se dire : « 45 », « au moins 45 », « moins de 5 », « – ». */
+export interface Cellule { valeur: number | null; affichage: string }
+
+export interface Indicateur {
+  id: string
+  code: string
+  libelle: string
+  definition: string
+  source: string
+  niveau: string
+  libelle_niveau: string
+  /** Vide : saisi chaque semaine. Sinon, la clé du calcul. */
+  calcul: string
+  libelle_calcul: string
+  cumul: 'somme' | 'dernier'
+  personnes: boolean
+  cible: number | null
+  partage_partenaire: boolean
+  revision: number
+  /** Par numéro de semaine (« 0 » : avant le début). */
+  valeurs: Record<string, Cellule>
+  total: Cellule
+  sans_date: number
+  atteint: number | null
+}
+
+export interface Semaine { numero: number; libelle: string; debut: string; fin: string; apres: boolean }
+
+export interface TableauIndicateurs {
+  semaines: Semaine[]
+  semaine_en_cours: number | null
+  indicateurs: Indicateur[]
+  petit_nombre: string
+  regle: string
+  /** Figé avec le bilan : les données nominatives de la campagne sont effacées. */
+  fige: boolean
+  niveaux: Choix[]
+  calculs: Choix[]
+}
+
+/** Le point du jour : ce qui est en retard, bloqué ou attend une décision. */
+export interface PointDuJour {
+  actions: { nombre: number; faites: number; en_retard: Action[]; nombre_en_retard: number; bloquees: Action[] }
+  activites: { a_preparer: Activite[]; sans_autorisation: Activite[] }
+  contenus: { a_valider: number; en_retard: number }
+  signalements: number
+  demandes: number
+  releves: number
+  risques: number
+}
+
+export interface Journees { journees: { mois: number; nom_mois: string; jour: number | null; date: string; nom: string }[]; note: string }
