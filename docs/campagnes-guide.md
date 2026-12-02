@@ -14,6 +14,10 @@ Ce qui manque encore est listé à la fin.
 3. Vous reconnecter. L'accueil vous demande qui tient l'annuaire des bénévoles : cliquez
    « Je tiens l'annuaire », ou nommez quelqu'un plus tard dans **Accès → Responsable de l'annuaire**.
    Tant que personne n'est nommé, aucune fiche de bénévole ne peut être créée.
+4. Protéger votre compte : **Mon compte → Second code de connexion** (une application
+   d'authentification sur votre téléphone, deux minutes). Vous verrez l'annuaire de tous les
+   bénévoles : votre mot de passe seul ne doit pas suffire à y entrer. Demandez-le aussi à la
+   direction et au responsable des bénévoles (section 7).
 
 Le propriétaire est le seul rôle donné depuis le serveur. Tous les autres se donnent dans l'outil.
 
