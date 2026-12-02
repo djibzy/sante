@@ -74,7 +74,7 @@ coûte du temps et de la mémoire à chaque essai, pour qui voudrait les deviner
 | 150 créations de compte au même instant, une adresse chacune | 150 sur 150 ; 8 par seconde ; attente médiane 9,9 s, la pire 18,5 s |
 | 150 connexions au même instant, une adresse chacune | 150 sur 150 ; attente médiane 9,3 s, la pire 17,3 s |
 | Les mêmes depuis une seule adresse (salle, Wi-Fi commun) | 150 sur 150 créations, 150 sur 150 connexions (le 30 novembre, avant le relèvement des limites par adresse : 30 créations et 90 connexions refusées) |
-| Mémoire du service, en pointe | 529 Mo (95 Mo au repos) |
+| Mémoire du service, en pointe | 529 Mo (au repos : 95 Mo, mesurés le 30 novembre) |
 
 À retenir pour le serveur : une salle entière peut créer ses comptes en même temps, mais chacun
 attend jusqu'à une vingtaine de secondes ; prévoir environ 4 Go de mémoire pour l'ensemble des
