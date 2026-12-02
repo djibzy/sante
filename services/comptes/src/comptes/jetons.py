@@ -25,7 +25,7 @@ class Signataire:
     def duree_secondes(self) -> int:
         return int(self._duree.total_seconds())
 
-    def emettre(self, utilisateur: Utilisateur) -> str:
+    def emettre(self, utilisateur: Utilisateur, *, second_facteur: bool = False) -> str:
         maintenant = datetime.now(UTC)
         revendications = {
             "iss": self._emetteur,
@@ -39,6 +39,9 @@ class Signataire:
             "phone_number": utilisateur.telephone,
             "lang": utilisateur.langue,
             "roles": list(utilisateur.roles),
+            # Les moyens qui ont ouvert la session (« amr », OpenID Connect) : le mot de passe,
+            # et le code d'une application d'authentification s'il a été demandé et vérifié.
+            "amr": ["pwd", "otp"] if second_facteur else ["pwd"],
         }
         return jwt.encode(revendications, self._cle, algorithm="EdDSA", headers={"kid": self._kid})
 

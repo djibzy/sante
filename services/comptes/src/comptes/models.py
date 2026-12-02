@@ -10,6 +10,7 @@ from sqlalchemy import (
     String,
     UniqueConstraint,
     Uuid,
+    false,
     func,
 )
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
@@ -56,6 +57,16 @@ class Utilisateur(IdMixin, HorodatageMixin, Base):
     echecs_connexion: Mapped[int] = mapped_column(nullable=False, default=0, server_default="0")
     verrouille_jusqua: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     derniere_connexion: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # Second facteur (application d'authentification, voir comptes.second_facteur) : le secret
+    # partagé avec l'application, la date d'activation (vide tant que le premier code n'a pas été
+    # vérifié) et le dernier pas de temps accepté (un code ne sert qu'une fois).
+    second_facteur_secret: Mapped[str | None] = mapped_column(String(64))
+    second_facteur_actif_le: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    second_facteur_pas: Mapped[int | None] = mapped_column()
+
+    @property
+    def second_facteur_actif(self) -> bool:
+        return self.second_facteur_actif_le is not None
 
 
 class JetonRafraichissement(IdMixin, Base):
@@ -71,6 +82,10 @@ class JetonRafraichissement(IdMixin, Base):
     expire_le: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
     revoque_le: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     remplace_par: Mapped[UUID | None] = mapped_column(Uuid)
+    # La session a été ouverte avec le second facteur : ses jetons d'accès le disent.
+    second_facteur: Mapped[bool] = mapped_column(
+        nullable=False, default=False, server_default=false()
+    )
     cree_le: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), nullable=False
     )

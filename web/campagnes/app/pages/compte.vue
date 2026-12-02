@@ -11,7 +11,7 @@ const { utilisateur, attendre, changerMotDePasse, mesDonnees, supprimerCompte, f
 const { appeler } = useApiCampagnes()
 // La boutique Bibou partage le même compte : si son API est connue, elle est prévenue aussi.
 const boutique = config.apiBoutique ? useApi(String(config.apiBoutique)) : null
-const { charger: chargerMoi } = useMoi()
+const { moi, charger: chargerMoi } = useMoi()
 const chargement = ref(true)
 const etat = ref<EtatOubli | null>(null)
 const formulaire = reactive({ actuel: '', nouveau: '', confirmation: '' })
@@ -134,6 +134,13 @@ onMounted(async () => {
         </div>
         <button type="submit" class="bouton" :disabled="envoi">Changer mon mot de passe</button>
       </form>
+      <section id="second-code" class="carte" aria-labelledby="titre-second-code">
+        <h2 id="titre-second-code">Second code de connexion</h2>
+        <p v-if="moi?.second_facteur_manquant" class="alerte alerte-info" role="status">
+          Votre rôle ({{ moi.libelle_role }}) demande un second code : activez-le ici, vos écrans se rouvriront aussitôt.
+        </p>
+        <CharteSecondFacteur @change="chargerMoi(true)" />
+      </section>
       <section class="carte" aria-labelledby="titre-donnees">
         <h2 id="titre-donnees">Mes données</h2>
         <p v-if="etat" class="aide">

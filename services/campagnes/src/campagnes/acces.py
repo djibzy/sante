@@ -43,6 +43,7 @@ class Contexte:
     structure_id: UUID | None = None
     profil_id: UUID | None = None
     telephone: str = ""  # celui du compte, lu dans son jeton
+    second_facteur: bool = False  # la session a été ouverte avec le second code de connexion
 
     def a(self, *roles: Role) -> bool:
         return self.role in roles
@@ -58,10 +59,18 @@ class Contexte:
         )
 
 
-async def contexte(
+SECOND_CODE_EXIGE = (
+    "Votre rôle demande un second code de connexion. Activez-le dans « Mon compte » : vos "
+    "écrans se rouvriront aussitôt."
+)
+
+
+async def contexte_sans_exigence(
     principal: Principal = Depends(principal_requis),
     session: AsyncSession = Depends(session_db),
 ) -> Contexte:
+    """Qui appelle, sans condition sur sa façon de se connecter : pour « moi » et pour les droits
+    d'une personne sur ses propres données. Partout ailleurs : `contexte`."""
     nom = principal.nom or ""
     # Rôle explicite : `a_role` accepterait aussi l'administrateur du socle, qui n'a pas à lire
     # l'annuaire des bénévoles.
@@ -72,6 +81,7 @@ async def contexte(
             Role.PROPRIETAIRE,
             toutes_campagnes=True,
             telephone=principal.telephone,
+            second_facteur=principal.second_facteur,
         )
     membre = await session.scalar(
         select(Membre)
@@ -79,7 +89,12 @@ async def contexte(
         .options(selectinload(Membre.campagnes))
     )
     if membre is None or (membre.expire_le and membre.expire_le <= horloge.maintenant()):
-        return Contexte(principal.id, nom, telephone=principal.telephone)
+        return Contexte(
+            principal.id,
+            nom,
+            telephone=principal.telephone,
+            second_facteur=principal.second_facteur,
+        )
     return Contexte(
         principal.id,
         membre.nom or nom,
@@ -90,7 +105,25 @@ async def contexte(
         membre.structure_id,
         membre.profil_id,
         principal.telephone,
+        principal.second_facteur,
     )
+
+
+def second_code_manquant(ctx: Contexte, parametres: ParametresCampagnes) -> bool:
+    """Le réglage l'exige, le rôle voit les données des autres, et la session n'a que le mot de
+    passe."""
+    return parametres.second_facteur_exige and ctx.role in COORDINATION and not ctx.second_facteur
+
+
+async def contexte(request: Request, ctx: Contexte = Depends(contexte_sans_exigence)) -> Contexte:
+    """Qui appelle, pour agir. Si l'installation l'exige, un rôle de coordination connecté sans
+    second code est refusé partout, sauf sur « moi » et sur ses propres données."""
+    if second_code_manquant(ctx, request.app.state.parametres):
+        raise HTTPException(
+            status.HTTP_403_FORBIDDEN,
+            {"code": "second_facteur_exige", "message": SECOND_CODE_EXIGE},
+        )
+    return ctx
 
 
 def exiger(*roles: Role) -> Callable[..., Awaitable[Contexte]]:

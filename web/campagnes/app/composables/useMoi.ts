@@ -66,7 +66,8 @@ export function useMoi() {
     onMounted(async () => {
       await charger()
       const role = moi.value?.role
-      if (role && (!roles || roles.includes(role))) await action()
+      // Sans le second code exigé de mon rôle, l'API refuserait tout : rien ne se charge.
+      if (role && (!roles || roles.includes(role)) && !moi.value?.second_facteur_manquant) await action()
     })
   }
 

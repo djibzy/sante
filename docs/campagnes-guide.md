@@ -255,6 +255,12 @@ une structure que rien ne cite. Le reste se clôture, s'annule ou se ferme.
   à l'enregistrement et à la déconnexion. Les fiches de bénévoles ne sont jamais gardées ainsi.
 - **Aller à…** : sous les onglets d'une campagne, tapez un mot (« budget », « présences »,
   « export ») : la rubrique qui en parle s'ouvre.
+- **Second code de connexion** (« Mon compte ») : en plus du mot de passe, la connexion demande
+  le code à 6 chiffres d'une application d'authentification installée sur le téléphone (Google
+  Authenticator, Microsoft Authenticator, Aegis…), sans SMS ni réseau. À activer par le
+  propriétaire, la direction et le responsable des bénévoles ; l'installation peut ensuite
+  l'exiger d'eux (`docs/exploitation.md`). Téléphone perdu : le propriétaire le retire depuis le
+  serveur après avoir vérifié qui demande.
 - **Journal** (propriétaire seul, dans le menu) : chaque création, modification, export ou
   effacement y laisse une ligne — qui, quoi, sur quelle fiche, quand — sans le contenu des
   fiches. Il se filtre par sujet, par campagne et par période, et ne se corrige pas.

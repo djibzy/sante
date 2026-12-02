@@ -46,6 +46,21 @@ Corrigé après l'analyse du 30 novembre 2026 (mesures à 1 000 bénévoles) :
   personne elle-même, depuis Campagnes comme depuis Bibou.
 - Comptes : code de secours pour un mot de passe oublié, sans SMS (ligne de commande, tracé).
 
+## Second code de connexion (décembre 2026)
+
+Chaque compte peut ajouter à son mot de passe le code à 6 chiffres d'une application
+d'authentification (TOTP, RFC 6238), dans « Mon compte » de Bibou ou de Campagnes. Ni SMS ni
+réseau : le code se calcule sur le téléphone.
+
+| Point | Règle |
+| --- | --- |
+| Activation | Mot de passe demandé pour recevoir la clé (code QR, lien, clé à recopier), donnée une seule fois ; rien ne change avant la vérification d'un premier code ; à l'activation, les autres sessions du compte sont fermées |
+| Connexion | Le mot de passe d'abord, puis le code ; un code faux compte comme un mot de passe faux (5 essais, compte verrouillé 15 minutes) ; un code ne sert qu'une fois ; le pas précédent et le suivant sont admis (horloge du téléphone) |
+| Mot de passe oublié | Le code reçu par SMS (ou le code de secours de l'exploitant) ne suffit pas : le second code est demandé aussi ; le code SMS n'est consommé qu'ensuite, et brûle après 5 seconds codes faux |
+| Session | Le jeton d'accès dit comment la session a été ouverte (revendication `amr` : `pwd`, `otp`) ; chaque produit peut l'exiger. Campagnes le fait pour ses rôles de coordination si `CAMPAGNES_SECOND_FACTEUR_EXIGE=true` : sans second code, leurs écrans sont fermés, « Mon compte » reste ouvert pour l'activer |
+| Retrait | Par la personne : mot de passe et code du moment. Téléphone perdu : par l'exploitant, depuis le serveur, après vérification (`comptes.outils retirer-second-facteur`), journalisé ; les sessions sont fermées |
+| Limites connues | La clé est gardée telle quelle dans la base de Comptes (elle doit être relue pour vérifier un code) : une copie de la base la contient, d'où le chiffrement des sauvegardes hors du serveur. Pas de codes de récupération : le retrait passe par l'exploitant. Le verrou d'inactivité et l'exigence du second code s'appuient sur l'interface et sur le jeton ; un jeton d'accès volé reste valable 15 minutes |
+
 ## Reste à faire, par priorité
 
 1. **Avant l'ouverture** : renseigner la copie chiffrée hors du serveur (`SAUVEGARDE_*` et
@@ -54,8 +69,10 @@ Corrigé après l'analyse du 30 novembre 2026 (mesures à 1 000 bénévoles) :
 2. **Avant l'ouverture** : renseigner les mentions légales (RCCM, NIF, régime de TVA) avec le
    comptable ; déclarer le traitement des données clients à l'APDP (loi n° 2013-015).
 3. **Comptes de l'équipe** : 12 caractères exigés à chaque nouveau mot de passe (fait) ;
-   second facteur (code par SMS, sur la même base que « mot de passe oublié ») au premier
-   trimestre 2027.
+   second facteur : fait, sans SMS (code d'une application d'authentification, voir « Second
+   code de connexion » ci-dessous). Reste à l'activer sur chaque compte de l'équipe, puis à
+   l'exiger dans Campagnes (`CAMPAGNES_SECOND_FACTEUR_EXIGE=true`). La boutique et les
+   prestations ne l'exigent pas encore de leurs rôles d'équipe : à faire de la même façon.
 4. **Politique de sécurité du contenu (CSP)** : en place pour les scripts (nonce par
    réponse, plugin Nitro `web/charte/server/plugins/securite-contenu.ts`, commun aux
    interfaces) ; les styles restent permis en
@@ -85,8 +102,8 @@ Corrigé après l'analyse du 30 novembre 2026 (mesures à 1 000 bénévoles) :
    code attend le compte SMS ; (b) verrou d'inactivité : fait (15 minutes, rôles de
    coordination ; il agit dans le navigateur et protège un poste laissé ouvert, pas un jeton
    volé) ; (c) essai sur de vrais téléphones sous chaque rôle ; (d) écran de lecture du journal
-   d'audit : fait (« Journal », propriétaire seul) ; (e) second facteur pour le propriétaire, avec celui
-   des comptes de l'équipe ; (f) vérifier chaque mois, dans les journaux du service
+   d'audit : fait (« Journal », propriétaire seul) ; (e) second facteur pour le propriétaire, la direction et le
+   responsable des bénévoles : fait, à activer puis à exiger (voir le point 3) ; (f) vérifier chaque mois, dans les journaux du service
    `campagnes-entretien`, que l'effacement à l'échéance a bien tourné.
 6. **Limites partagées** : les limites de débit vivent dans chaque processus ; à passer dans
    PostgreSQL ou Redis si l'on fait tourner plusieurs copies d'un service.

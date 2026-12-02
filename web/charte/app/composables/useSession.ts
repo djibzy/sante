@@ -10,6 +10,15 @@ export interface Utilisateur {
   telephone: string
   langue: string
   roles: string[]
+  /** Le compte demande un second code à la connexion (application d'authentification). */
+  second_facteur_actif?: boolean
+}
+
+/** Ce qu'il faut pour régler l'application d'authentification ; donné une seule fois. */
+export interface CleSecondFacteur {
+  cle: string
+  lien: string
+  qr: string
 }
 
 interface ReponseJetons {
@@ -47,9 +56,11 @@ export function useSession() {
     utilisateur.value = null
   }
 
-  async function connexion(telephone: string, motDePasse: string) {
+  /** `secondFacteur` : le code de l'application, si le compte en demande un (voir secondFacteurAttendu). */
+  async function connexion(telephone: string, motDePasse: string, secondFacteur?: string) {
     ouvrir(await appeler<ReponseJetons>('/api/v1/auth/connexion', {
       telephone, mot_de_passe: motDePasse, appareil: 'navigateur',
+      ...(secondFacteur?.trim() ? { second_facteur: secondFacteur.trim() } : {}),
     }))
   }
 
@@ -64,14 +75,31 @@ export function useSession() {
   }
 
   /** Nouveau mot de passe avec le code reçu : la personne est connectée, ses autres sessions coupées. */
-  async function reinitialiser(telephone: string, code: string, motDePasse: string) {
+  async function reinitialiser(telephone: string, code: string, motDePasse: string, secondFacteur?: string) {
     ouvrir(await appeler<ReponseJetons>('/api/v1/auth/reinitialisation', {
       telephone, code, mot_de_passe: motDePasse,
+      ...(secondFacteur?.trim() ? { second_facteur: secondFacteur.trim() } : {}),
     }))
   }
 
   async function changerMotDePasse(actuel: string, nouveau: string) {
     ouvrir(await appeler<ReponseJetons>('/api/v1/auth/mot-de-passe', { actuel, nouveau }))
+  }
+
+  /** Second code de connexion : la clé à mettre dans l'application (rien ne change avant l'activation). */
+  function preparerSecondFacteur(motDePasse: string) {
+    return appeler<CleSecondFacteur>('/api/v1/auth/second-facteur/preparation', { mot_de_passe: motDePasse })
+  }
+
+  /** Le premier code de l'application l'active ; les autres sessions du compte sont fermées. */
+  async function activerSecondFacteur(code: string) {
+    ouvrir(await appeler<ReponseJetons>('/api/v1/auth/second-facteur/activation', { code: code.trim() }))
+  }
+
+  async function retirerSecondFacteur(motDePasse: string, code: string) {
+    ouvrir(await appeler<ReponseJetons>('/api/v1/auth/second-facteur/retrait', {
+      mot_de_passe: motDePasse, code: code.trim(),
+    }))
   }
 
   /** Données du compte (service Comptes), pour les télécharger. */
@@ -120,7 +148,19 @@ export function useSession() {
   return {
     jeton, utilisateur, prete, connexion, inscription, demanderCode, reinitialiser, changerMotDePasse,
     mesDonnees, supprimerCompte, fermer, rafraichir, attendre, deconnexion, aLeRole,
+    preparerSecondFacteur, activerSecondFacteur, retirerSecondFacteur,
   }
+}
+
+/**
+ * Le compte demande un second code : « requis » quand il manque (le mot de passe était bon),
+ * « invalide » quand celui saisi est faux ou a déjà servi. Sinon rien : une autre erreur.
+ */
+export function secondFacteurAttendu(erreur: unknown): 'requis' | 'invalide' | null {
+  const code = (erreur as { data?: { detail?: { code?: unknown } } })?.data?.detail?.code
+  if (code === 'second_facteur_requis') return 'requis'
+  if (code === 'second_facteur_invalide') return 'invalide'
+  return null
 }
 
 /** Message lisible à partir d'une erreur renvoyée par une API. */
@@ -128,6 +168,7 @@ export function messageErreur(erreur: unknown): string {
   const detail = (erreur as { data?: { detail?: unknown } })?.data?.detail
   if (typeof detail === 'string') return detail
   if (Array.isArray(detail)) return 'Vérifiez les champs du formulaire.'
+  if (detail && typeof detail === 'object' && 'message' in detail) return String((detail as { message: unknown }).message)
   return 'Le service ne répond pas. Vérifiez votre connexion et réessayez.'
 }
 

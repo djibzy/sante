@@ -34,3 +34,6 @@ class ParametresComptes(ParametresService, ParametresSms):
     code_validite_minutes: int = 10
     code_essais_max: int = 5
     codes_par_heure: int = 3  # par compte : le SMS coûte, et ne doit pas servir à harceler
+
+    # Second facteur : le nom montré par l'application d'authentification à côté du code.
+    second_facteur_emetteur: str = "Yasal Santé"

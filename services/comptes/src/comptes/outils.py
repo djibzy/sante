@@ -5,6 +5,7 @@ uv run python -m comptes.outils creer-admin --telephone "76 12 34 56" --nom "Pr�
 uv run python -m comptes.outils attribuer-role --telephone "76 12 34 56" --role boutique:admin
 uv run python -m comptes.outils retirer-role --telephone "76 12 34 56" --role boutique:pro
 uv run python -m comptes.outils code-de-secours --telephone "76 12 34 56"
+uv run python -m comptes.outils retirer-second-facteur --telephone "76 12 34 56"
 uv run python -m comptes.outils entretien   (durées de conservation, chaque nuit)
 """
 
@@ -12,16 +13,17 @@ import argparse
 import asyncio
 import getpass
 import sys
+from datetime import UTC, datetime
 
 from argon2 import PasswordHasher
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
-from sqlalchemy import select
+from sqlalchemy import select, update
 
 from comptes import codes
 from comptes.cles import pem_prive, pem_public
 from comptes.config import ParametresComptes
 from comptes.entretien import entretenir
-from comptes.models import JournalAudit, Utilisateur
+from comptes.models import JetonRafraichissement, JournalAudit, Utilisateur
 from socle.audit import journaliser
 from socle.db import creer_moteur, fabrique_sessions
 from socle.security import ROLE_ADMIN
@@ -150,6 +152,49 @@ async def code_de_secours(telephone_brut: str, *, database_url: str | None = Non
         await moteur.dispose()
 
 
+async def retirer_second_facteur(telephone_brut: str, *, database_url: str | None = None) -> bool:
+    """Téléphone perdu ou application effacée : retire le second code du compte et ferme ses
+    sessions. La personne se reconnecte avec son mot de passe, puis réactive un second code.
+
+    À n'utiliser qu'après avoir vérifié qui demande : le second code protège justement contre
+    quelqu'un qui connaîtrait le mot de passe. Renvoie faux si le compte n'en avait pas."""
+    p = ParametresComptes()
+    telephone = normaliser_telephone(telephone_brut, p.region_telephone)
+    moteur = creer_moteur(database_url or p.database_url, pool=False)
+    try:
+        async with fabrique_sessions(moteur)() as session:
+            utilisateur = await session.scalar(
+                select(Utilisateur).where(Utilisateur.telephone == telephone).with_for_update()
+            )
+            if utilisateur is None or not utilisateur.est_actif:
+                raise LookupError(f"Aucun compte actif pour {telephone}")
+            if not utilisateur.second_facteur_secret:
+                return False
+            utilisateur.second_facteur_secret = None
+            utilisateur.second_facteur_actif_le = None
+            utilisateur.second_facteur_pas = None
+            await session.execute(
+                update(JetonRafraichissement)
+                .where(
+                    JetonRafraichissement.utilisateur_id == utilisateur.id,
+                    JetonRafraichissement.revoque_le.is_(None),
+                )
+                .values(revoque_le=datetime.now(UTC))
+            )
+            journaliser(
+                session,
+                JournalAudit,
+                action="second_facteur.retire",
+                objet_type="utilisateur",
+                objet_id=utilisateur.id,
+                details={"par": "ligne de commande"},
+            )
+            await session.commit()
+            return True
+    finally:
+        await moteur.dispose()
+
+
 async def entretien(database_url: str | None = None) -> str:
     moteur = creer_moteur(database_url or ParametresComptes().database_url, pool=False)
     try:
@@ -181,6 +226,11 @@ def main(argv: list[str] | None = None) -> None:
         "code-de-secours", help="Code pour un mot de passe oublié, à lire à la personne (sans SMS)"
     )
     secours.add_argument("--telephone", required=True)
+    sans_second = commandes.add_parser(
+        "retirer-second-facteur",
+        help="Retirer le second code d'un compte (téléphone perdu), après vérification",
+    )
+    sans_second.add_argument("--telephone", required=True)
     arguments = analyseur.parse_args(argv)
     if arguments.commande == "generer-cles":
         generer_cles()
@@ -194,7 +244,17 @@ def main(argv: list[str] | None = None) -> None:
             f"Code de secours pour {arguments.telephone} : {code}\n"
             f"Valable {SECOURS_MINUTES} minutes, une seule fois. À lire à la personne après "
             "avoir vérifié qui elle est ; elle le saisit sur « Mot de passe oublié », "
-            "« J'ai déjà un code »."
+            "« J'ai déjà un code ».\n"
+            "Compte protégé par un second code : il lui sera demandé aussi. Si elle n'a plus son "
+            "téléphone, lancez d'abord « retirer-second-facteur »."
+        )
+    elif arguments.commande == "retirer-second-facteur":
+        retire = asyncio.run(retirer_second_facteur(arguments.telephone))
+        print(
+            f"Second code retiré pour {arguments.telephone} : ses sessions sont fermées, la "
+            "personne se reconnecte avec son mot de passe."
+            if retire
+            else f"Aucun second code sur le compte {arguments.telephone} : rien n'a changé."
         )
     else:
         retirer = arguments.commande == "retirer-role"

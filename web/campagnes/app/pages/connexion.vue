@@ -6,6 +6,9 @@ const telephone = ref('')
 const motDePasse = ref('')
 const erreur = ref('')
 const envoi = ref(false)
+// Le compte demande un second code (application d'authentification) : le champ paraît alors.
+const secondFacteur = ref('')
+const codeDemande = ref(false)
 // Arrivée ici après la fermeture pour inactivité (voir plugins/inactivite.client.ts).
 const inactivite = computed(() => route.query.motif === 'inactivite')
 
@@ -13,10 +16,18 @@ async function valider() {
   erreur.value = ''
   envoi.value = true
   try {
-    await connexion(telephone.value, motDePasse.value)
+    await connexion(telephone.value, motDePasse.value, codeDemande.value ? secondFacteur.value : undefined)
     await navigateTo(cheminDeRetour(route.query.retour))
   } catch (e) {
-    erreur.value = messageErreur(e)
+    const attendu = secondFacteurAttendu(e)
+    if (attendu) {
+      codeDemande.value = true
+      secondFacteur.value = ''
+      await nextTick()
+      document.getElementById('second-facteur')?.focus()
+    }
+    // Le code manque : ce n'est pas une erreur, le champ vient de paraître avec sa consigne.
+    if (attendu !== 'requis') erreur.value = messageErreur(e)
   } finally {
     envoi.value = false
   }
@@ -41,6 +52,7 @@ async function valider() {
           <label for="mot-de-passe">Mot de passe</label>
           <input id="mot-de-passe" v-model="motDePasse" type="password" autocomplete="current-password" required>
         </div>
+        <CharteChampSecondFacteur v-if="codeDemande" v-model="secondFacteur" />
         <button type="submit" class="bouton bouton-large" :disabled="envoi">Se connecter</button>
       </form>
       <p class="bas">

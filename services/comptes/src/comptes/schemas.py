@@ -1,10 +1,12 @@
 from datetime import datetime
-from typing import Literal
+from typing import Annotated, Literal
 from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field
 
 Langue = Literal["fr", "bm"]
+# Le code à 6 chiffres d'une application d'authentification ; les espaces sont admis (« 123 456 »).
+CodeSecondFacteur = Annotated[str, Field(min_length=6, max_length=12, pattern=r"^[0-9 ]+$")]
 TypeOrganisation = Literal[
     "cscom",
     "csref",
@@ -35,6 +37,9 @@ class Connexion(BaseModel):
     telephone: str = Field(min_length=6, max_length=30)
     mot_de_passe: str = Field(min_length=1, max_length=128)
     appareil: str | None = Field(default=None, max_length=120)
+    second_facteur: CodeSecondFacteur | None = Field(
+        default=None, description="Demandé si le compte a activé le second code de connexion"
+    )
 
 
 class DemandeRafraichissement(BaseModel):
@@ -49,6 +54,7 @@ class UtilisateurPublic(BaseModel):
     nom: str
     langue: str
     roles: list[str]
+    second_facteur_actif: bool = False
     cree_le: datetime
 
 
@@ -107,6 +113,9 @@ class Reinitialisation(BaseModel):
     telephone: str = Field(min_length=6, max_length=30)
     code: str = Field(pattern=r"^\d{6}$", description="Code à 6 chiffres reçu par SMS")
     mot_de_passe: str = Field(min_length=8, max_length=128)
+    second_facteur: CodeSecondFacteur | None = Field(
+        default=None, description="Demandé si le compte a activé le second code de connexion"
+    )
 
 
 class ChangementMotDePasse(BaseModel):
@@ -116,3 +125,29 @@ class ChangementMotDePasse(BaseModel):
 
 class Message(BaseModel):
     message: str
+
+
+class MotDePasseActuel(BaseModel):
+    mot_de_passe: str = Field(min_length=1, max_length=128)
+
+
+class CleSecondFacteur(BaseModel):
+    """Ce qu'il faut pour régler l'application d'authentification. Donné une seule fois."""
+
+    cle: str = Field(description="La clé à recopier dans l'application, par groupes de quatre")
+    lien: str = Field(description="Adresse otpauth:// : sur le téléphone, elle ouvre l'application")
+    qr: str = Field(description="Le code QR de cette adresse (image SVG pour un attribut src)")
+
+
+class ActivationSecondFacteur(BaseModel):
+    code: CodeSecondFacteur
+
+
+class RetraitSecondFacteur(BaseModel):
+    mot_de_passe: str = Field(min_length=1, max_length=128)
+    code: CodeSecondFacteur
+
+
+class EtatSecondFacteur(BaseModel):
+    actif: bool
+    actif_le: datetime | None

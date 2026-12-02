@@ -62,7 +62,9 @@ CHARGEMENT = (selectinload(Membre.campagnes), selectinload(Membre.structure))
 
 @routeur.get("/moi", summary="Mon rôle, mon périmètre et l'état de ma demande")
 async def moi(
-    ctx: Contexte = Depends(acces.contexte), session: AsyncSession = Depends(session_db)
+    request: Request,
+    ctx: Contexte = Depends(acces.contexte_sans_exigence),
+    session: AsyncSession = Depends(session_db),
 ) -> dict[str, Any]:
     references: list[str] = []
     if ctx.campagnes:
@@ -87,6 +89,9 @@ async def moi(
         "annuaire_sans_editeur": editeur is None if ctx.role in COORDINATION else None,
         "demande": await _ma_demande(session, demande) if demande else None,
         "avertissement": AVERTISSEMENT,
+        # La session a-t-elle été ouverte avec le second code ? Et le faut-il pour ce rôle ?
+        "second_facteur": ctx.second_facteur,
+        "second_facteur_manquant": acces.second_code_manquant(ctx, parametres(request)),
     }
 
 

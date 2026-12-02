@@ -22,7 +22,8 @@ async function ouvrir() {
   const role = moi.value?.role
   if (role === 'benevole') return navigateTo('/benevole', { replace: true })
   if (role === 'partenaire') return navigateTo('/partenaire', { replace: true })
-  if (!coordonne.value) return
+  // Rôle de coordination sans le second code exigé : rien ne se charge, l'écran dit quoi faire.
+  if (!coordonne.value || moi.value?.second_facteur_manquant) return
   try {
     const [liste, page] = await Promise.all([
       appeler<CampagneResume[]>('/api/v1/campagnes'),
@@ -62,6 +63,18 @@ watch(() => utilisateur.value?.id, ouvrir)
       </p>
       <div v-if="erreur" class="alerte alerte-erreur" role="alert">{{ erreur }}</div>
       <div v-if="message" class="alerte alerte-succes" role="status">{{ message }}</div>
+      <div v-if="moi.second_facteur_manquant" class="alerte alerte-info" role="note">
+        <p>
+          <strong>Activez votre second code de connexion.</strong> Votre rôle voit les données d'autres personnes : vos écrans
+          s'ouvriront dès que votre compte sera protégé par le code d'une application sur votre téléphone.
+        </p>
+        <NuxtLink to="/compte#second-code" class="bouton bouton-petit">Activer le second code</NuxtLink>
+      </div>
+      <p v-else-if="!utilisateur?.second_facteur_actif" class="aide conseil">
+        Conseil : protégez votre compte par un <NuxtLink to="/compte#second-code">second code de connexion</NuxtLink>, vous voyez les données d'autres personnes.
+      </p>
+      <!-- Sans le second code exigé, rien ne se charge : le tableau de bord ne s'affiche pas à vide. -->
+      <template v-if="!moi.second_facteur_manquant">
       <div v-if="moi.annuaire_sans_editeur" class="alerte alerte-info" role="note">
         <p><strong>Personne ne tient encore l'annuaire des bénévoles.</strong> Un seul compte ajoute et corrige les fiches : c'est ce qui évite que deux personnes s'écrasent.</p>
         <div v-if="moi.role === 'proprietaire'" class="boutons">
@@ -98,6 +111,7 @@ watch(() => utilisateur.value?.id, ouvrir)
           <p class="aide">{{ c.reference }} · {{ periode(c.debut_le, c.fin_le) }}<template v-if="c.commune"> · {{ c.commune }}</template></p>
         </NuxtLink>
       </div>
+      </template>
     </template>
 
     <!-- Connecté, sans espace : la demande -->
@@ -177,6 +191,7 @@ h1 { font-size: clamp(1.6rem, 4.5vw, 2.4rem); }
 .principe { margin-top: 14px; background: var(--primaire-clair); border-color: transparent; box-shadow: none; }
 .attente { max-width: 620px; justify-items: start; }
 .entete-page h2 { margin: 0; }
+.conseil { margin: 0 0 14px; }
 .lien-carte { text-decoration: none; color: var(--texte); }
 .lien-carte:hover { border-color: var(--primaire); }
 .alerte p { margin: 0 0 8px; }

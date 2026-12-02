@@ -17,7 +17,8 @@ acceptés d'un coup (l'un reconnu par son numéro), l'un d'eux supprime son comp
 créé par erreur est supprimé ; un partenaire est accepté pour sa structure ; le propriétaire note
 un poste de budget et le soutien promis, dépose un fichier, exporte la campagne ; la bénévole et
 le partenaire téléchargent ce qui leur est remis, et le partenaire ne voit que ce qui est partagé ;
-le propriétaire lit le journal et trouve une rubrique par un mot ; sa session se ferme après
+le propriétaire lit le journal et trouve une rubrique par un mot ; une personne protège son compte
+par un second code, que la connexion demande ensuite ; la session du propriétaire se ferme après
 quinze minutes sans activité et sa saisie se retrouve au retour ; celle de la bénévole reste
 ouverte ; le manifeste et les icônes de l'application sont servis.
 
@@ -30,10 +31,14 @@ Avec CAMPAGNES_CAPTURES=un/dossier, chaque écran vérifié est aussi photograph
 """
 
 import base64
+import hashlib
+import hmac
 import os
 import random
 import re
+import struct
 import sys
+import time
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
@@ -101,6 +106,26 @@ class Controle:
     def aller(self, page: Page, chemin: str, etape: str = "") -> None:
         self.etape = etape or chemin
         page.goto(f"{ADRESSE}{chemin}", wait_until="networkidle")
+
+
+class Authentificateur:
+    """L'application d'authentification d'un téléphone : le code du moment pour une clé (TOTP,
+    RFC 6238). Un code ne sert qu'une fois : le suivant est celui de la demi-minute d'après, que
+    le service accepte avec un pas d'avance."""
+
+    def __init__(self, cle: str) -> None:
+        self.cle = base64.b32decode(cle.replace(" ", ""))
+        self.dernier = 0
+
+    def code(self) -> str:
+        pas = max(self.dernier + 1, int(time.time()) // 30)
+        while pas > int(time.time()) // 30 + 1:  # au-delà de l'avance admise : on attend
+            time.sleep(1)
+        self.dernier = pas
+        empreinte = hmac.new(self.cle, struct.pack(">Q", pas), hashlib.sha1).digest()
+        debut = empreinte[-1] & 0x0F
+        nombre = struct.unpack(">I", empreinte[debut : debut + 4])[0] & 0x7FFFFFFF
+        return f"{nombre % 10**6:06d}"
 
 
 def saisir_identifiants(page: Page, telephone: str, mot_de_passe: str) -> None:
@@ -933,6 +958,40 @@ def main() -> int:
         controle.verifier(proprio, "journal")
         controle.aller(awa, "/journal", "journal demandé par la bénévole")
         expect(awa.get_by_role("heading", name="Écran réservé")).to_be_visible()
+
+        # Le second code de connexion : une personne l'active dans « Mon compte » avec
+        # l'application de son téléphone ; la connexion le demande ensuite et refuse un code faux.
+        numero_salif = telephone_au_hasard()
+        salif = inscrire(controle, f"Salif Secondcode{numero}", numero_salif)
+        controle.aller(salif, "/compte", "second code")
+        carte = salif.locator("#second-code")
+        carte.get_by_label("Votre mot de passe").fill(MOT_DE_PASSE_PUBLIC)
+        carte.get_by_role("button", name="Préparer le second code").click()
+        expect(carte.locator(".cle")).to_be_visible()
+        application = Authentificateur(carte.locator(".cle").inner_text())
+        lien = carte.get_by_role("link", name="ouvrez l'application").get_attribute("href") or ""
+        if not lien.startswith("otpauth://totp/"):
+            controle.erreurs.append("second code : le lien vers l'application est inattendu")
+        controle.verifier(salif, "clé du second code")
+        carte.get_by_label("Code de votre application").fill(application.code())
+        carte.get_by_role("button", name="Activer le second code").click()
+        expect(carte.get_by_text("Second code activé")).to_be_visible()
+        expect(carte.get_by_text("Actif", exact=True)).to_be_visible()
+        controle.verifier(salif, "second code actif")
+        salif.get_by_role("button", name="Se déconnecter").click()
+        salif.wait_for_url(f"{ADRESSE}/")
+        controle.aller(salif, "/connexion?retour=/compte", "connexion avec le second code")
+        saisir_identifiants(salif, numero_salif, MOT_DE_PASSE_PUBLIC)
+        champ = salif.get_by_label("Code de votre application d'authentification")
+        expect(champ).to_be_focused()
+        controle.verifier(salif, "connexion avec le second code")
+        champ.fill("000000")
+        salif.get_by_role("button", name="Se connecter").click()
+        expect(salif.get_by_role("alert")).to_contain_text("n'est pas le bon")
+        champ.fill(application.code())
+        salif.get_by_role("button", name="Se connecter").click()
+        salif.wait_for_url(f"{ADRESSE}/compte")
+        expect(salif.locator("#second-code").get_by_text("Actif", exact=True)).to_be_visible()
 
         # « Aller à… » : un mot suffit pour trouver la rubrique qui en parle.
         controle.aller(proprio, base, "recherche d'une rubrique")

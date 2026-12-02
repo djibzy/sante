@@ -12,6 +12,9 @@ const confirmation = ref('')
 const message = ref('')
 const erreur = ref('')
 const envoi = ref(false)
+// Compte protégé par un second code : il est demandé ici aussi, en plus du code reçu par SMS.
+const secondFacteur = ref('')
+const codeDemande = ref(false)
 
 async function envoyerCode() {
   erreur.value = ''
@@ -45,10 +48,18 @@ async function valider() {
   }
   envoi.value = true
   try {
-    await reinitialiser(telephone.value, code.value.trim(), motDePasse.value)
+    await reinitialiser(telephone.value, code.value.trim(), motDePasse.value, codeDemande.value ? secondFacteur.value : undefined)
     await navigateTo(cheminDeRetour(route.query.retour))
   } catch (e) {
-    erreur.value = messageErreur(e)
+    const attendu = secondFacteurAttendu(e)
+    if (attendu) {
+      codeDemande.value = true
+      secondFacteur.value = ''
+      await nextTick()
+      document.getElementById('second-facteur')?.focus()
+    }
+    // Le code SMS reste valable : il suffit d'ajouter le code de l'application.
+    if (attendu !== 'requis') erreur.value = messageErreur(e)
   } finally {
     envoi.value = false
   }
@@ -87,6 +98,10 @@ async function valider() {
           <label for="confirmation">Confirmer le mot de passe</label>
           <input id="confirmation" v-model="confirmation" type="password" autocomplete="new-password" minlength="8" maxlength="128" required>
         </div>
+        <CharteChampSecondFacteur
+          v-if="codeDemande" v-model="secondFacteur"
+          aide="Votre compte est protégé par un second code : il est demandé en plus du code reçu par SMS."
+        />
         <button type="submit" class="bouton bouton-large" :disabled="envoi">Changer mon mot de passe</button>
         <button type="button" class="bouton bouton-discret" :disabled="envoi" @click="envoyerCode">Recevoir un nouveau code par SMS</button>
       </form>

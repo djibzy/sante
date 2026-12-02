@@ -26,6 +26,9 @@ class Principal:
     langue: str
     roles: frozenset[str]
     telephone: str = ""  # celui du compte, au format E.164
+    # La session a été ouverte avec un second code (application d'authentification) : un produit
+    # peut l'exiger pour ses rôles sensibles.
+    second_facteur: bool = False
 
     def a_role(self, role: str) -> bool:
         return role in self.roles or ROLE_ADMIN in self.roles
@@ -62,6 +65,8 @@ class VerificateurJetons:
             langue=donnees.get("lang", "fr"),
             roles=frozenset(donnees.get("roles", [])),
             telephone=str(donnees.get("phone_number", "")),
+            # « amr » (OpenID Connect) : les moyens qui ont ouvert la session.
+            second_facteur="otp" in (donnees.get("amr") or []),
         )
 
 

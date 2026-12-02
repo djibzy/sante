@@ -25,6 +25,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from comptes import codes
+from comptes import second_facteur as totp
 from comptes.config import LONGUEUR_EQUIPE, ROLES_EQUIPE, ParametresComptes
 from comptes.jetons import Signataire, empreinte, nouveau_jeton_rafraichissement
 from comptes.models import Consentement, JetonRafraichissement, JournalAudit, Utilisateur
@@ -54,6 +55,23 @@ _HASH_FACTICE = _hacheur.hash(
     "mot-de-passe-factice"
 )  # temps de réponse égal si le compte n'existe pas
 _SESSION_EXPIREE = "Session expirée, reconnectez-vous"
+CODE_DEMANDE = "Saisissez le code à 6 chiffres de votre application d'authentification."
+CODE_FAUX = (
+    "Ce code n'est pas le bon, ou il a déjà servi. Attendez le code suivant de votre "
+    "application et vérifiez que votre téléphone est à l'heure."
+)
+
+
+def second_facteur_attendu(*, faux: bool = False) -> HTTPException:
+    """Le mot de passe est bon, il manque le second code (ou celui saisi est faux). L'interface
+    reconnaît le cas à son « code » et montre le champ du second code."""
+    return HTTPException(
+        status.HTTP_401_UNAUTHORIZED,
+        {
+            "code": "second_facteur_invalide" if faux else "second_facteur_requis",
+            "message": CODE_FAUX if faux else CODE_DEMANDE,
+        },
+    )
 
 
 def _parametres(request: Request) -> ParametresComptes:
@@ -78,13 +96,18 @@ async def _emettre_jetons(
     session: AsyncSession,
     utilisateur: Utilisateur,
     appareil: str | None = None,
+    *,
+    second_facteur: bool = False,
 ) -> tuple[Jetons, JetonRafraichissement]:
+    """`second_facteur` : cette session a été ouverte avec le second code ; ses jetons le disent
+    (revendication « amr ») tant que le compte garde son second facteur."""
     p = _parametres(request)
     brut, emp = nouveau_jeton_rafraichissement()
     jeton = JetonRafraichissement(
         utilisateur_id=utilisateur.id,
         empreinte=emp,
         appareil=appareil,
+        second_facteur=second_facteur,
         expire_le=datetime.now(UTC) + timedelta(days=p.duree_jeton_rafraichissement_jours),
     )
     session.add(jeton)
@@ -104,7 +127,7 @@ async def _emettre_jetons(
     # portée du JavaScript de la page ; les applications mobiles le reçoivent dans la réponse.
     pour_navigateur = request.headers.get("x-client") == "web"
     jetons = Jetons(
-        jeton_acces=signataire.emettre(utilisateur),
+        jeton_acces=signataire.emettre(utilisateur, second_facteur=second_facteur),
         expire_dans=signataire.duree_secondes,
         jeton_rafraichissement=None if pour_navigateur else brut,
         utilisateur=UtilisateurPublic.model_validate(utilisateur),
@@ -208,22 +231,26 @@ async def connexion(
     valide = await asyncio.to_thread(_mot_de_passe_valide, hash_enregistre, donnees.mot_de_passe)
     if utilisateur is None or not valide or not utilisateur.est_actif:
         if utilisateur is not None:
-            utilisateur.echecs_connexion += 1
-            if utilisateur.echecs_connexion >= p.tentatives_max:
-                utilisateur.verrouille_jusqua = maintenant + timedelta(
-                    minutes=p.verrouillage_minutes
-                )
-                utilisateur.echecs_connexion = 0
-            journaliser(
-                session,
-                JournalAudit,
-                action="connexion.echec",
-                objet_type="utilisateur",
-                objet_id=utilisateur.id,
-                adresse_ip=_ip(request),
-            )
+            _echec_de_connexion(session, request, utilisateur, "mot_de_passe")
             await session.commit()
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Numéro ou mot de passe incorrect")
+
+    protege = utilisateur.second_facteur_actif
+    if protege:
+        if not donnees.second_facteur:
+            # Le mot de passe est bon : rien n'est ouvert ni compté tant que le code manque.
+            raise second_facteur_attendu()
+        pas = totp.verifier(
+            utilisateur.second_facteur_secret,
+            donnees.second_facteur,
+            dernier_pas=utilisateur.second_facteur_pas,
+        )
+        if pas is None:
+            # Compté comme un mot de passe faux : cinq essais, puis le compte se verrouille.
+            _echec_de_connexion(session, request, utilisateur, "second_facteur")
+            await session.commit()
+            raise second_facteur_attendu(faux=True)
+        utilisateur.second_facteur_pas = pas
 
     utilisateur.echecs_connexion = 0
     utilisateur.verrouille_jusqua = None
@@ -239,9 +266,33 @@ async def connexion(
         objet_id=utilisateur.id,
         adresse_ip=_ip(request),
     )
-    jetons, _ = await _emettre_jetons(request, response, session, utilisateur, donnees.appareil)
+    jetons, _ = await _emettre_jetons(
+        request, response, session, utilisateur, donnees.appareil, second_facteur=protege
+    )
     await session.commit()
     return jetons
+
+
+def _echec_de_connexion(
+    session: AsyncSession, request: Request, utilisateur: Utilisateur, etape: str
+) -> None:
+    """Compte un essai manqué (mot de passe ou second code) et verrouille le compte au dernier."""
+    p = _parametres(request)
+    utilisateur.echecs_connexion += 1
+    if utilisateur.echecs_connexion >= p.tentatives_max:
+        utilisateur.verrouille_jusqua = datetime.now(UTC) + timedelta(
+            minutes=p.verrouillage_minutes
+        )
+        utilisateur.echecs_connexion = 0
+    journaliser(
+        session,
+        JournalAudit,
+        action="connexion.echec",
+        objet_type="utilisateur",
+        objet_id=utilisateur.id,
+        details={"etape": etape},
+        adresse_ip=_ip(request),
+    )
 
 
 @routeur.post("/rafraichir", summary="Obtenir un nouveau jeton d'accès")
@@ -292,7 +343,14 @@ async def rafraichir(
     if utilisateur is None or not utilisateur.est_actif:
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, _SESSION_EXPIREE)
 
-    jetons, nouveau = await _emettre_jetons(request, response, session, utilisateur, jeton.appareil)
+    jetons, nouveau = await _emettre_jetons(
+        request,
+        response,
+        session,
+        utilisateur,
+        jeton.appareil,
+        second_facteur=jeton.second_facteur and utilisateur.second_facteur_actif,
+    )
     jeton.revoque_le = maintenant
     jeton.remplace_par = nouveau.id
     await session.commit()
@@ -438,9 +496,29 @@ async def reinitialiser(
     if utilisateur is None or not utilisateur.est_actif:
         raise HTTPException(status.HTTP_400_BAD_REQUEST, CODE_INVALIDE)
     _longueur_suffisante(utilisateur, donnees.mot_de_passe)  # avant d'user le code
-    if not await codes.verifier(session, utilisateur, "mot_de_passe", donnees.code, p):
+    # Compte protégé par un second code : le SMS seul ne suffit pas (une carte SIM se vole ou
+    # se fait réattribuer). Le code SMS n'est consommé qu'une fois le second code vérifié.
+    protege = utilisateur.second_facteur_actif
+    code_sms = await codes.verifier(
+        session, utilisateur, "mot_de_passe", donnees.code, p, consommer=not protege
+    )
+    if code_sms is None:
         await session.commit()  # l'essai manqué est compté
         raise HTTPException(status.HTTP_400_BAD_REQUEST, CODE_INVALIDE)
+    if protege:
+        if not donnees.second_facteur:
+            raise second_facteur_attendu()  # le code SMS reste valable
+        pas = totp.verifier(
+            utilisateur.second_facteur_secret,
+            donnees.second_facteur,
+            dernier_pas=utilisateur.second_facteur_pas,
+        )
+        if pas is None:
+            codes.essai_manque(code_sms, p)  # cinq essais en tout, puis un nouveau SMS
+            await session.commit()
+            raise second_facteur_attendu(faux=True)
+        utilisateur.second_facteur_pas = pas
+        code_sms.utilise_le = datetime.now(UTC)
     await _nouveau_mot_de_passe(session, utilisateur, donnees.mot_de_passe)
     journaliser(
         session,
@@ -451,7 +529,9 @@ async def reinitialiser(
         objet_id=utilisateur.id,
         adresse_ip=_ip(request),
     )
-    jetons, _ = await _emettre_jetons(request, response, session, utilisateur, "navigateur")
+    jetons, _ = await _emettre_jetons(
+        request, response, session, utilisateur, "navigateur", second_facteur=protege
+    )
     await session.commit()
     return jetons
 
@@ -487,6 +567,13 @@ async def changer_mot_de_passe(
         objet_id=utilisateur.id,
         adresse_ip=_ip(request),
     )
-    jetons, _ = await _emettre_jetons(request, response, session, utilisateur, "navigateur")
+    jetons, _ = await _emettre_jetons(
+        request,
+        response,
+        session,
+        utilisateur,
+        "navigateur",
+        second_facteur=principal.second_facteur and utilisateur.second_facteur_actif,
+    )
     await session.commit()
     return jetons

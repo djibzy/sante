@@ -266,3 +266,54 @@ async def test_un_seul_compte_tient_l_annuaire(app: FastAPI, client: AsyncClient
     assert retrait.status_code == 409
     assert membre["statut"] == "approuvee"
     assert (await journal(app)).count("annuaire.editeur") == 2
+
+
+async def test_le_second_code_peut_etre_exige_de_la_coordination(
+    app: FastAPI, client: AsyncClient
+) -> None:
+    ca = await campagne(client)
+    ref = ca["reference"]
+    mariam = compte(60, "Mariam Coulibaly")
+    await habiliter(client, mariam, "direction", toutes=True, nom="Mariam Coulibaly")
+    await nommer_editeur(client)
+    fiche = await profil(client)
+    awa = compte(61, "Awa Diallo")
+    await habiliter(client, awa, "benevole", campagnes=[ref], profil_id=fiche["id"])
+
+    # Par défaut, rien n'est exigé : « moi » dit seulement comment la session a été ouverte.
+    moi = await ok(await client.get(f"{API}/moi", headers=PROPRIETAIRE))
+    assert moi["second_facteur"] is False and moi["second_facteur_manquant"] is False
+
+    app.state.parametres.second_facteur_exige = True
+    # Propriétaire et direction connectés par le seul mot de passe : leurs écrans se ferment.
+    for entetes in (PROPRIETAIRE, mariam):
+        for chemin in INTERNES:
+            refus = await client.get(f"{API}{chemin}", headers=entetes)
+            assert refus.status_code == 403, chemin
+            assert refus.json()["detail"]["code"] == "second_facteur_exige"
+            assert "Mon compte" in refus.json()["detail"]["message"]
+        # « Moi » et ses propres données restent à leur portée : c'est là qu'ils l'apprennent.
+        moi = await ok(await client.get(f"{API}/moi", headers=entetes))
+        assert moi["role"] and moi["second_facteur_manquant"] is True
+        assert (await client.get(f"{API}/moi/donnees", headers=entetes)).status_code == 200
+        assert (await client.get(f"{API}/moi/oubli", headers=entetes)).status_code == 200
+    ecrire = await client.post(f"{API}/campagnes", json={"nom": "Sans second code"}, headers=mariam)
+    assert ecrire.status_code == 403
+
+    # Avec le second code, tout se rouvre.
+    protege = jeton(
+        ["campagnes:proprietaire"], "Fatoumata, propriétaire", UUID(int=1), second_facteur=True
+    )
+    moi = await ok(await client.get(f"{API}/moi", headers=protege))
+    assert moi["second_facteur"] is True and moi["second_facteur_manquant"] is False
+    for chemin in INTERNES:
+        assert (await client.get(f"{API}{chemin}", headers=protege)).status_code == 200
+    mariam_protegee = jeton([], "Mariam Coulibaly", UUID(int=60), second_facteur=True)
+    assert (await client.get(f"{API}/campagnes", headers=mariam_protegee)).status_code == 200
+
+    # Un bénévole ne voit que ses écrans : rien ne lui est demandé de plus. Un compte sans rôle
+    # non plus.
+    moi = await ok(await client.get(f"{API}/moi", headers=awa))
+    assert moi["role"] == "benevole" and moi["second_facteur_manquant"] is False
+    assert (await client.get(f"{API}/espace-benevole", headers=awa)).status_code == 200
+    assert (await client.get(f"{API}/demande", headers=compte(62))).status_code == 200

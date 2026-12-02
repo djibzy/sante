@@ -58,6 +58,10 @@ export interface Moi {
   annuaire_sans_editeur: boolean | null
   demande: Demande | null
   avertissement: string
+  /** La session a été ouverte avec le second code de connexion. */
+  second_facteur: boolean
+  /** L'installation l'exige pour mon rôle et ma session ne l'a pas : mes écrans sont fermés. */
+  second_facteur_manquant: boolean
 }
 
 export interface Notice {

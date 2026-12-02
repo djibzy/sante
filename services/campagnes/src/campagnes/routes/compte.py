@@ -20,14 +20,16 @@ routeur = APIRouter(prefix="/api/v1", tags=["mon compte"])
 
 @routeur.get("/moi/donnees", summary="Toutes mes données dans Campagnes")
 async def lire_mes_donnees(
-    ctx: Contexte = Depends(acces.contexte), session: AsyncSession = Depends(session_db)
+    ctx: Contexte = Depends(acces.contexte_sans_exigence),
+    session: AsyncSession = Depends(session_db),
 ) -> dict[str, Any]:
     return await oubli.donnees(session, ctx)
 
 
 @routeur.get("/moi/oubli", summary="Ce que Campagnes garde sur moi, et si je peux l'effacer")
 async def lire_mon_oubli(
-    ctx: Contexte = Depends(acces.contexte), session: AsyncSession = Depends(session_db)
+    ctx: Contexte = Depends(acces.contexte_sans_exigence),
+    session: AsyncSession = Depends(session_db),
 ) -> dict[str, Any]:
     return await oubli.etat(session, ctx)
 
@@ -40,7 +42,7 @@ async def lire_mon_oubli(
 )
 async def effacer_mes_donnees(
     request: Request,
-    ctx: Contexte = Depends(acces.contexte),
+    ctx: Contexte = Depends(acces.contexte_sans_exigence),
     session: AsyncSession = Depends(session_db),
 ) -> None:
     motif = await oubli.blocage(session, ctx)

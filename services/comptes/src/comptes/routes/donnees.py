@@ -90,6 +90,10 @@ async def mes_donnees(
             "derniere_connexion": u.derniere_connexion.isoformat()
             if u.derniere_connexion
             else None,
+            # Le secret partagé avec l'application d'authentification n'est jamais exporté.
+            "second_facteur_actif_le": u.second_facteur_actif_le.isoformat()
+            if u.second_facteur_actif_le
+            else None,
         },
         "consentements": [
             {
@@ -140,6 +144,7 @@ async def supprimer(
     u.mot_de_passe_hash = await asyncio.to_thread(_hacheur.hash, secrets.token_urlsafe(32))
     u.roles = []
     u.est_actif = False
+    u.second_facteur_secret = u.second_facteur_actif_le = u.second_facteur_pas = None
     for modele in (Consentement, Adhesion, CodeVerification):
         await session.execute(delete(modele).where(modele.utilisateur_id == u.id))
     await session.execute(

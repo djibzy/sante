@@ -23,6 +23,11 @@ class ParametresCampagnes(ParametresService):
     # projet.
     charte_validee: bool = False
 
+    # Exiger le second code de connexion (application d'authentification, service Comptes) du
+    # propriétaire, de la direction et du responsable des bénévoles : sans lui, leurs écrans se
+    # ferment et « Mon compte » leur dit de l'activer. À passer à vrai une fois l'équipe prête.
+    second_facteur_exige: bool = False
+
     # Plafonds, vérifiés par un compteur dans la transaction (coût constant).
     profils_max: int = 1000
     # 1 000 bénévoles et une mission par jour pendant huit semaines : 56 000. Mesuré à 58 567.

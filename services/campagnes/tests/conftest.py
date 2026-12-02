@@ -41,8 +41,11 @@ def jeton(
     nom: str = "Compte",
     compte: UUID | None = None,
     telephone: str = "",
+    *,
+    second_facteur: bool = False,
 ) -> dict[str, str]:
-    """En-tête d'autorisation avec un jeton signé comme le ferait le service Comptes."""
+    """En-tête d'autorisation avec un jeton signé comme le ferait le service Comptes.
+    `second_facteur` : la session a été ouverte avec le second code de connexion."""
     maintenant = datetime.now(UTC)
     valeur = jwt.encode(
         {
@@ -55,6 +58,7 @@ def jeton(
             "phone_number": telephone,
             "lang": "fr",
             "roles": roles or [],
+            "amr": ["pwd", "otp"] if second_facteur else ["pwd"],
         },
         CLE,
         algorithm="EdDSA",

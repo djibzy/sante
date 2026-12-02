@@ -79,8 +79,14 @@ async def verifier(
     objet: str,
     code: str,
     parametres: ParametresComptes,
-) -> bool:
-    """Vrai si le code est le bon : il est alors consommé. Chaque erreur compte un essai."""
+    *,
+    consommer: bool = True,
+) -> CodeVerification | None:
+    """Le code actif si celui saisi est le bon ; il est alors consommé. Chaque erreur compte un
+    essai.
+
+    `consommer=False` : le code reste valable. L'appelant le consomme lui-même (`utilise_le`)
+    une fois le second facteur vérifié, ou compte un essai (`essai_manque`) s'il est faux."""
     maintenant = datetime.now(UTC)
     actif = await session.scalar(
         select(CodeVerification)
@@ -95,14 +101,19 @@ async def verifier(
         .with_for_update()
     )
     if actif is None:
-        return False
+        return None
     if hmac.compare_digest(actif.empreinte, _empreinte(actif.id, code)):
-        actif.utilise_le = maintenant
-        return True
-    actif.essais += 1
-    if actif.essais >= parametres.code_essais_max:
-        actif.utilise_le = maintenant  # trop d'essais : il faut demander un nouveau code
-    return False
+        if consommer:
+            actif.utilise_le = maintenant
+        return actif
+    essai_manque(actif, parametres)
+    return None
+
+
+def essai_manque(code: CodeVerification, parametres: ParametresComptes) -> None:
+    code.essais += 1
+    if code.essais >= parametres.code_essais_max:
+        code.utilise_le = datetime.now(UTC)  # trop d'essais : il faut demander un nouveau code
 
 
 async def envoyer_sms(app: FastAPI, destinataire: str, texte: str) -> None:

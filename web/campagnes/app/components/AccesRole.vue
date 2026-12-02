@@ -12,6 +12,14 @@ const permis = computed(() => !!moi.value?.role && props.roles.includes(moi.valu
 
 <template>
   <p v-if="!pret" class="aide" role="status">Chargement…</p>
+  <div v-else-if="permis && moi?.second_facteur_manquant" class="carte refus">
+    <h1>Activez votre second code</h1>
+    <p>
+      Votre rôle ({{ moi.libelle_role }}) voit les données d'autres personnes : la connexion doit se faire avec un
+      second code, donné par une application sur votre téléphone. Cela prend deux minutes.
+    </p>
+    <NuxtLink to="/compte#second-code" class="bouton">Activer le second code</NuxtLink>
+  </div>
   <slot v-else-if="permis" />
   <div v-else class="carte refus">
     <template v-if="!utilisateur">
