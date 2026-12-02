@@ -20,12 +20,15 @@ from campagnes.models import (
     Contenu,
     DemandeAcces,
     Indicateur,
+    LigneBudget,
+    Partenariat,
     ReleveDigital,
     Risque,
     Signalement,
 )
 from campagnes.referentiel import (
     ACTIONS_OUVERTES,
+    PARTENARIATS_OUVERTS,
     Autorisation,
     Calcul,
     ModeCumul,
@@ -35,6 +38,7 @@ from campagnes.referentiel import (
     StatutActivite,
     StatutContenu,
     StatutDemande,
+    StatutPartenariat,
     StatutReleve,
     StatutRisque,
     StatutSignalement,
@@ -283,4 +287,29 @@ async def a_traiter(session: AsyncSession, campagne: Campagne) -> dict[str, Any]
             Risque.campagne_id == campagne.id,
             Risque.statut == StatutRisque.OUVERT,
         ),
+        "moyens": {
+            # Une prochaine action dont la date est passée, pour un soutien pas encore reçu.
+            "partenaires_a_relancer": await _nombre(
+                session,
+                Partenariat,
+                Partenariat.campagne_id == campagne.id,
+                Partenariat.statut.in_(PARTENARIATS_OUVERTS),
+                Partenariat.echeance < aujourd_hui,
+            ),
+            # Un soutien reçu dont la contrepartie promise n'est pas encore rendue.
+            "contreparties_dues": await _nombre(
+                session,
+                Partenariat,
+                Partenariat.campagne_id == campagne.id,
+                Partenariat.statut == StatutPartenariat.RECU,
+                Partenariat.contrepartie != "",
+                Partenariat.contrepartie_rendue.is_(False),
+            ),
+            "postes_depasses": await _nombre(
+                session,
+                LigneBudget,
+                LigneBudget.campagne_id == campagne.id,
+                LigneBudget.engage > LigneBudget.prevu,
+            ),
+        },
     }

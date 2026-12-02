@@ -85,12 +85,14 @@ def midi(monkeypatch: pytest.MonkeyPatch) -> None:
 
 
 @pytest.fixture
-async def app() -> AsyncIterator[FastAPI]:
+async def app(tmp_path: Path) -> AsyncIterator[FastAPI]:
     parametres = ParametresCampagnes(
         database_url=URL,
         environnement="test",
         db_pool=False,
         jwt_cle_publique=CLE_PUBLIQUE,
+        # Les fichiers déposés pendant un test restent dans son dossier temporaire.
+        dossier_fichiers=str(tmp_path / "fichiers"),
     )
     application = creer_app(parametres)
     yield application

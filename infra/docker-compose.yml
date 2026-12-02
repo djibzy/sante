@@ -185,12 +185,17 @@ services:
       CAMPAGNES_SAUVEGARDES_JOURS: 90
       CAMPAGNES_PROFILS_MAX: ${CAMPAGNES_PROFILS_MAX:-1000}
       CAMPAGNES_AFFECTATIONS_MAX: ${CAMPAGNES_AFFECTATIONS_MAX:-100000}
+      # Supports, scripts et logos des campagnes : hors de toute adresse publique, lus par l'API.
+      CAMPAGNES_DOSSIER_FICHIERS: /fichiers
+    volumes:
+      - fichiers-campagnes:/fichiers
     depends_on:
       postgres: { condition: service_healthy }
 
   # Durées de conservation de Campagnes, chaque nuit : demandes refusées ou sans suite effacées
   # après 30 jours ; missions, relevés et accès des bénévoles effacés à la fin de la conservation
-  # de leur campagne (le bilan est figé juste avant) ; adresses IP du journal après un an.
+  # de leur campagne (le bilan est figé juste avant) ; adresses IP du journal après un an ;
+  # fichiers du disque qu'aucune campagne ne cite plus.
   campagnes-entretien:
     build:
       context: ..
@@ -202,6 +207,9 @@ services:
     environment:
       CAMPAGNES_ENVIRONNEMENT: production
       CAMPAGNES_DATABASE_URL: postgresql+asyncpg://campagnes:${CAMPAGNES_DB_MOT_DE_PASSE}@postgres:5432/campagnes
+      CAMPAGNES_DOSSIER_FICHIERS: /fichiers
+    volumes:
+      - fichiers-campagnes:/fichiers
     depends_on:
       campagnes: { condition: service_started }
 
@@ -284,6 +292,7 @@ services:
       - ./essai-restauration.sh:/essai-restauration.sh:ro
       - sauvegardes:/sauvegardes
       - medias:/medias:ro
+      - fichiers-campagnes:/fichiers:ro
     entrypoint: ["sh", "/sauvegarde.sh"]
     depends_on:
       postgres: { condition: service_healthy }
@@ -326,6 +335,7 @@ services:
 volumes:
   sauvegardes:
   medias:
+  fichiers-campagnes:
   donnees-postgres:
   caddy-donnees:
   caddy-config:

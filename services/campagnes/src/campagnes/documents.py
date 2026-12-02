@@ -415,6 +415,65 @@ def _fait(bilan: dict[str, Any]) -> list[tuple[str, str]]:
     return lignes
 
 
+def annexes_moyens(
+    argent: dict[str, Any],
+) -> list[tuple[str, Sequence[str], Sequence[Sequence[str]], Sequence[float]]]:
+    """Le budget et les partenariats du rapport, s'il y en a (campagnes.moyens.tableau)."""
+    annexes: list[tuple[str, Sequence[str], Sequence[Sequence[str]], Sequence[float]]] = []
+    postes = argent["budget"]["lignes"]
+    if postes:
+        totaux = argent["budget"]["totaux"]
+        annexes.append(
+            (
+                "Budget (FCFA)",
+                ("Poste", "Catégorie", "Prévu", "Engagé", "Payé"),
+                [
+                    *(
+                        (
+                            ligne["poste"],
+                            ligne["libelle_categorie"],
+                            _milliers(ligne["prevu"]),
+                            _milliers(ligne["engage"]),
+                            _milliers(ligne["paye"]),
+                        )
+                        for ligne in postes
+                    ),
+                    (
+                        "Total",
+                        "",
+                        _milliers(totaux["prevu"]),
+                        _milliers(totaux["engage"]),
+                        _milliers(totaux["paye"]),
+                    ),
+                ],
+                (62, 44, 24, 24, 24),
+            )
+        )
+    soutiens = argent["partenariats"]["lignes"]
+    if soutiens:
+        annexes.append(
+            (
+                "Partenariats (FCFA)",
+                ("Structure", "Soutien", "Promis", "Reçu", "Suivi", "Contrepartie"),
+                [
+                    (
+                        p["structure"],
+                        f"{p['libelle_nature']} : {p['objet']}",
+                        _milliers(p["montant_promis"]),
+                        _milliers(p["montant_recu"]),
+                        p["libelle_statut"],
+                        (p["contrepartie"] + (" (rendue)" if p["contrepartie_rendue"] else ""))
+                        if p["contrepartie"]
+                        else "",
+                    )
+                    for p in soutiens
+                ],
+                (34, 52, 20, 20, 18, 34),
+            )
+        )
+    return annexes
+
+
 def rapport_pdf(r: Rapport) -> bytes:
     c = r.campagne
     pdf = Document(

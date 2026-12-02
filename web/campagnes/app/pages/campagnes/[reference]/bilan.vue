@@ -24,6 +24,20 @@ async function exporter() {
   }
 }
 
+const avecFichiers = ref(false)
+
+/** L'archive de la campagne : tout ce qui n'est pas nominatif, pour la garder hors de l'outil. */
+async function archive() {
+  try {
+    await telecharger(
+      `/api/v1/campagnes/${reference.value}/export.zip${avecFichiers.value ? '?fichiers=true' : ''}`,
+      `campagne-${reference.value}.zip`,
+    )
+  } catch (e) {
+    erreur.value = messageApi(e)
+  }
+}
+
 async function rapport() {
   try {
     await telecharger(`/api/v1/campagnes/${reference.value}/rapport.pdf`, `rapport-${reference.value}.pdf`)
@@ -55,6 +69,14 @@ quandPret(async () => {
         </div>
       </div>
       <div v-if="erreur" class="alerte alerte-erreur" role="alert">{{ erreur }}</div>
+      <div class="carte archive">
+        <div>
+          <strong>Garder la campagne hors de l'outil</strong>
+          <p class="aide">Une archive ZIP : cadrage, activités, contenus, plan d'action, indicateurs, budget, partenariats, bilan et rapport. Aucune fiche de bénévole, aucune mission nommée.</p>
+          <label class="case"><input v-model="avecFichiers" type="checkbox"><span>Joindre les fichiers de la campagne, s'ils ne pèsent pas trop.</span></label>
+        </div>
+        <button type="button" class="bouton bouton-secondaire" @click="archive">Exporter la campagne (ZIP)</button>
+      </div>
       <template v-if="bilan">
         <p class="rappel">
           <template v-if="bilan.fige_le">Bilan figé le {{ formaterDate(bilan.fige_le) }}, avant l'effacement des données nominatives. </template>
@@ -121,5 +143,9 @@ h2 { margin: 0; }
 h3 { margin: 1.2rem 0 0.6rem; font-size: 1.1rem; }
 .tuile .chiffre { font-size: 1.6rem; }
 .avis { margin: 0; padding-left: 1.2em; display: grid; gap: 4px; }
+.archive { display: flex; flex-wrap: wrap; gap: 12px 20px; align-items: center; justify-content: space-between; padding: 14px 16px; margin-bottom: 14px; }
+.archive > div { flex: 1 1 320px; }
+.archive p { margin: 2px 0 6px; }
+@media print { .archive { display: none; } }
 @media print { .actions, .onglets { display: none; } }
 </style>

@@ -17,7 +17,7 @@ COPY socle socle
 COPY services services
 RUN uv sync --frozen --no-dev --package "${SERVICE}" \
     && useradd --system --no-create-home service \
-    && mkdir -p /medias && chown service /medias
+    && mkdir -p /medias /fichiers && chown service /medias /fichiers
 
 WORKDIR /app/services/${SERVICE}
 USER service

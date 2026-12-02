@@ -64,6 +64,10 @@ campagnes.{$DOMAINE} {
 	}
 
 	handle /api/* {
+		# Un fichier de campagne pèse 20 Mo au plus : rien de plus gros n'atteint le service.
+		request_body {
+			max_size 25MB
+		}
 		reverse_proxy campagnes:8000
 	}
 	handle {

@@ -530,3 +530,101 @@ LIBELLES_AUTORISATION = {
     Autorisation.DEMANDEE: "Autorisation demandée",
     Autorisation.OBTENUE: "Autorisation obtenue",
 }
+
+
+# --- Moyens : fichiers, budget, partenariats -----------------------------------------------------
+
+
+class CategorieFichier(StrEnum):
+    SUPPORT = "support"
+    SCRIPT = "script"
+    QUIZ = "quiz"
+    QUESTIONNAIRE = "questionnaire"
+    IDENTITE = "identite"
+    ANALYSE = "analyse"
+    PREUVE = "preuve"
+    RAPPORT = "rapport"
+    AUTRE = "autre"
+
+
+LIBELLES_FICHIER = {
+    CategorieFichier.SUPPORT: "Support à diffuser (visuel, audio, vidéo)",
+    CategorieFichier.SCRIPT: "Script ou fiche d'animation",
+    CategorieFichier.QUIZ: "Quiz et son corrigé",
+    CategorieFichier.QUESTIONNAIRE: "Questionnaire anonyme",
+    CategorieFichier.IDENTITE: "Identité visuelle (logo, charte)",
+    CategorieFichier.ANALYSE: "Analyse de départ, étude",
+    CategorieFichier.PREUVE: "Preuve en totaux (statistiques, compte rendu)",
+    CategorieFichier.RAPPORT: "Rapport",
+    CategorieFichier.AUTRE: "Autre document de la campagne",
+}
+
+
+class PosteBudget(StrEnum):
+    COMMUNICATION = "communication"
+    IMPRESSION = "impression"
+    DEPLACEMENTS = "deplacements"
+    MATERIEL = "materiel"
+    RESTAURATION = "restauration"
+    LOCATION = "location"
+    PRESTATIONS = "prestations"
+    DEFRAIEMENTS = "defraiements"
+    IMPREVUS = "imprevus"
+    AUTRE = "autre"
+
+
+LIBELLES_POSTE = {
+    PosteBudget.COMMUNICATION: "Communication et diffusion",
+    PosteBudget.IMPRESSION: "Impression",
+    PosteBudget.DEPLACEMENTS: "Déplacements",
+    PosteBudget.MATERIEL: "Matériel",
+    PosteBudget.RESTAURATION: "Restauration",
+    PosteBudget.LOCATION: "Location de lieux",
+    PosteBudget.PRESTATIONS: "Prestations",
+    PosteBudget.DEFRAIEMENTS: "Défraiement des bénévoles",
+    PosteBudget.IMPREVUS: "Imprévus",
+    PosteBudget.AUTRE: "Autre",
+}
+
+
+class NaturePartenariat(StrEnum):
+    FINANCIER = "financier"
+    MATERIEL = "materiel"
+    TECHNIQUE = "technique"
+    COMMUNICATION = "communication"
+    LIEU = "lieu"
+    AUTRE = "autre"
+
+
+LIBELLES_PARTENARIAT = {
+    NaturePartenariat.FINANCIER: "Financement",
+    NaturePartenariat.MATERIEL: "Don de matériel",
+    NaturePartenariat.TECHNIQUE: "Appui technique",
+    NaturePartenariat.COMMUNICATION: "Relais de communication",
+    NaturePartenariat.LIEU: "Mise à disposition d'un lieu",
+    NaturePartenariat.AUTRE: "Autre soutien",
+}
+
+
+class StatutPartenariat(StrEnum):
+    A_CONTACTER = "a_contacter"
+    DEMANDE = "demande"
+    PROMIS = "promis"
+    RECU = "recu"
+    REFUSE = "refuse"
+    CLOS = "clos"
+
+
+LIBELLES_SUIVI_PARTENARIAT = {
+    StatutPartenariat.A_CONTACTER: "À contacter",
+    StatutPartenariat.DEMANDE: "Demandé",
+    StatutPartenariat.PROMIS: "Promis",
+    StatutPartenariat.RECU: "Reçu",
+    StatutPartenariat.REFUSE: "Refusé",
+    StatutPartenariat.CLOS: "Clos",
+}
+PARTENARIATS_OUVERTS = (
+    StatutPartenariat.A_CONTACTER,
+    StatutPartenariat.DEMANDE,
+    StatutPartenariat.PROMIS,
+)

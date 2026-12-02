@@ -40,6 +40,8 @@ const couleur = computed(() => ({
       <NuxtLink v-if="digital" :to="`${base}/digital`" active-class="actif">Digital</NuxtLink>
       <NuxtLink v-if="pilote && digital" :to="`${base}/releves`" active-class="actif">Relevés</NuxtLink>
       <NuxtLink :to="`${base}/indicateurs`" active-class="actif">Indicateurs</NuxtLink>
+      <NuxtLink v-if="pilote" :to="`${base}/moyens`" active-class="actif">Moyens</NuxtLink>
+      <NuxtLink :to="`${base}/fichiers`" active-class="actif">Fichiers</NuxtLink>
       <NuxtLink v-if="pilote" :to="`${base}/signalements`" active-class="actif">Signalements</NuxtLink>
       <NuxtLink v-if="pilote" :to="`${base}/bilan`" active-class="actif">Bilan</NuxtLink>
     </nav>

@@ -32,6 +32,17 @@ class ParametresCampagnes(ParametresService):
     actions_max_par_campagne: int = 200
     risques_max_par_campagne: int = 60
     indicateurs_max_par_campagne: int = 30
+    budget_lignes_max: int = 60
+    partenariats_max_par_campagne: int = 60
+
+    # Fichiers d'une campagne (supports, scripts, logos) : gardés hors de toute adresse
+    # publique, lus par l'API seulement, selon le rôle.
+    dossier_fichiers: str = "fichiers"
+    fichier_taille_max: int = 20 * 1024 * 1024
+    fichiers_max_par_campagne: int = 200
+    fichiers_octets_max_par_campagne: int = 300 * 1024 * 1024
+    # L'export d'une campagne embarque ses fichiers tant qu'ils pèsent moins que ceci.
+    export_fichiers_octets_max: int = 60 * 1024 * 1024
 
     # Données nominatives d'une campagne (missions, relevés) : fermées en écriture ce nombre de
     # jours après sa fin. Valeur du pilote, à faire valider.

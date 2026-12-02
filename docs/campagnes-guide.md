@@ -26,7 +26,7 @@ Le propriétaire est le seul rôle donné depuis le serveur. Tous les autres se 
 | Planifier | Plan | Rien d'exigé : « Proposer un plan type » donne dix-sept actions à corriger (section 3) |
 | Planifier le terrain | Activités | Au moins une activité avec son lieu ; pour chacune, l'autorisation du lieu, le matériel à emporter et le repli |
 | Consigner les accords | Vue d'ensemble → Accords obtenus | L'accord de la direction, la relecture par un professionnel nommé si les messages parlent de santé, la référence écrite de ces décisions |
-| Écrire les messages | Contenus | Un texte de 200 caractères au plus, puis « Valider cette version » (direction, relecteur, référence) |
+| Écrire les messages | Contenus | Un texte de 200 caractères au plus, puis « Valider cette version » (direction, relecteur, référence) ; le visuel ou l'audio se joint dans **Fichiers** |
 | Lancer | Vue d'ensemble → Déclarer prête, puis Lancer | Tous les points de « Avant le lancement » cochés |
 
 Corriger un texte déjà validé crée une nouvelle version : elle n'est plus remise aux bénévoles
@@ -62,10 +62,31 @@ totaux qu'un partenaire de santé vous transmet (personnes orientées, dépistag
 une décision de la direction et du juriste : aucun n'est proposé d'office. Un indicateur
 « partagé » montre son total aux partenaires, dans leur espace.
 
+**Les moyens** (onglet **Moyens**, réservé au propriétaire et à la direction). Le **budget** :
+un poste par dépense, avec son montant prévu, engagé (commandé) et payé, en FCFA. Les
+**partenariats** : pour chaque structure, ce qui est demandé, promis, reçu, la prochaine action
+et sa date, et ce que la campagne lui doit en retour (son logo, un rapport). En tête : ce que le
+budget prévoit, ce que les partenaires couvrent, ce qui reste à trouver, et ce qui reste en
+caisse (reçu moins payé). Ce sont des montants que vous déclarez : l'outil ne paie rien et
+n'encaisse rien, et les pièces comptables restent dans votre comptabilité. Le partenaire qui a
+un accès voit sa propre ligne dans son espace, jamais le budget ni les autres partenaires.
+
+**Les fichiers** (onglet **Fichiers**). Supports à diffuser, scripts, quiz, logos, preuves en
+totaux : image, PDF, audio (une version enregistrée en bambara, par exemple) ou courte vidéo,
+20 Mo au plus par fichier, 300 Mo par campagne. Seuls le propriétaire et la direction déposent,
+en attestant que le fichier ne contient ni donnée personnelle ni information de santé sur une
+personne : **jamais une liste de noms, une feuille de présence remplie ou une photo de personne
+sans son accord écrit**. Pour chaque fichier, vous décidez s'il est remis aux bénévoles (ils le
+téléchargent dans **Missions digitales → Supports à télécharger**) et aux partenaires (dans leur
+espace). Un fichier **joint à un contenu** fait partie de sa version : le déposer ou le retirer
+la remet à valider, et les bénévoles ne le reçoivent qu'une fois la version validée. Une image
+est réenregistrée sans ses métadonnées (position, appareil) ; l'empreinte affichée permet de
+vérifier qu'un fichier reçu est bien celui déposé. Aucun fichier n'a d'adresse publique.
+
 **Le point du jour.** La vue d'ensemble s'ouvre sur **À traiter** : actions en retard ou
 bloquées, activités à préparer dans les sept jours, lieux sans autorisation, contenus à valider
-ou en retard, signalements, demandes de bénévoles, relevés à relire, risques. C'est l'ordre du
-jour du point d'équipe.
+ou en retard, signalements, demandes de bénévoles, relevés à relire, risques, partenaires à
+relancer, contreparties dues, postes du budget dépassés. C'est l'ordre du jour du point d'équipe.
 
 ## 4. Faire entrer l'équipe, les bénévoles, les partenaires
 
@@ -160,9 +181,17 @@ diffusion (contenus publiés, directs tenus), les bénévoles (missions, heures,
 l'avis des bénévoles et le digital ; il s'imprime et son tableau digital s'exporte en CSV.
 
 **Le rapport de campagne** (PDF, depuis la vue d'ensemble ou le bilan) rassemble le cadrage, ce
-qui a été fait, les indicateurs par semaine, le plan d'action, les risques, l'avis des bénévoles
-et l'évaluation. Il ne contient aucune fiche de bénévole : il se remet à une structure ou à un
-partenaire.
+qui a été fait, les indicateurs par semaine, le plan d'action, les risques, le budget, les
+partenariats, l'avis des bénévoles et l'évaluation. Il ne contient aucune fiche de bénévole : il
+se remet à une structure ou à un partenaire (retirez le budget avant, si vous ne le partagez
+pas).
+
+**L'export de la campagne** (ZIP, depuis le bilan) garde hors de l'outil tout ce qui n'est pas
+nominatif : cadrage, activités, contenus, plans digitaux, plan d'action, risques, indicateurs,
+budget, partenariats, bilan, rapport, en fichiers qu'un tableur ouvre, et les fichiers de la
+campagne si vous le demandez (60 Mo au plus). Il ne contient ni fiche de bénévole, ni mission
+nommée, ni relevé, ni signalement : ces données ont leur durée de conservation et ne sortent
+pas de l'outil.
 
 **L'évaluation.** Dans la vue d'ensemble, « Évaluation » : ce que l'on retient, les suites à
 donner. Elle s'écrit pendant la campagne ou après sa clôture. **Clôturer** arrête les activités,
@@ -222,8 +251,7 @@ une structure que rien ne cite. Le reste se clôture, s'annule ou se ferme.
 |---|---|
 | Notifications (SMS, messages) | Le message prêt à copier de la campagne ; prévenir les bénévoles par votre canal habituel |
 | Numéro vérifié par SMS à la création du compte | Rappeler le numéro du compte avant d'accepter une demande |
-| Supports en fichiers (visuels, vidéos) | Un lien public dans le contenu ou dans l'offre |
-| Export complet d'une campagne (archive) | Le bilan et son export CSV |
-| Budget, partenariats | Outils habituels ; lot suivant (`docs/campagnes-reprise.md`) |
+| Vidéos longues (plus de 20 Mo) | Un lien public dans le contenu ou dans l'offre |
+| Comptabilité (pièces, paiements) | Votre comptabilité : l'outil ne garde que des montants déclarés |
 | Hors ligne | La feuille de présence imprimée ; la saisie se fait au retour du réseau |
 | Notice et charte validées, déclaration à l'APDP | Elles se présentent comme des projets : essais seulement, pas de collecte réelle à grande échelle |

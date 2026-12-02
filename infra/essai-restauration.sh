@@ -43,4 +43,12 @@ if [ -n "$photos" ]; then
     echo "OK photos : $(basename "$photos"), aucune photo encore"
   fi
 fi
+fichiers=$(ls -1t "$DOSSIER"/fichiers-*.tar.gz 2>/dev/null | head -n 1 || true)
+if [ -n "$fichiers" ]; then
+  if nombre=$(tar -tzf "$fichiers" | grep -c -E '\.(png|jpg|webp|pdf|mp3|m4a|ogg|mp4)$'); then
+    echo "OK fichiers des campagnes : $(basename "$fichiers"), ${nombre} fichier(s)"
+  else
+    echo "OK fichiers des campagnes : $(basename "$fichiers"), aucun fichier encore"
+  fi
+fi
 exit $statut

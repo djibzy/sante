@@ -12,9 +12,11 @@ from campagnes.routes import (
     coordination,
     engagements,
     espaces,
+    fichiers,
     habilitations,
     indicateurs,
     missions_digitales,
+    moyens,
     pilotage,
     signalements,
     suppressions,
@@ -40,6 +42,8 @@ def creer_app(parametres: ParametresCampagnes | None = None) -> FastAPI:
             signalements.routeur,
             pilotage.routeur,
             indicateurs.routeur,
+            moyens.routeur,
+            fichiers.routeur,
         ],
     )
 

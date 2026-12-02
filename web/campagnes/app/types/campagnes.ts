@@ -517,6 +517,17 @@ export interface EspacePartenaire {
     digital: { nom_reseau: string; nom_format: string; libelle: string; relu: Cumul }[]
     /** Les indicateurs que la direction partage : leur définition et leur total. */
     indicateurs: { code: string; libelle: string; definition: string; cible: number | null; total: string; atteint: number | null }[]
+    /** Ce que la structure apporte et ce qui lui est dû : sa ligne, jamais celle d'une autre. */
+    partenariats: {
+      libelle_nature: string
+      objet: string
+      montant_promis: number | null
+      montant_recu: number | null
+      libelle_statut: string
+      contrepartie: string
+      contrepartie_rendue: boolean
+    }[]
+    fichiers: FichierRemis[]
   }[]
   note: string
 }
@@ -713,6 +724,93 @@ export interface PointDuJour {
   demandes: number
   releves: number
   risques: number
+  moyens: { partenaires_a_relancer: number; contreparties_dues: number; postes_depasses: number }
 }
 
 export interface Journees { journees: { mois: number; nom_mois: string; jour: number | null; date: string; nom: string }[]; note: string }
+
+// --- Moyens : fichiers, budget, partenariats ---------------------------------------------------------
+
+/** Un fichier tel qu'un bénévole ou un partenaire le reçoit : de quoi le reconnaître et le télécharger. */
+export interface FichierRemis {
+  id: string
+  nom: string
+  categorie: string
+  libelle_categorie: string
+  type: string
+  taille: number
+  /** Le titre du contenu auquel il est joint, s'il l'est. */
+  contenu: string
+}
+
+export interface Fichier extends FichierRemis {
+  contenu_id: string | null
+  /** Le début de l'empreinte SHA-256 : pour vérifier qu'un fichier reçu est le bon. */
+  empreinte: string
+  pour_benevoles: boolean
+  pour_partenaires: boolean
+  depose_le: string
+  revision: number
+}
+
+export interface ListeFichiers {
+  fichiers: Fichier[]
+  categories: Choix[]
+  types_admis: string
+  taille_max: number
+  place: { fichiers: number; fichiers_max: number; octets: number; octets_max: number }
+  attestation: string
+}
+
+export interface SupportsBenevole { campagnes: { reference: string; nom: string; fichiers: FichierRemis[] }[] }
+
+export interface LigneBudget {
+  id: string
+  poste: string
+  categorie: string
+  libelle_categorie: string
+  prevu: number
+  engage: number
+  paye: number
+  reste_a_payer: number
+  depasse: boolean
+  note: string
+  revision: number
+}
+
+export interface Partenariat {
+  id: string
+  structure_id: string
+  structure: string
+  nature: string
+  libelle_nature: string
+  objet: string
+  montant_demande: number | null
+  montant_promis: number | null
+  montant_recu: number | null
+  statut: 'a_contacter' | 'demande' | 'promis' | 'recu' | 'refuse' | 'clos'
+  libelle_statut: string
+  prochaine_action: string
+  echeance: string | null
+  a_relancer: boolean
+  contrepartie: string
+  contrepartie_rendue: boolean
+  revision: number
+}
+
+/** Tout est en FCFA, en entiers : des montants déclarés, l'outil ne touche pas à l'argent. */
+export interface Moyens {
+  budget: {
+    lignes: LigneBudget[]
+    totaux: { prevu: number; engage: number; paye: number; reste_a_engager: number; reste_a_payer: number; depassement: number }
+    categories: Choix[]
+  }
+  partenariats: {
+    lignes: Partenariat[]
+    totaux: { demande: number; promis: number; recu: number }
+    natures: Choix[]
+    statuts: Choix[]
+  }
+  financement: { prevu: number; couvert: number; a_trouver: number; recu: number; paye: number; solde: number }
+  note: string
+}

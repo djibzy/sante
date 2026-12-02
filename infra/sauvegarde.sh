@@ -1,7 +1,7 @@
 #!/bin/sh
 # Sauvegarde quotidienne des bases (format personnalisé de pg_dump, restaurable avec
-# pg_restore) et des photos des produits, puis suppression des fichiers plus anciens que
-# JOURS_CONSERVES.
+# pg_restore), des photos des produits et des fichiers des campagnes, puis suppression des
+# sauvegardes plus anciennes que JOURS_CONSERVES.
 #
 # Copie hors du serveur (si COPIE_DISTANTE et AGE_DESTINATAIRE sont renseignés) : chaque
 # fichier du jour est chiffré pour la clé publique « age » (la clé privée reste hors du
@@ -9,6 +9,7 @@
 set -eu
 D=${DOSSIER:-/sauvegardes}
 M=${MEDIAS:-/medias}
+F=${FICHIERS:-/fichiers}
 while true; do
   jour=$(date +%Y-%m-%d)
   for base in $BASES; do
@@ -19,9 +20,12 @@ while true; do
   if [ -d "$M" ]; then
     tar -czf "$D/medias-${jour}.tar.gz" -C "$M" . && echo "Sauvegarde des photos"
   fi
+  if [ -d "$F" ]; then
+    tar -czf "$D/fichiers-${jour}.tar.gz" -C "$F" . && echo "Sauvegarde des fichiers des campagnes"
+  fi
   find "$D" \( -name '*.dump' -o -name '*.tar.gz' \) -mtime +"$JOURS_CONSERVES" -delete
   if [ -n "${COPIE_DISTANTE:-}" ] && [ -n "${AGE_DESTINATAIRE:-}" ]; then
-    for f in "$D"/*-"${jour}".dump "$D"/medias-"${jour}".tar.gz; do
+    for f in "$D"/*-"${jour}".dump "$D"/medias-"${jour}".tar.gz "$D"/fichiers-"${jour}".tar.gz; do
       if [ -f "$f" ]; then
         age --recipient "$AGE_DESTINATAIRE" --output "${f}.age" "$f" || echo "ÉCHEC du chiffrement de $f" >&2
       fi

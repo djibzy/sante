@@ -15,9 +15,12 @@ from campagnes.models import (
     Campagne,
     Contenu,
     DemandeAcces,
+    Fichier,
+    LigneBudget,
     Membre,
     ObjectifDigital,
     OffreDigitale,
+    Partenariat,
     PlanDigital,
     Profil,
     ReleveDigital,
@@ -36,30 +39,38 @@ from campagnes.referentiel import (
     LIBELLES_CYCLE,
     LIBELLES_DEMANDE,
     LIBELLES_DISPONIBILITE,
+    LIBELLES_FICHIER,
     LIBELLES_GRAVITE,
     LIBELLES_MISSION,
     LIBELLES_MOTIF,
     LIBELLES_NATURE,
+    LIBELLES_PARTENARIAT,
     LIBELLES_PHASE,
     LIBELLES_PLAN,
+    LIBELLES_POSTE,
     LIBELLES_PRESENCE,
     LIBELLES_RELEVE,
     LIBELLES_RISQUE,
     LIBELLES_ROLE,
     LIBELLES_SIGNALEMENT,
     LIBELLES_SUIVI,
+    LIBELLES_SUIVI_PARTENARIAT,
     LIBELLES_TYPE_DEMANDE,
     MESURES,
+    PARTENARIATS_OUVERTS,
     SANS_LIEN,
     Autorisation,
+    CategorieFichier,
     Cycle,
     Disponibilite,
     Gravite,
     Mode,
     MotifRevue,
     NatureActivite,
+    NaturePartenariat,
     NatureSignalement,
     Phase,
+    PosteBudget,
     Presence,
     Role,
     StatutAction,
@@ -67,6 +78,7 @@ from campagnes.referentiel import (
     StatutContenu,
     StatutDemande,
     StatutMission,
+    StatutPartenariat,
     StatutPlan,
     StatutReleve,
     StatutRisque,
@@ -563,4 +575,83 @@ def risque(r: Risque) -> dict[str, Any]:
         "statut": r.statut,
         "libelle_statut": LIBELLES_RISQUE[StatutRisque(r.statut)],
         "revision": r.revision,
+    }
+
+
+def fichier(f: Fichier, contenu_: Contenu | None = None, *, equipe: bool = True) -> dict[str, Any]:
+    """`equipe` : la coordination voit le rangement et les réglages ; un bénévole ou un
+    partenaire, seulement de quoi reconnaître et télécharger le fichier."""
+    vue: dict[str, Any] = {
+        "id": f.id,
+        "nom": f.nom,
+        "categorie": f.categorie,
+        "libelle_categorie": LIBELLES_FICHIER[CategorieFichier(f.categorie)],
+        "type": f.type_mime,
+        "taille": f.taille,
+        "contenu": contenu_.titre if contenu_ else "",
+    }
+    if equipe:
+        vue |= {
+            "contenu_id": f.contenu_id,
+            # Le début de l'empreinte SHA-256 : de quoi vérifier qu'un fichier reçu est le bon.
+            "empreinte": f.empreinte[:16],
+            "pour_benevoles": f.pour_benevoles,
+            "pour_partenaires": f.pour_partenaires,
+            "depose_le": f.cree_le,
+            "revision": f.revision,
+        }
+    return vue
+
+
+def ligne_budget(ligne: LigneBudget) -> dict[str, Any]:
+    return {
+        "id": ligne.id,
+        "poste": ligne.poste,
+        "categorie": ligne.categorie,
+        "libelle_categorie": LIBELLES_POSTE[PosteBudget(ligne.categorie)],
+        "prevu": ligne.prevu,
+        "engage": ligne.engage,
+        "paye": ligne.paye,
+        "reste_a_payer": max(ligne.engage - ligne.paye, 0),
+        "depasse": ligne.engage > ligne.prevu,
+        "note": ligne.note,
+        "revision": ligne.revision,
+    }
+
+
+def partenariat(p: Partenariat, structure_: Structure) -> dict[str, Any]:
+    return {
+        "id": p.id,
+        "structure_id": p.structure_id,
+        "structure": structure_.nom,
+        "nature": p.nature,
+        "libelle_nature": LIBELLES_PARTENARIAT[NaturePartenariat(p.nature)],
+        "objet": p.objet,
+        "montant_demande": p.montant_demande,
+        "montant_promis": p.montant_promis,
+        "montant_recu": p.montant_recu,
+        "statut": p.statut,
+        "libelle_statut": LIBELLES_SUIVI_PARTENARIAT[StatutPartenariat(p.statut)],
+        "prochaine_action": p.prochaine_action,
+        "echeance": p.echeance,
+        "a_relancer": bool(
+            p.echeance and p.echeance < horloge.aujourd_hui() and p.statut in PARTENARIATS_OUVERTS
+        ),
+        "contrepartie": p.contrepartie,
+        "contrepartie_rendue": p.contrepartie_rendue,
+        "revision": p.revision,
+    }
+
+
+def partenariat_partage(p: Partenariat) -> dict[str, Any]:
+    """Pour le partenaire lui-même : ce qu'il apporte et ce qui lui est dû ; ni la prochaine
+    action de l'équipe, ni les autres partenaires."""
+    return {
+        "libelle_nature": LIBELLES_PARTENARIAT[NaturePartenariat(p.nature)],
+        "objet": p.objet,
+        "montant_promis": p.montant_promis,
+        "montant_recu": p.montant_recu,
+        "libelle_statut": LIBELLES_SUIVI_PARTENARIAT[StatutPartenariat(p.statut)],
+        "contrepartie": p.contrepartie,
+        "contrepartie_rendue": p.contrepartie_rendue,
     }

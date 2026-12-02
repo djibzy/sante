@@ -14,8 +14,9 @@ point du jour, consigne l'évaluation et télécharge le rapport ; il corrige le
 cible, ferme le plan ; une responsable des bénévoles, refusée puis acceptée, lit sans pouvoir
 valider, puis perd son accès ; une liste est importée dans l'annuaire, deux bénévoles sont
 acceptés d'un coup (l'un reconnu par son numéro), l'un d'eux supprime son compte ; un brouillon
-créé par erreur est supprimé ; un partenaire, accepté pour sa structure, ne voit que ce qui est
-partagé et relu.
+créé par erreur est supprimé ; un partenaire est accepté pour sa structure ; le propriétaire note
+un poste de budget et le soutien promis, dépose un fichier, exporte la campagne ; la bénévole et
+le partenaire téléchargent ce qui leur est remis, et le partenaire ne voit que ce qui est partagé.
 
 Les services Comptes et Campagnes, l'interface construite et le compte du propriétaire (rôle
 campagnes:proprietaire) doivent exister (voir .github/workflows/ci.yml).
@@ -25,6 +26,7 @@ campagnes:proprietaire) doivent exister (voir .github/workflows/ci.yml).
 Avec CAMPAGNES_CAPTURES=un/dossier, chaque écran vérifié est aussi photographié.
 """
 
+import base64
 import os
 import random
 import re
@@ -39,6 +41,10 @@ PROPRIETAIRE = os.environ.get("CAMPAGNES_PROPRIETAIRE_TELEPHONE", "70 00 00 10")
 MOT_DE_PASSE = os.environ.get("CAMPAGNES_MOT_DE_PASSE", "campagnes-equipe-2026")
 MOT_DE_PASSE_PUBLIC = "benevole-2026"
 CAPTURES = os.environ.get("CAMPAGNES_CAPTURES", "")
+# Une image d'un pixel, pour essayer le dépôt d'un fichier.
+IMAGE = base64.b64decode(
+    "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg=="
+)
 AXE = (Path(__file__).resolve().parents[1] / "node_modules" / "axe-core" / "axe.min.js").read_text()
 REGLES = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]
 # 401 : session absente avant connexion. NUXT_E5002 : manifeste interrompu par la navigation.
@@ -817,14 +823,76 @@ def main() -> int:
         expect(proprio.get_by_text("Vous tenez l'annuaire.")).to_be_visible()
         controle.verifier(proprio, "responsable de l'annuaire")
 
+        # Les moyens : un poste de budget, le soutien promis par la structure.
+        controle.aller(proprio, f"{base}/moyens", "moyens")
+        proprio.get_by_role("button", name="Ajouter un poste").click()
+        proprio.get_by_label("Poste", exact=True).fill("Affiches et dépliants")
+        proprio.get_by_label("Catégorie").select_option("impression")
+        proprio.get_by_label("Prévu (FCFA)").fill("150000")
+        proprio.get_by_role("button", name="Enregistrer").click()
+        succes(proprio, "« Affiches et dépliants » enregistré")
+        proprio.get_by_role("button", name="Noter un partenariat").click()
+        proprio.get_by_label("Structure").select_option(label=structure)
+        proprio.get_by_label("Ce qui est demandé").fill("Impression de 500 affiches")
+        proprio.get_by_label("Promis (FCFA)").fill("100000")
+        proprio.get_by_label("Où en est-on").select_option("promis")
+        proprio.get_by_label("Ce que la campagne lui doit").fill("Son logo sur les affiches")
+        controle.verifier(proprio, "moyens")
+        proprio.get_by_role("button", name="Enregistrer").click()
+        succes(proprio, "Partenariat enregistré")
+        expect(proprio.locator(".tuile", has_text="restent à trouver")).to_contain_text(
+            "50 000 FCFA"
+        )
+        controle.verifier(proprio, "budget et partenariats")
+
+        # Un fichier déposé, remis aux bénévoles et aux partenaires ; l'archive de la campagne.
+        controle.aller(proprio, f"{base}/fichiers", "fichiers")
+        proprio.get_by_label("Fichier", exact=True).set_input_files(
+            {"name": "Affiche de la campagne.png", "mimeType": "image/png", "buffer": IMAGE}
+        )
+        proprio.get_by_label("Le remettre aux bénévoles de la campagne.").check()
+        proprio.get_by_label("Le remettre aux partenaires, dans leur espace.").check()
+        proprio.get_by_label(re.compile("Ce fichier ne contient ni donnée personnelle")).check()
+        controle.verifier(proprio, "fichiers")
+        proprio.get_by_role("button", name="Déposer").click()
+        succes(proprio, "« Affiche de la campagne.png » déposé")
+        expect(proprio.locator("article", has_text="Affiche de la campagne.png")).to_contain_text(
+            "aux bénévoles et aux partenaires"
+        )
+        controle.verifier(proprio, "fichier déposé")
+        controle.aller(proprio, f"{base}/bilan", "archive de la campagne")
+        with proprio.expect_download() as archive:
+            proprio.get_by_role("button", name="Exporter la campagne (ZIP)").click()
+        if archive.value.suggested_filename != f"campagne-{reference}.zip":
+            controle.erreurs.append("export : nom de l'archive inattendu")
+        controle.aller(awa, "/benevole/digital", "supports de la bénévole")
+        expect(awa.get_by_role("heading", name="Supports à télécharger")).to_be_visible()
+        with awa.expect_download() as support:
+            awa.get_by_role("button", name=re.compile("Télécharger")).click()
+        if support.value.suggested_filename != "Affiche de la campagne.png":
+            controle.erreurs.append("supports : nom du fichier inattendu")
+        controle.verifier(awa, "supports de la bénévole")
+
         controle.aller(moussa, "/", "espace du partenaire")
         moussa.wait_for_url(f"{ADRESSE}/partenaire")
         partage = moussa.locator("article", has_text=nom_campagne)
         expect(partage).to_contain_text("Soutenir six causeries")
+        expect(partage).to_contain_text("Impression de 500 affiches")
+        expect(partage).to_contain_text("Son logo sur les affiches")
+        with moussa.expect_download() as remis:
+            partage.get_by_role("button", name=re.compile("Télécharger")).click()
+        if remis.value.suggested_filename != "Affiche de la campagne.png":
+            controle.erreurs.append("espace du partenaire : nom du fichier inattendu")
         expect(partage).to_contain_text("Causerie au lycée")
         expect(partage.locator("tr", has_text="Vues")).to_contain_text("120")
         texte = partage.inner_text()
-        for interdit in (benevole, "Mariam Référente", "facebook.com", "Feuille de comptage"):
+        for interdit in (
+            benevole,
+            "Mariam Référente",
+            "facebook.com",
+            "Feuille de comptage",
+            "Affiches et dépliants",  # le budget ne se montre pas aux partenaires
+        ):
             if interdit in texte:
                 controle.erreurs.append(
                     f"espace du partenaire : « {interdit} » ne devrait pas paraître"

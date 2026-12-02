@@ -42,6 +42,7 @@ from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
 from campagnes.referentiel import (
     Autorisation,
     Calcul,
+    CategorieFichier,
     Cycle,
     Genre,
     Gravite,
@@ -49,9 +50,11 @@ from campagnes.referentiel import (
     ModeChoix,
     ModeCumul,
     NatureActivite,
+    NaturePartenariat,
     NatureSignalement,
     Niveau,
     Phase,
+    PosteBudget,
     Presence,
     Role,
     SourceObjectif,
@@ -61,6 +64,7 @@ from campagnes.referentiel import (
     StatutDemande,
     StatutMembre,
     StatutMission,
+    StatutPartenariat,
     StatutPlan,
     StatutReleve,
     StatutRisque,
@@ -713,6 +717,106 @@ class ValeurIndicateur(IdMixin, Base):
     saisi_le: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), nullable=False
     )
+
+
+class Fichier(IdMixin, HorodatageMixin, Base):
+    """Un fichier de la campagne : support à diffuser, script, quiz, logo, preuve en totaux.
+
+    Déposé par le pilotage seulement, jamais par un bénévole ni un partenaire. Rattaché à un
+    contenu, il fait partie de sa version : il n'est remis qu'une fois cette version validée.
+    Son empreinte dit que le fichier lu est bien celui qui a été déposé."""
+
+    __tablename__ = "fichiers"
+    __table_args__ = (
+        CheckConstraint(_dans("categorie", CategorieFichier), name="categorie_valide"),
+        CheckConstraint("taille > 0", name="taille_positive"),
+        Index("ix_fichiers_campagne", "campagne_id"),
+        Index("ix_fichiers_contenu", "contenu_id"),
+    )
+
+    campagne_id: Mapped[UUID] = mapped_column(
+        ForeignKey("campagnes.id", ondelete="CASCADE"), nullable=False
+    )
+    contenu_id: Mapped[UUID | None] = mapped_column(ForeignKey("contenus.id", ondelete="CASCADE"))
+    categorie: Mapped[str] = mapped_column(
+        String(14), nullable=False, default=CategorieFichier.SUPPORT
+    )
+    nom: Mapped[str] = mapped_column(String(160), nullable=False)
+    type_mime: Mapped[str] = mapped_column(String(40), nullable=False)
+    extension: Mapped[str] = mapped_column(String(5), nullable=False)
+    taille: Mapped[int] = mapped_column(Integer, nullable=False)
+    empreinte: Mapped[str] = mapped_column(String(64), nullable=False)
+    pour_benevoles: Mapped[bool] = mapped_column(nullable=False, default=False)
+    pour_partenaires: Mapped[bool] = mapped_column(nullable=False, default=False)
+    depose_par: Mapped[UUID] = mapped_column(Uuid, nullable=False)
+    revision: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
+
+
+class LigneBudget(IdMixin, HorodatageMixin, Base):
+    """Un poste du budget de la campagne, en FCFA : prévu, engagé, payé. L'outil ne touche pas
+    à l'argent ; ce sont des montants déclarés par la direction."""
+
+    __tablename__ = "lignes_budget"
+    __table_args__ = (
+        CheckConstraint(_dans("categorie", PosteBudget), name="categorie_valide"),
+        CheckConstraint("prevu >= 0 AND engage >= 0 AND paye >= 0", name="montants_positifs"),
+        Index("ix_lignes_budget_campagne", "campagne_id", "position"),
+    )
+
+    campagne_id: Mapped[UUID] = mapped_column(
+        ForeignKey("campagnes.id", ondelete="CASCADE"), nullable=False
+    )
+    position: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    poste: Mapped[str] = mapped_column(String(TEXTE), nullable=False)
+    categorie: Mapped[str] = mapped_column(String(16), nullable=False, default=PosteBudget.AUTRE)
+    prevu: Mapped[int] = mapped_column(BigInteger, nullable=False, default=0)
+    engage: Mapped[int] = mapped_column(BigInteger, nullable=False, default=0)
+    paye: Mapped[int] = mapped_column(BigInteger, nullable=False, default=0)
+    note: Mapped[str] = mapped_column(String(TEXTE), nullable=False, default="")
+    revision: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
+
+
+class Partenariat(IdMixin, HorodatageMixin, Base):
+    """Ce qu'une structure apporte à la campagne : demandé, promis, reçu ; la prochaine action ;
+    ce que la campagne lui doit en retour."""
+
+    __tablename__ = "partenariats"
+    __table_args__ = (
+        CheckConstraint(_dans("nature", NaturePartenariat), name="nature_valide"),
+        CheckConstraint(_dans("statut", StatutPartenariat), name="statut_valide"),
+        CheckConstraint(
+            "(montant_demande IS NULL OR montant_demande >= 0) AND "
+            "(montant_promis IS NULL OR montant_promis >= 0) AND "
+            "(montant_recu IS NULL OR montant_recu >= 0)",
+            name="montants_positifs",
+        ),
+        Index("ix_partenariats_campagne", "campagne_id"),
+        Index("ix_partenariats_structure", "structure_id"),
+    )
+
+    campagne_id: Mapped[UUID] = mapped_column(
+        ForeignKey("campagnes.id", ondelete="CASCADE"), nullable=False
+    )
+    structure_id: Mapped[UUID] = mapped_column(
+        ForeignKey("structures.id", ondelete="RESTRICT"), nullable=False
+    )
+    nature: Mapped[str] = mapped_column(
+        String(14), nullable=False, default=NaturePartenariat.FINANCIER
+    )
+    objet: Mapped[str] = mapped_column(String(TEXTE), nullable=False)
+    # En FCFA ; vides pour un soutien qui ne se chiffre pas.
+    montant_demande: Mapped[int | None] = mapped_column(BigInteger)
+    montant_promis: Mapped[int | None] = mapped_column(BigInteger)
+    montant_recu: Mapped[int | None] = mapped_column(BigInteger)
+    statut: Mapped[str] = mapped_column(
+        String(12), nullable=False, default=StatutPartenariat.A_CONTACTER
+    )
+    prochaine_action: Mapped[str] = mapped_column(String(TEXTE), nullable=False, default="")
+    echeance: Mapped[date | None] = mapped_column(Date)
+    # Ce que la campagne doit au partenaire : son logo sur les affiches, un rapport, une mention.
+    contrepartie: Mapped[str] = mapped_column(String(TEXTE), nullable=False, default="")
+    contrepartie_rendue: Mapped[bool] = mapped_column(nullable=False, default=False)
+    revision: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
 
 
 class AvisDonne(IdMixin, Base):

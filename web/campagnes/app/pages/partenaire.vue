@@ -1,8 +1,9 @@
 <script setup lang="ts">
 import type { EspacePartenaire } from '~/types/campagnes'
 
-// L'espace du partenaire : seulement ce que la direction partage avec sa structure. Des
-// activités sans le nom du responsable, des totaux relus, jamais un bénévole ni un lien.
+// L'espace du partenaire : seulement ce que la direction partage avec sa structure. Sa propre
+// ligne de partenariat, les documents qui lui sont remis, des activités sans le nom du
+// responsable, des totaux relus, jamais un bénévole ni un lien.
 useSeoMeta({ title: 'Espace partenaire', robots: 'noindex' })
 const { appeler } = useApiCampagnes()
 const { quandPret } = useMoi()
@@ -43,6 +44,22 @@ quandPret(async () => {
               <p class="aide">Participation prévue : {{ a.prevu === null ? '–' : nombre(a.prevu) }} · observée : {{ lireComptage(a.observe) }}</p>
             </li>
           </ul>
+
+          <template v-if="c.partenariats.length">
+            <h3>Votre soutien</h3>
+            <ul class="activites">
+              <li v-for="(p, i) in c.partenariats" :key="i">
+                <p><strong>{{ p.libelle_nature }}</strong> · {{ p.objet }} · {{ p.libelle_statut.toLowerCase() }}</p>
+                <p v-if="p.montant_promis !== null || p.montant_recu !== null" class="aide">Promis : {{ fcfa(p.montant_promis) }} · reçu : {{ fcfa(p.montant_recu) }}</p>
+                <p v-if="p.contrepartie" class="aide">Ce qui vous est dû : {{ p.contrepartie }} · {{ p.contrepartie_rendue ? 'rendu' : 'à venir' }}</p>
+              </li>
+            </ul>
+          </template>
+
+          <template v-if="c.fichiers.length">
+            <h3>Documents remis</h3>
+            <ListeFichiers :fichiers="c.fichiers" />
+          </template>
 
           <template v-if="c.indicateurs.length">
             <h3>Indicateurs partagés</h3>

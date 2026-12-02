@@ -37,3 +37,16 @@ export function reserveCumul(cumul: Cumul): string {
   }
   return raisons.join(', ')
 }
+
+/** Un poids de fichier lisible : « 340 Ko », « 2,4 Mo ». */
+export function poids(octets: number): string {
+  if (octets < 1024) return `${octets} octets`
+  if (octets < 1024 * 1024) return `${Math.max(1, Math.round(octets / 1024))} Ko`
+  // « 20 Mo », « 2,4 Mo » : pas de décimale inutile.
+  return `${(octets / (1024 * 1024)).toFixed(1).replace(/\.0$/, '').replace('.', ',')} Mo`
+}
+
+/** Un montant en FCFA : « 150 000 FCFA » ; rien : « – ». */
+export function fcfa(montant: number | null | undefined): string {
+  return montant === null || montant === undefined ? '–' : `${nombre(montant)} FCFA`
+}

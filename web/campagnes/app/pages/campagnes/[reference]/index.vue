@@ -73,6 +73,9 @@ const aTraiter = computed(() => {
     { n: p.demandes, texte: pluriel(p.demandes, 'demande de bénévole en attente', 'demandes de bénévoles en attente'), detail: '', vers: `/acces?onglet=demandes&campagne=${reference.value}` },
     { n: p.releves, texte: pluriel(p.releves, 'relevé à relire', 'relevés à relire'), detail: '', vers: `${base}/releves` },
     { n: p.risques, texte: pluriel(p.risques, 'risque à traiter', 'risques à traiter'), detail: '', vers: `${base}/plan` },
+    { n: p.moyens.partenaires_a_relancer, texte: pluriel(p.moyens.partenaires_a_relancer, 'partenaire à relancer', 'partenaires à relancer'), detail: '', vers: `${base}/moyens` },
+    { n: p.moyens.contreparties_dues, texte: pluriel(p.moyens.contreparties_dues, 'contrepartie due à un partenaire', 'contreparties dues à des partenaires'), detail: '', vers: `${base}/moyens` },
+    { n: p.moyens.postes_depasses, texte: pluriel(p.moyens.postes_depasses, 'poste du budget dépassé', 'postes du budget dépassés'), detail: '', vers: `${base}/moyens` },
   ].filter(ligne => ligne.n > 0)
 })
 

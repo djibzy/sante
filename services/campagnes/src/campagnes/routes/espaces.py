@@ -14,7 +14,15 @@ from sqlalchemy.orm import selectinload
 
 from campagnes import acces, bilans, digital, horloge, indicateurs, vues
 from campagnes.acces import Contexte
-from campagnes.models import Activite, Affectation, OffreDigitale, Structure
+from campagnes.models import (
+    Activite,
+    Affectation,
+    Contenu,
+    Fichier,
+    OffreDigitale,
+    Partenariat,
+    Structure,
+)
 from campagnes.referentiel import (
     FERMEES,
     LIBELLES_MISSION,
@@ -290,6 +298,27 @@ async def espace_partenaire(
         )
         synthese = await bilans.synthese_digitale(session, campagne)
         tableau = await indicateurs.lire(session, campagne)
+        soutiens = await session.scalars(
+            select(Partenariat)
+            .where(
+                Partenariat.campagne_id == campagne.id,
+                Partenariat.structure_id == ctx.structure_id,
+            )
+            .order_by(Partenariat.id)
+        )
+        remis = list(
+            await session.scalars(
+                select(Fichier)
+                .where(Fichier.campagne_id == campagne.id, Fichier.pour_partenaires)
+                .order_by(Fichier.id)
+            )
+        )
+        contenus = {
+            c.id: c
+            for c in await session.scalars(
+                select(Contenu).where(Contenu.id.in_({f.contenu_id for f in remis if f.contenu_id}))
+            )
+        }
         campagnes.append(
             {
                 "reference": campagne.reference,
@@ -324,6 +353,18 @@ async def espace_partenaire(
                     }
                     for i in tableau["indicateurs"]
                     if i["partage_partenaire"]
+                ],
+                # Ce que la structure apporte et ce qui lui est dû : sa ligne, jamais celle
+                # d'une autre.
+                "partenariats": [vues.partenariat_partage(p) for p in soutiens],
+                # Les fichiers remis aux partenaires ; ceux d'un contenu, une fois sa version
+                # validée.
+                "fichiers": [
+                    vues.fichier(
+                        f, contenus.get(f.contenu_id) if f.contenu_id else None, equipe=False
+                    )
+                    for f in remis
+                    if not f.contenu_id or vues.contenu_approuve(contenus[f.contenu_id], campagne)
                 ],
             }
         )

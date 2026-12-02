@@ -1,12 +1,14 @@
 """Le bilan d'une campagne, pour le pilotage : à l'écran et en tableur."""
 
+from functools import partial
 from typing import Any
 
 from fastapi import APIRouter, Depends, Request, Response
+from fastapi.concurrency import run_in_threadpool
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from campagnes import acces, bilans, documents, horloge, indicateurs, vues
+from campagnes import acces, bilans, documents, exports, horloge, indicateurs, moyens, vues
 from campagnes.acces import Contexte
 from campagnes.models import Action, Activite, Risque, Structure
 from campagnes.routes import PILOTE, parametres
@@ -67,9 +69,9 @@ async def rapport(
     ctx: Contexte = Depends(PILOTE),
     session: AsyncSession = Depends(session_db),
 ) -> Response:
-    """Cadrage, ce qui a été fait, indicateurs, plan d'action, risques, avis des bénévoles,
-    évaluation : de quoi rendre compte à une structure ou à un partenaire. Aucune fiche de
-    bénévole n'y figure."""
+    """Cadrage, ce qui a été fait, indicateurs, plan d'action, risques, budget, partenariats,
+    avis des bénévoles, évaluation : de quoi rendre compte à une structure ou à un partenaire.
+    Aucune fiche de bénévole n'y figure."""
     campagne = await acces.campagne(session, ctx, reference)
     activites = list(
         await session.scalars(select(Activite).where(Activite.campagne_id == campagne.id))
@@ -99,6 +101,7 @@ async def rapport(
             risques=[vues.risque(r) for r in risques],
             indicateurs=await indicateurs.lire(session, campagne),
             editee_le=horloge.aujourd_hui(),
+            annexes=documents.annexes_moyens(await moyens.tableau(session, campagne)),
         )
     )
     acces.tracer(session, ctx, request, "rapport.exporte", "campagne", campagne.reference)
@@ -107,4 +110,41 @@ async def rapport(
         contenu,
         media_type="application/pdf",
         headers={"Content-Disposition": f'attachment; filename="rapport-{campagne.reference}.pdf"'},
+    )
+
+
+@routeur.get(
+    "/campagnes/{reference}/export.zip", summary="L'export de la campagne, sans donnée nominative"
+)
+async def exporter_la_campagne(
+    reference: str,
+    request: Request,
+    fichiers: bool = False,
+    ctx: Contexte = Depends(PILOTE),
+    session: AsyncSession = Depends(session_db),
+) -> Response:
+    """Une archive ZIP : cadrage, activités, contenus, plans, plan d'action, risques,
+    indicateurs, budget, partenariats, bilan, rapport, et les fichiers si `fichiers` est vrai et
+    qu'ils ne pèsent pas trop. Ni fiche de bénévole, ni mission nommée, ni relevé."""
+    campagne = await acces.campagne(session, ctx, reference)
+    p = parametres(request)
+    matiere = await exports.rassembler(session, campagne, p)
+    contenu, details = await run_in_threadpool(
+        partial(
+            exports.composer,
+            matiere,
+            avec_fichiers=fichiers,
+            poids_max=p.export_fichiers_octets_max,
+        )
+    )
+    acces.tracer(
+        session, ctx, request, "campagne.exportee", "campagne", campagne.reference, details
+    )
+    await session.commit()
+    return Response(
+        contenu,
+        media_type="application/zip",
+        headers={
+            "Content-Disposition": f'attachment; filename="campagne-{campagne.reference}.zip"'
+        },
     )

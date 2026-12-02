@@ -8,6 +8,8 @@ dependencies = [
     "uvicorn[standard]>=0.32",
     "alembic>=1.14",
     "fpdf2>=2.8",
+    "pillow>=11",
+    "python-multipart>=0.0.18",
 ]
 
 [tool.uv.sources]

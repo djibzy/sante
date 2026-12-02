@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { EspaceDigital, Offre, Plan } from '~/types/campagnes'
+import type { EspaceDigital, Offre, Plan, SupportsBenevole } from '~/types/campagnes'
 
 // Missions digitales du bénévole : les publications proposées par la direction (texte validé),
 // celles qu'il a prises, et ses compteurs. Il publie sur son propre compte, s'il le veut bien.
@@ -7,6 +7,7 @@ useSeoMeta({ title: 'Missions digitales', robots: 'noindex' })
 const { appeler } = useApiCampagnes()
 const { quandPret } = useMoi()
 const espace = ref<EspaceDigital | null>(null)
+const supports = ref<SupportsBenevole | null>(null)
 const erreur = ref('')
 const message = ref('')
 const envoi = ref(false)
@@ -17,6 +18,7 @@ async function charger() {
     espace.value = await appeler<EspaceDigital>('/api/v1/espace-benevole/digital', {
       query: tout.value ? { tout: true } : {},
     })
+    supports.value = await appeler<SupportsBenevole>('/api/v1/espace-benevole/fichiers')
   } catch (e) {
     erreur.value = messageApi(e)
   }
@@ -73,6 +75,11 @@ quandPret(charger, ['benevole'])
       <section v-for="c in espace?.campagnes ?? []" :key="c.reference" class="campagne">
         <h2>{{ c.nom }}</h2>
         <p v-if="!c.ouverte" class="aide">Cette campagne est clôturée.</p>
+        <template v-for="kit in (supports?.campagnes ?? []).filter(k => k.reference === c.reference && k.fichiers.length)" :key="kit.reference">
+          <h3>Supports à télécharger</h3>
+          <p class="aide">Visuels, audios et fiches validés par la direction. Publiez-les tels quels, sans les modifier.</p>
+          <ListeFichiers :fichiers="kit.fichiers" />
+        </template>
 
         <template v-for="p in c.plans.filter(x => x.ouvert && aProposer(x).length)" :key="p.id">
           <h3>Proposé pour {{ jourLong(p.jour) }}</h3>

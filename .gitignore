@@ -11,3 +11,5 @@ node_modules/
 dist/
 *.log
 medias/
+# Fichiers déposés dans Campagnes pendant un essai local.
+/fichiers/

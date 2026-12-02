@@ -6,13 +6,16 @@ activité tenue garde son comptage, un plan où des bénévoles ont choisi se fe
 suppression est journalisée.
 """
 
+from collections.abc import Awaitable, Callable
+from typing import Any
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, Request, status
+from fastapi.concurrency import run_in_threadpool
 from sqlalchemy import delete, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from campagnes import acces
+from campagnes import acces, fichiers
 from campagnes.acces import Contexte
 from campagnes.models import (
     Activite,
@@ -20,18 +23,37 @@ from campagnes.models import (
     Campagne,
     Contenu,
     DemandeAcces,
+    Fichier,
     Membre,
     OffreDigitale,
+    Partenariat,
     PlanDigital,
     Structure,
     membres_campagnes,
 )
 from campagnes.referentiel import Cycle, Mode, StatutActivite, StatutContenu, StatutDemande
-from campagnes.routes import COORDINATEUR, PILOTE, conflit, introuvable
+from campagnes.routes import COORDINATEUR, PILOTE, conflit, introuvable, parametres
 from socle.db import session_db
 
 routeur = APIRouter(prefix="/api/v1", tags=["suppressions"])
 SANS_CONTENU = status.HTTP_204_NO_CONTENT
+
+
+async def _fichiers_a_retirer(
+    session: AsyncSession, request: Request, *conditions: Any
+) -> Callable[[], Awaitable[None]]:
+    """Les fichiers que la suppression emporte (leurs lignes partent en cascade) : la fonction
+    rendue les efface du disque, une fois la suppression enregistrée."""
+    dossier = fichiers.dossier(parametres(request))
+    chemins = [
+        fichiers.chemin(dossier, f)
+        for f in await session.scalars(select(Fichier).where(*conditions))
+    ]
+
+    async def retirer() -> None:
+        await run_in_threadpool(fichiers.retirer, dossier, chemins)
+
+    return retirer
 
 
 @routeur.delete(
@@ -81,10 +103,12 @@ async def supprimer_une_campagne(
         session, ctx, request, "campagne.supprimee", "campagne", campagne.reference,
         {"nom": campagne.nom},
     )  # fmt: skip
+    retirer = await _fichiers_a_retirer(session, request, Fichier.campagne_id == campagne.id)
     # Les plans d'abord : leurs offres citent des contenus de la campagne.
     await session.execute(delete(PlanDigital).where(PlanDigital.campagne_id == campagne.id))
     await session.delete(campagne)
     await session.commit()
+    await retirer()
 
 
 @routeur.delete(
@@ -148,8 +172,10 @@ async def supprimer_un_contenu(
         session, ctx, request, "contenu.supprime", "contenu", contenu.id,
         {"campagne": campagne.reference, "version": contenu.version},
     )  # fmt: skip
+    retirer = await _fichiers_a_retirer(session, request, Fichier.contenu_id == contenu.id)
     await session.delete(contenu)
     await session.commit()
+    await retirer()
 
 
 @routeur.delete(
@@ -191,12 +217,21 @@ async def supprimer_une_structure(
     structure = await session.get(Structure, structure_id, with_for_update=True)
     if structure is None:
         raise introuvable("Structure inconnue")
-    liee = await session.scalar(
-        select(Campagne.id).where(Campagne.structure_id == structure.id).limit(1)
-    ) or await session.scalar(select(Membre.id).where(Membre.structure_id == structure.id).limit(1))
+    liee = (
+        await session.scalar(
+            select(Campagne.id).where(Campagne.structure_id == structure.id).limit(1)
+        )
+        or await session.scalar(
+            select(Membre.id).where(Membre.structure_id == structure.id).limit(1)
+        )
+        or await session.scalar(
+            select(Partenariat.id).where(Partenariat.structure_id == structure.id).limit(1)
+        )
+    )
     if liee:
         raise conflit(
-            "Cette structure est liée à une campagne ou à un accès : elle ne se supprime pas."
+            "Cette structure est liée à une campagne, à un accès ou à un partenariat : elle ne "
+            "se supprime pas."
         )
     acces.tracer(session, ctx, request, "structure.supprimee", "structure", structure.id)
     await session.delete(structure)

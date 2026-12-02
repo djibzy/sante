@@ -13,6 +13,7 @@ from campagnes.comptages import Comptage
 from campagnes.referentiel import (
     Autorisation,
     Calcul,
+    CategorieFichier,
     Cycle,
     Disponibilite,
     Gravite,
@@ -21,9 +22,11 @@ from campagnes.referentiel import (
     ModeCumul,
     MotifRevue,
     NatureActivite,
+    NaturePartenariat,
     NatureSignalement,
     Niveau,
     Phase,
+    PosteBudget,
     Presence,
     Role,
     SourceObjectif,
@@ -32,6 +35,7 @@ from campagnes.referentiel import (
     StatutContenu,
     StatutDemande,
     StatutMission,
+    StatutPartenariat,
     StatutPlan,
     StatutRisque,
     StatutSignalement,
@@ -466,3 +470,44 @@ class ValeurSemaine(Entree):
 class ValeursEntree(Entree):
     valeurs: list[ValeurSemaine] = Field(min_length=1, max_length=105)
     revision_attendue: Revision
+
+
+# --- Moyens : fichiers, budget, partenariats ------------------------------------------------------
+
+Montant = Annotated[int, Field(ge=0, le=10**12, description="En FCFA, sans décimale")]
+
+
+class FichierReglages(Entree):
+    """Le fichier lui-même ne se remplace pas : on en dépose un autre. Ceci règle son nom, son
+    rangement et à qui il est remis."""
+
+    nom: Annotated[str, StringConstraints(min_length=1, max_length=150), AfterValidator(_propre)]
+    categorie: CategorieFichier
+    pour_benevoles: bool = False
+    pour_partenaires: bool = False
+    revision_attendue: Revision
+
+
+class LigneBudgetEntree(Entree):
+    poste: Titre
+    categorie: PosteBudget = PosteBudget.AUTRE
+    prevu: Montant = 0
+    engage: Montant = 0
+    paye: Montant = 0
+    note: Court = ""
+    revision_attendue: Revision | None = None
+
+
+class PartenariatEntree(Entree):
+    structure_id: UUID
+    nature: NaturePartenariat = NaturePartenariat.FINANCIER
+    objet: Titre
+    montant_demande: Montant | None = None
+    montant_promis: Montant | None = None
+    montant_recu: Montant | None = None
+    statut: StatutPartenariat = StatutPartenariat.A_CONTACTER
+    prochaine_action: Court = ""
+    echeance: date | None = None
+    contrepartie: Court = ""
+    contrepartie_rendue: bool = False
+    revision_attendue: Revision | None = None
