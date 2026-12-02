@@ -28,6 +28,8 @@ campagnes:proprietaire) doivent exister (voir .github/workflows/ci.yml).
     python essais/parcours.py        # CAMPAGNES_ADRESSE=http://localhost:3002 par défaut
 
 Avec CAMPAGNES_CAPTURES=un/dossier, chaque écran vérifié est aussi photographié.
+Avec CAMPAGNES_ADRESSE=https://campagnes.essai.localhost et CAMPAGNES_CERTIFICAT_INTERNE=1, le
+même parcours se rejoue sur l'installation complète (infra/installer.sh), à travers Caddy.
 """
 
 import base64
@@ -49,6 +51,8 @@ PROPRIETAIRE = os.environ.get("CAMPAGNES_PROPRIETAIRE_TELEPHONE", "70 00 00 10")
 MOT_DE_PASSE = os.environ.get("CAMPAGNES_MOT_DE_PASSE", "campagnes-equipe-2026")
 MOT_DE_PASSE_PUBLIC = "benevole-2026"
 CAPTURES = os.environ.get("CAMPAGNES_CAPTURES", "")
+# Répétition du déploiement sur « essai.localhost » : Caddy y signe lui-même ses certificats.
+CERTIFICAT_INTERNE = os.environ.get("CAMPAGNES_CERTIFICAT_INTERNE", "") == "1"
 # Une image d'un pixel, pour essayer le dépôt d'un fichier.
 IMAGE = base64.b64decode(
     "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg=="
@@ -73,6 +77,7 @@ class Controle:
             accept_downloads=True,
             locale="fr-FR",
             timezone_id="Africa/Bamako",
+            ignore_https_errors=CERTIFICAT_INTERNE,
         )
         contexte.on("console", lambda m: self.noter(m.text) if m.type == "error" else None)
         contexte.on(

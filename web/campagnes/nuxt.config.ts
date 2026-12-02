@@ -12,6 +12,8 @@ export default defineNuxtConfig({
   runtimeConfig: {
     public: {
       nomMarque: 'Yasal Santé',
+      // « true » sur un site d'essai : un bandeau le dit sur chaque page (CharteBandeauEssai).
+      siteEssai: '',
       apiCampagnes: 'http://localhost:8004',
       apiComptes: 'http://localhost:8001',
       // L'API de la boutique Bibou, si elle est en service : supprimer son compte depuis

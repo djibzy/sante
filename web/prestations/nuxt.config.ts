@@ -13,6 +13,8 @@ export default defineNuxtConfig({
     apiPrestationsInterne: '',
     public: {
       nomMarque: 'Yasal Santé',
+      // « true » sur un site d'essai : un bandeau le dit sur chaque page (CharteBandeauEssai).
+      siteEssai: '',
       apiPrestations: 'http://localhost:8003',
       apiComptes: 'http://localhost:8001',
       // La boutique Bibou : tenues de l'équipe, « À vos couleurs », mot de passe oublié.

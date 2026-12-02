@@ -2,6 +2,9 @@
 __pycache__/
 *.pyc
 .env
+# Copies de travail d'un fichier de réglages (elles porteraient les mêmes secrets).
+.env.*
+!.env.example
 .mypy_cache/
 .ruff_cache/
 .pytest_cache/

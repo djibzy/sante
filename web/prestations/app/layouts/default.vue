@@ -6,6 +6,7 @@ const equipe = computed(() => aLeRole(GESTION) || aLeRole(TERRAIN))
 
 <template>
   <div class="page">
+    <CharteBandeauEssai />
     <header class="entete">
       <div class="conteneur entete-contenu">
         <NuxtLink to="/" class="marque">

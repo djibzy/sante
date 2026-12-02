@@ -1,0 +1,3 @@
+# Contexte de l'image des sauvegardes (infra/sauvegarde.Dockerfile) : elle ne copie aucun
+# fichier, donc rien de ce dossier n'est envoyé au constructeur, surtout pas .env.
+*

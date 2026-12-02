@@ -9,6 +9,7 @@ const whatsapp = computed(() => config.public.whatsapp ? `https://wa.me/${config
 
 <template>
   <div class="page">
+    <CharteBandeauEssai />
     <EnTete />
     <BandeauHorsLigne />
     <main>

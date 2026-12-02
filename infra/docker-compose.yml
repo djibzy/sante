@@ -1,4 +1,6 @@
 # Production sur un seul serveur : PostgreSQL, services, interface, Caddy (HTTPS automatique).
+#   sudo bash infra/installer.sh --email vous@exemple.com   # tout d'une commande (docs/site-essai.md)
+# ou, à la main :
 #   cd infra && cp .env.example .env   # puis remplir
 #   docker compose up -d --build
 name: sante
@@ -230,6 +232,7 @@ services:
       NUXT_PUBLIC_ADRESSE: ${ADRESSE_BOUTIQUE:-}
       NUXT_PUBLIC_HORAIRES: ${HORAIRES_BOUTIQUE:-}
       NUXT_PUBLIC_SITE_PRESTATIONS: https://prestations.${DOMAINE}
+      NUXT_PUBLIC_SITE_ESSAI: ${SITE_ESSAI:-}
       # « true » une fois les conditions, la confidentialité et les mentions validées par un juriste.
       NUXT_PUBLIC_TEXTES_JURIDIQUES_VALIDES: ${TEXTES_JURIDIQUES_VALIDES:-}
     depends_on: [boutique]
@@ -247,6 +250,7 @@ services:
       NUXT_PUBLIC_API_COMPTES: https://comptes.${DOMAINE}
       NUXT_PUBLIC_SITE_BOUTIQUE: https://boutique.${DOMAINE}
       NUXT_PUBLIC_WHATSAPP: ${WHATSAPP:-}
+      NUXT_PUBLIC_SITE_ESSAI: ${SITE_ESSAI:-}
     depends_on: [prestations]
 
   web-campagnes:
@@ -262,6 +266,7 @@ services:
       NUXT_PUBLIC_API_BOUTIQUE: https://boutique.${DOMAINE}
       NUXT_PUBLIC_SITE_BOUTIQUE: https://boutique.${DOMAINE}
       NUXT_PUBLIC_TEXTES_JURIDIQUES_VALIDES: ${TEXTES_JURIDIQUES_VALIDES:-}
+      NUXT_PUBLIC_SITE_ESSAI: ${SITE_ESSAI:-}
     depends_on: [campagnes]
 
   # Sauvegarde de chaque base, chaque nuit, gardée 14 jours dans le volume « sauvegardes ».
@@ -312,7 +317,10 @@ services:
     command: ["python", "-m", "socle.surveillance"]
     environment:
       SURVEILLANCE_ADRESSES: https://comptes.${DOMAINE}/sante,https://boutique.${DOMAINE}/sante,https://prestations.${DOMAINE}/sante,https://campagnes.${DOMAINE}/sante
-      SURVEILLANCE_DESTINATAIRES: ${SURVEILLANCE_DESTINATAIRES:?numéros E.164 à prévenir, séparés par des virgules}
+      # Numéros E.164 à prévenir, séparés par des virgules. Pas de « :? » ici : Compose lit tout le
+      # fichier, même pour un service qu'on ne lance pas, et refuserait de démarrer les autres.
+      # Vide, la surveillance s'arrête d'elle-même en le disant.
+      SURVEILLANCE_DESTINATAIRES: ${SURVEILLANCE_DESTINATAIRES:-}
       SURVEILLANCE_SMS_FOURNISSEUR: ${SMS_FOURNISSEUR:-journal}
       SURVEILLANCE_SMS_EXPEDITEUR: ${SMS_EXPEDITEUR:-}
       SURVEILLANCE_SMS_NOM_EXPEDITEUR: ${SMS_NOM_EXPEDITEUR:-}
@@ -327,6 +335,8 @@ services:
     environment:
       DOMAINE: ${DOMAINE:?}
       EMAIL_ADMIN: ${EMAIL_ADMIN:?}
+      # « noindex, nofollow » sur un site d'essai : les moteurs de recherche ne le montrent pas.
+      ROBOTS: ${ROBOTS:-all}
     volumes:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
       - caddy-donnees:/data

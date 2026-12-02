@@ -18,6 +18,7 @@ async function sortir() {
 
 <template>
   <div class="page">
+    <CharteBandeauEssai />
     <header class="entete">
       <div class="conteneur entete-contenu">
         <NuxtLink to="/" class="marque">

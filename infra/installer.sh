@@ -1,0 +1,346 @@
+#!/usr/bin/env bash
+# Installe, met à jour ou vérifie tous les services sur une machine, d'une seule commande.
+# Mode d'emploi pas à pas : docs/site-essai.md.
+#
+#   sudo bash infra/installer.sh --email vous@exemple.com
+#       Site d'essai sur un serveur loué, sans nom de domaine : l'adresse se déduit de
+#       l'adresse publique de la machine (comptes.203-0-113-10.sslip.io, boutique.…).
+#
+#   sudo bash infra/installer.sh --email vous@exemple.com --domaine exemple.ml
+#       Avec votre domaine (les quatre sous-domaines doivent déjà pointer vers la machine).
+#
+#   sudo bash infra/installer.sh --domaine essai.localhost
+#       Sur cet ordinateur seulement, sans Internet ni certificat public.
+#
+#   sudo bash infra/installer.sh                      mise à jour (après « git pull ») et vérification
+#   sudo bash infra/installer.sh --etat               vérification seule
+#   sudo bash infra/installer.sh --equipe "76 12 34 56"            rôles de l'équipe pour un compte créé sur le site
+#   sudo bash infra/installer.sh --code-de-secours "76 12 34 56"   mot de passe oublié : un code à lire à la personne
+#   sudo bash infra/installer.sh --sans-second-code "76 12 34 56"  téléphone perdu : retire le second code du compte
+#   sudo bash infra/installer.sh --remise-a-zero      efface TOUTES les données (site d'essai seulement)
+#
+# Autres options : --demo (catalogue de démonstration de Bibou), --essai ou --production (forcer
+# la marque « site d'essai »), --domaine auto (l'adresse de la machine a changé : recalculer
+# l'adresse d'essai), --sans-memoire-d-appoint (ne pas créer de fichier d'échange).
+#
+# Ce que fait la première installation : Docker s'il manque ; un fichier infra/.env avec des mots
+# de passe et une clé de signature tirés au hasard (jamais versionné, jamais affiché) ; la
+# construction des images une par une ; le démarrage ; l'attente du HTTPS ; un bilan lisible.
+# Relancer la commande ne change jamais les mots de passe ni la clé.
+set -euo pipefail
+
+ici="$(cd "$(dirname "$0")" && pwd)"
+cd "$ici"
+
+PRODUITS="comptes boutique prestations campagnes"
+# Une image par ligne de construction ; les services jumeaux (envoi, entretien) la réutilisent.
+IMAGES="comptes boutique prestations campagnes web-boutique web-prestations web-campagnes sauvegarde"
+ROLES_EQUIPE="boutique:admin prestations:admin campagnes:proprietaire"
+
+domaine="" email="" telephone="" action="installer" demo="" marque="" memoire_d_appoint="oui"
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --domaine) domaine="${2:?--domaine attend un nom}"; shift 2 ;;
+    --email) email="${2:?--email attend une adresse}"; shift 2 ;;
+    --equipe) telephone="${2:?--equipe attend un numéro de téléphone}"; action="equipe"; shift 2 ;;
+    --code-de-secours) telephone="${2:?--code-de-secours attend un numéro de téléphone}"; action="code-de-secours"; shift 2 ;;
+    --sans-second-code) telephone="${2:?--sans-second-code attend un numéro de téléphone}"; action="sans-second-code"; shift 2 ;;
+    --etat) action="etat"; shift ;;
+    --remise-a-zero) action="remise-a-zero"; shift ;;
+    --demo) demo="oui"; shift ;;
+    --essai) marque="true"; shift ;;
+    --production) marque="false"; shift ;;
+    --sans-memoire-d-appoint) memoire_d_appoint=""; shift ;;
+    -h | --help | --aide) sed -n '2,/^set -euo pipefail/p' "$ici/$(basename "$0")" | sed -e '$d' -e 's/^# \{0,1\}//'; exit 0 ;;
+    *) echo "Option inconnue : $1 (voir --aide)" >&2; exit 2 ;;
+  esac
+done
+
+dire() { printf '\n\033[1m%s\033[0m\n' "$*"; }
+note() { printf '  %s\n' "$*"; }
+arreter() { printf '\n\033[1;31mArrêt : %s\033[0m\n' "$*" >&2; exit 1; }
+
+# La valeur d'un réglage simple du fichier .env (pas celle d'une clé sur plusieurs lignes).
+reglage() {
+  [ -f .env ] || return 0
+  sed -n "/^$1=/{s/^$1=//;s/^\"\(.*\)\"\$/\1/;s/^'\(.*\)'\$/\1/;p;q;}" .env
+}
+
+# Écrit ou remplace un réglage simple du fichier .env.
+regler() {
+  if grep -q "^$1=" .env; then
+    sed -i.avant "s|^$1=.*|$1=$2|" .env && rm -f .env.avant
+  else
+    printf '%s=%s\n' "$1" "$2" >> .env
+  fi
+}
+
+compose() { docker compose "$@"; }
+
+local_seulement() { case "$1" in localhost | *.localhost) return 0 ;; *) return 1 ;; esac; }
+
+# Interroge un site depuis la machine elle-même, par son vrai nom : le certificat est donc
+# vérifié comme le ferait un téléphone (sauf en local, où Caddy signe lui-même).
+interroger() {
+  local hote="$1" chemin="$2" options=(--silent --fail --max-time 10 --output /dev/null)
+  local_seulement "$domaine" && options+=(--insecure)
+  curl "${options[@]}" --resolve "$hote:443:127.0.0.1" "https://$hote$chemin"
+}
+
+verifier() {
+  local attente="${1:-0}" debut manque produit
+  debut=$(date +%s)
+  while :; do
+    manque=""
+    for produit in $PRODUITS; do
+      interroger "$produit.$domaine" /sante || manque="$manque $produit"
+    done
+    [ -z "$manque" ] && break
+    [ $(( $(date +%s) - debut )) -ge "$attente" ] && break
+    printf '.'
+    sleep 5
+  done
+  [ "$attente" -gt 0 ] && printf '\n'
+  for produit in $PRODUITS; do
+    if interroger "$produit.$domaine" /sante; then
+      note "✓ https://$produit.$domaine"
+    else
+      note "✗ https://$produit.$domaine ne répond pas en HTTPS"
+    fi
+  done
+  for produit in boutique prestations campagnes; do
+    interroger "$produit.$domaine" / || manque="$manque page-$produit"
+  done
+  [ -z "$manque" ]
+}
+
+# --- Réglages déjà en place ----------------------------------------------------------------
+# « --domaine auto » : oublier l'adresse réglée et la recalculer plus bas.
+if [ "$domaine" = "auto" ]; then domaine=""; else [ -z "$domaine" ] && domaine="$(reglage DOMAINE)"; fi
+[ -z "$email" ] && email="$(reglage EMAIL_ADMIN)"
+
+# --- Actions qui ne construisent rien ------------------------------------------------------
+if [ "$action" != "installer" ]; then
+  [ -f .env ] || arreter "rien n'est installé ici (pas de fichier infra/.env). Lancez d'abord l'installation."
+fi
+
+if [ "$action" = "etat" ]; then
+  dire "État des sites ($domaine)"
+  compose ps --format 'table {{.Service}}\t{{.Status}}' || true
+  echo
+  verifier 0 || arreter "au moins un site ne répond pas. Journaux : cd infra && docker compose logs --tail 50 <service>"
+  exit 0
+fi
+
+if [ "$action" = "equipe" ]; then
+  dire "Rôles de l'équipe pour le compte $telephone"
+  for role in $ROLES_EQUIPE; do
+    compose exec -T comptes python -m comptes.outils attribuer-role --telephone "$telephone" --role "$role" \
+      || arreter "rôle non donné. Le compte $telephone existe-t-il ? Créez-le d'abord sur https://campagnes.$domaine/inscription. Les services tournent-ils ? sudo bash infra/installer.sh --etat"
+  done
+  note "Fait. Déconnectez-vous du site puis reconnectez-vous : les écrans de l'équipe apparaissent."
+  exit 0
+fi
+
+# Sans compte SMS (le cas d'un site d'essai), « mot de passe oublié » n'envoie rien : ce code
+# le remplace. Les deux gestes sont inscrits au journal du service Comptes.
+if [ "$action" = "code-de-secours" ]; then
+  dire "Code de secours pour le compte $telephone"
+  compose exec -T comptes python -m comptes.outils code-de-secours --telephone "$telephone" \
+    || arreter "pas de code. Le compte $telephone existe-t-il ? Les services tournent-ils ? sudo bash infra/installer.sh --etat"
+  exit 0
+fi
+
+if [ "$action" = "sans-second-code" ]; then
+  dire "Retrait du second code du compte $telephone"
+  compose exec -T comptes python -m comptes.outils retirer-second-facteur --telephone "$telephone" \
+    || arreter "rien n'a été retiré. Le compte $telephone existe-t-il ? Les services tournent-ils ? sudo bash infra/installer.sh --etat"
+  exit 0
+fi
+
+if [ "$action" = "remise-a-zero" ]; then
+  [ "$(reglage SITE_ESSAI)" = "true" ] \
+    || arreter "ce site n'est pas marqué « site d'essai » : la remise à zéro y est refusée."
+  dire "Remise à zéro du site d'essai $domaine"
+  note "Tous les comptes, commandes, campagnes, fichiers et sauvegardes de cette machine seront effacés."
+  printf '  Tapez EFFACER pour confirmer : '
+  read -r reponse
+  [ "$reponse" = "EFFACER" ] || arreter "rien n'a été effacé."
+  compose down --remove-orphans
+  # Les certificats HTTPS (volumes de Caddy) sont gardés : les redemander à chaque remise à zéro
+  # userait vite le quota hebdomadaire des autorités de certification.
+  volumes="$(docker volume ls --quiet --filter label=com.docker.compose.project=sante | grep -v caddy || true)"
+  for volume in $volumes; do
+    docker volume rm "$volume" > /dev/null
+  done
+  note "Tout est effacé. Les mots de passe et la clé de infra/.env sont gardés, les certificats HTTPS aussi."
+  note "Pour repartir : sudo bash infra/installer.sh"
+  exit 0
+fi
+
+# --- Installation ou mise à jour -----------------------------------------------------------
+[ "$(uname -s)" = "Linux" ] || note "Machine non Linux : l'installation de Docker est à faire à la main (Docker Desktop)."
+
+if ! command -v docker > /dev/null 2>&1 || ! docker compose version > /dev/null 2>&1; then
+  [ "$(id -u)" = "0" ] || arreter "Docker manque : relancez avec sudo pour l'installer."
+  command -v curl > /dev/null 2>&1 || { apt-get update -qq && apt-get install -y -qq curl; }
+  dire "Installation de Docker (script officiel get.docker.com)"
+  curl -fsSL https://get.docker.com | sh
+  systemctl enable --now docker > /dev/null 2>&1 || true
+fi
+docker info > /dev/null 2>&1 || arreter "Docker est installé mais ne répond pas (relancez avec sudo, ou démarrez Docker)."
+for outil in curl openssl; do
+  command -v "$outil" > /dev/null 2>&1 || { apt-get update -qq && apt-get install -y -qq "$outil"; }
+done
+
+# Mémoire : les services demandent environ 2 Go, la construction des interfaces 2 Go de plus.
+if [ -r /proc/meminfo ]; then
+  memoire=$(( $(awk '/^MemTotal:/ { print $2 }' /proc/meminfo) / 1024 ))
+  echange=$(( $(awk '/^SwapTotal:/ { print $2 }' /proc/meminfo) / 1024 ))
+  if [ "$memoire" -lt 3400 ]; then
+    note "Attention : ${memoire} Mo de mémoire. Il en faut 4 Go pour faire tourner tous les services."
+  fi
+  if [ "$memoire" -lt 6000 ] && [ "$echange" -lt 1000 ] && [ -n "$memoire_d_appoint" ] \
+    && [ "$(id -u)" = "0" ] && [ ! -e /swapfile ]; then
+    dire "Mémoire d'appoint : fichier d'échange de 2 Go (/swapfile), pour la construction"
+    if fallocate -l 2G /swapfile 2> /dev/null && chmod 600 /swapfile \
+      && mkswap /swapfile > /dev/null && swapon /swapfile; then
+      grep -q '^/swapfile ' /etc/fstab || echo '/swapfile none swap sw 0 0' >> /etc/fstab
+    else
+      rm -f /swapfile
+      note "Impossible ici : l'installation continue sans (elle peut être plus lente)."
+    fi
+  fi
+fi
+
+# L'adresse : celle donnée, celle déjà réglée, sinon une adresse d'essai tirée de l'adresse
+# publique de la machine (sslip.io renvoie « n'importe-quoi.203-0-113-10.sslip.io » vers
+# 203.0.113.10 : rien à acheter, rien à régler).
+if [ -z "$domaine" ]; then
+  adresse=""
+  for service in https://api.ipify.org https://ifconfig.me/ip https://icanhazip.com; do
+    adresse="$(curl -4 -fsS --max-time 10 "$service" 2> /dev/null | tr -d '[:space:]')" || true
+    printf '%s' "$adresse" | grep -Eq '^([0-9]{1,3}\.){3}[0-9]{1,3}$' && break
+    adresse=""
+  done
+  [ -n "$adresse" ] || arreter "adresse publique introuvable. Donnez --domaine (votre domaine, ou essai.localhost pour cet ordinateur seul)."
+  case "$adresse" in
+    10.* | 192.168.* | 127.* | 169.254.* | 172.1[6-9].* | 172.2[0-9].* | 172.3[01].* | 100.6[4-9].* | 100.[7-9][0-9].* | 100.1[01][0-9].* | 100.12[0-7].*)
+      arreter "cette machine n'a pas d'adresse publique ($adresse). Sur un ordinateur personnel : --domaine essai.localhost" ;;
+  esac
+  domaine="$(printf '%s' "$adresse" | tr . -).sslip.io"
+fi
+domaine="$(printf '%s' "$domaine" | tr '[:upper:]' '[:lower:]')"
+printf '%s' "$domaine" | grep -Eq '^[a-z0-9]([a-z0-9.-]*[a-z0-9])?$' || arreter "nom de domaine inattendu : $domaine"
+
+if local_seulement "$domaine"; then
+  [ -n "$email" ] || email="essai@exemple.org" # jamais utilisée : Caddy signe lui-même en local
+else
+  [ -n "$email" ] || arreter "donnez votre adresse électronique avec --email : l'autorité qui délivre le certificat HTTPS la demande (avis d'expiration)."
+  printf '%s' "$email" | grep -Eq '^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$' || arreter "adresse électronique inattendue : $email"
+fi
+
+# Site d'essai ou vrai site : une adresse d'essai le dit d'elle-même ; --essai et --production tranchent.
+if [ -z "$marque" ]; then
+  marque="$(reglage SITE_ESSAI)"
+  if [ -z "$marque" ]; then
+    case "$domaine" in *.sslip.io | *.nip.io | localhost | *.localhost | essai.*) marque="true" ;; *) marque="false" ;; esac
+  fi
+fi
+
+if [ ! -f .env ]; then
+  dire "Réglages : infra/.env (mots de passe et clé de signature tirés au hasard)"
+  masque="$(umask)"
+  umask 077
+  cle="$(openssl genpkey -algorithm ed25519)" || arreter "openssl ne sait pas créer la clé de signature (Ed25519)."
+  publique="$(printf '%s\n' "$cle" | openssl pkey -pubout)"
+  secret() { openssl rand -hex 24; }
+  cat > .env << FIN
+# Écrit par infra/installer.sh le $(date +%Y-%m-%d). Ne jamais le versionner, l'envoyer ni le montrer :
+# il porte les mots de passe des bases et la clé qui signe les connexions. Gardez-en une copie
+# en lieu sûr : sans lui, les sauvegardes des bases ne se relisent pas simplement.
+# Les autres réglages (boutique, SMS, paiement, sauvegardes hors du serveur) sont décrits dans
+# .env.example : recopiez ici ceux dont vous avez besoin, puis relancez infra/installer.sh.
+DOMAINE=$domaine
+EMAIL_ADMIN=$email
+# « true » : bandeau « site d'essai » sur les trois interfaces, et remise à zéro permise.
+SITE_ESSAI=$marque
+# Ce que les moteurs de recherche peuvent faire du site (« all » : l'indexer).
+ROBOTS="all"
+
+SMS_FOURNISSEUR=journal
+BOUTIQUE_PAIEMENT_MOBILE=aucun
+
+POSTGRES_PASSWORD=$(secret)
+COMPTES_DB_MOT_DE_PASSE=$(secret)
+BOUTIQUE_DB_MOT_DE_PASSE=$(secret)
+PRESTATIONS_DB_MOT_DE_PASSE=$(secret)
+CAMPAGNES_DB_MOT_DE_PASSE=$(secret)
+
+COMPTES_JWT_CLE_PRIVEE="$cle"
+BOUTIQUE_JWT_CLE_PUBLIQUE="$publique"
+FIN
+  chmod 600 .env
+  umask "$masque"
+else
+  note "Réglages existants gardés (infra/.env) : ni les mots de passe ni la clé ne changent."
+fi
+regler DOMAINE "$domaine"
+regler EMAIL_ADMIN "$email"
+regler SITE_ESSAI "$marque"
+if [ "$marque" = "true" ]; then regler ROBOTS '"noindex, nofollow"'; else regler ROBOTS '"all"'; fi
+
+dire "Construction des images, une par une (10 à 20 minutes la première fois)"
+journal="$(mktemp)"
+for image in $IMAGES; do
+  note "… $image"
+  if ! compose build "$image" > "$journal" 2>&1; then
+    tail -n 40 "$journal"
+    rm -f "$journal"
+    arreter "la construction de « $image » a échoué (voir ci-dessus). Souvent : réseau coupé ou disque plein (df -h)."
+  fi
+done
+rm -f "$journal"
+
+dire "Démarrage"
+compose up --detach --build --remove-orphans --quiet-pull
+
+if local_seulement "$domaine"; then
+  dire "Attente des services (jusqu'à 3 minutes)"
+  delai=180
+else
+  dire "Attente des services et des certificats HTTPS (jusqu'à 10 minutes)"
+  delai=600
+fi
+if ! verifier "$delai"; then
+  echo
+  compose ps --format 'table {{.Service}}\t{{.Status}}' || true
+  if ! local_seulement "$domaine"; then
+    note "Si les services tournent mais que le HTTPS manque : les ports 80 et 443 (TCP) doivent être"
+    note "ouverts dans le pare-feu de l'hébergeur, et $domaine doit mener à cette machine."
+    note "Une adresse d'essai en sslip.io partage sa limite de certificats avec le monde entier :"
+    note "Caddy essaie alors une seconde autorité, ce qui peut prendre quelques minutes de plus."
+  fi
+  arreter "tout ne répond pas encore. Revérifiez dans quelques minutes : sudo bash infra/installer.sh --etat ; journaux : cd infra && docker compose logs --tail 50 caddy"
+fi
+
+if [ -n "$demo" ]; then
+  dire "Catalogue de démonstration de Bibou"
+  compose exec -T boutique python -m boutique.donnees_demo
+fi
+
+dire "C'est en ligne"
+note "Bibou (boutique)      https://boutique.$domaine"
+note "Prestations (linge)   https://prestations.$domaine"
+note "Campagnes             https://campagnes.$domaine"
+[ "$marque" = "true" ] && note "Site d'essai : un bandeau le dit sur chaque page, les moteurs de recherche ne l'indexent pas."
+cat << FIN
+
+  Ensuite :
+  1. Créez votre compte sur https://campagnes.$domaine/inscription (mot de passe de 12 caractères au moins).
+  2. Donnez-lui les rôles de l'équipe :   sudo bash infra/installer.sh --equipe "votre numéro"
+  3. Déconnectez-vous, reconnectez-vous, puis suivez docs/campagnes-guide.md.
+
+  Vérifier plus tard :   sudo bash infra/installer.sh --etat
+  Mettre à jour :        git pull && sudo bash infra/installer.sh
+FIN

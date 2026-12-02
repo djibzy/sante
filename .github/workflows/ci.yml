@@ -168,19 +168,83 @@ jobs:
           tail -n 80 comptes.log boutique.log prestations.log campagnes.log web.log
           web-prestations.log web-campagnes.log
 
-  images:
-    name: Images Docker
+  deploiement:
+    name: Répétition du déploiement
+    # L'installation complète, telle qu'un serveur la reçoit (docs/site-essai.md) : les images,
+    # PostgreSQL, les services, les interfaces et Caddy en HTTPS, lancés par la commande unique,
+    # puis essayés dans un navigateur à travers Caddy. Les adresses en « .localhost » restent sur
+    # la machine : Caddy signe lui-même ses certificats, tout le reste est celui du serveur.
     needs: [python, web]
     runs-on: ubuntu-24.04
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
-      - run: docker build -f infra/python.Dockerfile --build-arg SERVICE=comptes -t sante-comptes .
-      - run: docker build -f infra/python.Dockerfile --build-arg SERVICE=boutique -t sante-boutique .
-      - run: docker build -f infra/python.Dockerfile --build-arg SERVICE=prestations -t sante-prestations .
-      - run: docker build -f infra/python.Dockerfile --build-arg SERVICE=campagnes -t sante-campagnes .
-      - run: docker build -f infra/web.Dockerfile --build-arg APP=boutique -t sante-web-boutique web
-      - run: docker build -f infra/web.Dockerfile --build-arg APP=prestations -t sante-web-prestations web
-      - run: docker build -f infra/web.Dockerfile --build-arg APP=campagnes -t sante-web-campagnes web
+      - name: Installation d'une seule commande (images, bases, Caddy, HTTPS, catalogue d'essai)
+        run: sudo bash infra/installer.sh --domaine essai.localhost --demo
+      - name: La relancer met à jour sans changer les mots de passe ni la clé
+        run: |
+          avant="$(sudo sha256sum infra/.env)"
+          sudo bash infra/installer.sh
+          [ "$avant" = "$(sudo sha256sum infra/.env)" ]
+          [ "$(sudo stat -c '%a' infra/.env)" = "600" ]
+      - name: Compte créé sur le site, puis rôles de l'équipe
+        run: |
+          curl --silent --show-error --fail --insecure \
+            --resolve comptes.essai.localhost:443:127.0.0.1 \
+            -X POST https://comptes.essai.localhost/api/v1/auth/inscription \
+            -H 'Content-Type: application/json' \
+            -d '{"telephone": "70 00 00 10", "nom": "Fatoumata Propriétaire", "mot_de_passe": "campagnes-equipe-2026", "accepte_conditions": true}' \
+            > /dev/null
+          sudo bash infra/installer.sh --equipe "70 00 00 10"
+      - name: Noms des sites sur cette machine
+        run: >-
+          echo "127.0.0.1 comptes.essai.localhost boutique.essai.localhost
+          prestations.essai.localhost campagnes.essai.localhost" | sudo tee -a /etc/hosts
+      - uses: astral-sh/setup-uv@v6
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: web/campagnes/package-lock.json
+      - name: Navigateur et règles d'accessibilité
+        run: |
+          (cd web/campagnes && npm ci --ignore-scripts)
+          uvx --from playwright==1.49.1 playwright install --with-deps chromium
+      - name: Trois sites derrière Caddy, une session pour les trois
+        run: uv run --no-project --with playwright==1.49.1 python infra/essais/repetition.py
+      - name: Campagne de bout en bout sur l'installation complète
+        env:
+          CAMPAGNES_ADRESSE: https://campagnes.essai.localhost
+          CAMPAGNES_CERTIFICAT_INTERNE: "1"
+        run: uv run --no-project --with playwright==1.49.1 python web/campagnes/essais/parcours.py
+      - name: Sauvegarde, puis restauration d'essai
+        working-directory: infra
+        run: |
+          sudo docker compose exec -T sauvegarde env UNE_FOIS=1 sh /sauvegarde.sh
+          sudo docker compose exec -T sauvegarde sh /essai-restauration.sh
+      - name: Code de secours (mot de passe oublié, sans SMS) et état des sites
+        run: |
+          sudo bash infra/installer.sh --code-de-secours "70 00 00 10" | grep "Code de secours" > /dev/null
+          sudo bash infra/installer.sh --etat
+      - name: Remise à zéro du site d'essai, puis nouveau départ
+        run: |
+          avant="$(sudo sha256sum infra/.env)"
+          echo EFFACER | sudo bash infra/installer.sh --remise-a-zero
+          sudo bash infra/installer.sh
+          [ "$avant" = "$(sudo sha256sum infra/.env)" ]
+          # Plus aucun compte : le même numéro s'inscrit de nouveau (un compte resté serait refusé).
+          curl --silent --show-error --fail --insecure \
+            --resolve comptes.essai.localhost:443:127.0.0.1 \
+            -X POST https://comptes.essai.localhost/api/v1/auth/inscription \
+            -H 'Content-Type: application/json' \
+            -d '{"telephone": "70 00 00 10", "nom": "Fatoumata Propriétaire", "mot_de_passe": "campagnes-equipe-2026", "accepte_conditions": true}' \
+            > /dev/null
+      - name: État et journaux des conteneurs
+        if: failure()
+        working-directory: infra
+        run: |
+          sudo docker compose ps --all || true
+          sudo docker compose logs --tail 60 --no-color || true
 
   audit:
     name: Audit des dépendances (vulnérabilités connues)

@@ -1,0 +1,18 @@
+# Contexte de construction des images Python (infra/python.Dockerfile, depuis la racine) : seuls
+# pyproject.toml, uv.lock, socle/ et services/ y servent. Les réglages du serveur (infra/.env :
+# mots de passe, clé de signature) n'entrent jamais dans un contexte de construction.
+.git
+.github
+.venv
+**/.env
+**/.env.*
+**/__pycache__
+**/.pytest_cache
+**/.mypy_cache
+**/.ruff_cache
+**/node_modules
+**/.nuxt
+**/.output
+web
+docs
+essais
