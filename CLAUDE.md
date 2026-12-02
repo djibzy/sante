@@ -9,12 +9,15 @@ campagnes, puis orientation médicale) sur un socle commun. Références :
 ## Structure
 
 - `socle/` : paquet Python partagé (base, UUID v7, jetons, journaux, audit, fabrique d'application)
-- `services/comptes/` : compte unique, connexion par téléphone, organisations (port 8001)
+- `services/comptes/` : compte unique, connexion par téléphone, second code de connexion
+  (application d'authentification), organisations (port 8001)
 - `services/boutique/` : catalogue, puis commandes et atelier (port 8002)
 - `services/prestations/` : services aux structures avec des partenaires, d'abord l'entretien du
   linge (demandes, contrats, tournée, collectes comptées, relevés ; port 8003)
-- `services/campagnes/` : campagnes de sensibilisation (cadrage, annuaire des bénévoles, missions
-  de terrain et digitales, espaces bénévole et partenaire, bilan ; port 8004)
+- `services/campagnes/` : campagnes de sensibilisation (cadrage, plan d'action et indicateurs,
+  annuaire des bénévoles, missions de terrain et digitales, fichiers, budget et partenariats,
+  espaces bénévole et partenaire, bilan, journal ; port 8004 ; essai de charge rejouable dans
+  `essais/charge/`)
 - `web/` : interfaces Nuxt ; `web/charte/` est la couche commune (styles, session, client des
   API, CSP), `web/boutique/` l'application Bibou, `web/prestations/` celle des prestations,
   `web/campagnes/` celle de Campagnes (port 3002 ; son `package-lock.json` reprend celui de
@@ -58,7 +61,9 @@ et `CAMPAGNES_TEST_DATABASE_URL`.
 - **Campagnes** : aucune donnée de santé, même pour un bénévole ; une fiche de bénévole a huit
   champs de coordination ; un comptage de 0 à 4 s'écrit « moins de 5 » ; tout droit se vérifie
   sur le serveur, par rôle et par campagne (`campagnes.acces`) ; une réponse d'API est une
-  projection écrite à la main (`campagnes.vues`). Voir `docs/campagnes-reprise.md`.
+  projection écrite à la main (`campagnes.vues`) ; un fichier déposé n'a jamais d'adresse
+  publique ; chaque action journalisée a son libellé (`referentiel.LIBELLES_JOURNAL`). Voir
+  `docs/campagnes-reprise.md`.
 - **Asynchrone** : relations SQLAlchemy en `lazy="raise"`, chargées explicitement
   (`selectinload`, `contains_eager`).
 - **Chaque changement arrive avec ses tests** ; ruff, mypy et pytest doivent passer.

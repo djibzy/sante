@@ -65,15 +65,23 @@ services de l'État (direction régionale de la santé, ministère).
 
 ## Où en est-on
 
+État au 2 décembre 2026, après les lots de décembre (section 8 de `docs/campagnes-reprise.md`).
+
 | Module de la vision | Construit | Reste |
 |---|---|---|
-| Fiche de campagne | Cadrage, accords consignés, prérequis de lancement, cycle de vie | Cadre logique complet (indicateurs, référence, cible), pièces jointes |
-| Bénévoles | Compte commun, demande d'espace avec notice et accord, fiche à huit champs, habilitation par campagne | Appel public, charte et code de conduite, formation, attestation |
-| Missions et terrain | Activités (prévu, observé avec preuve agrégée), missions de terrain, réponse du bénévole, présence et heures | Rapport de terrain détaillé, hors ligne |
-| Digital | Contenus validés par version, plan du jour, choix borné, relevés déclarés puis relus, cibles, synthèse | Supports en fichiers (aujourd'hui : lien public) |
-| Partenaires | Structures, espace partenaire en lecture (activités partagées, totaux relus) | Besoins chiffrés, propositions et accords, recherche dans les deux sens |
-| Suivi-évaluation | Bilan (prévu, déclaré, relu), export CSV ; bilan figé quand les données nominatives s'effacent | Rapports mi-parcours et final en PDF, alertes |
-| Données des bénévoles | Effacement à l'échéance, chaque nuit ; fiche effacée à la demande | Export de ses données par le bénévole |
+| Fiche de campagne | Cadrage (avec la situation de départ et ses sources), accords consignés, prérequis de lancement, cycle de vie, évaluation après la clôture (leçons, suites), saisie retrouvée après une fermeture | Théorie du changement rédigée |
+| Plan et pilotage | Plan d'action (phases du P-Process, responsable, échéance, dépendance, preuve, blocage) avec un plan type ; risques ; calendrier des publications et pré-test ; « à traiter aujourd'hui » ; répertoire des journées mondiales ; recherche d'une rubrique par un mot | Alertes poussées (SMS, messages) |
+| Indicateurs | Indicateurs du modèle logique (moyens, activités, réalisations, effets) : définition, source, cible, valeurs par semaine, calcul automatique ou saisie, jeu type ; « moins de 5 » ; libellés de résultat ou de diagnostic refusés | Totaux du partenaire de santé (décision du fondateur et du juriste) |
+| Bénévoles | Compte commun, lien d'inscription par campagne, demande d'espace avec notice, charte et majorité datées, fiche préremplie puis validée, numéro du compte visible à l'examen, import d'une liste, acceptation en lot, fiche à huit champs, habilitation par campagne, formations, attestation PDF, avis anonyme en fin de campagne, signalement d'un problème | Numéro vérifié par SMS, notifications |
+| Missions et terrain | Activités de trois natures (terrain, formation, direct) avec leur préparation (autorisation du lieu, matériel, secours), missions de terrain, missions confiées à une équipe, réponse du bénévole, présences notées ensemble, feuille de présence PDF | Hors ligne |
+| Digital | Contenus validés par version, plan du jour, choix borné, relevés déclarés puis relus, cibles, synthèse, kits et supports en fichiers | – |
+| Moyens | Budget par poste (prévu, engagé, payé), partenariats (demandé, promis, reçu, prochaine action, contrepartie), financement couvert et à trouver ; montants déclarés, l'outil ne manie pas d'argent | Pièces comptables (hors de l'outil) |
+| Fichiers | Dépôt par le pilotage avec attestation, type reconnu sur le contenu, images débarrassées de leurs métadonnées, remise par rôle, plafonds ; jamais d'adresse publique | Vidéos longues (au-delà de 20 Mo : un lien) |
+| Partenaires | Structures, espace partenaire en lecture : activités partagées, totaux relus, indicateurs partagés, son propre soutien, documents remis | Besoins publiés, propositions et accords, recherche dans les deux sens (après le pilote) |
+| Suivi-évaluation | Bilan par nature d'activité (prévu, déclaré, relu), export CSV, rapport de campagne PDF (avec budget et partenariats), export ZIP sans donnée nominative ; bilan figé quand les données nominatives s'effacent | Rapport à mi-parcours distinct |
+| Données des personnes | Effacement à l'échéance, chaque nuit ; chacun télécharge et efface lui-même ses données (« Mon compte ») ; fiche effacée à la demande | – |
+| Sécurité des comptes | Session fermée après 15 minutes sans activité (coordination) ; second code de connexion par application d'authentification, exigible de la coordination ; journal d'audit lu par le propriétaire | Activer puis exiger le second code ; essai sur de vrais téléphones |
+| Téléphone | Interface adaptée, installation sur l'écran d'accueil | Hors ligne ; version audio en bambara (enregistrement humain) |
 | Messagerie, médiathèque, vérification des structures | – | À faire |
 
 ## Les modules

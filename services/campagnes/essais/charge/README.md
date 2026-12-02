@@ -1,0 +1,70 @@
+# Essai de charge de Campagnes
+
+Répond à une question précise : l'outil tient-il **1 000 bénévoles** qui agissent pendant une
+campagne de plusieurs semaines, et que se passe-t-il quand 300 d'entre eux agissent à la même
+seconde ? L'essai se rejoue d'une commande, sur une base jetable, avec des données fictives.
+
+```bash
+bash services/campagnes/essais/charge/lancer.sh                # campagne de 13 jours
+bash services/campagnes/essais/charge/lancer.sh huit-semaines  # campagne de 8 semaines
+```
+
+Il faut PostgreSQL sur la machine (le même que pour les tests) et l'espace de travail installé
+(`uv sync`). Le lanceur crée la base `campagnes_charge` (**effacée** si elle existe), joue les
+migrations et le semis, lance le service sur le port 8014 avec une clé de signature jetable,
+mesure, puis arrête tout. Il refuse une base dont le nom ne contient pas « charge ».
+
+**Jamais sur le serveur de production** : l'essai chargerait la machine qui sert les vrais
+utilisateurs. **Jamais avec de vraies données** : le semis écrit des fiches inventées.
+
+| Fichier | Rôle |
+|---|---|
+| `lancer.sh` | Tout l'essai, de la base jetable aux mesures |
+| `semis.sql` | 1 000 fiches et accès de bénévoles, 60 activités, 13 000 missions, 10 000 relevés |
+| `huit-semaines.sql` | Porte la base à 58 000 missions et 55 000 relevés |
+| `cles.py` | Paire de clés jetable : elle signe les jetons à la place du service Comptes |
+| `mesure.py` | Temps de réponse et poids des écrans, puis les pointes ; sort en erreur à la moindre réponse « 5xx » |
+
+## Ce qui est mesuré
+
+1. **Les écrans, un appel à la fois** : ceux du bénévole, du pilotage et de la coordination
+   (médiane et pire temps sur 15 appels, poids brut et compressé).
+2. **Pointe** : 300 bénévoles ouvrent leur page et choisissent une publication au même instant.
+3. **Pointe** : les 300 déclarent leur relevé au même instant.
+4. **Arrivées étalées** : 300 autres bénévoles font la même chose, répartis sur 30 secondes.
+
+## Résultats de référence
+
+Machine d'essai de 2 cœurs et 8 Go, qui porte aussi PostgreSQL et le générateur de charge ; un
+seul processus par service, comme la configuration de production actuelle. Les débits sont donc
+des planchers. Non mesuré : le vrai serveur, un vrai réseau mobile, de vrais téléphones.
+
+| Mesure | 13 jours (2 décembre 2026) | 8 semaines (2 décembre 2026) |
+|---|---|---|
+| Base | 12 967 missions, 9 967 relevés | 57 967 missions, 54 967 relevés, 68 Mo |
+| Écrans du bénévole | 6 à 16 ms | 8 à 15 ms |
+| Page « missions digitales » du bénévole | 20,6 Ko (2,5 Ko compressés) | 20,6 Ko (2,5 Ko compressés) |
+| Listes de la coordination (une page) | 5 à 20 ms | 5 à 72 ms |
+| Bilan, synthèse digitale | 0,09 s | 0,4 s |
+| À traiter, indicateurs par semaine, journal | 4 à 12 ms | 4 à 15 ms |
+| 300 choix au même instant | 300 sur 300 ; 82 requêtes/s ; attente médiane 5,2 s, la pire 7,2 s | 300 sur 300 ; 79 requêtes/s ; médiane 6,0 s, la pire 7,6 s |
+| 300 relevés au même instant | 300 sur 300 ; médiane 2,6 s, la pire 5,5 s | 300 sur 300 ; médiane 2,4 s, la pire 4,5 s |
+| 300 arrivées étalées sur 30 secondes | médiane 34 ms, la pire 63 ms | médiane 36 ms, la pire 101 ms |
+| Mémoire du service en fin d'essai | – | 196 Mo |
+
+À lire ainsi : en usage normal, tout répond en moins d'une demi-seconde, même après huit
+semaines ; quand 300 personnes agissent à la même seconde, personne n'est refusé, mais chacun
+attend quelques secondes (un seul processus sert tout le monde). La page du bénévole ne grossit
+plus avec la durée de la campagne (elle pesait 105 Ko au bout de huit semaines avant le
+1er décembre).
+
+Les premières mesures (30 novembre 2026, avant les lots de décembre) sont dans l'analyse du
+projet ; elles donnaient les mêmes ordres de grandeur.
+
+## Le service Comptes
+
+La création de compte et la connexion sont plus lentes exprès (calcul du mot de passe) :
+mesuré le 30 novembre, 150 créations puis 150 connexions au même instant aboutissent toutes, à
+environ 9 par seconde, avec une attente jusqu'à 16 secondes et une pointe de mémoire de 492 Mo.
+D'où le conseil de prévoir environ 4 Go de mémoire pour le serveur. Cet essai-là n'est pas
+encore rangé ici.

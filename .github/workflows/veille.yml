@@ -1,0 +1,51 @@
+name: Veille des sites
+
+# Une veille hors du serveur, sans SMS : GitHub interroge l'adresse « /sante » de chaque service
+# en ligne. Si l'un ne répond pas après trois essais, l'exécution échoue ; GitHub la montre en
+# rouge et prévient par courriel selon les réglages de notification du compte (Actions,
+# exécutions en échec). Elle complète l'alerte par SMS (docs/exploitation.md), qui a besoin du
+# compte SMS et d'une seconde machine.
+#
+# Le jour de la mise en ligne :
+#   1. Dans le dépôt, Settings → Secrets and variables → Actions → Variables, créer
+#      VEILLE_ADRESSES, par exemple :
+#        https://comptes.exemple.ml/sante https://campagnes.exemple.ml/sante
+#   2. Retirer les « # » des deux lignes « schedule » ci-dessous.
+#   3. Lancer une fois la veille à la main (onglet Actions → Veille des sites → Run workflow).
+#
+# Limites : GitHub lance les tâches planifiées avec quelques minutes de retard, parfois davantage,
+# et les suspend après 60 jours sans activité dans un dépôt public. C'est un filet, pas une
+# astreinte.
+on:
+  # schedule:
+  #   - cron: "7,22,37,52 * * * *"
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  veille:
+    name: Les services répondent
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Interroger chaque adresse
+        env:
+          ADRESSES: ${{ vars.VEILLE_ADRESSES }}
+        run: |
+          if [ -z "$ADRESSES" ]; then
+            echo "::error::La variable VEILLE_ADRESSES du dépôt est vide : rien n'est surveillé."
+            exit 1
+          fi
+          echec=0
+          for adresse in $ADRESSES; do
+            # Trois essais espacés de 20 secondes : un raté isolé du réseau n'est pas une panne.
+            if curl --silent --show-error --fail --max-time 15 \
+                 --retry 2 --retry-delay 20 --retry-all-errors --output /dev/null "$adresse"; then
+              echo "✓ $adresse"
+            else
+              echo "::error::Ne répond pas : $adresse"
+              echec=1
+            fi
+          done
+          exit "$echec"

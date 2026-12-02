@@ -46,6 +46,21 @@ Corrigé après l'analyse du 30 novembre 2026 (mesures à 1 000 bénévoles) :
   personne elle-même, depuis Campagnes comme depuis Bibou.
 - Comptes : code de secours pour un mot de passe oublié, sans SMS (ligne de commande, tracé).
 
+## Campagnes : ce qui s'est ajouté en décembre 2026
+
+| Sujet | Règle |
+| --- | --- |
+| Entrée des bénévoles en nombre | Lien d'inscription par campagne ; la personne propose sa fiche, le responsable de l'annuaire la valide ; charte et majorité datées avec leur version ; le numéro du compte se voit à l'examen (il n'est pas encore vérifié par SMS : le rappeler avant d'accepter) ; import d'une liste par le seul responsable de l'annuaire |
+| Fichiers | Déposés par le pilotage seul, avec une attestation (ni donnée personnelle : liste de noms, feuille de présence, photo d'une personne sans son accord écrit ; ni information de santé sur une personne) ; type reconnu sur les premiers octets, jamais sur le nom ; images réenregistrées sans métadonnées (lieu, appareil) ; 20 Mo par fichier, 200 fichiers et 300 Mo par campagne ; aucune adresse publique : chaque téléchargement passe par l'API (rôle, campagne, étape de la campagne), en pièce jointe, `nosniff` ; un fichier joint à un contenu fait partie de sa version validée ; ramassage des fichiers orphelins chaque nuit ; sauvegardés avec les bases |
+| Signalements | Lus par le propriétaire et la direction seulement, pas par le référent du bénévole (le problème peut le concerner) ; 200 caractères ; effacés avec les données nominatives de la campagne ; le journal dit qu'un signalement existe et sa nature, jamais son texte |
+| Avis des bénévoles | Gardés en totaux par question, sans lien avec la personne (seule la marque « a répondu » est gardée) ; lisibles à partir de 5 réponses |
+| Attestations, feuilles de présence | PDF produits à la demande ; le numéro d'une attestation est journalisé. Une feuille de présence imprimée porte des noms : elle se range et se détruit comme un document nominatif, hors de l'outil |
+| Indicateurs | Des totaux seulement ; « moins de 5 » pour un comptage de personnes ; un libellé qui nomme un résultat, un diagnostic ou un statut est refusé ; aucun indicateur de santé préréglé |
+| Budget, partenariats | Montants déclarés, lus et écrits par le pilotage ; un partenaire ne voit que le soutien de sa propre structure |
+| Export d'une campagne | Archive ZIP sans rien de nominatif (ni fiches, ni missions, ni relevés par personne) ; journalisé |
+| Saisie retrouvée | Le cadrage en cours de saisie reste dans le navigateur (par compte, 7 jours au plus), effacé à l'enregistrement et à la déconnexion ; aucune fiche nominative n'est gardée ainsi |
+| Journal d'audit | Chaque action a son libellé ; un test relit le code et refuse une action sans libellé. L'écran « Journal » est réservé au propriétaire, sans adresse IP ; aucune route ne modifie le journal |
+
 ## Second code de connexion (décembre 2026)
 
 Chaque compte peut ajouter à son mot de passe le code à 6 chiffres d'une application

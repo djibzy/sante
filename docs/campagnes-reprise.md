@@ -142,10 +142,27 @@ reste gelé : sa méthode n'est pas validée.
 | 3 | Missions digitales, espaces bénévole et partenaire, bilan | Fait (30 novembre) |
 | 4 | Interface Nuxt par rôle, parcours de bout en bout dans un navigateur | Fait (30 novembre) |
 | 5 | Effacement à l'échéance, chaque nuit (demandes refusées ou sans suite après 30 jours ; missions, relevés, accès et fiches des bénévoles d'une campagne à la fin de sa conservation, avec un bilan figé) ; effacement d'une fiche à la demande | Fait (30 novembre) |
-| 5 bis | Export complet d'une campagne, supports en fichiers | À faire |
-| 6 | Plan d'action, budget, partenariats, livrables, clôture | À faire |
+| 5 bis | Export complet d'une campagne, supports en fichiers | Fait (2 décembre, lot 66) |
+| 6 | Plan d'action, budget, partenariats, livrables, clôture | Fait (1er et 2 décembre, lots 65 et 66) |
 | 7 | Recherche de partenaires et de campagnes à soutenir (demande du fondateur du 15 novembre) | À faire, après le pilote |
-| 8 | Hors ligne, puis montée en charge mesurée (la liste des accès donnés et celle des demandes ne sont pas encore paginées : à faire avant quelques centaines de bénévoles) | À faire |
+| 8 | Hors ligne, puis montée en charge mesurée | Montée en charge : mesurée, listes paginées, essai rejouable (`services/campagnes/essais/charge`). Hors ligne : à faire |
+
+Lots de décembre, après l'analyse du 30 novembre (« ce qui manque ») :
+
+| Lot | Contenu | État |
+|---|---|---|
+| 60 | Durcissement : conflit dit clairement quand deux envois se croisent, journaux du serveur sans les valeurs envoyées, limites de débit par compte, code de secours sans SMS | Fait (1er décembre) |
+| 61 à 63 | Listes paginées, page du bénévole bornée aux jours récents, plafond de missions relevé, « Mon compte » (télécharger, effacer soi-même), brouillons supprimables ; entrée en nombre : lien d'inscription par campagne, fiche préremplie, charte et majorité datées, import d'une liste, acceptation en lot | Fait (1er décembre) |
+| 64 | Engagements du bénévole : formations et directs, équipe et présences, feuille de présence, attestation, signalement, avis anonyme | Fait (1er décembre) |
+| 65 | Pilotage : plan d'action, risques, calendrier des publications, indicateurs par semaine, évaluation, rapport PDF | Fait (1er décembre) |
+| 66 | Moyens : fichiers, budget, partenariats, export ZIP ; sauvegarde des fichiers | Fait (2 décembre) |
+| 67 | Session fermée après 15 minutes sans activité, journal lu par le propriétaire, installation sur le téléphone, saisie retrouvée, recherche d'une rubrique ; second code de connexion (service Comptes), exigible de la coordination | Fait (2 décembre) |
+| 68 | Essai de charge rejouable, veille hors du serveur (livrée éteinte), documentation | Fait (2 décembre) |
+
+Restent hors de ces lots, par décision ou faute de moyen : l'ouverture à d'autres structures et
+la recherche de partenaires (après le pilote), le hors ligne complet, la version audio en bambara
+(enregistrement humain), les notifications et la vérification du numéro par SMS (compte SMS), les
+totaux du partenaire de santé (décision du fondateur et du juriste).
 
 La reprise des données réelles (campagnes et bénévoles du pilote de novembre) est un travail
 séparé, par un circuit privé : inventaire, accords, rapprochement des comptes à la main, import en
