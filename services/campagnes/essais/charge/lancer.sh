@@ -3,20 +3,25 @@
 #
 #     bash services/campagnes/essais/charge/lancer.sh                # 13 jours de campagne
 #     bash services/campagnes/essais/charge/lancer.sh huit-semaines  # 58 000 missions
+#     bash services/campagnes/essais/charge/lancer.sh comptes        # créations et connexions
 #
-# Il crée la base « campagnes_charge » (elle est EFFACÉE si elle existe), y joue les migrations
-# et le semis, lance le service sur un port à part avec une clé de signature jetable, mesure,
-# puis arrête le service. Il ne touche à aucune autre base ; ne le lancez pas sur le serveur de
-# production (il chargerait la machine qui sert les vrais utilisateurs).
+# Il crée la base « campagnes_charge » (ou « comptes_charge » ; elle est EFFACÉE si elle existe),
+# y joue les migrations et le semis, lance le service sur un port à part avec une clé de
+# signature jetable, mesure, puis arrête le service. Il ne touche à aucune autre base ; ne le
+# lancez pas sur le serveur de production (il chargerait la machine qui sert les vrais
+# utilisateurs).
 #
 # Réglages : CHARGE_POSTGRES (postgresql://postgres@localhost:5432), CHARGE_BASE
-# (campagnes_charge), CHARGE_PORT (8014), CHARGE_BENEVOLES (300 en pointe).
+# (campagnes_charge ou comptes_charge), CHARGE_PORT (8014), CHARGE_BENEVOLES (300 en pointe),
+# CHARGE_PERSONNES (150 créations de compte).
 set -euo pipefail
 ici="$(cd "$(dirname "$0")" && pwd)"
 cd "$ici/../../../.."
 
+mode="${1:-}"
 postgres="${CHARGE_POSTGRES:-postgresql://postgres@localhost:5432}"
-base="${CHARGE_BASE:-campagnes_charge}"
+if [ "$mode" = "comptes" ]; then produit=comptes; else produit=campagnes; fi
+base="${CHARGE_BASE:-${produit}_charge}"
 port="${CHARGE_PORT:-8014}"
 case "$base" in
   *charge*) ;;
@@ -36,22 +41,33 @@ nettoyer() {
 }
 trap nettoyer EXIT
 
-echo "Base jetable « $base » : migrations, puis semis…"
+echo "Base jetable « $base » : migrations…"
 psql "$postgres/postgres" -q -c "DROP DATABASE IF EXISTS \"$base\"" -c "CREATE DATABASE \"$base\""
-export CAMPAGNES_DATABASE_URL="postgresql+asyncpg://${postgres#postgresql://}/$base"
-(cd services/campagnes && uv run alembic upgrade head > /dev/null 2>&1)
-psql "$postgres/$base" -q -f "$ici/semis.sql"
-if [ "${1:-}" = "huit-semaines" ]; then
-  psql "$postgres/$base" -q -f "$ici/huit-semaines.sql"
+adresse_base="postgresql+asyncpg://${postgres#postgresql://}/$base"
+# Une clé jetable signe les jetons de l'essai, à la place de celle du service Comptes.
+uv run python "$ici/cles.py" "$temporaire"
+
+if [ "$produit" = "comptes" ]; then
+  export COMPTES_DATABASE_URL="$adresse_base" COMPTES_COOKIE_SECURISE=false
+  COMPTES_JWT_CLE_PRIVEE="$(cat "$temporaire/privee.pem")"
+  export COMPTES_JWT_CLE_PRIVEE
+else
+  export CAMPAGNES_DATABASE_URL="$adresse_base" CAMPAGNES_DOSSIER_FICHIERS="$temporaire/fichiers"
+  CAMPAGNES_JWT_CLE_PUBLIQUE="$(cat "$temporaire/publique.pem")"
+  export CAMPAGNES_JWT_CLE_PUBLIQUE
+fi
+(cd "services/$produit" && uv run alembic upgrade head > /dev/null 2>&1)
+if [ "$produit" = "campagnes" ]; then
+  echo "Semis : 1 000 bénévoles, 13 000 missions, 10 000 relevés…"
+  psql "$postgres/$base" -q -f "$ici/semis.sql"
+  if [ "$mode" = "huit-semaines" ]; then
+    psql "$postgres/$base" -q -f "$ici/huit-semaines.sql"
+  fi
 fi
 
-# Une clé jetable signe les jetons de l'essai, à la place du service Comptes.
-uv run python "$ici/cles.py" "$temporaire"
-CAMPAGNES_JWT_CLE_PUBLIQUE="$(cat "$temporaire/publique.pem")"
-export CAMPAGNES_JWT_CLE_PUBLIQUE
-export CAMPAGNES_DOSSIER_FICHIERS="$temporaire/fichiers"
-# Un seul processus, comme la configuration de production actuelle.
-uv run uvicorn campagnes.main:creer_app --factory --port "$port" --log-level warning \
+# Un seul processus, derrière un serveur frontal, comme la configuration de production actuelle.
+commande="uvicorn $produit.main:creer_app --factory --port $port"
+uv run $commande --proxy-headers --forwarded-allow-ips='*' --log-level warning \
   > "$temporaire/service.log" 2>&1 &
 service=$!
 for _ in $(seq 40); do
@@ -60,10 +76,22 @@ for _ in $(seq 40); do
 done
 curl -sf "localhost:$port/sante" > /dev/null || { cat "$temporaire/service.log"; exit 1; }
 
+# La mémoire du service, relevée deux fois par seconde pendant tout l'essai : on garde la pointe.
+(
+  while kill -0 "$service" 2> /dev/null; do
+    pgrep -f "$commande" | xargs -r ps -o rss= -p | awk '{ total += $1 } END { print total + 0 }'
+    sleep 0.5
+  done > "$temporaire/memoire.txt"
+) &
+
 echo
-CHARGE_API="http://localhost:$port/api/v1" CHARGE_CLE_PRIVEE="$temporaire/privee.pem" \
-  uv run python "$ici/mesure.py" "${CHARGE_BENEVOLES:-300}"
+if [ "$produit" = "comptes" ]; then
+  CHARGE_API_COMPTES="http://localhost:$port/api/v1" \
+    uv run python "$ici/pointe_comptes.py" "${CHARGE_PERSONNES:-150}"
+else
+  CHARGE_API="http://localhost:$port/api/v1" CHARGE_CLE_PRIVEE="$temporaire/privee.pem" \
+    uv run python "$ici/mesure.py" "${CHARGE_BENEVOLES:-300}"
+fi
 echo
-memoire=$(pgrep -f "uvicorn campagnes.main:creer_app --factory --port $port" \
-  | xargs -r ps -o rss= -p | awk '{ total += $1 } END { printf "%d", total / 1024 }')
-echo "Mémoire du service en fin d'essai : ${memoire} Mo"
+pointe=$(sort -n "$temporaire/memoire.txt" | tail -n 1)
+echo "Mémoire du service : $(( ${pointe:-0} / 1024 )) Mo en pointe"

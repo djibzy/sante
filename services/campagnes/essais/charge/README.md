@@ -7,12 +7,14 @@ seconde ? L'essai se rejoue d'une commande, sur une base jetable, avec des donn�
 ```bash
 bash services/campagnes/essais/charge/lancer.sh                # campagne de 13 jours
 bash services/campagnes/essais/charge/lancer.sh huit-semaines  # campagne de 8 semaines
+bash services/campagnes/essais/charge/lancer.sh comptes        # créations de compte, connexions
 ```
 
 Il faut PostgreSQL sur la machine (le même que pour les tests) et l'espace de travail installé
-(`uv sync`). Le lanceur crée la base `campagnes_charge` (**effacée** si elle existe), joue les
-migrations et le semis, lance le service sur le port 8014 avec une clé de signature jetable,
-mesure, puis arrête tout. Il refuse une base dont le nom ne contient pas « charge ».
+(`uv sync`). Le lanceur crée la base `campagnes_charge` (ou `comptes_charge` ; **effacée** si
+elle existe), joue les migrations et le semis, lance le service sur le port 8014 avec une clé de
+signature jetable, mesure, puis arrête tout. Il refuse une base dont le nom ne contient pas
+« charge ».
 
 **Jamais sur le serveur de production** : l'essai chargerait la machine qui sert les vrais
 utilisateurs. **Jamais avec de vraies données** : le semis écrit des fiches inventées.
@@ -24,6 +26,7 @@ utilisateurs. **Jamais avec de vraies données** : le semis écrit des fiches in
 | `huit-semaines.sql` | Porte la base à 58 000 missions et 55 000 relevés |
 | `cles.py` | Paire de clés jetable : elle signe les jetons à la place du service Comptes |
 | `mesure.py` | Temps de réponse et poids des écrans, puis les pointes ; sort en erreur à la moindre réponse « 5xx » |
+| `pointe_comptes.py` | Service Comptes : créations de compte puis connexions au même instant, depuis des adresses différentes puis depuis une seule ; sort en erreur si une seule n'aboutit pas |
 
 ## Ce qui est mesuré
 
@@ -50,7 +53,7 @@ des planchers. Non mesuré : le vrai serveur, un vrai réseau mobile, de vrais t
 | 300 choix au même instant | 300 sur 300 ; 82 requêtes/s ; attente médiane 5,2 s, la pire 7,2 s | 300 sur 300 ; 79 requêtes/s ; médiane 6,0 s, la pire 7,6 s |
 | 300 relevés au même instant | 300 sur 300 ; médiane 2,6 s, la pire 5,5 s | 300 sur 300 ; médiane 2,4 s, la pire 4,5 s |
 | 300 arrivées étalées sur 30 secondes | médiane 34 ms, la pire 63 ms | médiane 36 ms, la pire 101 ms |
-| Mémoire du service en fin d'essai | – | 196 Mo |
+| Mémoire du service, en pointe | 175 Mo | 196 Mo |
 
 À lire ainsi : en usage normal, tout répond en moins d'une demi-seconde, même après huit
 semaines ; quand 300 personnes agissent à la même seconde, personne n'est refusé, mais chacun
@@ -63,8 +66,17 @@ projet ; elles donnaient les mêmes ordres de grandeur.
 
 ## Le service Comptes
 
-La création de compte et la connexion sont plus lentes exprès (calcul du mot de passe) :
-mesuré le 30 novembre, 150 créations puis 150 connexions au même instant aboutissent toutes, à
-environ 9 par seconde, avec une attente jusqu'à 16 secondes et une pointe de mémoire de 492 Mo.
-D'où le conseil de prévoir environ 4 Go de mémoire pour le serveur. Cet essai-là n'est pas
-encore rangé ici.
+La création de compte et la connexion sont lentes exprès : le calcul du mot de passe (Argon2)
+coûte du temps et de la mémoire à chaque essai, pour qui voudrait les deviner en masse.
+
+| Mesure (2 décembre 2026) | Résultat |
+|---|---|
+| 150 créations de compte au même instant, une adresse chacune | 150 sur 150 ; 8 par seconde ; attente médiane 9,9 s, la pire 18,5 s |
+| 150 connexions au même instant, une adresse chacune | 150 sur 150 ; attente médiane 9,3 s, la pire 17,3 s |
+| Les mêmes depuis une seule adresse (salle, Wi-Fi commun) | 150 sur 150 créations, 150 sur 150 connexions (le 30 novembre, avant le relèvement des limites par adresse : 30 créations et 90 connexions refusées) |
+| Mémoire du service, en pointe | 529 Mo (95 Mo au repos) |
+
+À retenir pour le serveur : une salle entière peut créer ses comptes en même temps, mais chacun
+attend jusqu'à une vingtaine de secondes ; prévoir environ 4 Go de mémoire pour l'ensemble des
+services (estimation tirée de cette pointe et du nombre de services). Étaler les inscriptions
+sur quelques minutes suffit à faire disparaître l'attente.
