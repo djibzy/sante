@@ -1,17 +1,76 @@
 <script setup lang="ts">
 import type { Structure } from '~/types/campagnes'
 import type { Cadrage } from '~/utils/cadrage'
+import type { Copie } from '~/composables/useBrouillons'
 
 // Le cadrage d'une campagne : pour qui, où, quand, pour changer quoi. Des textes courts
 // (200 caractères), jamais d'information sur la santé d'une personne.
-const props = defineProps<{ initial: Cadrage; structures: Structure[]; libelle: string; envoi: boolean }>()
+// `reprise` nomme la copie de reprise de ce formulaire (voir useBrouillons) : la page l'oublie
+// une fois le cadrage enregistré.
+const props = defineProps<{ initial: Cadrage; structures: Structure[]; libelle: string; envoi: boolean; reprise?: string }>()
 const emit = defineEmits<{ enregistrer: [cadrage: Cadrage] }>()
 const fiche = reactive<Cadrage>({ ...props.initial })
-watch(() => props.initial, valeur => Object.assign(fiche, valeur))
+
+const { lire, garder, oublier } = useBrouillons()
+const retrouvee = ref<Copie<Cadrage> | null>(null)
+const touche = ref(false)
+let attente: ReturnType<typeof setTimeout> | undefined
+
+/** La copie gardée dans ce navigateur, si elle dit autre chose que le formulaire affiché. */
+function chercher() {
+  retrouvee.value = null
+  if (!props.reprise) return
+  const copie = lire<Cadrage>(props.reprise)
+  if (!copie) return
+  const gardee: Cadrage = { ...cadrageVide(), ...copie.saisie }
+  const differe = (Object.keys(cadrageVide()) as (keyof Cadrage)[]).some(champ => gardee[champ] !== fiche[champ])
+  if (differe) retrouvee.value = { le: copie.le, saisie: gardee }
+}
+onMounted(chercher)
+onBeforeUnmount(() => clearTimeout(attente))
+// La page redonne le formulaire après un envoi manqué : tel que saisi, ou dans la version du
+// serveur si quelqu'un d'autre l'a modifié entre-temps. La saisie écartée se propose alors.
+watch(() => props.initial, (valeur) => {
+  Object.assign(fiche, valeur)
+  chercher()
+})
+
+// Une copie part après chaque saisie de la personne, jamais à l'affichage. Tant qu'une copie
+// retrouvée attend sa réponse, rien ne la remplace.
+watch(() => ({ ...fiche }), (valeur) => {
+  if (!props.reprise || !touche.value || retrouvee.value) return
+  clearTimeout(attente)
+  attente = setTimeout(() => garder(props.reprise as string, valeur), 500)
+})
+
+function reprendre() {
+  if (retrouvee.value) Object.assign(fiche, retrouvee.value.saisie)
+  touche.value = true
+  retrouvee.value = null
+}
+
+function ecarter() {
+  if (props.reprise) oublier(props.reprise)
+  retrouvee.value = null
+}
+
+function envoyer() {
+  clearTimeout(attente)
+  // Gardée avant l'envoi : s'il échoue ou si la session s'est fermée, la saisie se retrouve.
+  if (props.reprise && touche.value && !retrouvee.value) garder(props.reprise, { ...fiche })
+  emit('enregistrer', { ...fiche })
+}
 </script>
 
 <template>
-  <form class="carte fiche" @submit.prevent="emit('enregistrer', { ...fiche })">
+  <form class="carte fiche" @submit.prevent="envoyer" @input="touche = true" @change="touche = true">
+    <div v-if="retrouvee" class="alerte alerte-info reprise" role="status">
+      <p>Une saisie non enregistrée du {{ formaterDateHeure(new Date(retrouvee.le).toISOString()) }} a été retrouvée sur cet appareil.</p>
+      <div class="boutons">
+        <button type="button" class="bouton bouton-petit" @click="reprendre">Reprendre cette saisie</button>
+        <button type="button" class="bouton bouton-discret bouton-petit" @click="ecarter">L'effacer</button>
+      </div>
+    </div>
     <p class="rappel">Textes courts, 200 caractères au plus. N'écrivez jamais d'information de santé sur une personne.</p>
     <div class="grille-champs">
       <div class="champ large">
@@ -127,4 +186,5 @@ watch(() => props.initial, valeur => Object.assign(fiche, valeur))
 
 <style scoped>
 .fin-conservation { max-width: 420px; }
+.reprise p { margin: 0 0 8px; }
 </style>

@@ -23,7 +23,7 @@ semaine 4. Elle sera refaite avant l'ouverture au public, puis à chaque nouveau
 | Serveur | Seul Caddy est exposé (ports 80 et 443) ; une base et un rôle PostgreSQL par produit ; conteneurs sans droits root ; aucun secret dans le dépôt |
 | Sauvegardes | `pg_dump` de chaque base et archive des photos chaque nuit, 14 jours gardés (service `sauvegarde`) ; copie chiffrée (age) hors du serveur avec rclone, 90 jours, dès qu'un stockage est renseigné ; essai de restauration outillé |
 | Photos | Format vérifié, image réencodée en WebP (aucune métadonnée, ni position GPS), 8 Mo et 8 photos par produit au plus |
-| Campagnes | Cinq rôles vérifiés par l'API à chaque appel, par campagne : le propriétaire (`campagnes:proprietaire`, donné dans Comptes ; le rôle `admin` ne le remplace pas), et quatre habilitations locales données sur une demande acceptée (notice lue, accord daté, version et empreinte gardées). Une campagne hors périmètre est « inconnue ». Le bénévole ne reçoit que sa fiche et ses missions, le partenaire que les activités partagées et les totaux relus (réponses écrites champ par champ). Fiche de bénévole : huit champs, un seul compte nommé pour l'écrire. Schémas fermés, textes de 200 caractères, aucun nombre de 0 à 4 (« moins de 5 », en base aussi), liens publics sans jeton ni paramètre de suivi. Révision par fiche (conflit dit, rien n'est écrasé). Journal d'audit sans le contenu des fiches. Aucune réponse mise en cache (`no-store`). Le numéro du compte demandeur, lu dans son jeton, se voit à l'examen d'une demande. Limites de débit par compte. Chaque personne télécharge et efface elle-même ses données (« Mon compte ») |
+| Campagnes | Cinq rôles vérifiés par l'API à chaque appel, par campagne : le propriétaire (`campagnes:proprietaire`, donné dans Comptes ; le rôle `admin` ne le remplace pas), et quatre habilitations locales données sur une demande acceptée (notice lue, accord daté, version et empreinte gardées). Une campagne hors périmètre est « inconnue ». Le bénévole ne reçoit que sa fiche et ses missions, le partenaire que les activités partagées et les totaux relus (réponses écrites champ par champ). Fiche de bénévole : huit champs, un seul compte nommé pour l'écrire. Schémas fermés, textes de 200 caractères, aucun nombre de 0 à 4 (« moins de 5 », en base aussi), liens publics sans jeton ni paramètre de suivi. Révision par fiche (conflit dit, rien n'est écrasé). Journal d'audit sans le contenu des fiches. Aucune réponse mise en cache (`no-store`). Le numéro du compte demandeur, lu dans son jeton, se voit à l'examen d'une demande. Limites de débit par compte. Chaque personne télécharge et efface elle-même ses données (« Mon compte »). Session fermée après 15 minutes sans activité pour le propriétaire, la direction et le responsable des bénévoles (dans le navigateur, entre onglets, et à la réouverture d'une page ; fermée aussi sur le serveur). Journal d'audit lu à l'écran par le propriétaire seul, sans adresse IP, jamais modifiable |
 | Intégration continue | Style, types, tests sur une vraie base PostgreSQL, construction des images ; audit des dépendances (informatif) |
 
 ## Corrigé pendant cette revue
@@ -82,10 +82,10 @@ Corrigé après l'analyse du 30 novembre 2026 (mesures à 1 000 bénévoles) :
    renseigner (`CAMPAGNES_RESPONSABLE_TRAITEMENT`, `CAMPAGNES_CONTACT_DONNEES`,
    `CAMPAGNES_CHARTE_VALIDEE`) ; (a bis) le numéro d'un compte n'est pas vérifié par SMS à sa
    création : avant d'accepter une demande, rappeler le numéro affiché ; la vérification par
-   code attend le compte SMS ; (b) verrou d'inactivité
-   pour le propriétaire et la direction (l'outil d'origine fermait la session après 15 minutes) ;
-   (c) essai sur de vrais téléphones sous chaque rôle ; (d) écran de lecture du journal d'audit
-   (il se lit aujourd'hui dans la base) ; (e) second facteur pour le propriétaire, avec celui
+   code attend le compte SMS ; (b) verrou d'inactivité : fait (15 minutes, rôles de
+   coordination ; il agit dans le navigateur et protège un poste laissé ouvert, pas un jeton
+   volé) ; (c) essai sur de vrais téléphones sous chaque rôle ; (d) écran de lecture du journal
+   d'audit : fait (« Journal », propriétaire seul) ; (e) second facteur pour le propriétaire, avec celui
    des comptes de l'équipe ; (f) vérifier chaque mois, dans les journaux du service
    `campagnes-entretien`, que l'effacement à l'échéance a bien tourné.
 6. **Limites partagées** : les limites de débit vivent dans chaque processus ; à passer dans

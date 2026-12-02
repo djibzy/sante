@@ -16,7 +16,10 @@ valider, puis perd son accès ; une liste est importée dans l'annuaire, deux b�
 acceptés d'un coup (l'un reconnu par son numéro), l'un d'eux supprime son compte ; un brouillon
 créé par erreur est supprimé ; un partenaire est accepté pour sa structure ; le propriétaire note
 un poste de budget et le soutien promis, dépose un fichier, exporte la campagne ; la bénévole et
-le partenaire téléchargent ce qui leur est remis, et le partenaire ne voit que ce qui est partagé.
+le partenaire téléchargent ce qui leur est remis, et le partenaire ne voit que ce qui est partagé ;
+le propriétaire lit le journal et trouve une rubrique par un mot ; sa session se ferme après
+quinze minutes sans activité et sa saisie se retrouve au retour ; celle de la bénévole reste
+ouverte ; le manifeste et les icônes de l'application sont servis.
 
 Les services Comptes et Campagnes, l'interface construite et le compte du propriétaire (rôle
 campagnes:proprietaire) doivent exister (voir .github/workflows/ci.yml).
@@ -100,13 +103,27 @@ class Controle:
         page.goto(f"{ADRESSE}{chemin}", wait_until="networkidle")
 
 
-def connecter(controle: Controle, telephone: str, largeur: int = 390) -> Page:
-    page = controle.contexte(largeur).new_page()
-    controle.aller(page, "/connexion", "connexion")
+def saisir_identifiants(page: Page, telephone: str, mot_de_passe: str) -> None:
     page.get_by_label("Numéro de téléphone").fill(telephone)
-    page.get_by_label("Mot de passe").fill(MOT_DE_PASSE)
+    page.get_by_label("Mot de passe").fill(mot_de_passe)
     page.get_by_role("button", name="Se connecter").click()
-    page.wait_for_url(f"{ADRESSE}/")
+
+
+def connecter(
+    controle: Controle,
+    telephone: str,
+    largeur: int = 390,
+    *,
+    mot_de_passe: str = MOT_DE_PASSE,
+    horloge: bool = False,
+) -> Page:
+    """`horloge` : le temps de la page se pilote (essai de la fermeture pour inactivité)."""
+    page = controle.contexte(largeur).new_page()
+    if horloge:
+        page.clock.install()
+    controle.aller(page, "/connexion", "connexion")
+    saisir_identifiants(page, telephone, mot_de_passe)
+    page.wait_for_url(re.compile(f"{re.escape(ADRESSE)}/(benevole|partenaire)?$"))
     page.wait_for_load_state("networkidle")
     return page
 
@@ -307,7 +324,8 @@ def main() -> int:
         controle.verifier(proprio, "recrutement")
 
         # La bénévole suit le lien, crée son compte, lit la notice et la charte, demande son espace.
-        awa = inscrire(controle, benevole, telephone_au_hasard(), invitation=reference)
+        numero_awa = telephone_au_hasard()
+        awa = inscrire(controle, benevole, numero_awa, invitation=reference)
         demander(controle, awa, "Bénévole", "demande de la bénévole", campagne=reference)
         controle.aller(awa, "/benevole", "bénévole sans accès")
         expect(
@@ -898,9 +916,80 @@ def main() -> int:
                     f"espace du partenaire : « {interdit} » ne devrait pas paraître"
                 )
         controle.verifier(moussa, "espace du partenaire")
-        for chemin in ("/campagnes", "/annuaire", "/benevole", f"{base}/bilan"):
+        for chemin in ("/campagnes", "/annuaire", "/benevole", f"{base}/bilan", "/journal"):
             controle.aller(moussa, chemin, f"partenaire sur {chemin}")
             expect(moussa.get_by_role("heading", name="Écran réservé")).to_be_visible()
+
+        # Le journal : le propriétaire lit qui a fait quoi, sans le contenu des fiches.
+        proprio.get_by_role("link", name="Journal").click()
+        lignes = proprio.locator("table.journal tbody tr")
+        expect(lignes.first).to_be_visible()
+        proprio.get_by_label("Sujet").select_option("fichier")
+        proprio.get_by_label("Campagne", exact=True).fill(reference.lower())
+        proprio.get_by_role("button", name="Afficher", exact=True).click()
+        expect(lignes).to_have_count(1)
+        expect(lignes).to_contain_text("Fichier déposé")
+        expect(lignes).to_contain_text(reference)
+        controle.verifier(proprio, "journal")
+        controle.aller(awa, "/journal", "journal demandé par la bénévole")
+        expect(awa.get_by_role("heading", name="Écran réservé")).to_be_visible()
+
+        # « Aller à… » : un mot suffit pour trouver la rubrique qui en parle.
+        controle.aller(proprio, base, "recherche d'une rubrique")
+        for mot, arrivee in (("budget", "moyens"), ("présences", "missions"), ("export", "bilan")):
+            champ = proprio.get_by_label("Chercher une rubrique de la campagne")
+            champ.fill(mot)
+            champ.press("Enter")
+            proprio.wait_for_url(re.compile(f"{base}/{arrivee}$"))
+            proprio.wait_for_load_state("networkidle")
+        controle.verifier(proprio, "recherche d'une rubrique")
+
+        # Installation sur l'écran d'accueil : le manifeste et ses icônes sont servis.
+        manifeste = visiteur.request.get(f"{ADRESSE}/site.webmanifest").json()
+        if manifeste.get("name") != "Yasal Campagnes" or manifeste.get("display") != "standalone":
+            controle.erreurs.append("manifeste : nom ou affichage inattendu")
+        for icone in [i["src"] for i in manifeste.get("icons", [])] + ["/apple-touch-icon.png"]:
+            if visiteur.request.get(f"{ADRESSE}{icone}").headers.get("content-type") != "image/png":
+                controle.erreurs.append(f"manifeste : {icone} n'est pas servie")
+
+        # Quinze minutes sans activité : la session du propriétaire se ferme, sa saisie du cadrage
+        # se retrouve au retour ; celle de la bénévole, qui ne voit que ses missions, reste ouverte.
+        veille = connecter(controle, PROPRIETAIRE, largeur=1280, horloge=True)
+        controle.aller(veille, "/campagnes/nouvelle", "fermeture pour inactivité")
+        veille.get_by_label("Nom de la campagne").fill(f"Saisie interrompue {numero}")
+        veille.get_by_label("Thème").fill("Lavage des mains")
+        veille.clock.run_for(2_000)
+        veille.clock.fast_forward("14:00")
+        expect(veille.get_by_role("heading", name="Ouvrir une campagne")).to_be_visible()
+        with veille.expect_response(lambda r: r.url.endswith("/auth/deconnexion")) as fermeture:
+            veille.clock.fast_forward("02:00")
+        veille.wait_for_url(re.compile(r"/connexion\?motif=inactivite"))
+        expect(veille.get_by_text("fermée après 15 minutes sans activité")).to_be_visible()
+        # Fermée sur le serveur aussi : le jeton de rafraîchissement est révoqué, son cookie retiré.
+        if fermeture.value.status != 204 or veille.context.cookies():
+            controle.erreurs.append("inactivité : la session n'est pas fermée sur le serveur")
+        controle.verifier(veille, "session fermée pour inactivité")
+        saisir_identifiants(veille, PROPRIETAIRE, MOT_DE_PASSE)
+        veille.wait_for_url(f"{ADRESSE}/campagnes/nouvelle")
+        expect(veille.get_by_text("Une saisie non enregistrée")).to_be_visible()
+        controle.verifier(veille, "copie de reprise")
+        veille.get_by_role("button", name="Reprendre cette saisie").click()
+        expect(veille.get_by_label("Nom de la campagne")).to_have_value(f"Saisie interrompue {numero}")
+        expect(veille.get_by_label("Thème")).to_have_value("Lavage des mains")
+        # Se déconnecter soi-même efface les copies gardées sur ce poste.
+        veille.get_by_role("button", name="Se déconnecter").click()
+        veille.wait_for_url(f"{ADRESSE}/")
+        if veille.evaluate("Object.keys(localStorage).some(c => c.startsWith('campagnes.brouillon.'))"):
+            controle.erreurs.append("copie de reprise : elle reste après la déconnexion")
+
+        patiente = connecter(
+            controle, numero_awa, mot_de_passe=MOT_DE_PASSE_PUBLIC, horloge=True
+        )
+        patiente.clock.fast_forward("20:00")
+        patiente.clock.run_for(1_000)
+        expect(patiente.get_by_role("heading", name="Mes missions", exact=True)).to_be_visible()
+        if "/connexion" in patiente.url:
+            controle.erreurs.append("inactivité : la session d'une bénévole ne devrait pas se fermer")
 
     for erreur in controle.erreurs:
         print(f"✗ {erreur}")

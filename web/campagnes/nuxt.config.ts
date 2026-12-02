@@ -35,10 +35,13 @@ export default defineNuxtConfig({
           content: 'Yasal Campagnes : préparer une campagne de sensibilisation, mobiliser des bénévoles, travailler avec des partenaires et mesurer ce qui a été fait, sans aucune donnée de santé.',
         },
         { property: 'og:site_name', content: 'Yasal Campagnes' },
+        { name: 'apple-mobile-web-app-title', content: 'Campagnes' },
       ],
       link: [
         { rel: 'icon', href: '/favicon.ico', sizes: '48x48' },
-        { rel: 'apple-touch-icon', href: '/marque/yasal-sante-icone.png' },
+        // Installation sur l'écran d'accueil du téléphone : nom, icônes et couleur de l'application.
+        { rel: 'apple-touch-icon', href: '/apple-touch-icon.png' },
+        { rel: 'manifest', href: '/site.webmanifest' },
       ],
     },
   },

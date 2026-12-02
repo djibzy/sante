@@ -8,6 +8,8 @@ onMounted(() => charger())
 watch(() => utilisateur.value?.id, () => charger(true))
 
 async function sortir() {
+  // Se déconnecter soi-même, c'est quitter ce poste : les copies de reprise n'y restent pas.
+  oublierLesBrouillons()
   await deconnexion()
   await charger(true)
   await navigateTo('/')
@@ -26,6 +28,7 @@ async function sortir() {
             <NuxtLink to="/campagnes">Campagnes</NuxtLink>
             <NuxtLink to="/annuaire">Bénévoles</NuxtLink>
             <NuxtLink v-if="moi?.gere_les_acces" to="/acces">Accès</NuxtLink>
+            <NuxtLink v-if="moi?.role === 'proprietaire'" to="/journal">Journal</NuxtLink>
           </template>
           <template v-else-if="moi?.role === 'benevole'">
             <NuxtLink to="/benevole">Mes missions</NuxtLink>

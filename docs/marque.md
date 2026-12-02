@@ -40,3 +40,11 @@ générées dans `web/boutique/public/` et `web/charte/public/marque/`.
 - Comme « from Meta » : le logo de Bibou paraît seul dans l'en-tête. La mention « par Yasal Santé »
   se met discrètement tout en bas du pied de page du site, sur les devis et sur les factures.
 - Les polices restent celles du système (aucun téléchargement de police : forfaits data coûteux).
+
+## Icônes d'application de Yasal Campagnes
+
+`web/campagnes/public/` : `icone-192.png` et `icone-512.png` (le disque vert sur fond blanc),
+`icone-512-masquable.png` et `apple-touch-icon.png` (le Y sur un fond vert plein, dans la zone
+sûre : le téléphone découpe l'icône en rond ou en carré arrondi). Elles viennent de
+`docs/marque/yasal-sante-icone.png`, posé sur son fond à sa taille d'origine puis réduit. Le
+fichier `site.webmanifest` les déclare, avec le nom « Yasal Campagnes » et le vert `#177a4a`.

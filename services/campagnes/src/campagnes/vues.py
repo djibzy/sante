@@ -16,6 +16,7 @@ from campagnes.models import (
     Contenu,
     DemandeAcces,
     Fichier,
+    JournalAudit,
     LigneBudget,
     Membre,
     ObjectifDigital,
@@ -41,6 +42,7 @@ from campagnes.referentiel import (
     LIBELLES_DISPONIBILITE,
     LIBELLES_FICHIER,
     LIBELLES_GRAVITE,
+    LIBELLES_JOURNAL,
     LIBELLES_MISSION,
     LIBELLES_MOTIF,
     LIBELLES_NATURE,
@@ -654,4 +656,43 @@ def partenariat_partage(p: Partenariat) -> dict[str, Any]:
         "libelle_statut": LIBELLES_SUIVI_PARTENARIAT[StatutPartenariat(p.statut)],
         "contrepartie": p.contrepartie,
         "contrepartie_rendue": p.contrepartie_rendue,
+    }
+
+
+def _en_clair(valeur: Any) -> str:
+    """Une valeur de détail du journal, lisible : jamais une structure brute à l'écran."""
+    if valeur is None:
+        return ""
+    if isinstance(valeur, bool):
+        return "oui" if valeur else "non"
+    if isinstance(valeur, (list, tuple)):
+        return ", ".join(_en_clair(v) for v in valeur)[:300]
+    if isinstance(valeur, dict):
+        return ", ".join(f"{k} : {_en_clair(v)}" for k, v in sorted(valeur.items()))[:300]
+    return str(valeur)[:300]
+
+
+def entree_journal(e: JournalAudit, qui: str) -> dict[str, Any]:
+    """Une ligne du journal d'audit, pour le propriétaire : qui, quoi, sur quelle fiche, quand.
+    Sans l'adresse IP, qui reste à l'exploitant ; une entrée ne porte jamais le contenu d'une
+    fiche (voir `acces.tracer`)."""
+    details = dict(e.details or {})
+    role = str(details.pop("role", "") or "")
+    reference = str(details.pop("campagne", "") or "")
+    if not reference and e.objet_type == "campagne":
+        reference = e.objet_id or ""
+    return {
+        "id": e.id,
+        "le": e.cree_le,
+        "action": e.action,
+        "libelle": LIBELLES_JOURNAL.get(e.action, e.action),
+        "objet_type": e.objet_type or "",
+        "objet": e.objet_id or "",
+        "campagne": reference,
+        "qui": qui,
+        "role": role,
+        "libelle_role": LIBELLES_ROLE[Role(role)] if role in Role else "",
+        "details": [
+            {"cle": cle, "valeur": _en_clair(valeur)} for cle, valeur in sorted(details.items())
+        ],
     }

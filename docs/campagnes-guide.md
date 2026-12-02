@@ -244,6 +244,23 @@ une structure que rien ne cite. Le reste se clôture, s'annule ou se ferme.
 - Une vue n'est pas une personne ; les totaux de deux réseaux ne s'additionnent pas.
 - Un message d'erreur « Cette fiche a changé depuis votre lecture » veut dire que quelqu'un
   d'autre a enregistré entre-temps : rien n'est perdu chez lui, votre saisie est à refaire.
+- **Session fermée après 15 minutes sans activité**, pour le propriétaire, la direction et le
+  responsable des bénévoles : ces rôles voient l'annuaire. Un appui, une frappe ou un défilement
+  compte comme une activité, dans n'importe quel onglet. Après la fermeture, la page de
+  connexion ramène où vous étiez. Un bénévole ou un partenaire n'est pas concerné. Fermez quand
+  même votre session (« Se déconnecter ») sur un poste partagé.
+- **Saisie du cadrage retrouvée** : si la page se ferme pendant que vous remplissez le cadrage
+  (fermeture pour inactivité, coupure, onglet fermé par erreur), l'outil propose au retour
+  « Reprendre cette saisie ». La copie reste sur l'appareil, sept jours au plus ; elle s'efface
+  à l'enregistrement et à la déconnexion. Les fiches de bénévoles ne sont jamais gardées ainsi.
+- **Aller à…** : sous les onglets d'une campagne, tapez un mot (« budget », « présences »,
+  « export ») : la rubrique qui en parle s'ouvre.
+- **Journal** (propriétaire seul, dans le menu) : chaque création, modification, export ou
+  effacement y laisse une ligne — qui, quoi, sur quelle fiche, quand — sans le contenu des
+  fiches. Il se filtre par sujet, par campagne et par période, et ne se corrige pas.
+- **Sur le téléphone** : l'outil s'installe comme une application, sans passer par un magasin.
+  Android (Chrome) : menu ⋮, « Ajouter à l'écran d'accueil ». iPhone (Safari) : bouton de
+  partage, « Sur l'écran d'accueil ». Il lui faut toujours le réseau.
 
 ## 8. Ce que l'outil ne fait pas encore
 

@@ -11,6 +11,8 @@ const journees = ref<Journees | null>(null)
 const initial = ref<Cadrage>(cadrageVide())
 const erreur = ref('')
 const envoi = ref(false)
+const { oublier } = useBrouillons()
+const REPRISE = 'cadrage-nouvelle'
 
 quandPret(async () => {
   try {
@@ -26,6 +28,7 @@ async function creer(cadrage: Cadrage) {
   envoi.value = true
   try {
     const creee = await appeler<Campagne>('/api/v1/campagnes', { method: 'POST', body: corpsCadrage(cadrage) })
+    oublier(REPRISE)
     await navigateTo(`/campagnes/${creee.reference}`)
   } catch (e) {
     initial.value = cadrage
@@ -50,7 +53,7 @@ async function creer(cadrage: Cadrage) {
           <li v-for="j in journees.journees" :key="`${j.date}-${j.nom}`"><strong>{{ j.date }}</strong> · {{ j.nom }}</li>
         </ul>
       </details>
-      <FormulaireCadrage :initial="initial" :structures="structures" libelle="Créer la campagne" :envoi="envoi" @enregistrer="creer">
+      <FormulaireCadrage :initial="initial" :structures="structures" libelle="Créer la campagne" :envoi="envoi" :reprise="REPRISE" @enregistrer="creer">
         <NuxtLink to="/campagnes" class="bouton bouton-discret">Annuler</NuxtLink>
       </FormulaireCadrage>
     </AccesRole>

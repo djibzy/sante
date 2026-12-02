@@ -814,3 +814,24 @@ export interface Moyens {
   financement: { prevu: number; couvert: number; a_trouver: number; recu: number; paye: number; solde: number }
   note: string
 }
+
+/** Une ligne du journal d'audit, lue par le propriétaire. */
+export interface EntreeJournal {
+  id: string
+  le: string
+  action: string
+  libelle: string
+  objet_type: string
+  objet: string
+  campagne: string
+  qui: string
+  role: Role | ''
+  libelle_role: string
+  details: { cle: string; valeur: string }[]
+}
+
+export interface PageJournal {
+  entrees: EntreeJournal[]
+  suivant: string | null
+  familles?: { cle: string; libelle: string }[]
+}

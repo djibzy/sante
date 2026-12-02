@@ -15,6 +15,7 @@ from campagnes.routes import (
     fichiers,
     habilitations,
     indicateurs,
+    journal,
     missions_digitales,
     moyens,
     pilotage,
@@ -44,6 +45,7 @@ def creer_app(parametres: ParametresCampagnes | None = None) -> FastAPI:
             indicateurs.routeur,
             moyens.routeur,
             fichiers.routeur,
+            journal.routeur,
         ],
     )
 

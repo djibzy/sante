@@ -51,3 +51,10 @@ export function pourChampInstant(iso: string | null | undefined): string {
 export function instant(valeur: string): string {
   return `${valeur.slice(0, 16)}:00Z`
 }
+
+/** Instant ISO de l'API, avec l'année et la seconde : « 2 déc. 2026, 14:05:09 » (journal). */
+export function instantPrecis(iso: string): string {
+  const d = new Date(iso)
+  const deux = (n: number) => String(n).padStart(2, '0')
+  return `${d.getUTCDate()} ${MOIS[d.getUTCMonth()]} ${d.getUTCFullYear()}, ${deux(d.getUTCHours())}:${deux(d.getUTCMinutes())}:${deux(d.getUTCSeconds())}`
+}

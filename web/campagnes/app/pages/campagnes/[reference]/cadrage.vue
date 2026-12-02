@@ -11,6 +11,8 @@ const structures = ref<Structure[]>([])
 const initial = ref<Cadrage | null>(null)
 const erreur = ref('')
 const envoi = ref(false)
+const { oublier } = useBrouillons()
+const reprise = computed(() => `cadrage-${reference.value.toUpperCase()}`)
 
 quandPret(async () => {
   await chargerCampagne()
@@ -30,6 +32,7 @@ async function enregistrer(cadrage: Cadrage) {
     campagne.value = await appeler<Campagne>(`/api/v1/campagnes/${reference.value}`, {
       method: 'PATCH', body: corpsCadrage(cadrage, campagne.value.revision),
     })
+    oublier(reprise.value)
     await navigateTo(`/campagnes/${reference.value}`)
   } catch (e) {
     erreur.value = messageApi(e)
@@ -53,7 +56,7 @@ async function enregistrer(cadrage: Cadrage) {
       <h2>Modifier le cadrage</h2>
       <div v-if="erreur" class="alerte alerte-erreur" role="alert">{{ erreur }}</div>
       <p v-if="campagne && !campagne.ouverte" class="alerte alerte-info" role="note">Cette campagne est clôturée : son cadrage ne se modifie plus.</p>
-      <FormulaireCadrage v-else-if="initial" :initial="initial" :structures="structures" libelle="Enregistrer le cadrage" :envoi="envoi" @enregistrer="enregistrer">
+      <FormulaireCadrage v-else-if="initial" :initial="initial" :structures="structures" libelle="Enregistrer le cadrage" :envoi="envoi" :reprise="reprise" @enregistrer="enregistrer">
         <NuxtLink :to="`/campagnes/${reference}`" class="bouton bouton-discret">Annuler</NuxtLink>
       </FormulaireCadrage>
     </AccesRole>

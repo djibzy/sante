@@ -6,6 +6,8 @@ const telephone = ref('')
 const motDePasse = ref('')
 const erreur = ref('')
 const envoi = ref(false)
+// Arrivée ici après la fermeture pour inactivité (voir plugins/inactivite.client.ts).
+const inactivite = computed(() => route.query.motif === 'inactivite')
 
 async function valider() {
   erreur.value = ''
@@ -26,6 +28,9 @@ async function valider() {
     <div class="carte">
       <h1>Se connecter</h1>
       <p class="aide">Votre compte Yasal : le même numéro et le même mot de passe que sur Bibou.</p>
+      <p v-if="inactivite" class="alerte alerte-info" role="status">
+        Votre session a été fermée après 15 minutes sans activité. Reconnectez-vous : vous reviendrez où vous étiez.
+      </p>
       <div v-if="erreur" class="alerte alerte-erreur" role="alert">{{ erreur }}</div>
       <form @submit.prevent="valider">
         <div class="champ">
