@@ -6,11 +6,13 @@ Ce qui manque encore est listé à la fin.
 
 ## 1. Une fois, à l'installation
 
-1. Installer le service et son interface (README, « Mettre en production ») : sous-domaine
-   `campagnes.`, base `campagnes`, puis `docker compose up -d --build`.
+1. Installer les services et leurs interfaces sur le serveur, d'une commande :
+   `sudo bash infra/installer.sh --email vous@exemple.com` (pas à pas, sans nom de domaine pour
+   commencer : [site-essai.md](site-essai.md)).
 2. Créer votre compte sur `https://campagnes.<domaine>/inscription` (le même compte que Bibou si
-   vous en avez déjà un), puis vous donner le rôle de propriétaire depuis le serveur :
-   `docker compose exec comptes python -m comptes.outils attribuer-role --telephone "76…" --role campagnes:proprietaire`
+   vous en avez déjà un), puis vous donner les rôles de l'équipe depuis le serveur :
+   `sudo bash infra/installer.sh --equipe "76 12 34 56"` (propriétaire de Campagnes, gestion de
+   Bibou et de Prestations).
 3. Vous reconnecter. L'accueil vous demande qui tient l'annuaire des bénévoles : cliquez
    « Je tiens l'annuaire », ou nommez quelqu'un plus tard dans **Accès → Responsable de l'annuaire**.
    Tant que personne n'est nommé, aucune fiche de bénévole ne peut être créée.

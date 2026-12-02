@@ -76,10 +76,29 @@ Les tests utilisent les bases `comptes_test`, `boutique_test`, `prestations_test
 `campagnes_test`. L'intégration continue (GitHub Actions) lance tout cela à chaque envoi, parcourt
 les trois interfaces dans un vrai navigateur (`web/*/essais/`), puis construit les images Docker.
 
-## Mettre en production
+## Mettre en ligne : site d'essai, puis production
 
-Sur un serveur avec Docker, et les sous-domaines `comptes.`, `boutique.`, `prestations.` et
-`campagnes.` pointés vers lui :
+Une commande installe, met à jour ou vérifie tout sur une machine Ubuntu (Docker, réglages avec
+mots de passe et clé tirés au hasard, images, démarrage, attente du HTTPS). Pas à pas pour une
+personne qui n'est pas développeuse : [docs/site-essai.md](docs/site-essai.md).
+
+```bash
+sudo bash infra/installer.sh --email vous@exemple.com                  # site d'essai, sans nom de domaine
+sudo bash infra/installer.sh --email vous@exemple.com --domaine exemple.ml   # avec votre domaine
+sudo bash infra/installer.sh --domaine essai.localhost                 # sur cet ordinateur seulement
+sudo bash infra/installer.sh                                           # mise à jour, après « git pull »
+sudo bash infra/installer.sh --etat                                    # vérification
+sudo bash infra/installer.sh --equipe "76 12 34 56"                    # rôles de l'équipe pour un compte
+```
+
+Sans nom de domaine, l'adresse se déduit de celle de la machine (`campagnes.203-0-113-10.sslip.io`).
+Un site d'essai porte un bandeau sur chaque page, demande aux moteurs de recherche de ne pas
+l'indexer, et se remet à zéro (`--remise-a-zero`). L'intégration continue rejoue cette
+installation complète à chaque changement (tâche « Répétition du déploiement » : Compose, Caddy
+en HTTPS, les trois sites dans un navigateur, parcours de Campagnes, sauvegarde et restauration).
+
+À la main, sur un serveur avec Docker et les sous-domaines `comptes.`, `boutique.`,
+`prestations.` et `campagnes.` pointés vers lui :
 
 ```bash
 cd infra

@@ -115,6 +115,8 @@ verifier() {
 }
 
 # --- Réglages déjà en place ----------------------------------------------------------------
+[ ! -e .env ] || [ -r .env ] \
+  || arreter "infra/.env n'est lisible que par l'administrateur de la machine : relancez la commande avec sudo."
 # « --domaine auto » : oublier l'adresse réglée et la recalculer plus bas.
 if [ "$domaine" = "auto" ]; then domaine=""; else [ -z "$domaine" ] && domaine="$(reglage DOMAINE)"; fi
 [ -z "$email" ] && email="$(reglage EMAIL_ADMIN)"
@@ -290,7 +292,7 @@ regler EMAIL_ADMIN "$email"
 regler SITE_ESSAI "$marque"
 if [ "$marque" = "true" ]; then regler ROBOTS '"noindex, nofollow"'; else regler ROBOTS '"all"'; fi
 
-dire "Construction des images, une par une (10 à 20 minutes la première fois)"
+dire "Construction des images, une par une (de quelques minutes à un quart d'heure la première fois)"
 journal="$(mktemp)"
 for image in $IMAGES; do
   note "… $image"
@@ -300,10 +302,16 @@ for image in $IMAGES; do
     arreter "la construction de « $image » a échoué (voir ci-dessus). Souvent : réseau coupé ou disque plein (df -h)."
   fi
 done
-rm -f "$journal"
 
-dire "Démarrage"
-compose up --detach --build --remove-orphans --quiet-pull
+# « --build » : les services jumeaux (envoi, entretien) reprennent l'image qui vient d'être
+# construite ; sans lui, ils garderaient l'ancienne version après une mise à jour.
+dire "Démarrage (PostgreSQL et Caddy se téléchargent la première fois)"
+if ! compose up --detach --build --remove-orphans --quiet-pull > "$journal" 2>&1; then
+  tail -n 40 "$journal"
+  rm -f "$journal"
+  arreter "le démarrage a échoué (voir ci-dessus). Souvent : un autre programme occupe déjà le port 80 ou 443 de la machine."
+fi
+rm -f "$journal"
 
 if local_seulement "$domaine"; then
   dire "Attente des services (jusqu'à 3 minutes)"
@@ -323,6 +331,10 @@ if ! verifier "$delai"; then
   fi
   arreter "tout ne répond pas encore. Revérifiez dans quelques minutes : sudo bash infra/installer.sh --etat ; journaux : cd infra && docker compose logs --tail 50 caddy"
 fi
+
+# Les images remplacées par cette mise à jour (celles de ce projet seulement) : sans ce ménage,
+# le disque d'un petit serveur se remplit au fil des versions.
+docker image prune --force --filter label=com.docker.compose.project=sante > /dev/null 2>&1 || true
 
 if [ -n "$demo" ]; then
   dire "Catalogue de démonstration de Bibou"

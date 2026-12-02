@@ -22,7 +22,10 @@ campagnes, puis orientation médicale) sur un socle commun. Références :
   API, CSP), `web/boutique/` l'application Bibou, `web/prestations/` celle des prestations,
   `web/campagnes/` celle de Campagnes (port 3002 ; son `package-lock.json` reprend celui de
   `web/prestations/` : installer avec `npm ci`)
-- `infra/` : Docker Compose, Caddy ; `docs/` : décisions d'architecture, marque (`docs/marque.md`)
+- `infra/` : Docker Compose, Caddy, `installer.sh` (installe, met à jour ou vérifie tout d'une
+  commande ; site d'essai sans nom de domaine : `docs/site-essai.md`), `essais/repetition.py`
+  (les trois sites derrière Caddy ; la tâche « déploiement » de l'intégration continue rejoue
+  l'installation complète) ; `docs/` : décisions d'architecture, marque (`docs/marque.md`)
 
 La boutique s'appelle **Bibou**, « par Yasal Santé » (marque mère). Couleurs de Bibou dans
 `web/boutique/app/assets/css/bibou.css`, celles de Yasal Santé dans la charte commune.
@@ -68,5 +71,9 @@ et `CAMPAGNES_TEST_DATABASE_URL`.
   (`selectinload`, `contains_eager`).
 - **Chaque changement arrive avec ses tests** ; ruff, mypy et pytest doivent passer.
 - **Migrations** générées par Alembic puis relues ; jamais modifiées une fois publiées.
-- **Aucun secret dans le dépôt** ; `.env.example` documente les variables.
+- **Aucun secret dans le dépôt** ; `.env.example` documente les variables. `infra/.env`, écrit
+  sur le serveur par `infra/installer.sh`, n'est jamais versionné, affiché ni envoyé.
+- **Compose** : pas de variable exigée (`${X:?}`) dans un service à profil ; Compose lit tout le
+  fichier et refuserait de lancer les autres. Tout changement de `infra/` passe par la répétition
+  du déploiement.
 - Code écrit avec Claude : petits lots, relus et compris par un développeur avant la production.

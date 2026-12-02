@@ -1,7 +1,12 @@
 # Héberger Bibou chez soi pour les essais réels
 
-But : faire essayer Bibou et Prestations à de vraies personnes avant l'ouverture, depuis un
-ordinateur à vous (ou un petit serveur), sans louer de serveur.
+But : faire essayer Bibou, Prestations et Campagnes à de vraies personnes avant l'ouverture,
+depuis un ordinateur à vous, sans louer de serveur.
+
+**La voie la plus simple est un petit serveur loué**, installé d'une commande et sans nom de
+domaine : [site-essai.md](site-essai.md). C'est elle qui est répétée à chaque changement du code.
+Cette page-ci décrit l'autre voie, depuis chez soi, qui demande un nom de domaine et un tunnel :
+elle n'a jamais été déroulée de bout en bout, et la partie « tunnel » dépend du fournisseur.
 
 ## Ce qu'il faut
 
@@ -20,19 +25,23 @@ ouvre une liaison sortante vers un service qui présente votre site sur Internet
 (Cloudflare Tunnel, gratuit pour cet usage, demande un domaine géré chez eux). Les visiteurs vont
 sur `boutique.votre-domaine.ml`, le tunnel amène la demande à votre ordinateur.
 
-1. Cloner le dépôt, `cd infra && cp .env.example .env`, puis remplir `.env`
-   (`DOMAINE=votre-domaine.ml`, mots de passe, clés : `uv run python -m comptes.outils generer-cles`).
-2. `docker compose up -d --build`.
-3. Créer les comptes de l'équipe (README, « Créer l'équipe »).
-4. Installer le tunnel et lui indiquer les quatre adresses (`comptes.`, `boutique.`,
-   `prestations.`, `campagnes.`) vers le port 80 de l'ordinateur. Suivre la documentation du fournisseur du
-   tunnel : ses écrans changent.
-5. Sur un téléphone, ouvrir `https://boutique.votre-domaine.ml` (Bibou) ou
+1. Cloner le dépôt, puis `sudo bash infra/installer.sh --domaine votre-domaine.ml --email vous@exemple.com --essai`
+   (mots de passe et clé tirés au hasard, tout construit et lancé). La vérification finale du
+   HTTPS se fait sur l'ordinateur : derrière un tunnel, elle peut échouer tant que le tunnel
+   n'est pas en place.
+2. Installer le tunnel et lui indiquer les quatre adresses (`comptes.`, `boutique.`,
+   `prestations.`, `campagnes.`). Suivre la documentation du fournisseur du tunnel : ses écrans
+   changent. Point d'attention : Caddy renvoie toute demande HTTP (port 80) vers le HTTPS
+   (port 443). Un tunnel qui parle en HTTP au port 80 ferait donc tourner la page en boucle : le
+   faire parler au port 443, avec le nom du site.
+3. Créer votre compte sur le site, puis `sudo bash infra/installer.sh --equipe "votre numéro"`.
+   Les autres comptes de l'équipe : README, « Mettre en production ».
+4. Sur un téléphone, ouvrir `https://boutique.votre-domaine.ml` (Bibou) ou
    `https://campagnes.votre-domaine.ml` (Campagnes, voir [campagnes-guide.md](campagnes-guide.md)).
 
-Variante pour une toute première démonstration, sans domaine : même réseau Wi-Fi, adresse
-`http://<adresse de l'ordinateur>:3000`. Le site s'affiche, mais pas l'installation de
-l'application ni le mode hors ligne.
+Variante pour une toute première démonstration, sans domaine ni tunnel : sur l'ordinateur seul,
+`sudo bash infra/installer.sh --domaine essai.localhost` ([site-essai.md](site-essai.md),
+section 8). Les sites ne se voient alors que depuis cet ordinateur, pas depuis un téléphone.
 
 ## Avant de faire essayer de vraies personnes
 
@@ -47,7 +56,5 @@ l'application ni le mode hors ligne.
   qui n'est pas l'ordinateur. Essayer une restauration (`infra/essai-restauration.sh`).
 - **Surveillance** : le service d'alerte par SMS (docs/exploitation.md) doit tourner sur une
   autre machine que celle qui héberge.
-
-  ordinateur. Rien du code ne change.
-- Passer à un hébergeur quand l'essai devient une vraie ouverture : même procédure, un autre
-  ordinateur. Aucune ligne de code ne change.
+- Passer à un hébergeur quand l'essai devient une vraie ouverture : même commande, une autre
+  machine ([site-essai.md](site-essai.md), section 7). Aucune ligne de code ne change.
