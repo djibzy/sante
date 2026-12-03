@@ -6,8 +6,9 @@ recopier). Le code se calcule sur le téléphone, sans réseau ni SMS. Le servic
 courant, le précédent et le suivant (l'horloge d'un téléphone n'est jamais exacte) et refuse un
 code qui a déjà servi.
 
-Le secret est gardé tel quel dans la base de Comptes : il doit pouvoir être relu pour vérifier un
-code. Il n'est jamais renvoyé après l'activation, ni écrit dans un journal.
+Le secret doit pouvoir être relu pour vérifier un code : il ne se hache pas. Il est gardé chiffré
+dans la base de Comptes, avec une clé qui vit hors de la base (voir comptes.coffre). Il n'est
+jamais renvoyé après l'activation, ni écrit dans un journal.
 """
 
 import base64

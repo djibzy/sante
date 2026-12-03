@@ -2,24 +2,29 @@
 // Enveloppe des écrans de l'équipe : attend la session, puis affiche le contenu ou l'invitation.
 const props = withDefaults(defineProps<{ roles?: string[] }>(), { roles: () => ['boutique:admin'] })
 const route = useRoute()
+const secondCodeExige = useSecondCodeExige()
 const { verifie, autorise, utilisateur, estGestionnaire } = useEquipe(props.roles)
 </script>
 
 <template>
   <p v-if="!verifie" class="aide">Chargement…</p>
   <template v-else-if="autorise">
-    <nav class="navigation-equipe" aria-label="Espace de l'équipe">
-      <NuxtLink v-if="estGestionnaire" to="/gestion/tableau-de-bord">Tableau de bord</NuxtLink>
-      <NuxtLink v-if="estGestionnaire" to="/gestion">Commandes</NuxtLink>
-      <NuxtLink v-if="estGestionnaire" to="/gestion/livraisons">Livraisons</NuxtLink>
-      <NuxtLink to="/atelier">Atelier</NuxtLink>
-      <NuxtLink v-if="estGestionnaire" to="/gestion/stock">Stock</NuxtLink>
-      <NuxtLink v-if="estGestionnaire" to="/gestion/catalogue">Catalogue</NuxtLink>
-      <NuxtLink v-if="estGestionnaire" to="/gestion/tenues">Tenues proposées</NuxtLink>
-      <NuxtLink v-if="estGestionnaire" to="/gestion/codes-promo">Codes promo</NuxtLink>
-      <NuxtLink v-if="estGestionnaire" to="/gestion/avis">Avis</NuxtLink>
-    </nav>
-    <slot />
+    <!-- L'API a refusé faute de second code : il s'active ici, puis l'écran se rouvre. -->
+    <CharteSecondCodeExige v-if="secondCodeExige" />
+    <template v-else>
+      <nav class="navigation-equipe" aria-label="Espace de l'équipe">
+        <NuxtLink v-if="estGestionnaire" to="/gestion/tableau-de-bord">Tableau de bord</NuxtLink>
+        <NuxtLink v-if="estGestionnaire" to="/gestion">Commandes</NuxtLink>
+        <NuxtLink v-if="estGestionnaire" to="/gestion/livraisons">Livraisons</NuxtLink>
+        <NuxtLink to="/atelier">Atelier</NuxtLink>
+        <NuxtLink v-if="estGestionnaire" to="/gestion/stock">Stock</NuxtLink>
+        <NuxtLink v-if="estGestionnaire" to="/gestion/catalogue">Catalogue</NuxtLink>
+        <NuxtLink v-if="estGestionnaire" to="/gestion/tenues">Tenues proposées</NuxtLink>
+        <NuxtLink v-if="estGestionnaire" to="/gestion/codes-promo">Codes promo</NuxtLink>
+        <NuxtLink v-if="estGestionnaire" to="/gestion/avis">Avis</NuxtLink>
+      </nav>
+      <slot />
+    </template>
   </template>
   <div v-else class="carte refus">
     <h1>Espace de l'équipe Bibou</h1>

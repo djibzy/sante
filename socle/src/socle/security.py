@@ -15,6 +15,10 @@ from fastapi import Depends, HTTPException, Request, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 
 ROLE_ADMIN = "admin"
+SECOND_CODE_EXIGE = (
+    "Votre rôle demande un second code de connexion. Activez-le dans « Mon compte » : vos "
+    "écrans se rouvriront aussitôt."
+)
 
 
 @dataclass(frozen=True)
@@ -103,23 +107,45 @@ def principal_requis(principal: Principal | None = Depends(principal_optionnel))
     return principal
 
 
-def exiger_role(role: str) -> Callable[[Principal], Principal]:
-    """Dépendance qui refuse l'accès aux personnes qui n'ont pas le rôle demandé."""
+def second_code_manquant(request: Request, principal: Principal) -> bool:
+    """L'installation exige le second code des rôles d'équipe, et cette session n'a que le mot
+    de passe (revendication « amr » du jeton)."""
+    parametres = getattr(request.app.state, "parametres", None)
+    exige = bool(getattr(parametres, "second_facteur_exige", False))
+    return exige and not principal.second_facteur
 
-    def _verifier(principal: Principal = Depends(principal_requis)) -> Principal:
+
+def refus_second_code() -> HTTPException:
+    """Le refus que l'interface reconnaît (code « second_facteur_exige ») : elle propose alors
+    d'activer le second code au lieu de dire « accès réservé »."""
+    return HTTPException(
+        status.HTTP_403_FORBIDDEN,
+        {"code": "second_facteur_exige", "message": SECOND_CODE_EXIGE},
+    )
+
+
+def exiger_role(role: str) -> Callable[..., Principal]:
+    """Dépendance qui refuse l'accès aux personnes qui n'ont pas le rôle demandé, et, si
+    l'installation l'exige, à celles qui se sont connectées sans second code."""
+
+    def _verifier(request: Request, principal: Principal = Depends(principal_requis)) -> Principal:
         if not principal.a_role(role):
             raise HTTPException(status.HTTP_403_FORBIDDEN, "Accès réservé")
+        if second_code_manquant(request, principal):
+            raise refus_second_code()
         return principal
 
     return _verifier
 
 
-def exiger_un_role(*roles: str) -> Callable[[Principal], Principal]:
+def exiger_un_role(*roles: str) -> Callable[..., Principal]:
     """Comme exiger_role, pour un écran ouvert à plusieurs rôles (atelier et gestion)."""
 
-    def _verifier(principal: Principal = Depends(principal_requis)) -> Principal:
+    def _verifier(request: Request, principal: Principal = Depends(principal_requis)) -> Principal:
         if not any(principal.a_role(role) for role in roles):
             raise HTTPException(status.HTTP_403_FORBIDDEN, "Accès réservé")
+        if second_code_manquant(request, principal):
+            raise refus_second_code()
         return principal
 
     return _verifier

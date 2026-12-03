@@ -24,9 +24,9 @@
 # l'adresse d'essai), --sans-memoire-d-appoint (ne pas créer de fichier d'échange).
 #
 # Ce que fait la première installation : Docker s'il manque ; un fichier infra/.env avec des mots
-# de passe et une clé de signature tirés au hasard (jamais versionné, jamais affiché) ; la
-# construction des images une par une ; le démarrage ; l'attente du HTTPS ; un bilan lisible.
-# Relancer la commande ne change jamais les mots de passe ni la clé.
+# de passe, une clé de signature et une clé de chiffrement tirés au hasard (jamais versionné,
+# jamais affiché) ; la construction des images une par une ; le démarrage ; l'attente du HTTPS ;
+# un bilan lisible. Relancer la commande ne change jamais les mots de passe ni les clés.
 set -euo pipefail
 
 ici="$(cd "$(dirname "$0")" && pwd)"
@@ -120,6 +120,16 @@ verifier() {
 # « --domaine auto » : oublier l'adresse réglée et la recalculer plus bas.
 if [ "$domaine" = "auto" ]; then domaine=""; else [ -z "$domaine" ] && domaine="$(reglage DOMAINE)"; fi
 [ -z "$email" ] && email="$(reglage EMAIL_ADMIN)"
+
+# Clé qui chiffre au repos la clé du second code (service Comptes). Une installation plus
+# ancienne la reçoit ici, une seule fois, quelle que soit l'action demandée (Compose l'exige) ;
+# elle ne change jamais ensuite : changée, plus aucun second code ne se vérifierait.
+if [ -f .env ] && [ -z "$(reglage COMPTES_SECOND_FACTEUR_CLE)" ]; then
+  command -v openssl > /dev/null 2>&1 || arreter "openssl manque pour tirer la clé du second code : sudo apt-get install -y openssl"
+  [ -w .env ] || arreter "infra/.env n'est modifiable que par l'administrateur de la machine : relancez la commande avec sudo."
+  regler COMPTES_SECOND_FACTEUR_CLE "$(openssl rand -hex 32)"
+  note "Clé du second code ajoutée à infra/.env (les autres réglages ne changent pas)."
+fi
 
 # --- Actions qui ne construisent rien ------------------------------------------------------
 if [ "$action" != "installer" ]; then
@@ -280,6 +290,8 @@ PRESTATIONS_DB_MOT_DE_PASSE=$(secret)
 CAMPAGNES_DB_MOT_DE_PASSE=$(secret)
 
 COMPTES_JWT_CLE_PRIVEE="$cle"
+# Chiffre au repos la clé du second code de connexion (jamais changée ensuite).
+COMPTES_SECOND_FACTEUR_CLE=$(openssl rand -hex 32)
 BOUTIQUE_JWT_CLE_PUBLIQUE="$publique"
 FIN
   chmod 600 .env
