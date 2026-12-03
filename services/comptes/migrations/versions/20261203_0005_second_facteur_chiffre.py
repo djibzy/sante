@@ -5,8 +5,8 @@ Le chiffrement est recopié ici (voir comptes.coffre) : une migration ne dépend
 l'application. La clé se lit dans l'environnement du service ; hors production, sans elle, la
 clé de développement de comptes.coffre est prise.
 
-Révision : 0004
-Précédente : 0003
+Révision : 0005
+Précédente : 0004
 Créée le : 2026-12-03 13:30:00
 """
 
@@ -21,8 +21,8 @@ import sqlalchemy as sa
 from alembic import op
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 
-revision: str = "0004"
-down_revision: str | None = "0003"
+revision: str = "0005"
+down_revision: str | None = "0004"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 

@@ -9,7 +9,7 @@ Forme gardée en base : « v1: » suivi, en base64 url, du nonce (12 octets) pui
 et de son étiquette. L'identifiant du compte est lié au chiffrement (données associées) : une
 valeur recopiée sur un autre compte ne se déchiffre pas.
 
-La même opération est recopiée dans la migration 0004, qui chiffre les clés existantes : une
+La même opération est recopiée dans la migration 0005, qui chiffre les clés existantes : une
 migration ne dépend pas du code de l'application, qui changera.
 """
 

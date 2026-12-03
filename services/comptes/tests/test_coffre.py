@@ -80,14 +80,14 @@ async def test_la_base_ne_garde_que_la_cle_chiffree(
 async def test_la_migration_chiffre_les_cles_existantes(
     app: FastAPI, client: AsyncClient, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """Avant la migration 0004, les clés étaient gardées en clair : elle les chiffre, sans
+    """Avant la migration 0005, les clés étaient gardées en clair : elle les chiffre, sans
     que personne n'ait à refaire son second code. Le retour arrière les remet en clair."""
     telephone, _ = await activer(client, monkeypatch, await inscrire(client))
     configuration = Config(str(RACINE / "alembic.ini"))
     configuration.set_main_option("sqlalchemy.url", URL)
 
     # Alembic ouvre sa propre boucle : il tourne dans un fil à part.
-    await asyncio.to_thread(command.downgrade, configuration, "0003")
+    await asyncio.to_thread(command.downgrade, configuration, "0004")
     try:
         _, en_clair = await _secret_garde(app)
         assert en_clair == telephone.secret
