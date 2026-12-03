@@ -17,7 +17,7 @@
 #   sudo bash infra/installer.sh --equipe "76 12 34 56"            rôles de l'équipe pour un compte créé sur le site
 #   sudo bash infra/installer.sh --code-de-secours "76 12 34 56"   mot de passe oublié : un code à lire à la personne
 #   sudo bash infra/installer.sh --sans-second-code "76 12 34 56"  téléphone perdu : retire le second code du compte
-#   sudo bash infra/installer.sh --remise-a-zero      efface TOUTES les données (site d'essai seulement)
+#   sudo bash infra/installer.sh --remise-a-zero      efface TOUTES les données et les secrets (site d'essai seulement)
 #
 # Autres options : --demo (catalogue de démonstration de Bibou), --essai ou --production (forcer
 # la marque « site d'essai »), --domaine auto (l'adresse de la machine a changé : recalculer
@@ -26,7 +26,8 @@
 # Ce que fait la première installation : Docker s'il manque ; un fichier infra/.env avec des mots
 # de passe et une clé de signature tirés au hasard (jamais versionné, jamais affiché) ; la
 # construction des images une par une ; le démarrage ; l'attente du HTTPS ; un bilan lisible.
-# Relancer la commande ne change jamais les mots de passe ni la clé.
+# Relancer la commande ne change jamais les mots de passe ni la clé ; seule la remise à zéro les
+# retire, et la relance qui la suit en tire de nouveaux.
 set -euo pipefail
 
 ici="$(cd "$(dirname "$0")" && pwd)"
@@ -76,6 +77,28 @@ regler() {
 }
 
 compose() { docker compose "$@"; }
+
+# Les secrets que l'installateur tire lui-même : mots de passe des bases et paire de clés qui
+# signe les connexions (sur plusieurs lignes, entre guillemets).
+SECRETS_TIRES="POSTGRES_PASSWORD COMPTES_DB_MOT_DE_PASSE BOUTIQUE_DB_MOT_DE_PASSE PRESTATIONS_DB_MOT_DE_PASSE CAMPAGNES_DB_MOT_DE_PASSE COMPTES_JWT_CLE_PRIVEE BOUTIQUE_JWT_CLE_PUBLIQUE"
+
+# Le fichier de réglages donné, sans les secrets tirés par l'installateur.
+sans_secrets() {
+  awk -v cles="$SECRETS_TIRES" '
+    BEGIN { n = split(cles, liste, " "); for (i = 1; i <= n; i++) secret[liste[i]] = 1 }
+    sauter { if ($0 ~ /"[[:space:]]*$/) sauter = 0; next }
+    {
+      cle = $0; sub(/=.*/, "", cle)
+      if ((cle in secret) && index($0, "=") > 0) {
+        valeur = substr($0, index($0, "=") + 1)
+        # Une valeur ouverte par un guillemet et non refermée sur cette ligne continue plus bas.
+        if (valeur ~ /^"/ && (length(valeur) == 1 || valeur !~ /"[[:space:]]*$/)) sauter = 1
+        next
+      }
+      print
+    }
+  ' "$1"
+}
 
 local_seulement() { case "$1" in localhost | *.localhost) return 0 ;; *) return 1 ;; esac; }
 
@@ -175,7 +198,16 @@ if [ "$action" = "remise-a-zero" ]; then
   for volume in $volumes; do
     docker volume rm "$volume" > /dev/null
   done
-  note "Tout est effacé. Les mots de passe et la clé de infra/.env sont gardés, les certificats HTTPS aussi."
+  # Les mots de passe des bases et la clé qui signe les connexions sont retirés de .env : la
+  # relance en tire de nouveaux. Ceux d'un site d'essai ne doivent pas devenir ceux du vrai site
+  # (le jour de l'ouverture commence par cette remise à zéro). Les autres réglages restent ; une
+  # copie complète de l'ancien fichier est gardée à côté, lisible par l'administrateur seul.
+  copie=".env.avant-remise-$(date +%Y%m%d-%H%M%S)"
+  (umask 077 && cp .env "$copie")
+  sans_secrets "$copie" > .env
+  chmod 600 .env
+  note "Tout est effacé. Les certificats HTTPS sont gardés ; les autres réglages de infra/.env aussi."
+  note "Les mots de passe et la clé de signature seront tirés de nouveau à la relance (ancien fichier : infra/$copie)."
   note "Pour repartir : sudo bash infra/installer.sh"
   exit 0
 fi
@@ -252,11 +284,7 @@ fi
 
 if [ ! -f .env ]; then
   dire "Réglages : infra/.env (mots de passe et clé de signature tirés au hasard)"
-  masque="$(umask)"
-  umask 077
-  cle="$(openssl genpkey -algorithm ed25519)" || arreter "openssl ne sait pas créer la clé de signature (Ed25519)."
-  publique="$(printf '%s\n' "$cle" | openssl pkey -pubout)"
-  secret() { openssl rand -hex 24; }
+  (umask 077 && : > .env)
   cat > .env << FIN
 # Écrit par infra/installer.sh le $(date +%Y-%m-%d). Ne jamais le versionner, l'envoyer ni le montrer :
 # il porte les mots de passe des bases et la clé qui signe les connexions. Gardez-en une copie
@@ -272,18 +300,32 @@ ROBOTS="all"
 
 SMS_FOURNISSEUR=journal
 BOUTIQUE_PAIEMENT_MOBILE=aucun
-
-POSTGRES_PASSWORD=$(secret)
-COMPTES_DB_MOT_DE_PASSE=$(secret)
-BOUTIQUE_DB_MOT_DE_PASSE=$(secret)
-PRESTATIONS_DB_MOT_DE_PASSE=$(secret)
-CAMPAGNES_DB_MOT_DE_PASSE=$(secret)
-
-COMPTES_JWT_CLE_PRIVEE="$cle"
-BOUTIQUE_JWT_CLE_PUBLIQUE="$publique"
 FIN
-  chmod 600 .env
-  umask "$masque"
+fi
+chmod 600 .env
+
+# Les secrets qui manquent (première installation, ou relance après une remise à zéro) sont tirés
+# au hasard ; ceux qui sont là ne changent jamais.
+secret() { openssl rand -hex 24; }
+tires=""
+for nom in $SECRETS_TIRES; do
+  case "$nom" in COMPTES_JWT_CLE_PRIVEE | BOUTIQUE_JWT_CLE_PUBLIQUE) continue ;; esac
+  if ! grep -q "^$nom=" .env; then
+    printf '%s=%s\n' "$nom" "$(secret)" >> .env
+    tires="oui"
+  fi
+done
+if ! grep -q '^COMPTES_JWT_CLE_PRIVEE=' .env; then
+  grep -q '^BOUTIQUE_JWT_CLE_PUBLIQUE=' .env \
+    && arreter "infra/.env a une clé publique sans sa clé privée : retirez la ligne BOUTIQUE_JWT_CLE_PUBLIQUE (et ses lignes suivantes), puis relancez."
+  cle="$(openssl genpkey -algorithm ed25519)" || arreter "openssl ne sait pas créer la clé de signature (Ed25519)."
+  publique="$(printf '%s\n' "$cle" | openssl pkey -pubout)"
+  printf '\nCOMPTES_JWT_CLE_PRIVEE="%s"\nBOUTIQUE_JWT_CLE_PUBLIQUE="%s"\n' "$cle" "$publique" >> .env
+  unset cle publique
+  tires="oui"
+fi
+if [ -n "$tires" ]; then
+  note "Mots de passe et clé de signature tirés au hasard (jamais affichés)."
 else
   note "Réglages existants gardés (infra/.env) : ni les mots de passe ni la clé ne changent."
 fi

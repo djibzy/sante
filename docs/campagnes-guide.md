@@ -111,7 +111,7 @@ rappelez-le. « Examiner », puis :
 
 | Pour | Rôle | À préciser | Ce qu'il voit |
 |---|---|---|---|
-| Un bénévole | Bénévole | Ses campagnes (celle qu'il a nommée est proposée) ; sa fiche : celle de l'annuaire qui porte son numéro, sinon créée à partir de sa demande par le responsable de l'annuaire | Sa fiche, ses missions, les publications proposées, ses propres relevés |
+| Un bénévole | Bénévole | Ses campagnes (celle qu'il a nommée est proposée) ; sa fiche : celle de l'annuaire qui porte son numéro, choisie à l'examen de sa demande seule, sinon créée à partir de sa demande par le responsable de l'annuaire | Sa fiche, ses missions, les publications proposées, ses propres relevés |
 | Qui organise le terrain | Responsable bénévoles | Ses campagnes, ou toutes | Le cadrage, les activités, les missions, l'annuaire de ses campagnes, les plans publiés |
 | Qui décide avec vous | Direction | Ses campagnes, ou toutes | Tout ce qui précède, plus les accords, les contenus, les plans, la relecture, le bilan ; avec « toutes les campagnes », elle gère aussi les accès |
 | Un partenaire | Partenaire | Sa structure (à créer dans Structures) et ses campagnes | Les activités que vous partagez et les totaux relus, si l'espace partenaire de la campagne est ouvert |
@@ -119,9 +119,12 @@ rappelez-le. « Examiner », puis :
 **En nombre.** Deux moyens évitent de retaper mille fiches :
 
 - **Accepter en lot** : cochez les demandes de bénévoles affichées (ou toutes), puis « Accepter
-  ces N bénévoles ». Chacun reçoit la campagne qu'il a nommée, et la fiche de l'annuaire qui porte
-  son numéro ; à défaut, sa fiche est créée à partir de sa demande, si vous tenez l'annuaire. Une
-  demande qui ne passe pas est rendue avec sa raison ; les autres entrent.
+  ces N bénévoles ». Chacun reçoit la campagne qu'il a nommée, et sa fiche est créée à partir de
+  sa demande, si vous tenez l'annuaire. Une demande qui ne passe pas est rendue avec sa raison ;
+  les autres entrent. Une demande dont le numéro est déjà dans l'annuaire (« Déjà dans
+  l'annuaire ») n'entre jamais en lot : le numéro d'un compte n'est pas vérifié, et quelqu'un
+  pourrait s'être inscrit avec celui d'un bénévole importé. Ouvrez-la seule, comparez la demande
+  à la fiche, rappelez la personne en cas de doute, puis acceptez-la avec sa fiche.
 - **Importer une liste** (Bénévoles → Importer une liste, pour le responsable de l'annuaire) :
   collez les lignes d'un tableur ou choisissez un fichier CSV (prénom, nom, téléphone, zone,
   équipe, disponibilités, rôle ; 500 lignes par envoi). Les lignes valides entrent, les autres

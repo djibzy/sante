@@ -164,6 +164,7 @@ function envoyer() {
         <strong>{{ trouvee.prenom }} {{ trouvee.nom }}</strong><template v-if="trouvee.zone"> · {{ trouvee.zone }}</template><template v-if="trouvee.equipe"> · {{ trouvee.equipe }}</template>
         <span class="aide">
           Déjà dans l'annuaire avec ce numéro ({{ trouvee.libelle_statut.toLowerCase() }}).
+          Le numéro du compte n'est pas vérifié : comparez cette fiche à la demande de {{ nom }}, et rappelez la personne en cas de doute.
           <template v-if="trouvee.statut_demande === 'en_attente'">{{ editeur ? 'L\'accepter retient sa fiche.' : 'Le responsable de l\'annuaire doit d\'abord retenir cette fiche.' }}</template>
         </span>
       </p>

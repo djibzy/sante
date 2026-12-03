@@ -7,7 +7,7 @@ import type { EtatOubli } from '~/types/campagnes'
 useSeoMeta({ title: 'Mon compte', robots: 'noindex' })
 const route = useRoute()
 const config = useRuntimeConfig().public
-const { utilisateur, attendre, changerMotDePasse, mesDonnees, supprimerCompte, fermer } = useSession()
+const { utilisateur, attendre, changerMotDePasse, mesDonnees, verifierAvantSuppression, supprimerCompte, fermer } = useSession()
 const { appeler } = useApiCampagnes()
 // La boutique Bibou partage le même compte : si son API est connue, elle est prévenue aussi.
 const boutique = config.apiBoutique ? useApi(String(config.apiBoutique)) : null
@@ -76,9 +76,12 @@ async function supprimer() {
         return
       }
     }
-    await supprimerCompte(suppression.motDePasse)
+    // Le compte commun se supprime en dernier : s'il l'était d'abord et qu'un produit n'était
+    // pas joint ensuite, ses données y resteraient sans que la personne puisse se reconnecter.
+    await verifierAvantSuppression(suppression.motDePasse)
     await appeler('/api/v1/moi/oubli', { method: 'POST' })
     if (boutique) await boutique.appeler('/api/v1/mes-donnees/oubli', { method: 'POST' })
+    await supprimerCompte(suppression.motDePasse)
     fermer()
     await chargerMoi(true)
     await navigateTo({ path: '/', query: { compte: 'supprime' } })

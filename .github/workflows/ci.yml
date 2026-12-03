@@ -228,10 +228,19 @@ jobs:
           sudo bash infra/installer.sh --etat
       - name: Remise à zéro du site d'essai, puis nouveau départ
         run: |
-          avant="$(sudo sha256sum infra/.env)"
+          secret() { sudo grep -A1 "^$1=" infra/.env; }  # -A1 : la clé est sur plusieurs lignes
+          mot_de_passe="$(secret POSTGRES_PASSWORD)" cle="$(secret COMPTES_JWT_CLE_PRIVEE)"
+          domaine="$(secret DOMAINE)"
           echo EFFACER | sudo bash infra/installer.sh --remise-a-zero
+          # Les secrets du site d'essai sont retirés (une copie de l'ancien fichier reste à côté) ;
+          # la relance en tire de nouveaux et garde les autres réglages.
+          if sudo grep -q '^POSTGRES_PASSWORD=' infra/.env; then exit 1; fi
+          sudo sh -c 'ls infra/.env.avant-remise-*' > /dev/null
           sudo bash infra/installer.sh
-          [ "$avant" = "$(sudo sha256sum infra/.env)" ]
+          [ "$domaine" = "$(secret DOMAINE)" ]
+          [ "$mot_de_passe" != "$(secret POSTGRES_PASSWORD)" ]
+          [ "$cle" != "$(secret COMPTES_JWT_CLE_PRIVEE)" ]
+          [ "$(sudo stat -c %a infra/.env)" = 600 ]
           # Plus aucun compte : le même numéro s'inscrit de nouveau (un compte resté serait refusé).
           curl --silent --show-error --fail --insecure \
             --resolve comptes.essai.localhost:443:127.0.0.1 \

@@ -57,6 +57,10 @@ routeur = APIRouter(prefix="/api/v1", tags=["accès"])
 # Par compte : à une réunion de lancement, toute la salle partage la même connexion.
 LIMITE_DEMANDES = Depends(LimiteParCompte("demandes-acces", nombre=10, secondes=600))
 TENTATIVES_MAX = 20
+FICHE_A_VERIFIER = (
+    "Une fiche de l'annuaire porte déjà le numéro de ce compte. Ouvrez cette demande seule, "
+    "comparez-la à la fiche (et rappelez la personne en cas de doute), puis choisissez sa fiche."
+)
 CHARGEMENT = (selectinload(Membre.campagnes), selectinload(Membre.structure))
 
 
@@ -503,12 +507,18 @@ async def _fiche_du_benevole(
 ) -> UUID | None:
     """La fiche à lier au compte accepté comme bénévole.
 
-    Celle que la décision nomme, sinon celle de l'annuaire qui porte le numéro du compte (pas
-    de doublon), sinon — si la décision le demande — une fiche créée à partir de la demande.
-    Créer ou approuver une fiche reste l'acte du responsable de l'annuaire."""
-    connue = (await annuaire.par_numero(session, [demande.telephone])).get(demande.telephone)
-    if profil_id is None and connue is not None:
-        profil_id = connue.id
+    Celle que la décision nomme, sinon — si la décision le demande — une fiche créée à partir de
+    la demande. Créer ou approuver une fiche reste l'acte du responsable de l'annuaire.
+
+    Une fiche de l'annuaire qui porte le numéro du compte n'est jamais liée d'office : ce numéro
+    n'est pas vérifié par SMS (D31), et quelqu'un qui aurait créé un compte avec le numéro d'un
+    bénévole importé recevrait sa fiche. Elle se lie seulement si la décision la nomme, après
+    que la personne qui examine a comparé la demande à la fiche ; tant qu'elle existe, aucune
+    autre fiche n'est créée pour ce numéro (pas de doublon)."""
+    if profil_id is None:
+        connue = (await annuaire.par_numero(session, [demande.telephone])).get(demande.telephone)
+        if connue is not None:
+            raise conflit(FICHE_A_VERIFIER)
     if profil_id is not None:
         fiche = await session.get(Profil, profil_id, with_for_update=True)
         if fiche is not None and fiche.statut_demande == StatutDemande.EN_ATTENTE:
@@ -614,8 +624,9 @@ async def decider_en_lot(
     session: AsyncSession = Depends(session_db),
 ) -> dict[str, Any]:
     """Chaque demande de bénévole choisie est acceptée sur sa campagne (ou sur celles nommées
-    ici), avec la fiche de l'annuaire qui porte son numéro ou, à défaut, une fiche créée à partir
-    de sa demande. Une demande qui ne passe pas est rendue avec sa raison ; les autres entrent."""
+    ici), avec une fiche créée à partir de sa demande. Une demande dont le numéro est déjà dans
+    l'annuaire est rendue : elle s'examine seule (voir `_fiche_du_benevole`). Une demande qui ne
+    passe pas est rendue avec sa raison ; les autres entrent."""
     voulues = {d.id: d.revision_attendue for d in donnees.demandes}
     demandes = list(
         await session.scalars(
