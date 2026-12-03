@@ -8,6 +8,7 @@ seconde ? L'essai se rejoue d'une commande, sur une base jetable, avec des donn�
 bash services/campagnes/essais/charge/lancer.sh                # campagne de 13 jours
 bash services/campagnes/essais/charge/lancer.sh huit-semaines  # campagne de 8 semaines
 bash services/campagnes/essais/charge/lancer.sh comptes        # créations de compte, connexions
+bash services/campagnes/essais/charge/lancer.sh limites        # limites, plusieurs processus
 ```
 
 Il faut PostgreSQL sur la machine (le même que pour les tests) et l'espace de travail installé
@@ -26,6 +27,7 @@ utilisateurs. **Jamais avec de vraies données** : le semis écrit des fiches in
 | `huit-semaines.sql` | Porte la base à 58 000 missions et 55 000 relevés |
 | `cles.py` | Paire de clés jetable : elle signe les jetons à la place du service Comptes |
 | `mesure.py` | Temps de réponse et poids des écrans, puis les pointes ; sort en erreur à la moindre réponse « 5xx » |
+| `limites_partagees.py` | Service Comptes sur deux processus : 260 essais de connexion simultanés depuis une adresse, exactement 200 examinés ; puis, service redémarré, l'essai suivant encore refusé ; sort en erreur sinon |
 | `pointe_comptes.py` | Service Comptes : créations de compte puis connexions au même instant, depuis des adresses différentes puis depuis une seule ; sort en erreur si une seule n'aboutit pas |
 
 ## Ce qui est mesuré
@@ -73,10 +75,22 @@ coûte du temps et de la mémoire à chaque essai, pour qui voudrait les deviner
 |---|---|
 | 150 créations de compte au même instant, une adresse chacune | 150 sur 150 ; 8 par seconde ; attente médiane 9,9 s, la pire 18,5 s |
 | 150 connexions au même instant, une adresse chacune | 150 sur 150 ; attente médiane 9,3 s, la pire 17,3 s |
-| Les mêmes depuis une seule adresse (salle, Wi-Fi commun) | 150 sur 150 créations, 150 sur 150 connexions (le 30 novembre, avant le relèvement des limites par adresse : 30 créations et 90 connexions refusées) |
+| Les mêmes depuis une seule adresse (salle, Wi-Fi commun) | 150 sur 150 créations, 150 sur 150 connexions (le 30 novembre, avant le relèvement des limites par adresse : 30 créations et 90 connexions refusées) ; de nouveau 150 sur 150 le 3 décembre, avec les limites resserrées et gardées dans la base |
 | Mémoire du service, en pointe | 529 Mo (au repos : 95 Mo, mesurés le 30 novembre) |
 
 À retenir pour le serveur : une salle entière peut créer ses comptes en même temps, mais chacun
 attend jusqu'à une vingtaine de secondes ; prévoir environ 4 Go de mémoire pour l'ensemble des
 services (estimation tirée de cette pointe et du nombre de services). Étaler les inscriptions
 sur quelques minutes suffit à faire disparaître l'attente.
+
+## Limites de débit sur plusieurs processus
+
+`lancer.sh limites` lance Comptes avec deux processus (`CHARGE_PROCESSUS`), envoie depuis une
+même adresse 260 essais de connexion au même instant sur des comptes inconnus, redémarre le
+service, puis envoie un essai de plus.
+
+| Mesure (3 décembre 2026, machine d'essai de 4 cœurs) | Résultat |
+|---|---|
+| 260 essais simultanés, deux processus | 200 examinés (401), 60 refusés par la limite (429), en 10 s |
+| Le même essai avec l'ancien code (limites dans chaque processus) | 249 examinés, 11 refusés : la limite ne tenait pas |
+| Un essai de plus après le redémarrage | Refusé (429) |

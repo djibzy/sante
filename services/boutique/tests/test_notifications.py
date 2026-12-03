@@ -1,11 +1,10 @@
 import json
 from datetime import UTC, datetime, timedelta
-from types import SimpleNamespace
 from typing import Any
 
 import httpx
 import pytest
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI
 from httpx import AsyncClient
 from pydantic import SecretStr
 from sqlalchemy import select, update
@@ -14,7 +13,6 @@ from boutique.config import ParametresBoutique
 from boutique.envoi import ExpediteurJournal, ExpediteurOrange, tour
 from boutique.models import Notification
 from boutique.notifications.messages import gsm
-from socle.limites import LimiteDebit
 
 from .aides import ADRESSE, commander, ligne, zone
 from .conftest import jeton
@@ -172,22 +170,6 @@ async def test_abandon_apres_cinq_echecs(app: FastAPI, client: AsyncClient) -> N
     await tour(app.state.sessions, EnPanne())
     [notification] = await sms(app)
     assert (notification.etat, notification.tentatives) == ("echec", 5)
-
-
-def test_limite_de_debit_par_adresse() -> None:
-    limite = LimiteDebit("essai", nombre=3, secondes=60)
-    application = SimpleNamespace(state=SimpleNamespace())
-
-    def requete(adresse: str) -> Any:
-        return SimpleNamespace(app=application, client=SimpleNamespace(host=adresse))
-
-    for _ in range(3):
-        limite(requete("41.73.10.1"))
-    with pytest.raises(HTTPException) as refus:
-        limite(requete("41.73.10.1"))
-    assert refus.value.status_code == 429
-    assert refus.value.headers == {"Retry-After": "60"}
-    limite(requete("41.73.10.2"))  # une autre adresse n'est pas touchée
 
 
 async def test_l_equipe_est_prevenue(app: FastAPI, client: AsyncClient) -> None:

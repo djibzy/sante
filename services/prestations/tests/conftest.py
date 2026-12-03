@@ -83,7 +83,7 @@ async def app() -> AsyncIterator[FastAPI]:
     await application.state.moteur.dispose()
     await _executer(
         "TRUNCATE partenaires, contrats, demandes, collectes, lignes_collecte, notifications, "
-        "journal_audit RESTART IDENTITY CASCADE"
+        "journal_audit, limites_debit RESTART IDENTITY CASCADE"
     )
 
 
