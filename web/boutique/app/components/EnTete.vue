@@ -130,7 +130,8 @@ const LIENS = [
 .burger svg { width: 24px; max-width: none; }
 .lien-logo { display: flex; align-items: flex-end; gap: 10px; text-decoration: none; flex-shrink: 0; }
 .logo { height: 40px; width: auto; }
-.recherche-entete { flex: 1; max-width: 460px; margin: 0 auto; }
+/* Plus précis que la règle propre au composant enfant : ne dépend pas de l'ordre des styles. */
+.ligne-haute .recherche-entete { flex: 1; max-width: 460px; margin: 0 auto; }
 .mon-espace { display: flex; align-items: center; gap: 4px; margin-left: auto; }
 .lien-commandes { white-space: nowrap; }
 .lien-favoris { position: relative; padding: 0 0.6em; }
@@ -164,7 +165,7 @@ const LIENS = [
 .mega .tout { font-weight: 700; color: var(--primaire); }
 @media (max-width: 900px) {
   .burger { display: block; }
-  .menu, .recherche-entete { display: none; }
+  .menu, .ligne-haute .recherche-entete { display: none; }
   .ligne-haute { gap: 6px; }
 }
 @media (max-width: 440px) {

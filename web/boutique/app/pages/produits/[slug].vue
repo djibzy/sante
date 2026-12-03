@@ -359,6 +359,8 @@ useHead(() => {
 .note-resume:hover { text-decoration: underline; }
 .resume { color: var(--texte-doux); font-size: 1.05rem; }
 .prix { font-size: 1.6rem; margin: 0 0 4px; display: flex; align-items: baseline; gap: 12px; font-weight: 800; }
+/* Plus précis que la règle propre au composant enfant : ne dépend pas de l'ordre des styles. */
+.prix .prix { font-weight: inherit; }
 .barre { color: var(--texte-doux); font-size: 1.05rem; font-weight: 400; }
 .choix { border: 0; padding: 0; margin: 18px 0; }
 .choix legend { font-weight: 650; margin-bottom: 8px; display: flex; gap: 12px; align-items: baseline; }
