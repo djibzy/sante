@@ -139,10 +139,12 @@ async def _emettre_jetons(
     "/inscription",
     status_code=status.HTTP_201_CREATED,
     summary="Créer un compte",
-    # Par adresse IP. Large : au lancement d'une campagne, une salle entière crée son compte
-    # derrière la même connexion (Wi-Fi commun, adresse partagée de l'opérateur mobile). Mesuré
-    # le 30 novembre 2026 : à 120, la 121e personne d'une salle de 150 était refusée.
-    dependencies=[Depends(LimiteDebit("inscription", nombre=300, secondes=600))],
+    # Par adresse IP. Une salle entière crée son compte derrière la même connexion (Wi-Fi
+    # commun, adresse partagée de l'opérateur mobile) : 150 personnes au même instant passent
+    # (essai de charge, mode « comptes »). Au-delà, la limite tient sur une heure : 200
+    # créations par heure et par adresse (avant le 3 décembre 2026 : 300 par 10 minutes, soit
+    # 1 800 par heure).
+    dependencies=[Depends(LimiteDebit("inscription", nombre=200, secondes=3600))],
 )
 async def inscription(
     donnees: Inscription,
@@ -201,9 +203,11 @@ async def inscription(
 @routeur.post(
     "/connexion",
     summary="Se connecter avec son numéro et son mot de passe",
-    # En plus du verrouillage du compte après 5 échecs : freine les essais en masse. Assez
-    # large pour une salle qui se connecte ensemble derrière la même adresse.
-    dependencies=[Depends(LimiteDebit("connexion", nombre=150, secondes=60))],
+    # En plus du verrouillage du compte après 5 échecs : freine les essais en masse sur
+    # beaucoup de comptes. Une salle de 150 personnes qui se connecte ensemble derrière la même
+    # adresse passe ; 200 essais par 10 minutes et par adresse, soit 1 200 par heure (avant le
+    # 3 décembre 2026 : 150 par minute, soit 9 000 par heure).
+    dependencies=[Depends(LimiteDebit("connexion", nombre=200, secondes=600))],
 )
 async def connexion(
     donnees: Connexion,

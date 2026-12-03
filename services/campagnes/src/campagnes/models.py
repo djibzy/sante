@@ -73,6 +73,7 @@ from campagnes.referentiel import (
 )
 from socle.audit import JournalAuditMixin
 from socle.db import CONVENTION_NOMMAGE, HorodatageMixin, IdMixin
+from socle.limites import LimiteDebitMixin
 
 TEXTE = 200  # tout texte libre : court, pour ne pas devenir un dossier
 NOM = 120
@@ -874,3 +875,9 @@ class Reglage(Base):
 
 class JournalAudit(JournalAuditMixin, Base):
     __tablename__ = "journal_audit"
+
+
+class CompteurLimite(LimiteDebitMixin, Base):
+    """Compteurs des limites de débit, partagés par les processus du service (socle.limites)."""
+
+    __tablename__ = "limites_debit"

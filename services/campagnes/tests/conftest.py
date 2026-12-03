@@ -103,7 +103,7 @@ async def app(tmp_path: Path) -> AsyncIterator[FastAPI]:
     await application.state.moteur.dispose()
     await _executer(
         "TRUNCATE structures, campagnes, profils, membres, demandes_acces, compteurs, reglages, "
-        "journal_audit RESTART IDENTITY CASCADE"
+        "journal_audit, limites_debit RESTART IDENTITY CASCADE"
     )
 
 
