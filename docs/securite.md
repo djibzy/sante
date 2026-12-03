@@ -88,17 +88,19 @@ Corrigé le 3 décembre 2026 :
 ## Second code de connexion (décembre 2026)
 
 Chaque compte peut ajouter à son mot de passe le code à 6 chiffres d'une application
-d'authentification (TOTP, RFC 6238), dans « Mon compte » de Bibou ou de Campagnes. Ni SMS ni
-réseau : le code se calcule sur le téléphone.
+d'authentification (TOTP, RFC 6238), dans « Mon compte » de Bibou ou de Campagnes, ou depuis
+l'écran de l'équipe de Bibou et des prestations quand il est exigé. Ni SMS ni réseau : le code se
+calcule sur le téléphone.
 
 | Point | Règle |
 | --- | --- |
 | Activation | Mot de passe demandé pour recevoir la clé (code QR, lien, clé à recopier), donnée une seule fois ; rien ne change avant la vérification d'un premier code ; à l'activation, les autres sessions du compte sont fermées |
 | Connexion | Le mot de passe d'abord, puis le code ; un code faux compte comme un mot de passe faux (5 essais, compte verrouillé 15 minutes) ; un code ne sert qu'une fois ; le pas précédent et le suivant sont admis (horloge du téléphone) |
 | Mot de passe oublié | Le code reçu par SMS (ou le code de secours de l'exploitant) ne suffit pas : le second code est demandé aussi ; le code SMS n'est consommé qu'ensuite, et brûle après 5 seconds codes faux |
-| Session | Le jeton d'accès dit comment la session a été ouverte (revendication `amr` : `pwd`, `otp`) ; chaque produit peut l'exiger. Campagnes le fait pour ses rôles de coordination si `CAMPAGNES_SECOND_FACTEUR_EXIGE=true` : sans second code, leurs écrans sont fermés, « Mon compte » reste ouvert pour l'activer |
+| Session | Le jeton d'accès dit comment la session a été ouverte (revendication `amr` : `pwd`, `otp`) ; chaque produit peut l'exiger (réglage `…_SECOND_FACTEUR_EXIGE`, désactivé par défaut). Campagnes le fait pour ses rôles de coordination (`CAMPAGNES_SECOND_FACTEUR_EXIGE=true`) : sans second code, leurs écrans sont fermés, « Mon compte » reste ouvert pour l'activer. Bibou (`BOUTIQUE_SECOND_FACTEUR_EXIGE`) et les prestations (`PRESTATIONS_SECOND_FACTEUR_EXIGE`) le font pour tous leurs rôles d'équipe (gestion, atelier ; gestion, agents de collecte, et le rôle `admin` du socle) : la vérification vit dans `socle.security` (`exiger_role`, `exiger_un_role`), donc sur chaque route d'équipe ; le refus porte le code `second_facteur_exige` et l'écran de l'équipe propose aussitôt d'activer le second code. Les clients (y compris le rôle `boutique:pro`) et les pages publiques ne sont pas concernés |
 | Retrait | Par la personne : mot de passe et code du moment. Téléphone perdu : par l'exploitant, depuis le serveur, après vérification (`comptes.outils retirer-second-facteur`), journalisé ; les sessions sont fermées |
-| Limites connues | La clé est gardée telle quelle dans la base de Comptes (elle doit être relue pour vérifier un code) : une copie de la base la contient, d'où le chiffrement des sauvegardes hors du serveur. Pas de codes de récupération : le retrait passe par l'exploitant. Le verrou d'inactivité et l'exigence du second code s'appuient sur l'interface et sur le jeton ; un jeton d'accès volé reste valable 15 minutes |
+| Clé au repos | La clé partagée doit être relue pour vérifier un code : elle ne se hache pas. Elle est chiffrée dans la base de Comptes (AES-256-GCM, nonce tiré à chaque écriture, identifiant du compte lié au chiffrement : recopiée sur un autre compte, elle ne se déchiffre pas) avec `COMPTES_SECOND_FACTEUR_CLE`, 32 octets tirés au hasard par `infra/installer.sh` dans `infra/.env` (ajoutée une fois à une installation plus ancienne, sans toucher aux autres secrets). Une copie de la base seule ne donne plus les clés. La migration 0005 chiffre les clés existantes : personne n'a à refaire son second code. Obligatoire en production ; hors production, une clé de développement connue de tous |
+| Limites connues | La clé de chiffrement vit sur le même serveur que la base : elle protège une copie de la base (sauvegarde, export, accès en lecture à PostgreSQL), pas un serveur entièrement compromis. Elle ne se change pas encore : perdue ou changée, plus aucun second code ne se vérifie (retrait compte par compte avec `--sans-second-code`) ; elle se garde avec la copie de `infra/.env`. Pas de codes de récupération : le retrait passe par l'exploitant. Le verrou d'inactivité et l'exigence du second code s'appuient sur l'interface et sur le jeton ; un jeton d'accès volé reste valable 15 minutes |
 
 ## Reste à faire, par priorité
 
@@ -110,8 +112,9 @@ réseau : le code se calcule sur le téléphone.
 3. **Comptes de l'équipe** : 12 caractères exigés à chaque nouveau mot de passe (fait) ;
    second facteur : fait, sans SMS (code d'une application d'authentification, voir « Second
    code de connexion » ci-dessous). Reste à l'activer sur chaque compte de l'équipe, puis à
-   l'exiger dans Campagnes (`CAMPAGNES_SECOND_FACTEUR_EXIGE=true`). La boutique et les
-   prestations ne l'exigent pas encore de leurs rôles d'équipe : à faire de la même façon.
+   l'exiger dans Campagnes, Bibou et les prestations (`CAMPAGNES_SECOND_FACTEUR_EXIGE`,
+   `BOUTIQUE_SECOND_FACTEUR_EXIGE`, `PRESTATIONS_SECOND_FACTEUR_EXIGE` à `true`, chacun une
+   fois l'équipe concernée équipée).
 4. **Politique de sécurité du contenu (CSP)** : en place pour les scripts (nonce par
    réponse, plugin Nitro `web/charte/server/plugins/securite-contenu.ts`, commun aux
    interfaces) ; les styles restent permis en

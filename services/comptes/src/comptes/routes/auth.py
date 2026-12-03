@@ -26,6 +26,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from comptes import codes
 from comptes import second_facteur as totp
+from comptes.coffre import Coffre
 from comptes.config import LONGUEUR_EQUIPE, ROLES_EQUIPE, ParametresComptes
 from comptes.jetons import Signataire, empreinte, nouveau_jeton_rafraichissement
 from comptes.models import Consentement, JetonRafraichissement, JournalAudit, Utilisateur
@@ -77,6 +78,12 @@ def second_facteur_attendu(*, faux: bool = False) -> HTTPException:
 def _parametres(request: Request) -> ParametresComptes:
     parametres: ParametresComptes = request.app.state.parametres
     return parametres
+
+
+def secret_du_compte(request: Request, utilisateur: Utilisateur) -> str | None:
+    """La clé du second code, déchiffrée (elle est gardée chiffrée en base, voir comptes.coffre)."""
+    coffre: Coffre = request.app.state.coffre
+    return coffre.ouvrir(utilisateur.second_facteur_secret, utilisateur.id)
 
 
 def _ip(request: Request) -> str | None:
@@ -245,7 +252,7 @@ async def connexion(
             # Le mot de passe est bon : rien n'est ouvert ni compté tant que le code manque.
             raise second_facteur_attendu()
         pas = totp.verifier(
-            utilisateur.second_facteur_secret,
+            secret_du_compte(request, utilisateur),
             donnees.second_facteur,
             dernier_pas=utilisateur.second_facteur_pas,
         )
@@ -513,7 +520,7 @@ async def reinitialiser(
         if not donnees.second_facteur:
             raise second_facteur_attendu()  # le code SMS reste valable
         pas = totp.verifier(
-            utilisateur.second_facteur_secret,
+            secret_du_compte(request, utilisateur),
             donnees.second_facteur,
             dernier_pas=utilisateur.second_facteur_pas,
         )

@@ -23,10 +23,9 @@ class ParametresCampagnes(ParametresService):
     # projet.
     charte_validee: bool = False
 
-    # Exiger le second code de connexion (application d'authentification, service Comptes) du
-    # propriétaire, de la direction et du responsable des bénévoles : sans lui, leurs écrans se
-    # ferment et « Mon compte » leur dit de l'activer. À passer à vrai une fois l'équipe prête.
-    second_facteur_exige: bool = False
+    # `second_facteur_exige` (socle) : ici, le second code est exigé du propriétaire, de la
+    # direction et du responsable des bénévoles (campagnes.acces) ; sans lui, leurs écrans se
+    # ferment et « Mon compte » leur dit de l'activer.
 
     # Plafonds, vérifiés par un compteur dans la transaction (coût constant).
     profils_max: int = 1000

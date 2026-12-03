@@ -43,6 +43,8 @@ services:
       COMPTES_ENVIRONNEMENT: production
       COMPTES_DATABASE_URL: postgresql+asyncpg://comptes:${COMPTES_DB_MOT_DE_PASSE}@postgres:5432/comptes
       COMPTES_JWT_CLE_PRIVEE: ${COMPTES_JWT_CLE_PRIVEE:?générer avec comptes.outils generer-cles}
+      # Chiffre au repos la clé du second code ; écrite une fois par infra/installer.sh.
+      COMPTES_SECOND_FACTEUR_CLE: ${COMPTES_SECOND_FACTEUR_CLE:?relancer infra/installer.sh, qui la tire au hasard}
       COMPTES_COOKIE_DOMAINE: .${DOMAINE}
       COMPTES_CORS_ORIGINES: '["https://boutique.${DOMAINE}", "https://prestations.${DOMAINE}", "https://campagnes.${DOMAINE}"]'
       # Codes « mot de passe oublié » : même compte SMS que la boutique.
@@ -82,6 +84,8 @@ services:
       BOUTIQUE_JWT_CLE_PUBLIQUE: ${BOUTIQUE_JWT_CLE_PUBLIQUE:?}
       # Campagnes appelle la boutique quand une personne y supprime son compte commun.
       BOUTIQUE_CORS_ORIGINES: '["https://boutique.${DOMAINE}", "https://campagnes.${DOMAINE}"]'
+      # « true » : l'équipe (gestion, atelier) se connecte avec le second code.
+      BOUTIQUE_SECOND_FACTEUR_EXIGE: ${BOUTIQUE_SECOND_FACTEUR_EXIGE:-false}
       # Imprimés sur les devis et les factures.
       BOUTIQUE_COORDONNEES: ${BOUTIQUE_COORDONNEES:-Bamako, Mali}
       BOUTIQUE_MENTIONS_LEGALES: ${BOUTIQUE_MENTIONS_LEGALES:-}
@@ -135,6 +139,8 @@ services:
       PRESTATIONS_DATABASE_URL: postgresql+asyncpg://prestations:${PRESTATIONS_DB_MOT_DE_PASSE}@postgres:5432/prestations
       PRESTATIONS_JWT_CLE_PUBLIQUE: ${BOUTIQUE_JWT_CLE_PUBLIQUE:?}
       PRESTATIONS_CORS_ORIGINES: '["https://prestations.${DOMAINE}"]'
+      # « true » : l'équipe (gestion, agents de collecte) se connecte avec le second code.
+      PRESTATIONS_SECOND_FACTEUR_EXIGE: ${PRESTATIONS_SECOND_FACTEUR_EXIGE:-false}
       # Imprimés sur les relevés mensuels remis aux structures.
       PRESTATIONS_COORDONNEES: ${PRESTATIONS_COORDONNEES:-Bamako, Mali}
       PRESTATIONS_MENTIONS_LEGALES: ${PRESTATIONS_MENTIONS_LEGALES:-}

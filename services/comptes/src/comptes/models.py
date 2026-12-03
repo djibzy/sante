@@ -59,9 +59,10 @@ class Utilisateur(IdMixin, HorodatageMixin, Base):
     verrouille_jusqua: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     derniere_connexion: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     # Second facteur (application d'authentification, voir comptes.second_facteur) : le secret
-    # partagé avec l'application, la date d'activation (vide tant que le premier code n'a pas été
-    # vérifié) et le dernier pas de temps accepté (un code ne sert qu'une fois).
-    second_facteur_secret: Mapped[str | None] = mapped_column(String(64))
+    # partagé avec l'application, chiffré (comptes.coffre), la date d'activation (vide tant que
+    # le premier code n'a pas été vérifié) et le dernier pas de temps accepté (un code ne sert
+    # qu'une fois).
+    second_facteur_secret: Mapped[str | None] = mapped_column(String(160))
     second_facteur_actif_le: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     second_facteur_pas: Mapped[int | None] = mapped_column()
 

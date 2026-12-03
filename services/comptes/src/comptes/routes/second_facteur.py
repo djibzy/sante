@@ -16,6 +16,7 @@ from sqlalchemy import update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from comptes import second_facteur as totp
+from comptes.coffre import Coffre
 from comptes.models import JetonRafraichissement, JournalAudit, Utilisateur
 from comptes.routes.auth import (
     CODE_FAUX,
@@ -23,6 +24,7 @@ from comptes.routes.auth import (
     _ip,
     _mot_de_passe_valide,
     _parametres,
+    secret_du_compte,
 )
 from comptes.schemas import (
     ActivationSecondFacteur,
@@ -114,7 +116,8 @@ async def preparer(
         raise HTTPException(status.HTTP_409_CONFLICT, DEJA_ACTIF)
     await _mot_de_passe(utilisateur, donnees.mot_de_passe)
     secret = totp.nouveau_secret()
-    utilisateur.second_facteur_secret = secret
+    coffre: Coffre = request.app.state.coffre
+    utilisateur.second_facteur_secret = coffre.fermer(secret, utilisateur.id)
     utilisateur.second_facteur_pas = None
     _tracer(session, request, utilisateur, "second_facteur.prepare")
     await session.commit()
@@ -145,7 +148,7 @@ async def activer(
         raise HTTPException(
             status.HTTP_409_CONFLICT, "Demandez d'abord la clé à mettre dans votre application."
         )
-    pas = totp.verifier(utilisateur.second_facteur_secret, donnees.code, dernier_pas=None)
+    pas = totp.verifier(secret_du_compte(request, utilisateur), donnees.code, dernier_pas=None)
     if pas is None:
         raise HTTPException(status.HTTP_400_BAD_REQUEST, CODE_FAUX)
     utilisateur.second_facteur_actif_le = datetime.now(UTC)
@@ -180,7 +183,7 @@ async def retirer(
         )
     await _mot_de_passe(utilisateur, donnees.mot_de_passe)
     pas = totp.verifier(
-        utilisateur.second_facteur_secret,
+        secret_du_compte(request, utilisateur),
         donnees.code,
         dernier_pas=utilisateur.second_facteur_pas,
     )

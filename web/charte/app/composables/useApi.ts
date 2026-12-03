@@ -9,8 +9,17 @@ export interface OptionsAppel {
   responseType?: 'blob'
 }
 
+/**
+ * Vrai quand une API a refusé un écran d'équipe parce que la session a été ouverte sans le second
+ * code (réglage « …_SECOND_FACTEUR_EXIGE ») : l'écran propose alors de l'activer.
+ */
+export function useSecondCodeExige() {
+  return useState('second-code-exige', () => false)
+}
+
 export function useApi(baseURL: string) {
   const { jeton, rafraichir } = useSession()
+  const secondCodeExige = useSecondCodeExige()
 
   function entetes(): Record<string, string> {
     return jeton.value ? { Authorization: `Bearer ${jeton.value}` } : {}
@@ -21,10 +30,13 @@ export function useApi(baseURL: string) {
     try {
       return await essai()
     } catch (e) {
-      if ((e as { status?: number }).status === 401 && jeton.value) {
+      const statut = (e as { status?: number }).status
+      if (statut === 401 && jeton.value) {
         await rafraichir()
         return await essai()
       }
+      const detail = (e as { data?: { detail?: { code?: unknown } } }).data?.detail
+      if (statut === 403 && detail?.code === 'second_facteur_exige') secondCodeExige.value = true
       throw e
     }
   }

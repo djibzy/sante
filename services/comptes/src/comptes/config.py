@@ -1,3 +1,4 @@
+from pydantic import SecretStr
 from pydantic_settings import SettingsConfigDict
 
 from socle.settings import ParametresService, ParametresSms
@@ -37,3 +38,7 @@ class ParametresComptes(ParametresService, ParametresSms):
 
     # Second facteur : le nom montré par l'application d'authentification à côté du code.
     second_facteur_emetteur: str = "Yasal Santé"
+    # Chiffre au repos la clé du second code (voir comptes.coffre) : 64 caractères
+    # hexadécimaux, tirés au hasard par infra/installer.sh. Obligatoire en production. Perdue ou
+    # changée, plus aucun second code ne se vérifie (retrait par l'exploitant, compte par compte).
+    second_facteur_cle: SecretStr = SecretStr("")
