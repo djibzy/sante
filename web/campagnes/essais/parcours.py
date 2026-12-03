@@ -45,6 +45,7 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 from playwright.sync_api import Browser, BrowserContext, Page, expect, sync_playwright
+from playwright.sync_api import TimeoutError as PlaywrightTimeout
 
 ADRESSE = os.environ.get("CAMPAGNES_ADRESSE", "http://localhost:3002")
 PROPRIETAIRE = os.environ.get("CAMPAGNES_PROPRIETAIRE_TELEPHONE", "70 00 00 10")
@@ -1059,9 +1060,32 @@ def main() -> int:
             controle.erreurs.append("copie de reprise : elle reste après la déconnexion")
 
         patiente = connecter(controle, numero_awa, mot_de_passe=MOT_DE_PASSE_PUBLIC, horloge=True)
-        patiente.clock.fast_forward("20:00")
-        patiente.clock.run_for(1_000)
-        expect(patiente.get_by_role("heading", name="Mes missions", exact=True)).to_be_visible()
+        journal_patiente: list[str] = []
+        patiente.on("console", lambda m: journal_patiente.append(f"console {m.type} : {m.text}"))
+        patiente.on("framenavigated", lambda f: journal_patiente.append(f"navigation : {f.url}"))
+        patiente.on("request", lambda r: journal_patiente.append(f"requête : {r.method} {r.url}"))
+        patiente.on("requestfailed", lambda r: journal_patiente.append(f"échec : {r.url}"))
+
+        def diagnostic() -> None:
+            # À l'échec : ce que la page affiche et ce qu'elle a fait depuis la connexion.
+            print(f"DIAGNOSTIC adresse : {patiente.url}")
+            print(f"DIAGNOSTIC titres : {patiente.locator('h1, h2').all_inner_texts()}")
+            for ligne in journal_patiente:
+                print(f"DIAGNOSTIC {ligne}")
+
+        # L'horloge n'avance qu'une fois la bénévole arrivée dans son espace : la connexion
+        # passe par l'accueil, qui la redirige après avoir lu son rôle. Avancer le temps pendant
+        # cette redirection mesurerait une situation impossible (20 minutes en un instant).
+        try:
+            patiente.wait_for_url(f"{ADRESSE}/benevole")
+            expect(patiente.get_by_role("heading", name="Mes missions", exact=True)).to_be_visible()
+            journal_patiente.append(f"avant l'horloge : {patiente.url}")
+            patiente.clock.fast_forward("20:00")
+            patiente.clock.run_for(1_000)
+            expect(patiente.get_by_role("heading", name="Mes missions", exact=True)).to_be_visible()
+        except (AssertionError, PlaywrightTimeout):
+            diagnostic()
+            raise
         if "/connexion" in patiente.url:
             controle.erreurs.append(
                 "inactivité : la session d'une bénévole ne devrait pas se fermer"
