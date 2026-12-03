@@ -1059,9 +1059,23 @@ def main() -> int:
             controle.erreurs.append("copie de reprise : elle reste après la déconnexion")
 
         patiente = connecter(controle, numero_awa, mot_de_passe=MOT_DE_PASSE_PUBLIC, horloge=True)
+        journal_patiente: list[str] = []
+        patiente.on("console", lambda m: journal_patiente.append(f"console {m.type} : {m.text}"))
+        patiente.on("framenavigated", lambda f: journal_patiente.append(f"navigation : {f.url}"))
+        patiente.on("request", lambda r: journal_patiente.append(f"requête : {r.method} {r.url}"))
+        patiente.on("requestfailed", lambda r: journal_patiente.append(f"échec : {r.url}"))
+        journal_patiente.append(f"avant l'horloge : {patiente.url}")
         patiente.clock.fast_forward("20:00")
         patiente.clock.run_for(1_000)
-        expect(patiente.get_by_role("heading", name="Mes missions", exact=True)).to_be_visible()
+        try:
+            expect(patiente.get_by_role("heading", name="Mes missions", exact=True)).to_be_visible()
+        except AssertionError:
+            # Diagnostic provisoire d'un échec intermittent (CI seulement) : ce que la page a fait.
+            print(f"DIAGNOSTIC adresse : {patiente.url}")
+            print(f"DIAGNOSTIC titres : {patiente.locator('h1, h2').all_inner_texts()}")
+            for ligne in journal_patiente:
+                print(f"DIAGNOSTIC {ligne}")
+            raise
         if "/connexion" in patiente.url:
             controle.erreurs.append(
                 "inactivité : la session d'une bénévole ne devrait pas se fermer"
