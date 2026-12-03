@@ -37,6 +37,7 @@ from boutique.messagerie.etats import Auteur, EtatProposition
 from boutique.metiers import GENRES, MANCHES, UNIVERS
 from socle.audit import JournalAuditMixin
 from socle.db import CONVENTION_NOMMAGE, HorodatageMixin, IdMixin
+from socle.limites import LimiteDebitMixin
 
 CATEGORIE_LIBRE = "libre"
 CATEGORIE_PHARMACEUTIQUE = "pharmaceutique"
@@ -684,3 +685,9 @@ class Message(IdMixin, Base):
 
 class JournalAudit(JournalAuditMixin, Base):
     __tablename__ = "journal_audit"
+
+
+class CompteurLimite(LimiteDebitMixin, Base):
+    """Compteurs des limites de débit, partagés par les processus du service (socle.limites)."""
+
+    __tablename__ = "limites_debit"
