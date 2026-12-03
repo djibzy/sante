@@ -111,6 +111,12 @@ export function useSession() {
   }
 
   /** Supprime le compte ; le jeton d'accès reste valable quelques minutes pour les autres produits. */
+  /** Avant de faire effacer les produits : le mot de passe est-il le bon ? Rien ne change. */
+  async function verifierAvantSuppression(motDePasse: string) {
+    await appeler('/api/v1/auth/suppression/verification', { mot_de_passe: motDePasse })
+  }
+
+  /** En dernier, une fois chaque produit effacé : après, la personne ne peut plus se reconnecter. */
   async function supprimerCompte(motDePasse: string) {
     await appeler('/api/v1/auth/suppression', { mot_de_passe: motDePasse })
   }
@@ -147,7 +153,7 @@ export function useSession() {
 
   return {
     jeton, utilisateur, prete, connexion, inscription, demanderCode, reinitialiser, changerMotDePasse,
-    mesDonnees, supprimerCompte, fermer, rafraichir, attendre, deconnexion, aLeRole,
+    mesDonnees, verifierAvantSuppression, supprimerCompte, fermer, rafraichir, attendre, deconnexion, aLeRole,
     preparerSecondFacteur, activerSecondFacteur, retirerSecondFacteur,
   }
 }

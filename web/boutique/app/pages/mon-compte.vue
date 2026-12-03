@@ -1,7 +1,7 @@
 <script setup lang="ts">
 const route = useRoute()
 useSeoMeta({ title: 'Mon compte', robots: 'noindex' })
-const { utilisateur, attendre, changerMotDePasse, deconnexion, mesDonnees, supprimerCompte, fermer } = useSession()
+const { utilisateur, attendre, changerMotDePasse, deconnexion, mesDonnees, verifierAvantSuppression, supprimerCompte, fermer } = useSession()
 const { appeler } = useApiBoutique()
 // Campagnes partage le même compte : si son API est connue, elle est prévenue d'une suppression.
 const apiCampagnes = useRuntimeConfig().public.apiCampagnes
@@ -70,9 +70,12 @@ async function supprimer() {
         return
       }
     }
-    await supprimerCompte(suppression.motDePasse)
+    // Le compte commun se supprime en dernier : s'il l'était d'abord et qu'un produit n'était
+    // pas joint ensuite, ses données y resteraient sans que la personne puisse se reconnecter.
+    await verifierAvantSuppression(suppression.motDePasse)
     await appeler('/api/v1/mes-donnees/oubli', { method: 'POST' })
     if (campagnes) await campagnes.appeler('/api/v1/moi/oubli', { method: 'POST' })
+    await supprimerCompte(suppression.motDePasse)
     fermer()
     await navigateTo({ path: '/', query: { compte: 'supprime' } })
   } catch (e) {

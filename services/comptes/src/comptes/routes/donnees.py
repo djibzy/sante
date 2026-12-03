@@ -1,8 +1,11 @@
 """Droits des personnes (loi n° 2013-015) : télécharger ses données, supprimer son compte.
 
 La suppression anonymise le compte (le numéro redevient libre) et coupe ses sessions. Chaque
-produit oublie de son côté ce qui le concerne : l'interface appelle ensuite la boutique avec le
-jeton d'accès, encore valable quelques minutes.
+produit oublie de son côté ce qui le concerne, et doit le faire AVANT la suppression du compte :
+une fois le compte supprimé, la personne ne peut plus se reconnecter pour recommencer si un
+produit n'a pas été joint. L'interface vérifie donc d'abord le mot de passe
+(`/suppression/verification`), fait effacer chaque produit, puis supprime le compte. Si ce
+dernier appel échoue, le compte reste, sans données dans les produits : la personne recommence.
 """
 
 import asyncio
@@ -121,6 +124,26 @@ async def mes_donnees(
             for j in journal
         ],
     }
+
+
+@routeur.post(
+    "/suppression/verification",
+    status_code=status.HTTP_204_NO_CONTENT,
+    summary="Vérifier mon mot de passe avant de faire effacer mes données dans chaque produit",
+    # Même limite que la suppression : ces deux routes ne servent pas à deviner un mot de passe.
+    dependencies=[Depends(LimiteDebit("suppression", nombre=10, secondes=600))],
+)
+async def verifier_avant_suppression(
+    donnees: Suppression,
+    principal: Principal = Depends(principal_requis),
+    session: AsyncSession = Depends(session_db),
+) -> Response:
+    """Rien ne change : le mot de passe est seulement vérifié, pour que les produits n'effacent
+    rien si la suppression du compte devait être refusée ensuite pour un mot de passe faux."""
+    u = await _compte(session, principal)
+    if not await asyncio.to_thread(_mot_de_passe_valide, u.mot_de_passe_hash, donnees.mot_de_passe):
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, "Mot de passe incorrect")
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
 @routeur.post(

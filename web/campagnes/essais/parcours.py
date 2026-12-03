@@ -778,22 +778,30 @@ def main() -> int:
         expect(proprio.get_by_text("Ligne 3 :")).to_be_visible()  # la ligne de titres compte
         proprio.get_by_role("button", name="Fermer", exact=True).click()
 
-        # Deux bénévoles demandent leur espace par le lien ; l'une est reconnue par son numéro.
-        # Ils sont acceptés d'un coup : sa fiche importée est retenue, celle de l'autre est créée.
+        # Trois bénévoles demandent leur espace par le lien ; l'une est reconnue par son numéro.
+        # Ce numéro n'est pas vérifié : sa demande s'examine seule, comparée à la fiche importée,
+        # qui n'est liée que sur ce choix. Les deux autres sont acceptés d'un coup, leur fiche
+        # créée à partir de leur demande.
         binta = inscrire(controle, f"Binta Liste{numero}", numero_binta, invitation=reference)
         demander(controle, binta, "Bénévole", "demande reconnue", campagne=reference)
         cheick = inscrire(
             controle, f"Cheick Départ{numero}", telephone_au_hasard(), invitation=reference
         )
         demander(controle, cheick, "Bénévole", "demande nouvelle", campagne=reference)
+        dede = inscrire(controle, f"Dédé Lot{numero}", telephone_au_hasard(), invitation=reference)
+        demander(controle, dede, "Bénévole", "seconde demande nouvelle", campagne=reference)
         controle.aller(proprio, f"/acces?onglet=demandes&campagne={reference}", "accepter en lot")
-        expect(proprio.locator("article", has_text=f"Binta Liste{numero}")).to_contain_text(
-            "Déjà dans l'annuaire"
-        )
+        demande = proprio.locator("article", has_text=f"Binta Liste{numero}")
+        expect(demande).to_contain_text("Déjà dans l'annuaire")
         proprio.get_by_label("Choisir les 2 demandes de bénévoles affichées").check()
         controle.verifier(proprio, "accepter en lot")
         proprio.get_by_role("button", name="Accepter ces 2 bénévoles").click()
         succes(proprio, "2 bénévoles acceptés")
+        demande.get_by_role("button", name="Examiner").click()
+        expect(demande.get_by_label("La fiche qui porte son numéro")).to_be_checked()
+        expect(demande).to_contain_text("n'est pas vérifié")
+        demande.get_by_role("button", name="Accepter et donner cet accès").click()
+        succes(proprio, f"Binta Liste{numero} : accès donné")
         controle.aller(binta, "/", "espace de la bénévole reconnue")
         binta.wait_for_url(f"{ADRESSE}/benevole")
         expect(binta.get_by_text("Équipe 2")).to_be_visible()  # c'est bien la fiche importée
@@ -1038,22 +1046,26 @@ def main() -> int:
         expect(veille.get_by_text("Une saisie non enregistrée")).to_be_visible()
         controle.verifier(veille, "copie de reprise")
         veille.get_by_role("button", name="Reprendre cette saisie").click()
-        expect(veille.get_by_label("Nom de la campagne")).to_have_value(f"Saisie interrompue {numero}")
+        expect(veille.get_by_label("Nom de la campagne")).to_have_value(
+            f"Saisie interrompue {numero}"
+        )
         expect(veille.get_by_label("Thème")).to_have_value("Lavage des mains")
         # Se déconnecter soi-même efface les copies gardées sur ce poste.
         veille.get_by_role("button", name="Se déconnecter").click()
         veille.wait_for_url(f"{ADRESSE}/")
-        if veille.evaluate("Object.keys(localStorage).some(c => c.startsWith('campagnes.brouillon.'))"):
+        if veille.evaluate(
+            "Object.keys(localStorage).some(c => c.startsWith('campagnes.brouillon.'))"
+        ):
             controle.erreurs.append("copie de reprise : elle reste après la déconnexion")
 
-        patiente = connecter(
-            controle, numero_awa, mot_de_passe=MOT_DE_PASSE_PUBLIC, horloge=True
-        )
+        patiente = connecter(controle, numero_awa, mot_de_passe=MOT_DE_PASSE_PUBLIC, horloge=True)
         patiente.clock.fast_forward("20:00")
         patiente.clock.run_for(1_000)
         expect(patiente.get_by_role("heading", name="Mes missions", exact=True)).to_be_visible()
         if "/connexion" in patiente.url:
-            controle.erreurs.append("inactivité : la session d'une bénévole ne devrait pas se fermer")
+            controle.erreurs.append(
+                "inactivité : la session d'une bénévole ne devrait pas se fermer"
+            )
 
     for erreur in controle.erreurs:
         print(f"✗ {erreur}")

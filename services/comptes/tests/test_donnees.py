@@ -27,6 +27,18 @@ async def test_telecharger_mes_donnees(client: AsyncClient) -> None:
 async def test_supprimer_mon_compte(app: FastAPI, client: AsyncClient) -> None:
     compte = await inscrire(client)
     chemin = "/api/v1/auth/suppression"
+    # D'abord la vérification seule (avant que les produits n'effacent) : rien ne change.
+    verification = f"{chemin}/verification"
+    assert (await client.post(verification, json={"mot_de_passe": MOT_DE_PASSE})).status_code == 401
+    faux = await client.post(
+        verification, json={"mot_de_passe": "pas-le-bon"}, headers=entete(compte)
+    )
+    assert faux.status_code == 400
+    bon = await client.post(
+        verification, json={"mot_de_passe": MOT_DE_PASSE}, headers=entete(compte)
+    )
+    assert bon.status_code == 204
+    assert (await client.get("/api/v1/auth/moi", headers=entete(compte))).status_code == 200
     faux = await client.post(chemin, json={"mot_de_passe": "pas-le-bon"}, headers=entete(compte))
     assert faux.status_code == 400
     supprime = await client.post(

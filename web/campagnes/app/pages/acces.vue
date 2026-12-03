@@ -45,7 +45,7 @@ const ROLE_PAR_TYPE: Record<Demande['type'], Habilitation['role']> = {
   benevole: 'benevole', partenaire: 'partenaire', equipe: 'responsable_benevoles',
 }
 /** Les bénévoles en attente affichés : ceux qu'un lot peut accepter. */
-const acceptables = computed(() => (demandes.value ?? []).filter(d => d.statut === 'en_attente' && d.type === 'benevole'))
+const acceptables = computed(() => (demandes.value ?? []).filter(d => d.statut === 'en_attente' && d.type === 'benevole' && !d.fiche_trouvee))
 const lot = computed(() => acceptables.value.filter(d => choisies.value.includes(d.id)))
 const lotSansCampagne = computed(() => lot.value.some(d => !d.campagne))
 
@@ -266,8 +266,8 @@ watch([statut, filtreCampagne], charger)
                 <button type="button" class="bouton" :disabled="envoi" @click="accepterLeLot">Accepter {{ lot.length > 1 ? `ces ${lot.length} bénévoles` : 'ce bénévole' }}</button>
               </div>
               <p class="aide">
-                Chacun est lié à la fiche de l'annuaire qui porte son numéro.
-                {{ moi?.editeur_annuaire ? 'À défaut, sa fiche est créée à partir de sa demande.' : 'Sans fiche à son numéro, sa demande attendra le responsable de l\'annuaire.' }}
+                {{ moi?.editeur_annuaire ? 'La fiche de chacun est créée à partir de sa demande.' : 'Les fiches sont créées à partir des demandes : seul le responsable de l\'annuaire accepte en lot.' }}
+                Une demande dont le numéro est déjà dans l'annuaire n'est pas proposée ici : ouvrez-la seule pour comparer la demande à la fiche.
               </p>
             </template>
           </div>

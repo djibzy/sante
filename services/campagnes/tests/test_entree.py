@@ -224,7 +224,9 @@ async def test_accepter_plusieurs_benevoles_d_un_coup(app: FastAPI, client: Asyn
     assert "changé depuis votre lecture" in motifs["Awa Diallo"]
     assert motifs["inconnue"] == "Demande inconnue"
 
-    # Avec des campagnes nommées, la demande sans campagne passe aussi.
+    # Avec des campagnes nommées, la demande sans campagne passe aussi. Celle d'Awa, dont le
+    # numéro (non vérifié) est déjà dans l'annuaire, n'est jamais liée d'office : elle est
+    # rendue, pour être examinée seule.
     suite = await ok(
         await client.post(
             f"{DEMANDES}/decisions",
@@ -232,7 +234,26 @@ async def test_accepter_plusieurs_benevoles_d_un_coup(app: FastAPI, client: Asyn
             json={"demandes": choisies[:1] + choisies[2:3], "campagnes": [autre["reference"]]},
         )
     )
-    assert suite["acceptees"] == [connue["id"], sans_campagne["id"]] and suite["refus"] == []
+    assert suite["acceptees"] == [sans_campagne["id"]]
+    (rendue,) = suite["refus"]
+    assert rendue["id"] == connue["id"] and "porte déjà le numéro" in rendue["motif"]
+
+    # Seule, et en nommant la fiche après l'avoir comparée à la demande, elle passe.
+    await ok(
+        await client.post(
+            f"{DEMANDES}/{connue['id']}/decision",
+            headers=PROPRIETAIRE,
+            json={
+                "action": "approuver",
+                "revision_attendue": connue["revision"],
+                "habilitation": {
+                    "role": "benevole",
+                    "campagnes": [autre["reference"]],
+                    "profil_id": trouvee["id"],
+                },
+            },
+        )
+    )
     assert (await ok(await client.get(f"{API}/moi", headers=compte(40))))["campagnes"] == [
         autre["reference"]
     ]
@@ -256,8 +277,9 @@ async def test_accepter_plusieurs_benevoles_d_un_coup(app: FastAPI, client: Asyn
 
 
 async def test_en_lot_sans_tenir_l_annuaire(client: AsyncClient) -> None:
-    """Qui gère les accès sans tenir l'annuaire accepte les bénévoles dont la fiche existe et
-    est retenue ; les autres attendent le responsable de l'annuaire."""
+    """Qui gère les accès sans tenir l'annuaire n'accepte personne en lot : une fiche existante
+    se lie seulement à l'examen d'une demande seule, une fiche nouvelle attend le responsable
+    de l'annuaire."""
     await nommer_editeur(client)
     ca = await campagne(client, recrutement_ouvert=True)
     direction = compte(5, "Direction")
@@ -278,11 +300,13 @@ async def test_en_lot_sans_tenir_l_annuaire(client: AsyncClient) -> None:
             },
         )
     )
-    assert resultat["acceptees"] == [connue["id"]]
-    assert "responsable nommé de l'annuaire" in resultat["refus"][0]["motif"]
-    # La demande refusée par le lot est restée en attente, intacte.
-    (restante,) = await _a_examiner(client)
-    assert restante["id"] == nouvelle["id"] and restante["revision"] == nouvelle["revision"]
+    assert resultat["acceptees"] == []
+    motifs = {r["id"]: r["motif"] for r in resultat["refus"]}
+    assert "porte déjà le numéro" in motifs[connue["id"]]
+    assert "responsable nommé de l'annuaire" in motifs[nouvelle["id"]]
+    # Les demandes refusées par le lot sont restées en attente, intactes.
+    restantes = {d["id"]: d["revision"] for d in await _a_examiner(client)}
+    assert restantes == {connue["id"]: connue["revision"], nouvelle["id"]: nouvelle["revision"]}
 
 
 async def test_une_fiche_sans_suite_ne_reste_pas(

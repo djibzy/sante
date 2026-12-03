@@ -105,8 +105,12 @@ saisit son numéro et choisit **« J'ai déjà un code »**. Ne le donnez qu'à 
 reconnaissez : ce code ouvre le compte (détail dans [exploitation.md](exploitation.md)).
 
 La remise à zéro demande de taper `EFFACER`. Elle supprime les comptes, les commandes, les
-campagnes, les fichiers et les sauvegardes de la machine ; elle garde les mots de passe, la clé et
-les certificats HTTPS. Elle est refusée sur un site qui n'est pas marqué « site d'essai ».
+campagnes, les fichiers et les sauvegardes de la machine, ainsi que les mots de passe des bases et
+la clé qui signe les connexions : la relance en tire de nouveaux, pour que ceux de l'essai ne
+deviennent jamais ceux du vrai site. Elle garde les certificats HTTPS et vos autres réglages de
+`infra/.env` ; une copie de l'ancien fichier reste à côté (`infra/.env.avant-remise-…`, lisible
+par l'administrateur seul : effacez-la quand vous n'en avez plus besoin). Elle est refusée sur un
+site qui n'est pas marqué « site d'essai ».
 
 ## 6. Ce qu'un site d'essai ne fait pas
 
@@ -140,7 +144,7 @@ Le jour de l'ouverture, les quatre enregistrements sont `comptes`, `boutique`, `
 `campagnes`, et l'ordre compte :
 
 ```bash
-sudo bash infra/installer.sh --remise-a-zero                               # efface les données d'essai
+sudo bash infra/installer.sh --remise-a-zero                               # efface les données et les secrets d'essai
 sudo bash infra/installer.sh --domaine votre-domaine.ml --production      # vrai site, sans bandeau
 ```
 
