@@ -7,13 +7,13 @@ semaine 4. Elle sera refaite avant l'ouverture au public, puis à chaque nouveau
 
 | Domaine | Mesure |
 | --- | --- |
-| Connexion | Mots de passe Argon2 ; compte verrouillé 15 minutes après 5 échecs ; limite de 60 essais par minute et par adresse IP |
+| Connexion | Mots de passe Argon2 ; compte verrouillé 15 minutes après 5 échecs ; limite de 200 essais par 10 minutes et par adresse IP, commune à tous les processus du service |
 | Droits des personnes | « Mon compte » : télécharger toutes ses données (compte, consentements, journal, commandes, avis) ; supprimer son compte (mot de passe demandé) : compte anonymisé et numéro libéré, sessions coupées, commandes terminées anonymisées, commandes facturées détachées (gardées 10 ans), avis effacés ; impossible tant qu'une commande est attendue |
 | Mot de passe oublié | Code à 6 chiffres par SMS : seule son empreinte est gardée, 10 minutes, 5 essais, 3 codes par heure et par compte ; même réponse qu'un compte existe ou non (SMS envoyé après la réponse) ; nouveau mot de passe = toutes les sessions coupées ; 12 caractères au moins pour les comptes de l'équipe |
 | Jetons | Accès de 15 minutes signé Ed25519 (émetteur et audience vérifiés) ; rafraîchissement à usage unique, stocké en empreinte, dans un cookie httpOnly, Secure, SameSite=Lax ; réutilisation d'un jeton remplacé = toutes les sessions coupées |
 | Droits | Rôles vérifiés par l'API à chaque appel : `boutique:admin` (gestion), `boutique:atelier` (file de fabrication, sans téléphone des clients), `boutique:pro` (prix professionnel) ; attribués en ligne de commande, journalisés |
 | Suivi sans compte | Clé de 128 bits tirée par l'appareil, stockée en empreinte SHA-256 ; même réponse pour une référence inconnue et une mauvaise clé ; la clé ne part pas vers les autres sites (Referrer-Policy) |
-| Abus | Limites par adresse IP (commandes, devis, suivi, connexion, inscription), larges car les opérateurs mobiles partagent leurs adresses ; 5 demandes non traitées au plus par numéro sur 24 heures |
+| Abus | Limites par adresse IP (commandes, devis, suivi, connexion, inscription), assez larges pour une salle de 150 personnes derrière une même adresse (opérateurs mobiles, Wi-Fi commun) : 200 créations de compte par heure, 200 essais de connexion par 10 minutes. Compteurs gardés dans la base de chaque service, donc communs à tous ses processus et gardés après un redémarrage (`socle.limites`) ; 5 demandes non traitées au plus par numéro sur 24 heures |
 | Données | Aucune donnée de santé dans la boutique ; rappel « n'indiquez aucune information médicale » dans les champs libres ; journal d'audit sans nom ni téléphone ; numéros masqués dans les journaux d'envoi des SMS |
 | Montants | Prix toujours recalculés par le serveur ; contraintes en base (totaux cohérents, montants positifs) ; factures numérotées sans trou ni doublon |
 | Paiement en ligne | Montant fixé par le serveur (reste à payer) ; statut et montant toujours relus auprès de CinetPay avec notre clé, jamais pris dans la notification ; crédit sous verrou, une seule fois ; montant ou devise différents = « à vérifier », rien de crédité ; aucun nom ni téléphone transmis à l'agrégateur, ni la clé du lien de suivi ; 10 tentatives par commande et par heure ; mode simulation refusé en production |
@@ -46,6 +46,30 @@ Corrigé après l'analyse du 30 novembre 2026 (mesures à 1 000 bénévoles) :
   personne elle-même, depuis Campagnes comme depuis Bibou.
 - Comptes : code de secours pour un mot de passe oublié, sans SMS (ligne de commande, tracé).
 
+Corrigé le 3 décembre 2026 :
+
+- **Limites de débit partagées** : les appels acceptés sont notés dans la base PostgreSQL du
+  service (table `limites_debit`, une par service), et non plus dans la mémoire de chaque
+  processus. Plusieurs processus d'un même service partagent donc la même limite, et un
+  redémarrage ne la remet plus à zéro. Même règle qu'avant (fenêtre glissante exacte, attente
+  annoncée exacte, un refus n'est pas compté) ; un verrou de transaction par limite et par
+  origine empêche deux processus de prendre la même dernière place. Une ligne ne garde que le
+  nom de la limite, l'adresse IP ou l'identifiant du compte et l'heure ; elle est effacée une fois
+  sa fenêtre passée (au plus tard dix minutes après). Aucun service ajouté (ni Redis ni autre) :
+  quatre requêtes courtes par appel limité.
+- **Limites resserrées** sur les deux routes les plus exposées de Comptes, en gardant de quoi
+  laisser passer une salle de 150 personnes derrière une même adresse (mesuré) : création de
+  compte 200 par heure (au lieu de 300 par 10 minutes, soit 1 800 par heure) ; connexion 200
+  par 10 minutes (au lieu de 150 par minute, soit 9 000 par heure). Une seconde salle de plus de
+  50 personnes qui crée ses comptes depuis la même adresse dans l'heure sera freinée : le
+  message dit combien de minutes attendre.
+- **Vérifié** : tests du socle (plusieurs processus, redémarrage, 40 appels simultanés dont
+  exactement 10 passent, effacement), suites des quatre services ; essai de charge
+  `lancer.sh limites` (deux processus : 260 essais de connexion simultanés depuis une adresse,
+  exactement 200 examinés et 60 refusés ; après un redémarrage, l'essai suivant est encore
+  refusé ; avec l'ancien code, 249 passaient) ; `lancer.sh comptes` (150 créations et 150
+  connexions simultanées depuis une même adresse : toutes acceptées).
+
 ## Campagnes : ce qui s'est ajouté en décembre 2026
 
 | Sujet | Règle |
@@ -64,17 +88,19 @@ Corrigé après l'analyse du 30 novembre 2026 (mesures à 1 000 bénévoles) :
 ## Second code de connexion (décembre 2026)
 
 Chaque compte peut ajouter à son mot de passe le code à 6 chiffres d'une application
-d'authentification (TOTP, RFC 6238), dans « Mon compte » de Bibou ou de Campagnes. Ni SMS ni
-réseau : le code se calcule sur le téléphone.
+d'authentification (TOTP, RFC 6238), dans « Mon compte » de Bibou ou de Campagnes, ou depuis
+l'écran de l'équipe de Bibou et des prestations quand il est exigé. Ni SMS ni réseau : le code se
+calcule sur le téléphone.
 
 | Point | Règle |
 | --- | --- |
 | Activation | Mot de passe demandé pour recevoir la clé (code QR, lien, clé à recopier), donnée une seule fois ; rien ne change avant la vérification d'un premier code ; à l'activation, les autres sessions du compte sont fermées |
 | Connexion | Le mot de passe d'abord, puis le code ; un code faux compte comme un mot de passe faux (5 essais, compte verrouillé 15 minutes) ; un code ne sert qu'une fois ; le pas précédent et le suivant sont admis (horloge du téléphone) |
 | Mot de passe oublié | Le code reçu par SMS (ou le code de secours de l'exploitant) ne suffit pas : le second code est demandé aussi ; le code SMS n'est consommé qu'ensuite, et brûle après 5 seconds codes faux |
-| Session | Le jeton d'accès dit comment la session a été ouverte (revendication `amr` : `pwd`, `otp`) ; chaque produit peut l'exiger. Campagnes le fait pour ses rôles de coordination si `CAMPAGNES_SECOND_FACTEUR_EXIGE=true` : sans second code, leurs écrans sont fermés, « Mon compte » reste ouvert pour l'activer |
+| Session | Le jeton d'accès dit comment la session a été ouverte (revendication `amr` : `pwd`, `otp`) ; chaque produit peut l'exiger (réglage `…_SECOND_FACTEUR_EXIGE`, désactivé par défaut). Campagnes le fait pour ses rôles de coordination (`CAMPAGNES_SECOND_FACTEUR_EXIGE=true`) : sans second code, leurs écrans sont fermés, « Mon compte » reste ouvert pour l'activer. Bibou (`BOUTIQUE_SECOND_FACTEUR_EXIGE`) et les prestations (`PRESTATIONS_SECOND_FACTEUR_EXIGE`) le font pour tous leurs rôles d'équipe (gestion, atelier ; gestion, agents de collecte, et le rôle `admin` du socle) : la vérification vit dans `socle.security` (`exiger_role`, `exiger_un_role`), donc sur chaque route d'équipe ; le refus porte le code `second_facteur_exige` et l'écran de l'équipe propose aussitôt d'activer le second code. Les clients (y compris le rôle `boutique:pro`) et les pages publiques ne sont pas concernés |
 | Retrait | Par la personne : mot de passe et code du moment. Téléphone perdu : par l'exploitant, depuis le serveur, après vérification (`comptes.outils retirer-second-facteur`), journalisé ; les sessions sont fermées |
-| Limites connues | La clé est gardée telle quelle dans la base de Comptes (elle doit être relue pour vérifier un code) : une copie de la base la contient, d'où le chiffrement des sauvegardes hors du serveur. Pas de codes de récupération : le retrait passe par l'exploitant. Le verrou d'inactivité et l'exigence du second code s'appuient sur l'interface et sur le jeton ; un jeton d'accès volé reste valable 15 minutes |
+| Clé au repos | La clé partagée doit être relue pour vérifier un code : elle ne se hache pas. Elle est chiffrée dans la base de Comptes (AES-256-GCM, nonce tiré à chaque écriture, identifiant du compte lié au chiffrement : recopiée sur un autre compte, elle ne se déchiffre pas) avec `COMPTES_SECOND_FACTEUR_CLE`, 32 octets tirés au hasard par `infra/installer.sh` dans `infra/.env` (ajoutée une fois à une installation plus ancienne, sans toucher aux autres secrets). Une copie de la base seule ne donne plus les clés. La migration 0005 chiffre les clés existantes : personne n'a à refaire son second code. Obligatoire en production ; hors production, une clé de développement connue de tous |
+| Limites connues | La clé de chiffrement vit sur le même serveur que la base : elle protège une copie de la base (sauvegarde, export, accès en lecture à PostgreSQL), pas un serveur entièrement compromis. Elle ne se change pas encore : perdue ou changée, plus aucun second code ne se vérifie (retrait compte par compte avec `--sans-second-code`) ; elle se garde avec la copie de `infra/.env`. Pas de codes de récupération : le retrait passe par l'exploitant. Le verrou d'inactivité et l'exigence du second code s'appuient sur l'interface et sur le jeton ; un jeton d'accès volé reste valable 15 minutes |
 
 ## Reste à faire, par priorité
 
@@ -86,8 +112,9 @@ réseau : le code se calcule sur le téléphone.
 3. **Comptes de l'équipe** : 12 caractères exigés à chaque nouveau mot de passe (fait) ;
    second facteur : fait, sans SMS (code d'une application d'authentification, voir « Second
    code de connexion » ci-dessous). Reste à l'activer sur chaque compte de l'équipe, puis à
-   l'exiger dans Campagnes (`CAMPAGNES_SECOND_FACTEUR_EXIGE=true`). La boutique et les
-   prestations ne l'exigent pas encore de leurs rôles d'équipe : à faire de la même façon.
+   l'exiger dans Campagnes, Bibou et les prestations (`CAMPAGNES_SECOND_FACTEUR_EXIGE`,
+   `BOUTIQUE_SECOND_FACTEUR_EXIGE`, `PRESTATIONS_SECOND_FACTEUR_EXIGE` à `true`, chacun une
+   fois l'équipe concernée équipée).
 4. **Politique de sécurité du contenu (CSP)** : en place pour les scripts (nonce par
    réponse, plugin Nitro `web/charte/server/plugins/securite-contenu.ts`, commun aux
    interfaces) ; les styles restent permis en
@@ -120,8 +147,9 @@ réseau : le code se calcule sur le téléphone.
    d'audit : fait (« Journal », propriétaire seul) ; (e) second facteur pour le propriétaire, la direction et le
    responsable des bénévoles : fait, à activer puis à exiger (voir le point 3) ; (f) vérifier chaque mois, dans les journaux du service
    `campagnes-entretien`, que l'effacement à l'échéance a bien tourné.
-6. **Limites partagées** : les limites de débit vivent dans chaque processus ; à passer dans
-   PostgreSQL ou Redis si l'on fait tourner plusieurs copies d'un service.
+6. **Limites partagées** : fait le 3 décembre 2026 (dans PostgreSQL, voir plus haut). Reste :
+   les limites comptent par adresse IP vue par Caddy ; derrière un autre intermédiaire (tunnel,
+   répartiteur), vérifier que l'adresse réelle arrive bien au service.
 7. **Rotation des clés** : procédure écrite pour changer la clé de signature des jetons
    (publier la nouvelle clé dans le JWKS avant de signer avec elle).
 

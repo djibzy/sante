@@ -26,6 +26,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from comptes import codes
 from comptes import second_facteur as totp
+from comptes.coffre import Coffre
 from comptes.config import LONGUEUR_EQUIPE, ROLES_EQUIPE, ParametresComptes
 from comptes.jetons import Signataire, empreinte, nouveau_jeton_rafraichissement
 from comptes.models import Consentement, JetonRafraichissement, JournalAudit, Utilisateur
@@ -77,6 +78,12 @@ def second_facteur_attendu(*, faux: bool = False) -> HTTPException:
 def _parametres(request: Request) -> ParametresComptes:
     parametres: ParametresComptes = request.app.state.parametres
     return parametres
+
+
+def secret_du_compte(request: Request, utilisateur: Utilisateur) -> str | None:
+    """La clé du second code, déchiffrée (elle est gardée chiffrée en base, voir comptes.coffre)."""
+    coffre: Coffre = request.app.state.coffre
+    return coffre.ouvrir(utilisateur.second_facteur_secret, utilisateur.id)
 
 
 def _ip(request: Request) -> str | None:
@@ -139,10 +146,12 @@ async def _emettre_jetons(
     "/inscription",
     status_code=status.HTTP_201_CREATED,
     summary="Créer un compte",
-    # Par adresse IP. Large : au lancement d'une campagne, une salle entière crée son compte
-    # derrière la même connexion (Wi-Fi commun, adresse partagée de l'opérateur mobile). Mesuré
-    # le 30 novembre 2026 : à 120, la 121e personne d'une salle de 150 était refusée.
-    dependencies=[Depends(LimiteDebit("inscription", nombre=300, secondes=600))],
+    # Par adresse IP. Une salle entière crée son compte derrière la même connexion (Wi-Fi
+    # commun, adresse partagée de l'opérateur mobile) : 150 personnes au même instant passent
+    # (essai de charge, mode « comptes »). Au-delà, la limite tient sur une heure : 200
+    # créations par heure et par adresse (avant le 3 décembre 2026 : 300 par 10 minutes, soit
+    # 1 800 par heure).
+    dependencies=[Depends(LimiteDebit("inscription", nombre=200, secondes=3600))],
 )
 async def inscription(
     donnees: Inscription,
@@ -201,9 +210,11 @@ async def inscription(
 @routeur.post(
     "/connexion",
     summary="Se connecter avec son numéro et son mot de passe",
-    # En plus du verrouillage du compte après 5 échecs : freine les essais en masse. Assez
-    # large pour une salle qui se connecte ensemble derrière la même adresse.
-    dependencies=[Depends(LimiteDebit("connexion", nombre=150, secondes=60))],
+    # En plus du verrouillage du compte après 5 échecs : freine les essais en masse sur
+    # beaucoup de comptes. Une salle de 150 personnes qui se connecte ensemble derrière la même
+    # adresse passe ; 200 essais par 10 minutes et par adresse, soit 1 200 par heure (avant le
+    # 3 décembre 2026 : 150 par minute, soit 9 000 par heure).
+    dependencies=[Depends(LimiteDebit("connexion", nombre=200, secondes=600))],
 )
 async def connexion(
     donnees: Connexion,
@@ -241,7 +252,7 @@ async def connexion(
             # Le mot de passe est bon : rien n'est ouvert ni compté tant que le code manque.
             raise second_facteur_attendu()
         pas = totp.verifier(
-            utilisateur.second_facteur_secret,
+            secret_du_compte(request, utilisateur),
             donnees.second_facteur,
             dernier_pas=utilisateur.second_facteur_pas,
         )
@@ -509,7 +520,7 @@ async def reinitialiser(
         if not donnees.second_facteur:
             raise second_facteur_attendu()  # le code SMS reste valable
         pas = totp.verifier(
-            utilisateur.second_facteur_secret,
+            secret_du_compte(request, utilisateur),
             donnees.second_facteur,
             dernier_pas=utilisateur.second_facteur_pas,
         )

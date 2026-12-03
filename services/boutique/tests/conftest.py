@@ -34,8 +34,12 @@ CLE_PUBLIQUE = (
 )
 
 
-def jeton(roles: list[str] | None = None, nom: str = "Équipe boutique") -> dict[str, str]:
-    """En-tête d'autorisation avec un jeton signé comme le ferait le service Comptes."""
+def jeton(
+    roles: list[str] | None = None, nom: str = "Équipe boutique", *, second_facteur: bool = False
+) -> dict[str, str]:
+    """En-tête d'autorisation avec un jeton signé comme le ferait le service Comptes.
+
+    `second_facteur` : la session a été ouverte avec le second code de connexion."""
     maintenant = datetime.now(UTC)
     valeur = jwt.encode(
         {
@@ -47,6 +51,7 @@ def jeton(roles: list[str] | None = None, nom: str = "Équipe boutique") -> dict
             "name": nom,
             "lang": "fr",
             "roles": roles or [],
+            "amr": ["pwd", "otp"] if second_facteur else ["pwd"],
         },
         CLE,
         algorithm="EdDSA",
@@ -88,7 +93,7 @@ async def app() -> AsyncIterator[FastAPI]:
     await application.state.moteur.dispose()
     await _executer(
         "TRUNCATE rayons, produits, zones_livraison, commandes, livreurs, compteurs_factures, "
-        "notifications, journal_audit, tenues_proposees, codes_promo "
+        "notifications, journal_audit, tenues_proposees, codes_promo, limites_debit "
         "RESTART IDENTITY CASCADE",
         # Postes de l'atelier : capacités d'origine (créées par la migration 0003).
         "UPDATE postes_atelier SET est_actif = true, capacite_jour = CASE code "

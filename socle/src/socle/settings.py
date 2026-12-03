@@ -21,6 +21,11 @@ class ParametresService(BaseSettings):
     jwt_emetteur: str = "comptes"
     jwt_audience: str = "sante"
     cors_origines: list[str] = []
+    # Exiger le second code de connexion (application d'authentification, service Comptes) des
+    # rôles d'équipe : toute route gardée par `exiger_role` ou `exiger_un_role` refuse une
+    # session ouverte avec le seul mot de passe. Campagnes l'applique à ses rôles de
+    # coordination. À passer à vrai une fois l'équipe équipée (BOUTIQUE_SECOND_FACTEUR_EXIGE…).
+    second_facteur_exige: bool = False
 
     @property
     def en_production(self) -> bool:

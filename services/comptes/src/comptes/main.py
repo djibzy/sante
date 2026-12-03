@@ -3,6 +3,7 @@
 from fastapi import FastAPI
 
 from comptes.cles import charger_cle_privee, jwk_public, pem_public
+from comptes.coffre import Coffre, lire_cle
 from comptes.config import ParametresComptes
 from comptes.jetons import Signataire
 from comptes.routes import auth, cles, donnees, organisations, second_facteur
@@ -13,6 +14,7 @@ def creer_app(parametres: ParametresComptes | None = None) -> FastAPI:
     p = parametres or ParametresComptes()
     cle_privee = charger_cle_privee(p.jwt_cle_privee, p.environnement)
     cle_publique = cle_privee.public_key()
+    coffre = Coffre(lire_cle(p.second_facteur_cle.get_secret_value(), p.environnement))
     app = creer_application(
         service="comptes",
         titre="Comptes : connexion unique",
@@ -33,4 +35,5 @@ def creer_app(parametres: ParametresComptes | None = None) -> FastAPI:
         duree_minutes=p.duree_jeton_acces_minutes,
     )
     app.state.jwk = jwk_public(cle_publique)
+    app.state.coffre = coffre
     return app

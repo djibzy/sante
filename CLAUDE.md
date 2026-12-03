@@ -76,4 +76,10 @@ et `CAMPAGNES_TEST_DATABASE_URL`.
 - **Compose** : pas de variable exigée (`${X:?}`) dans un service à profil ; Compose lit tout le
   fichier et refuserait de lancer les autres. Tout changement de `infra/` passe par la répétition
   du déploiement.
+- **Styles des interfaces** : un parent qui règle la racine d'un composant enfant (classe posée sur
+  `<Composant class="…">`) le fait avec un sélecteur plus précis que celui de l'enfant
+  (`.ligne-haute .recherche-entete`) ; l'ordre des feuilles de style change d'une version de Nuxt à
+  l'autre. Monter Nuxt ou Vite : `npm install --package-lock-only` dans chaque interface, puis
+  `npm ci`, typecheck, construction et parcours ; garder `vue` et `vue-router` aux versions que
+  Nuxt attend (une seule copie de chacun dans `npm ls`).
 - Code écrit avec Claude : petits lots, relus et compris par un développeur avant la production.

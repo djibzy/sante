@@ -25,7 +25,7 @@ from campagnes.models import Campagne, JournalAudit, Membre, Reglage
 from campagnes.referentiel import COORDINATION, FERMEES, Cycle, Role, StatutMembre
 from socle.audit import journaliser
 from socle.db import session_db
-from socle.security import Principal, principal_requis
+from socle.security import Principal, principal_requis, refus_second_code
 
 REFUS = "Votre niveau d'accès ne permet pas cette action."
 INCONNUE = "Campagne inconnue"
@@ -57,12 +57,6 @@ class Contexte:
         return self.role == Role.PROPRIETAIRE or (
             self.role == Role.DIRECTION and self.toutes_campagnes
         )
-
-
-SECOND_CODE_EXIGE = (
-    "Votre rôle demande un second code de connexion. Activez-le dans « Mon compte » : vos "
-    "écrans se rouvriront aussitôt."
-)
 
 
 async def contexte_sans_exigence(
@@ -119,10 +113,7 @@ async def contexte(request: Request, ctx: Contexte = Depends(contexte_sans_exige
     """Qui appelle, pour agir. Si l'installation l'exige, un rôle de coordination connecté sans
     second code est refusé partout, sauf sur « moi » et sur ses propres données."""
     if second_code_manquant(ctx, request.app.state.parametres):
-        raise HTTPException(
-            status.HTTP_403_FORBIDDEN,
-            {"code": "second_facteur_exige", "message": SECOND_CODE_EXIGE},
-        )
+        raise refus_second_code()
     return ctx
 
 

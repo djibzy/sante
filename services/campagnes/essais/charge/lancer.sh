@@ -4,6 +4,7 @@
 #     bash services/campagnes/essais/charge/lancer.sh                # 13 jours de campagne
 #     bash services/campagnes/essais/charge/lancer.sh huit-semaines  # 58 000 missions
 #     bash services/campagnes/essais/charge/lancer.sh comptes        # créations et connexions
+#     bash services/campagnes/essais/charge/lancer.sh limites        # limites, deux processus
 #
 # Il crée la base « campagnes_charge » (ou « comptes_charge » ; elle est EFFACÉE si elle existe),
 # y joue les migrations et le semis, lance le service sur un port à part avec une clé de
@@ -13,14 +14,14 @@
 #
 # Réglages : CHARGE_POSTGRES (postgresql://postgres@localhost:5432), CHARGE_BASE
 # (campagnes_charge ou comptes_charge), CHARGE_PORT (8014), CHARGE_BENEVOLES (300 en pointe),
-# CHARGE_PERSONNES (150 créations de compte).
+# CHARGE_PERSONNES (150 créations de compte), CHARGE_PROCESSUS (2 en mode « limites »).
 set -euo pipefail
 ici="$(cd "$(dirname "$0")" && pwd)"
 cd "$ici/../../../.."
 
 mode="${1:-}"
 postgres="${CHARGE_POSTGRES:-postgresql://postgres@localhost:5432}"
-if [ "$mode" = "comptes" ]; then produit=comptes; else produit=campagnes; fi
+case "$mode" in comptes | limites) produit=comptes ;; *) produit=campagnes ;; esac
 base="${CHARGE_BASE:-${produit}_charge}"
 port="${CHARGE_PORT:-8014}"
 case "$base" in
@@ -65,16 +66,21 @@ if [ "$produit" = "campagnes" ]; then
   fi
 fi
 
-# Un seul processus, derrière un serveur frontal, comme la configuration de production actuelle.
+# Un seul processus, derrière un serveur frontal, comme la configuration de production actuelle ;
+# plusieurs en mode « limites », pour vérifier que les limites de débit leur sont communes.
 commande="uvicorn $produit.main:creer_app --factory --port $port"
-uv run $commande --proxy-headers --forwarded-allow-ips='*' --log-level warning \
-  > "$temporaire/service.log" 2>&1 &
-service=$!
-for _ in $(seq 40); do
-  curl -sf "localhost:$port/sante" > /dev/null && break
-  sleep 0.5
-done
-curl -sf "localhost:$port/sante" > /dev/null || { cat "$temporaire/service.log"; exit 1; }
+if [ "$mode" = "limites" ]; then commande="$commande --workers ${CHARGE_PROCESSUS:-2}"; fi
+demarrer() {
+  uv run $commande --proxy-headers --forwarded-allow-ips='*' --log-level warning \
+    >> "$temporaire/service.log" 2>&1 &
+  service=$!
+  for _ in $(seq 40); do
+    curl -sf "localhost:$port/sante" > /dev/null && break
+    sleep 0.5
+  done
+  curl -sf "localhost:$port/sante" > /dev/null || { cat "$temporaire/service.log"; exit 1; }
+}
+demarrer
 
 # La mémoire du service, relevée deux fois par seconde pendant tout l'essai : on garde la pointe.
 (
@@ -85,7 +91,20 @@ curl -sf "localhost:$port/sante" > /dev/null || { cat "$temporaire/service.log";
 ) &
 
 echo
-if [ "$produit" = "comptes" ]; then
+if [ "$mode" = "limites" ]; then
+  export CHARGE_API_COMPTES="http://localhost:$port/api/v1"
+  uv run python "$ici/limites_partagees.py"
+  echo "Redémarrage du service…"
+  kill "$service"
+  wait "$service" 2> /dev/null || true
+  service=""
+  for _ in $(seq 40); do
+    curl -sf "localhost:$port/sante" > /dev/null || break
+    sleep 0.5
+  done
+  demarrer
+  uv run python "$ici/limites_partagees.py" apres-redemarrage
+elif [ "$produit" = "comptes" ]; then
   CHARGE_API_COMPTES="http://localhost:$port/api/v1" \
     uv run python "$ici/pointe_comptes.py" "${CHARGE_PERSONNES:-150}"
 else

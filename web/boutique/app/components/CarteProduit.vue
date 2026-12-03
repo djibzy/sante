@@ -67,6 +67,8 @@ const delai = computed(() => {
 .texte { padding: 10px 2px 0; display: grid; gap: 4px; }
 h3 { font-size: 1rem; font-weight: 650; margin: 0; line-height: 1.3; }
 .prix { margin: 0; display: flex; align-items: baseline; gap: 8px; font-weight: 750; }
+/* Plus précis que la règle propre au composant enfant : ne dépend pas de l'ordre des styles. */
+.prix .prix { font-weight: inherit; }
 .barre { color: var(--texte-doux); font-weight: 400; font-size: 0.9rem; }
 .delai { margin: 0; color: var(--texte-doux); font-size: 0.85rem; }
 .note { margin: 0; display: flex; align-items: center; gap: 6px; color: var(--texte-doux); font-size: 0.85rem; }

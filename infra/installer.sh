@@ -24,10 +24,10 @@
 # l'adresse d'essai), --sans-memoire-d-appoint (ne pas créer de fichier d'échange).
 #
 # Ce que fait la première installation : Docker s'il manque ; un fichier infra/.env avec des mots
-# de passe et une clé de signature tirés au hasard (jamais versionné, jamais affiché) ; la
-# construction des images une par une ; le démarrage ; l'attente du HTTPS ; un bilan lisible.
-# Relancer la commande ne change jamais les mots de passe ni la clé ; seule la remise à zéro les
-# retire, et la relance qui la suit en tire de nouveaux.
+# de passe, une clé de signature et une clé de chiffrement tirés au hasard (jamais versionné,
+# jamais affiché) ; la construction des images une par une ; le démarrage ; l'attente du HTTPS ;
+# un bilan lisible. Relancer la commande ne change jamais les mots de passe ni les clés ; seule la
+# remise à zéro les retire, et la relance qui la suit en tire de nouveaux.
 set -euo pipefail
 
 ici="$(cd "$(dirname "$0")" && pwd)"
@@ -78,9 +78,10 @@ regler() {
 
 compose() { docker compose "$@"; }
 
-# Les secrets que l'installateur tire lui-même : mots de passe des bases et paire de clés qui
-# signe les connexions (sur plusieurs lignes, entre guillemets).
-SECRETS_TIRES="POSTGRES_PASSWORD COMPTES_DB_MOT_DE_PASSE BOUTIQUE_DB_MOT_DE_PASSE PRESTATIONS_DB_MOT_DE_PASSE CAMPAGNES_DB_MOT_DE_PASSE COMPTES_JWT_CLE_PRIVEE BOUTIQUE_JWT_CLE_PUBLIQUE"
+# Les secrets que l'installateur tire lui-même : mots de passe des bases, clé qui chiffre au repos
+# la clé du second code, et paire de clés qui signe les connexions (sur plusieurs lignes, entre
+# guillemets).
+SECRETS_TIRES="POSTGRES_PASSWORD COMPTES_DB_MOT_DE_PASSE BOUTIQUE_DB_MOT_DE_PASSE PRESTATIONS_DB_MOT_DE_PASSE CAMPAGNES_DB_MOT_DE_PASSE COMPTES_SECOND_FACTEUR_CLE COMPTES_JWT_CLE_PRIVEE BOUTIQUE_JWT_CLE_PUBLIQUE"
 
 # Le fichier de réglages donné, sans les secrets tirés par l'installateur.
 sans_secrets() {
@@ -144,6 +145,16 @@ verifier() {
 if [ "$domaine" = "auto" ]; then domaine=""; else [ -z "$domaine" ] && domaine="$(reglage DOMAINE)"; fi
 [ -z "$email" ] && email="$(reglage EMAIL_ADMIN)"
 
+# Clé qui chiffre au repos la clé du second code (service Comptes). Une installation plus
+# ancienne la reçoit ici, une seule fois, quelle que soit l'action demandée (Compose l'exige) ;
+# elle ne change jamais ensuite : changée, plus aucun second code ne se vérifierait.
+if [ -f .env ] && [ -z "$(reglage COMPTES_SECOND_FACTEUR_CLE)" ]; then
+  command -v openssl > /dev/null 2>&1 || arreter "openssl manque pour tirer la clé du second code : sudo apt-get install -y openssl"
+  [ -w .env ] || arreter "infra/.env n'est modifiable que par l'administrateur de la machine : relancez la commande avec sudo."
+  regler COMPTES_SECOND_FACTEUR_CLE "$(openssl rand -hex 32)"
+  note "Clé du second code ajoutée à infra/.env (les autres réglages ne changent pas)."
+fi
+
 # --- Actions qui ne construisent rien ------------------------------------------------------
 if [ "$action" != "installer" ]; then
   [ -f .env ] || arreter "rien n'est installé ici (pas de fichier infra/.env). Lancez d'abord l'installation."
@@ -198,7 +209,7 @@ if [ "$action" = "remise-a-zero" ]; then
   for volume in $volumes; do
     docker volume rm "$volume" > /dev/null
   done
-  # Les mots de passe des bases et la clé qui signe les connexions sont retirés de .env : la
+  # Les mots de passe des bases et les clés (signature, second code) sont retirés de .env : la
   # relance en tire de nouveaux. Ceux d'un site d'essai ne doivent pas devenir ceux du vrai site
   # (le jour de l'ouverture commence par cette remise à zéro). Les autres réglages restent ; une
   # copie complète de l'ancien fichier est gardée à côté, lisible par l'administrateur seul.
@@ -207,7 +218,7 @@ if [ "$action" = "remise-a-zero" ]; then
   sans_secrets "$copie" > .env
   chmod 600 .env
   note "Tout est effacé. Les certificats HTTPS sont gardés ; les autres réglages de infra/.env aussi."
-  note "Les mots de passe et la clé de signature seront tirés de nouveau à la relance (ancien fichier : infra/$copie)."
+  note "Les mots de passe et les clés seront tirés de nouveau à la relance (ancien fichier : infra/$copie)."
   note "Pour repartir : sudo bash infra/installer.sh"
   exit 0
 fi
@@ -311,7 +322,9 @@ tires=""
 for nom in $SECRETS_TIRES; do
   case "$nom" in COMPTES_JWT_CLE_PRIVEE | BOUTIQUE_JWT_CLE_PUBLIQUE) continue ;; esac
   if ! grep -q "^$nom=" .env; then
-    printf '%s=%s\n' "$nom" "$(secret)" >> .env
+    # La clé du second code est une clé AES-256 : 32 octets.
+    if [ "$nom" = COMPTES_SECOND_FACTEUR_CLE ]; then valeur="$(openssl rand -hex 32)"; else valeur="$(secret)"; fi
+    printf '%s=%s\n' "$nom" "$valeur" >> .env
     tires="oui"
   fi
 done
@@ -325,9 +338,9 @@ if ! grep -q '^COMPTES_JWT_CLE_PRIVEE=' .env; then
   tires="oui"
 fi
 if [ -n "$tires" ]; then
-  note "Mots de passe et clé de signature tirés au hasard (jamais affichés)."
+  note "Mots de passe et clés tirés au hasard (jamais affichés)."
 else
-  note "Réglages existants gardés (infra/.env) : ni les mots de passe ni la clé ne changent."
+  note "Réglages existants gardés (infra/.env) : ni les mots de passe ni les clés ne changent."
 fi
 regler DOMAINE "$domaine"
 regler EMAIL_ADMIN "$email"

@@ -10,14 +10,18 @@
     "postinstall": "nuxt prepare"
   },
   "dependencies": {
-    "nuxt": "4.6.4",
-    "vue": "3.5.45",
-    "vue-router": "4.6.4"
+    "nuxt": "4.7.1",
+    "vue": "3.5.47",
+    "vue-router": "5.6.1"
   },
   "devDependencies": {
     "@types/node": "^26.6.6",
     "axe-core": "^4.10.3",
     "typescript": "^6.0.3",
     "vue-tsc": "^3.3.14"
+  },
+  "overrides": {
+    "tar": "^8.1.0",
+    "readdir-glob": "^4.0.0"
   }
 }
