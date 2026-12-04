@@ -93,9 +93,23 @@ def main() -> int:
             attendu = "noindex, nofollow" if ESSAI else "all"
             if entetes.get("x-robots-tag") != attendu:
                 erreurs.append(f"{etape} : consigne aux moteurs « {entetes.get('x-robots-tag')} »")
-            for nom in ("strict-transport-security", "content-security-policy", "x-frame-options"):
+            for nom in ("strict-transport-security", "content-security-policy"):
                 if nom not in entetes:
                     erreurs.append(f"{etape} : en-tête {nom} absent")
+            # Qui peut afficher la page dans un cadre : personne, sauf Telegram sur le web pour
+            # Bibou (mini-app de vente) ; la politique de contenu le dit, X-Frame-Options aussi
+            # pour les autres sites.
+            cadres = (
+                "frame-ancestors https://web.telegram.org"
+                if site == "boutique"
+                else ("frame-ancestors 'none'")
+            )
+            if cadres not in entetes.get("content-security-policy", ""):
+                erreurs.append(f"{etape} : la politique de contenu ne dit pas « {cadres} »")
+            if site != "boutique" and entetes.get("x-frame-options") != "DENY":
+                erreurs.append(f"{etape} : en-tête x-frame-options absent")
+            if site == "boutique" and "x-frame-options" in entetes:
+                erreurs.append(f"{etape} : x-frame-options empêcherait la mini-app Telegram")
             if f"https://comptes.{DOMAINE}" not in entetes.get("content-security-policy", ""):
                 erreurs.append(f"{etape} : la politique de contenu ne cite pas le service Comptes")
             bandeau = page.locator(".bandeau-essai")
