@@ -563,6 +563,11 @@ class ReleveDigital(IdMixin, Base):
     lien_publication: Mapped[str] = mapped_column(String(1500), nullable=False, default="")
     cle_publication: Mapped[str | None] = mapped_column(String(1500))
     mesures: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False, default=dict)
+    # Quelques mots du bénévole sur sa publication, lus à la relecture : jamais un nom, jamais
+    # une information de santé. Effacé avec le relevé à la fin de la conservation.
+    compte_rendu: Mapped[str] = mapped_column(
+        String(200), nullable=False, default="", server_default=""
+    )
     revision: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
     statut: Mapped[str] = mapped_column(String(8), nullable=False, default=StatutReleve.SOUMIS)
     motif_revue: Mapped[str] = mapped_column(String(24), nullable=False, default="a_verifier")

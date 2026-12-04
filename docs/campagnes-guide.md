@@ -172,8 +172,11 @@ la réponse dans son espace. Ce n'est pas un numéro d'urgence, et l'écran le d
 et par format, chacune avec un contenu validé ; un bénévole prend une offre, ou plusieurs si vous
 le permettez. « Publié » ouvre le choix, « Fermé » l'arrête. Le bénévole, dans **Missions
 digitales**, prend une publication, copie le texte, publie sur son propre compte, puis déclare
-ses compteurs (heure de publication, lien public, vues, réactions…). Dans **Relevés**, vous
-ouvrez le lien, puis « Confirmer ce relevé » ou « Ne pas retenir » avec un motif.
+ses compteurs (heure de publication, lien public, vues, réactions…) et, s'il le veut, **son
+compte rendu** : quelques mots (200 caractères) sur ce qui a marché ou une difficulté, jamais un
+nom ni une information de santé. Dans **Relevés**, vous lisez le compte rendu, ouvrez le lien,
+puis « Confirmer ce relevé » ou « Ne pas retenir » avec un motif. Le compte rendu n'entre ni dans
+les totaux, ni dans le journal, ni dans l'export ; il s'efface avec le relevé.
 
 Trois règles que l'outil applique seul :
 

@@ -504,6 +504,7 @@ def releve(r: ReleveDigital, *, equipe: bool) -> dict[str, Any]:
         "observe_le": r.observe_le,
         "lien_publication": r.lien_publication,
         "mesures": r.mesures,
+        "compte_rendu": r.compte_rendu,
         "statut": r.statut,
         "libelle_statut": LIBELLES_RELEVE[StatutReleve(r.statut)],
         "motif_revue": r.motif_revue,

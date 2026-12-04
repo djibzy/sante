@@ -378,6 +378,7 @@ async def declarer(
     releve.publie_le, releve.observe_le = publie, observe
     releve.lien_publication, releve.cle_publication = lien, cle
     releve.mesures = mesures
+    releve.compte_rendu = donnees.compte_rendu
     releve.statut, releve.motif_revue = StatutReleve.SOUMIS, MotifRevue.A_VERIFIER
     releve.soumis_par, releve.soumis_le = ctx.compte_id, maintenant
     releve.relu_par = releve.relu_le = None  # « approuve » garde la dernière version relue
