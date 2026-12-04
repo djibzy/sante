@@ -1,6 +1,10 @@
+import hashlib
+import hmac
 import json
 import re
+import time
 from typing import Any
+from urllib.parse import urlencode
 
 import httpx
 import pytest
@@ -10,7 +14,7 @@ from pydantic import SecretStr
 from sqlalchemy import select
 
 from comptes import telegram
-from comptes.models import JournalAudit, LiaisonTelegram
+from comptes.models import JournalAudit, LiaisonTelegram, Utilisateur
 
 from .conftest import MOT_DE_PASSE, entete, inscrire
 from .test_mot_de_passe import FauxSms, demander_code, reinitialiser
@@ -26,7 +30,7 @@ class FauxBot:
         self.messages: list[tuple[int, str]] = []
         self.panne = False
 
-    async def envoyer(self, chat_id: int, texte: str) -> None:
+    async def envoyer(self, chat_id: int, texte: str, bouton: Any = None) -> None:
         if self.panne:
             raise telegram.ErreurTelegram("sendMessage", "403 Forbidden", bloque=True)
         self.messages.append((chat_id, texte))
@@ -333,3 +337,84 @@ async def test_sans_bot_rien_ne_part(client: AsyncClient, services: str) -> None
     jetons = await inscrire(client)
     reponse = await ecrire(client, [{"compte_id": jetons["utilisateur"]["id"], "texte": "x"}])
     assert reponse.json() == {"relies": 0, "non_relies": 1}
+
+
+def init_data(utilisateur_id: int = CHAT, jeton: str = JETON, age: int = 0, **autres: str) -> str:
+    """Ce que Telegram donne à la mini-app : des champs signés avec le jeton du bot."""
+    champs = {
+        "auth_date": str(int(time.time()) - age),
+        "query_id": "AAH-essai",
+        "user": json.dumps({"id": utilisateur_id, "first_name": "Awa", "username": "awa_t"}),
+        "signature": "signature-ed25519-ignoree",
+        **autres,
+    }
+    verification = "\n".join(f"{k}={v}" for k, v in sorted(champs.items()))
+    cle = hmac.new(b"WebAppData", jeton.encode(), hashlib.sha256).digest()
+    champs["hash"] = hmac.new(cle, verification.encode(), hashlib.sha256).hexdigest()
+    return urlencode(champs)
+
+
+async def mini_app(client: AsyncClient, donnees: str, jetons: dict[str, Any] | None = None) -> Any:
+    chemin = "/api/v1/auth/telegram/mini-app" + ("/liaison" if jetons else "")
+    return await client.post(
+        chemin, json={"init_data": donnees}, headers=entete(jetons) if jetons else {}
+    )
+
+
+def test_signature_de_telegram() -> None:
+    bon = init_data()
+    assert telegram.verifier_init_data(JETON, bon, 3600) == {
+        "id": CHAT,
+        "first_name": "Awa",
+        "username": "awa_t",
+    }
+    assert telegram.verifier_init_data("999:autre-jeton", bon, 3600) is None
+    assert telegram.verifier_init_data(JETON, bon.replace("Awa", "Moussa"), 3600) is None
+    assert telegram.verifier_init_data(JETON, init_data(age=7200), 3600) is None
+    assert telegram.verifier_init_data(JETON, bon + "&hash=00", 3600) is None
+    assert telegram.verifier_init_data(JETON, "n'importe quoi", 3600) is None
+    assert telegram.verifier_init_data("", bon, 3600) is None
+
+
+async def test_la_mini_app_ouvre_la_session_d_un_compte_relie(
+    app: FastAPI, client: AsyncClient, bot: FauxBot
+) -> None:
+    assert (await mini_app(client, init_data())).json()["detail"]["code"] == "non_relie"
+    jetons = await inscrire(client)
+    await relier(app, client, bot, jetons)
+    reponse = await mini_app(client, init_data())
+    assert reponse.status_code == 200, reponse.text
+    assert reponse.json()["utilisateur"]["nom"] == "Awa Traoré"
+    assert (await mini_app(client, init_data(jeton="999:faux"))).status_code == 401
+    async with app.state.sessions() as session:
+        assert "connexion.telegram" in set(await session.scalars(select(JournalAudit.action)))
+
+
+async def test_pas_de_mini_app_pour_l_equipe(
+    app: FastAPI, client: AsyncClient, bot: FauxBot
+) -> None:
+    jetons = await inscrire(client)
+    await relier(app, client, bot, jetons)
+    async with app.state.sessions() as session:
+        utilisateur = await session.get(Utilisateur, jetons["utilisateur"]["id"])
+        assert utilisateur is not None
+        utilisateur.roles = ["boutique:admin"]
+        await session.commit()
+    reponse = await mini_app(client, init_data())
+    assert reponse.status_code == 401
+    assert reponse.json()["detail"]["code"] == "connexion_requise"
+
+
+async def test_relier_depuis_la_mini_app(app: FastAPI, client: AsyncClient, bot: FauxBot) -> None:
+    jetons = await inscrire(client)
+    assert (await mini_app(client, init_data(jeton="999:faux"), jetons)).status_code == 401
+    reponse = await mini_app(client, init_data(), jetons)
+    assert reponse.status_code == 200, reponse.text
+    assert reponse.json()["relie"] and reponse.json()["nom_telegram"] == "Awa (@awa_t)"
+    assert (await mini_app(client, init_data())).status_code == 200  # la session s'ouvre
+
+
+async def test_commande_boutique(app: FastAPI, bot: FauxBot) -> None:
+    assert await recu(app, bot, "/boutique") == telegram.BOUTIQUE_ABSENTE
+    app.state.parametres.telegram_mini_app = "https://boutique.exemple.ml/telegram"
+    assert await recu(app, bot, "/boutique") == telegram.BOUTIQUE

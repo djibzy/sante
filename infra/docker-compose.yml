@@ -57,6 +57,8 @@ services:
       # comptes reliés. Réglé par « sudo bash infra/installer.sh --telegram ».
       COMPTES_TELEGRAM_JETON: ${TELEGRAM_JETON:-}
       COMPTES_TELEGRAM_BOT: ${TELEGRAM_BOT:-}
+      # Le bouton « Boutique » du bot ouvre la mini-app de vente de Bibou.
+      COMPTES_TELEGRAM_MINI_APP: https://boutique.${DOMAINE}/telegram
       # Clé que les autres services présentent pour écrire par le bot (route /interne, fermée
       # par Caddy depuis l'extérieur). Tirée au hasard par infra/installer.sh.
       COMPTES_CLE_SERVICES: ${CLE_SERVICES:-}
@@ -78,6 +80,8 @@ services:
       COMPTES_DATABASE_URL: postgresql+asyncpg://comptes:${COMPTES_DB_MOT_DE_PASSE}@postgres:5432/comptes
       COMPTES_TELEGRAM_JETON: ${TELEGRAM_JETON:-}
       COMPTES_TELEGRAM_BOT: ${TELEGRAM_BOT:-}
+      # Le bouton « Boutique » du bot ouvre la mini-app de vente de Bibou.
+      COMPTES_TELEGRAM_MINI_APP: https://boutique.${DOMAINE}/telegram
     depends_on:
       comptes: { condition: service_started }
 

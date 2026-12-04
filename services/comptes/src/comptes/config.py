@@ -49,6 +49,11 @@ class ParametresComptes(ParametresService, ParametresSms):
     telegram_jeton: SecretStr = SecretStr("")
     telegram_bot: str = ""
     telegram_api: str = "https://api.telegram.org"
+    # Adresse HTTPS de la mini-app de vente (https://boutique.<domaine>/telegram) : le bouton du
+    # bot l'ouvre. Vide : pas de bouton.
+    telegram_mini_app: str = ""
+    # Les données signées qu'une mini-app présente pour ouvrir une session valent ce temps-là.
+    telegram_mini_app_secondes: int = 3600
     # Liaison d'un compte à Telegram : le lien donné dans « Mon compte » vaut ce temps-là.
     telegram_liaison_minutes: int = 15
 

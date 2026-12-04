@@ -4,14 +4,15 @@
 	email {$EMAIL_ADMIN}
 }
 
-(securite) {
+# Bibou s'ouvre aussi dans Telegram sur le web, dans un cadre (mini-app de vente) : ses pages
+# disent elles-mêmes quel site peut les encadrer (CSP frame-ancestors, réglage cadresParents de
+# l'interface) ; les autres réponses gardent la politique par défaut ci-dessous (« 'none' »).
+(securite-sans-x-frame) {
 	header {
 		Strict-Transport-Security "max-age=31536000; includeSubDomains"
 		X-Content-Type-Options nosniff
 		Referrer-Policy strict-origin-when-cross-origin
 		Permissions-Policy "camera=(), microphone=(), geolocation=()"
-		# Aucune page ne peut être affichée dans un cadre d'un autre site (détournement de clic).
-		X-Frame-Options DENY
 		# « all » sur le vrai site ; « noindex, nofollow » sur un site d'essai (réglage ROBOTS).
 		X-Robots-Tag "{$ROBOTS:all}"
 		# Politique par défaut (API, fichiers) ; les pages de l'interface envoient la leur, complète.
@@ -19,6 +20,12 @@
 		-Server
 	}
 	encode zstd gzip
+}
+
+(securite) {
+	import securite-sans-x-frame
+	# Aucune page ne peut être affichée dans un cadre d'un autre site (détournement de clic).
+	header X-Frame-Options DENY
 }
 
 comptes.{$DOMAINE} {
@@ -33,7 +40,7 @@ comptes.{$DOMAINE} {
 }
 
 boutique.{$DOMAINE} {
-	import securite
+	import securite-sans-x-frame
 	handle /sante {
 		reverse_proxy boutique:8000
 	}

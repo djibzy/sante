@@ -118,6 +118,9 @@ calcule sur le téléphone.
   clé `CLE_SERVICES` tirée au hasard ; Caddy ferme `/interne/*` depuis l'extérieur). Rappels et
   annonces passent par les serveurs de Telegram : ils ne portent ni information de santé ni
   donnée sur une autre personne (l'écran d'annonce le rappelle) ; Comptes les efface après 7 jours.
+- Mini-app de Bibou : la session d'un compte relié s'ouvre sur la signature de Telegram (moins
+  d'une heure), jamais pour un compte de l'équipe ou protégé par un second code. Les pages de
+  Bibou peuvent être encadrées par `https://web.telegram.org` seulement.
 - Seuls le numéro de la conversation et le nom affiché par Telegram sont gardés ; ils partent avec
   la suppression du compte et figurent (le nom seulement) dans « Mes données ».
 
