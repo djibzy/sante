@@ -18,6 +18,7 @@
 #   sudo bash infra/installer.sh --code-de-secours "76 12 34 56"   mot de passe oublié : un code à lire à la personne
 #   sudo bash infra/installer.sh --sans-second-code "76 12 34 56"  téléphone perdu : retire le second code du compte
 #   sudo bash infra/installer.sh --remise-a-zero      efface TOUTES les données et les secrets (site d'essai seulement)
+#   sudo bash infra/installer.sh --telegram           installe le bot Telegram (demande le code de BotFather, sans l'afficher)
 #
 # Autres options : --demo (catalogue de démonstration de Bibou), --essai ou --production (forcer
 # la marque « site d'essai »), --domaine auto (l'adresse de la machine a changé : recalculer
@@ -38,7 +39,7 @@ PRODUITS="comptes boutique prestations campagnes"
 IMAGES="comptes boutique prestations campagnes web-boutique web-prestations web-campagnes sauvegarde"
 ROLES_EQUIPE="boutique:admin prestations:admin campagnes:proprietaire"
 
-domaine="" email="" telephone="" action="installer" demo="" marque="" memoire_d_appoint="oui"
+domaine="" email="" telephone="" action="installer" demo="" marque="" memoire_d_appoint="oui" telegram=""
 while [ $# -gt 0 ]; do
   case "$1" in
     --domaine) domaine="${2:?--domaine attend un nom}"; shift 2 ;;
@@ -47,6 +48,7 @@ while [ $# -gt 0 ]; do
     --code-de-secours) telephone="${2:?--code-de-secours attend un numéro de téléphone}"; action="code-de-secours"; shift 2 ;;
     --sans-second-code) telephone="${2:?--sans-second-code attend un numéro de téléphone}"; action="sans-second-code"; shift 2 ;;
     --etat) action="etat"; shift ;;
+    --telegram) telegram="oui"; shift ;;
     --remise-a-zero) action="remise-a-zero"; shift ;;
     --demo) demo="oui"; shift ;;
     --essai) marque="true"; shift ;;
@@ -342,6 +344,31 @@ if [ -n "$tires" ]; then
 else
   note "Réglages existants gardés (infra/.env) : ni les mots de passe ni les clés ne changent."
 fi
+# Le bot Telegram (docs/telegram.md) : le jeton donné par BotFather est lu sans être affiché,
+# vérifié auprès de Telegram (qui donne aussi l'identifiant du bot), puis écrit dans .env sans
+# jamais passer sur une ligne de commande (visible des autres comptes de la machine).
+if [ -n "$telegram" ]; then
+  dire "Bot Telegram"
+  note "Collez le code secret donné par @BotFather (il ne s'affiche pas), puis appuyez sur Entrée :"
+  printf '  > '
+  IFS= read -rs jeton_bot
+  echo
+  jeton_bot="$(printf '%s' "$jeton_bot" | tr -d '[:space:]')"
+  printf '%s' "$jeton_bot" | grep -Eq '^[0-9]{5,}:[A-Za-z0-9_-]{30,}$' \
+    || arreter "ce n'est pas un code de BotFather (il ressemble à 123456789:AAH…). Rien n'a changé."
+  identite="$(printf 'url = "https://api.telegram.org/bot%s/getMe"\n' "$jeton_bot" | curl -sS --max-time 20 -K - || true)"
+  nom_bot="$(printf '%s' "$identite" | sed -n 's/.*"username":"\([A-Za-z0-9_]*\)".*/\1/p')"
+  [ -n "$nom_bot" ] || arreter "Telegram ne reconnaît pas ce code (copié en entier ?). Rien n'a changé."
+  (
+    umask 077
+    { grep -v -e '^TELEGRAM_JETON=' -e '^TELEGRAM_BOT=' .env || true
+      printf 'TELEGRAM_JETON=%s\nTELEGRAM_BOT=%s\n' "$jeton_bot" "$nom_bot"; } > .env.nouveau
+  )
+  mv .env.nouveau .env
+  unset jeton_bot identite
+  note "Bot @$nom_bot enregistré dans infra/.env (code secret non affiché)."
+fi
+
 regler DOMAINE "$domaine"
 regler EMAIL_ADMIN "$email"
 regler SITE_ESSAI "$marque"
@@ -408,6 +435,7 @@ cat << FIN
   2. Donnez-lui les rôles de l'équipe :   sudo bash infra/installer.sh --equipe "votre numéro"
   3. Déconnectez-vous, reconnectez-vous, puis suivez docs/campagnes-guide.md.
 
+  Bot Telegram :         sudo bash infra/installer.sh --telegram   (docs/telegram.md)
   Vérifier plus tard :   sudo bash infra/installer.sh --etat
   Mettre à jour :        git pull && sudo bash infra/installer.sh
 FIN

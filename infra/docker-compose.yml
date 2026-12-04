@@ -53,8 +53,30 @@ services:
       COMPTES_SMS_NOM_EXPEDITEUR: ${SMS_NOM_EXPEDITEUR:-}
       COMPTES_ORANGE_CLIENT_ID: ${ORANGE_CLIENT_ID:-}
       COMPTES_ORANGE_CLIENT_SECRET: ${ORANGE_CLIENT_SECRET:-}
+      # Bot Telegram (docs/telegram.md) : codes « mot de passe oublié » dans Telegram pour les
+      # comptes reliés. Réglé par « sudo bash infra/installer.sh --telegram ».
+      COMPTES_TELEGRAM_JETON: ${TELEGRAM_JETON:-}
+      COMPTES_TELEGRAM_BOT: ${TELEGRAM_BOT:-}
     depends_on:
       postgres: { condition: service_healthy }
+
+  # Le bot Telegram lit ses messages (relier un compte, /aide, /delier). Sans jeton réglé, il
+  # attend sans rien faire. Aucune adresse publique : il interroge Telegram lui-même.
+  comptes-telegram:
+    build:
+      context: ..
+      dockerfile: infra/python.Dockerfile
+      args: { SERVICE: comptes }
+    restart: unless-stopped
+    logging: *journaux
+    command: ["python", "-m", "comptes.telegram"]
+    environment:
+      COMPTES_ENVIRONNEMENT: production
+      COMPTES_DATABASE_URL: postgresql+asyncpg://comptes:${COMPTES_DB_MOT_DE_PASSE}@postgres:5432/comptes
+      COMPTES_TELEGRAM_JETON: ${TELEGRAM_JETON:-}
+      COMPTES_TELEGRAM_BOT: ${TELEGRAM_BOT:-}
+    depends_on:
+      comptes: { condition: service_started }
 
   # Durées de conservation du service Comptes (codes SMS, sessions, adresses IP), chaque nuit.
   comptes-entretien:

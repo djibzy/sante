@@ -26,6 +26,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from comptes import codes
 from comptes import second_facteur as totp
+from comptes import telegram as bot
 from comptes.coffre import Coffre
 from comptes.config import LONGUEUR_EQUIPE, ROLES_EQUIPE, ParametresComptes
 from comptes.jetons import Signataire, empreinte, nouveau_jeton_rafraichissement
@@ -412,8 +413,8 @@ async def moi(
 
 
 CODE_ENVOYE = (
-    "Si un compte existe pour ce numéro, un code vient d'être envoyé par SMS. "
-    "Il est valable 10 minutes."
+    "Si un compte existe pour ce numéro, un code vient d'être envoyé par SMS, ou dans "
+    "Telegram si le compte y est relié. Il est valable 10 minutes."
 )
 CODE_INVALIDE = "Code incorrect ou expiré. Demandez un nouveau code si besoin."
 
@@ -446,7 +447,7 @@ async def _nouveau_mot_de_passe(
 @routeur.post(
     "/mot-de-passe-oublie",
     status_code=status.HTTP_202_ACCEPTED,
-    summary="Recevoir par SMS un code pour choisir un nouveau mot de passe",
+    summary="Recevoir par SMS (ou dans Telegram) un code pour choisir un nouveau mot de passe",
     dependencies=[Depends(LimiteDebit("codes", nombre=10, secondes=600))],
 )
 async def mot_de_passe_oublie(
@@ -475,12 +476,19 @@ async def mot_de_passe_oublie(
                 objet_id=utilisateur.id,
                 adresse_ip=_ip(request),
             )
+            chat_id = (
+                await bot.chat_du_compte(session, utilisateur.id) if p.telegram_actif else None
+            )
             await session.commit()
             texte = (
                 f"Yasal Santé : votre code est {code}. Il sert à choisir un nouveau mot de "
                 f"passe et expire dans {p.code_validite_minutes} minutes. Ne le donnez à personne."
             )
-            taches.add_task(codes.envoyer_sms, request.app, telephone, texte)
+            # Compte relié à Telegram : le code y part, gratuitement (par SMS si Telegram échoue).
+            if chat_id is not None:
+                taches.add_task(bot.envoyer_code, request.app, chat_id, texte, telephone)
+            else:
+                taches.add_task(codes.envoyer_sms, request.app, telephone, texte)
     return Message(message=CODE_ENVOYE)
 
 

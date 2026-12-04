@@ -72,12 +72,12 @@ async function valider() {
       <h1>Mot de passe oublié</h1>
       <div v-if="erreur" class="alerte alerte-erreur" role="alert">{{ erreur }}</div>
       <form v-if="etape === 'numero'" @submit.prevent="envoyerCode">
-        <p class="aide">Nous envoyons un code par SMS au numéro de votre compte.</p>
+        <p class="aide">Nous envoyons un code dans Telegram si votre compte y est relié, sinon par SMS au numéro de votre compte.</p>
         <div class="champ">
           <label for="telephone">Numéro de téléphone</label>
           <input id="telephone" v-model="telephone" type="tel" inputmode="tel" autocomplete="tel" placeholder="76 12 34 56" required>
         </div>
-        <button type="submit" class="bouton bouton-large" :disabled="envoi">Recevoir un code par SMS</button>
+        <button type="submit" class="bouton bouton-large" :disabled="envoi">Recevoir un code</button>
         <button type="button" class="bouton bouton-discret" :disabled="envoi" @click="dejaUnCode">J'ai déjà un code</button>
       </form>
       <form v-else @submit.prevent="valider">
@@ -100,10 +100,10 @@ async function valider() {
         </div>
         <CharteChampSecondFacteur
           v-if="codeDemande" v-model="secondFacteur"
-          aide="Votre compte est protégé par un second code : il est demandé en plus du code reçu par SMS."
+          aide="Votre compte est protégé par un second code : il est demandé en plus du code reçu."
         />
         <button type="submit" class="bouton bouton-large" :disabled="envoi">Changer mon mot de passe</button>
-        <button type="button" class="bouton bouton-discret" :disabled="envoi" @click="envoyerCode">Recevoir un nouveau code par SMS</button>
+        <button type="button" class="bouton bouton-discret" :disabled="envoi" @click="envoyerCode">Recevoir un nouveau code</button>
       </form>
       <p class="bas"><NuxtLink :to="{ path: '/connexion', query: route.query }">Retour à la connexion</NuxtLink></p>
     </div>

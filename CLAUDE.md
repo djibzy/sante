@@ -10,7 +10,8 @@ campagnes, puis orientation médicale) sur un socle commun. Références :
 
 - `socle/` : paquet Python partagé (base, UUID v7, jetons, journaux, audit, fabrique d'application)
 - `services/comptes/` : compte unique, connexion par téléphone, second code de connexion
-  (application d'authentification), organisations (port 8001)
+  (application d'authentification), organisations, bot Telegram (liaison du compte, codes ;
+  service `comptes-telegram`, `docs/telegram.md`) (port 8001)
 - `services/boutique/` : catalogue, puis commandes et atelier (port 8002)
 - `services/prestations/` : services aux structures avec des partenaires, d'abord l'entretien du
   linge (demandes, contrats, tournée, collectes comptées, relevés ; port 8003)

@@ -24,6 +24,7 @@ from comptes.models import (
     Consentement,
     JetonRafraichissement,
     JournalAudit,
+    LiaisonTelegram,
     Organisation,
     Utilisateur,
 )
@@ -75,6 +76,9 @@ async def mes_donnees(
             JetonRafraichissement.revoque_le.is_(None),
         )
     )
+    liaison = await session.scalar(
+        select(LiaisonTelegram).where(LiaisonTelegram.utilisateur_id == u.id)
+    )
     journal = await session.scalars(
         select(JournalAudit)
         .where(or_(JournalAudit.acteur_id == u.id, JournalAudit.objet_id == str(u.id)))
@@ -111,6 +115,13 @@ async def mes_donnees(
             {"nom": nom, "type": type_, "role": role, "depuis": depuis.isoformat()}
             for nom, type_, role, depuis in organisations
         ],
+        # Le numéro de la conversation n'a de sens que pour Telegram : le nom suffit.
+        "telegram": {
+            "nom_telegram": liaison.nom_telegram,
+            "relie_le": liaison.relie_le.isoformat(),
+        }
+        if liaison
+        else None,
         "sessions_ouvertes": [
             {
                 "appareil": s.appareil,
@@ -168,7 +179,7 @@ async def supprimer(
     u.roles = []
     u.est_actif = False
     u.second_facteur_secret = u.second_facteur_actif_le = u.second_facteur_pas = None
-    for modele in (Consentement, Adhesion, CodeVerification):
+    for modele in (Consentement, Adhesion, CodeVerification, LiaisonTelegram):
         await session.execute(delete(modele).where(modele.utilisateur_id == u.id))
     await session.execute(
         update(JetonRafraichissement)

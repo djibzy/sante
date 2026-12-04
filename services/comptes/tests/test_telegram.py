@@ -1,0 +1,265 @@
+import json
+import re
+from typing import Any
+
+import httpx
+import pytest
+from fastapi import FastAPI
+from httpx import AsyncClient
+from pydantic import SecretStr
+from sqlalchemy import select
+
+from comptes import telegram
+from comptes.models import JournalAudit, LiaisonTelegram
+
+from .conftest import MOT_DE_PASSE, entete, inscrire
+from .test_mot_de_passe import FauxSms, demander_code, reinitialiser
+
+JETON = "123456:jeton-secret-du-bot"
+CHAT = 987654321
+
+
+class FauxBot:
+    """Remplace Telegram : garde les messages au lieu de les envoyer."""
+
+    def __init__(self) -> None:
+        self.messages: list[tuple[int, str]] = []
+        self.panne = False
+
+    async def envoyer(self, chat_id: int, texte: str) -> None:
+        if self.panne:
+            raise telegram.ErreurTelegram("sendMessage", "403 Forbidden", bloque=True)
+        self.messages.append((chat_id, texte))
+
+    def dernier(self) -> str:
+        return self.messages[-1][1]
+
+
+@pytest.fixture
+def bot(app: FastAPI) -> FauxBot:
+    faux = FauxBot()
+    app.state.telegram = faux
+    app.state.parametres.telegram_jeton = SecretStr(JETON)
+    app.state.parametres.telegram_bot = "YasalEssaiBot"
+    return faux
+
+
+@pytest.fixture
+def sms(app: FastAPI) -> FauxSms:
+    faux = FauxSms()
+    app.state.expediteur_sms = faux
+    return faux
+
+
+def message(texte: str, chat_id: int = CHAT, type_: str = "private") -> dict[str, Any]:
+    return {
+        "update_id": 1,
+        "message": {
+            "chat": {"id": chat_id, "type": type_},
+            "from": {"id": chat_id, "first_name": "Awa", "username": "awa_t"},
+            "text": texte,
+        },
+    }
+
+
+async def recu(app: FastAPI, bot: FauxBot, texte: str, chat_id: int = CHAT) -> str:
+    await telegram.traiter(
+        app.state.sessions,
+        bot,
+        app.state.parametres,
+        message(texte, chat_id),  # type: ignore[arg-type]
+    )
+    return bot.dernier()
+
+
+async def lien(client: AsyncClient, jetons: dict[str, Any]) -> str:
+    reponse = await client.post("/api/v1/auth/telegram/liaison", headers=entete(jetons))
+    assert reponse.status_code == 200, reponse.text
+    adresse: str = reponse.json()["lien"]
+    return adresse
+
+
+async def relier(app: FastAPI, client: AsyncClient, bot: FauxBot, jetons: dict[str, Any]) -> str:
+    adresse = await lien(client, jetons)
+    charge = adresse.split("?start=", 1)[1]
+    return await recu(app, bot, f"/start {charge}")
+
+
+async def test_sans_bot_regle(client: AsyncClient) -> None:
+    jetons = await inscrire(client)
+    etat = await client.get("/api/v1/auth/telegram", headers=entete(jetons))
+    assert etat.json() == {
+        "disponible": False,
+        "bot": None,
+        "relie": False,
+        "nom_telegram": None,
+        "relie_le": None,
+    }
+    refus = await client.post("/api/v1/auth/telegram/liaison", headers=entete(jetons))
+    assert refus.status_code == 409
+    assert (await client.get("/api/v1/auth/telegram")).status_code == 401
+
+
+async def test_relier_mon_compte(app: FastAPI, client: AsyncClient, bot: FauxBot) -> None:
+    jetons = await inscrire(client)
+    adresse = await lien(client, jetons)
+    assert re.fullmatch(r"https://t\.me/YasalEssaiBot\?start=[0-9a-f]{32}_\d{6}", adresse)
+    assert len(adresse.split("=", 1)[1]) <= 64  # limite de Telegram
+
+    reponse = await recu(app, bot, "/start " + adresse.split("=", 1)[1])
+    assert "relié au compte de Awa Traoré" in reponse
+    etat = (await client.get("/api/v1/auth/telegram", headers=entete(jetons))).json()
+    assert etat["disponible"] and etat["relie"] and etat["bot"] == "YasalEssaiBot"
+    assert etat["nom_telegram"] == "Awa (@awa_t)"
+
+    # Le lien ne sert qu'une fois.
+    autre = await recu(app, bot, "/start " + adresse.split("=", 1)[1], chat_id=111)
+    assert autre == telegram.LIEN_INVALIDE
+    async with app.state.sessions() as session:
+        liaisons = list(await session.scalars(select(LiaisonTelegram)))
+        actions = set(await session.scalars(select(JournalAudit.action)))
+    assert [(lien_.chat_id) for lien_ in liaisons] == [CHAT]
+    assert {"telegram.lien_demande", "telegram.relie"} <= actions
+
+
+async def test_lien_faux_ou_illisible(app: FastAPI, client: AsyncClient, bot: FauxBot) -> None:
+    jetons = await inscrire(client)
+    adresse = await lien(client, jetons)
+    compte, code = adresse.split("=", 1)[1].split("_")
+    faux = f"{(int(code) + 1) % 10**6:06d}"
+    for charge in (f"{compte}_{faux}", "nimportequoi", f"{compte}_12", f"{'0' * 32}_{code}"):
+        assert await recu(app, bot, f"/start {charge}") == telegram.LIEN_INVALIDE
+    async with app.state.sessions() as session:
+        assert await session.scalar(select(LiaisonTelegram)) is None
+
+
+async def test_accueil_aide_et_groupes(app: FastAPI, bot: FauxBot) -> None:
+    assert await recu(app, bot, "/start") == telegram.ACCUEIL
+    assert await recu(app, bot, "bonjour") == telegram.AIDE
+    assert await recu(app, bot, "/delier") == telegram.PAS_RELIE
+    await telegram.traiter(
+        app.state.sessions,
+        bot,  # type: ignore[arg-type]
+        app.state.parametres,
+        message("/start", chat_id=-100, type_="group"),
+    )
+    assert bot.dernier() == telegram.PRIVE_SEULEMENT
+
+
+async def test_code_oublie_par_telegram(
+    app: FastAPI, client: AsyncClient, bot: FauxBot, sms: FauxSms
+) -> None:
+    jetons = await inscrire(client)
+    await relier(app, client, bot, jetons)
+    assert "Telegram" in (await demander_code(client))["message"]
+    assert sms.messages == []
+    chat_id, texte = bot.messages[-1]
+    assert chat_id == CHAT and "votre code est" in texte
+    code = re.search(r"\b(\d{6})\b", texte)
+    assert code is not None
+    assert (await reinitialiser(client, code.group(1))).status_code == 200
+
+
+async def test_telegram_en_panne_le_code_part_par_sms(
+    app: FastAPI, client: AsyncClient, bot: FauxBot, sms: FauxSms
+) -> None:
+    jetons = await inscrire(client)
+    await relier(app, client, bot, jetons)
+    bot.panne = True
+    await demander_code(client)
+    assert len(sms.messages) == 1
+    assert (await reinitialiser(client, sms.dernier_code())).status_code == 200
+
+
+async def test_sans_liaison_le_code_part_par_sms(
+    client: AsyncClient, bot: FauxBot, sms: FauxSms
+) -> None:
+    await inscrire(client)
+    await demander_code(client)
+    assert len(sms.messages) == 1 and bot.messages == []
+
+
+async def test_delier(app: FastAPI, client: AsyncClient, bot: FauxBot) -> None:
+    jetons = await inscrire(client)
+    await relier(app, client, bot, jetons)
+    assert await recu(app, bot, "/delier") == telegram.DELIE
+    assert not (await client.get("/api/v1/auth/telegram", headers=entete(jetons))).json()["relie"]
+
+    await relier(app, client, bot, jetons)
+    reponse = await client.delete("/api/v1/auth/telegram", headers=entete(jetons))
+    assert reponse.status_code == 204
+    assert not (await client.get("/api/v1/auth/telegram", headers=entete(jetons))).json()["relie"]
+
+
+async def test_une_conversation_un_compte(app: FastAPI, client: AsyncClient, bot: FauxBot) -> None:
+    awa = await inscrire(client)
+    moussa = await inscrire(client, "76 00 00 02", "Moussa Keïta")
+    await relier(app, client, bot, awa)
+    assert "Moussa Keïta" in await relier(app, client, bot, moussa)  # même Telegram
+    assert not (await client.get("/api/v1/auth/telegram", headers=entete(awa))).json()["relie"]
+    assert (await client.get("/api/v1/auth/telegram", headers=entete(moussa))).json()["relie"]
+
+
+async def test_mes_donnees_et_suppression(app: FastAPI, client: AsyncClient, bot: FauxBot) -> None:
+    jetons = await inscrire(client)
+    await relier(app, client, bot, jetons)
+    donnees = (await client.get("/api/v1/auth/mes-donnees", headers=entete(jetons))).json()
+    assert donnees["telegram"]["nom_telegram"] == "Awa (@awa_t)"
+    assert str(CHAT) not in str(donnees)
+    supprime = await client.post(
+        "/api/v1/auth/suppression", json={"mot_de_passe": MOT_DE_PASSE}, headers=entete(jetons)
+    )
+    assert supprime.status_code == 204
+    async with app.state.sessions() as session:
+        assert await session.scalar(select(LiaisonTelegram)) is None
+
+
+async def test_le_jeton_du_bot_ne_fuit_pas() -> None:
+    """Une erreur de Telegram ne recopie jamais l'adresse d'appel, qui contient le jeton."""
+
+    def repondre(requete: httpx.Request) -> httpx.Response:
+        assert requete.url.path == f"/bot{JETON}/sendMessage"
+        return httpx.Response(403, json={"ok": False, "description": "Forbidden: bot was blocked"})
+
+    async with httpx.AsyncClient(transport=httpx.MockTransport(repondre)) as client:
+        client_bot = telegram.Telegram(JETON, client, "https://api.telegram.org")
+        with pytest.raises(telegram.ErreurTelegram) as erreur:
+            await client_bot.envoyer(CHAT, "bonjour")
+    assert erreur.value.bloque
+    assert JETON not in str(erreur.value) and "jeton-secret" not in repr(erreur.value)
+
+    def couper(requete: httpx.Request) -> httpx.Response:
+        raise httpx.ConnectError(f"impossible de joindre {requete.url}")
+
+    async with httpx.AsyncClient(transport=httpx.MockTransport(couper)) as client:
+        client_bot = telegram.Telegram(JETON, client, "https://api.telegram.org")
+        with pytest.raises(telegram.ErreurTelegram) as erreur:
+            await client_bot.envoyer(CHAT, "bonjour")
+    assert "jeton-secret" not in str(erreur.value)
+    assert erreur.value.__cause__ is None and erreur.value.__suppress_context__
+
+
+async def test_le_bot_ecoute(app: FastAPI, client: AsyncClient) -> None:
+    """La boucle du service comptes-telegram : commandes réglées, messages lus et répondus."""
+    appels: list[tuple[str, dict[str, Any]]] = []
+    lots = [[message("/start") | {"update_id": 41}, message("/aide") | {"update_id": 42}], []]
+
+    def repondre(requete: httpx.Request) -> httpx.Response:
+        methode = requete.url.path.rsplit("/", 1)[1]
+        appels.append((methode, json.loads(requete.content or b"{}")))
+        if methode == "getUpdates":
+            return httpx.Response(200, json={"ok": True, "result": lots.pop(0)})
+        return httpx.Response(200, json={"ok": True, "result": True})
+
+    tours = iter([True, True, False])
+    async with httpx.AsyncClient(transport=httpx.MockTransport(repondre)) as http:
+        client_bot = telegram.Telegram(JETON, http, "https://api.telegram.org")
+        await telegram.ecouter(
+            app.state.parametres, app.state.sessions, client_bot, continuer=lambda: next(tours)
+        )
+    methodes = [m for m, _ in appels]
+    assert methodes[:2] == ["deleteWebhook", "setMyCommands"]
+    envois = [donnees["text"] for m, donnees in appels if m == "sendMessage"]
+    assert envois == [telegram.ACCUEIL, telegram.AIDE]
+    lectures = [donnees["offset"] for m, donnees in appels if m == "getUpdates"]
+    assert lectures == [0, 43]  # chaque message n'est lu qu'une fois

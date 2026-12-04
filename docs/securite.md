@@ -102,6 +102,21 @@ calcule sur le téléphone.
 | Clé au repos | La clé partagée doit être relue pour vérifier un code : elle ne se hache pas. Elle est chiffrée dans la base de Comptes (AES-256-GCM, nonce tiré à chaque écriture, identifiant du compte lié au chiffrement : recopiée sur un autre compte, elle ne se déchiffre pas) avec `COMPTES_SECOND_FACTEUR_CLE`, 32 octets tirés au hasard par `infra/installer.sh` dans `infra/.env` (ajoutée une fois à une installation plus ancienne, sans toucher aux autres secrets). Une copie de la base seule ne donne plus les clés. La migration 0005 chiffre les clés existantes : personne n'a à refaire son second code. Obligatoire en production ; hors production, une clé de développement connue de tous |
 | Limites connues | La clé de chiffrement vit sur le même serveur que la base : elle protège une copie de la base (sauvegarde, export, accès en lecture à PostgreSQL), pas un serveur entièrement compromis. Elle ne se change pas encore : perdue ou changée, plus aucun second code ne se vérifie (retrait compte par compte avec `--sans-second-code`) ; elle se garde avec la copie de `infra/.env`. Pas de codes de récupération : le retrait passe par l'exploitant. Le verrou d'inactivité et l'exigence du second code s'appuient sur l'interface et sur le jeton ; un jeton d'accès volé reste valable 15 minutes |
 
+## Bot Telegram (décembre 2026)
+
+- Le jeton du bot donne la main sur le bot : il n'est que dans `infra/.env` (écrit par
+  `installer.sh --telegram`, lu sans écho, jamais sur une ligne de commande), jamais dans un
+  journal (les journaux d'httpx sont réduits aux avertissements ; une erreur de Telegram ne
+  recopie pas l'adresse d'appel). S'il fuit : `/revoke` auprès de @BotFather, puis
+  `installer.sh --telegram` avec le nouveau.
+- Le lien qui relie un compte porte un code à 6 chiffres à usage unique (15 minutes, 5 essais,
+  3 liens par heure) : quiconque l'ouvre relie *son* Telegram au compte. « Mon compte » montre le
+  nom du Telegram relié, et se délie d'un geste ; chaque liaison est journalisée.
+- Les codes « mot de passe oublié » d'un compte relié vont dans Telegram : un Telegram pris vaut
+  une carte SIM prise. Le second code de connexion reste demandé à la réinitialisation.
+- Seuls le numéro de la conversation et le nom affiché par Telegram sont gardés ; ils partent avec
+  la suppression du compte et figurent (le nom seulement) dans « Mes données ».
+
 ## Reste à faire, par priorité
 
 1. **Avant l'ouverture** : renseigner la copie chiffrée hors du serveur (`SAUVEGARDE_*` et
