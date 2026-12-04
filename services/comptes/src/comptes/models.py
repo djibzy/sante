@@ -3,6 +3,7 @@ from uuid import UUID
 
 from sqlalchemy import (
     ARRAY,
+    BigInteger,
     CheckConstraint,
     DateTime,
     ForeignKey,
@@ -34,6 +35,7 @@ TYPES_ORGANISATION = (
 )
 ROLES_ORGANISATION = ("membre", "acheteur", "valideur", "gestionnaire")
 LANGUES = ("fr", "bm")
+OBJETS_CODE = ("mot_de_passe", "telegram")
 
 
 def _liste_sql(valeurs: tuple[str, ...]) -> str:
@@ -153,11 +155,14 @@ class CompteurLimite(LimiteDebitMixin, Base):
 
 
 class CodeVerification(IdMixin, Base):
-    """Code à usage unique envoyé par SMS (mot de passe oublié). Seule son empreinte est
-    gardée ; il expire vite et ne supporte que quelques essais."""
+    """Code à usage unique : envoyé par SMS ou par Telegram (mot de passe oublié), ou glissé
+    dans le lien qui relie un compte à Telegram. Seule son empreinte est gardée ; il expire vite
+    et ne supporte que quelques essais."""
 
     __tablename__ = "codes_verification"
-    __table_args__ = (CheckConstraint("objet IN ('mot_de_passe')", name="objet_valide"),)
+    __table_args__ = (
+        CheckConstraint(f"objet IN ({_liste_sql(OBJETS_CODE)})", name="objet_valide"),
+    )
 
     utilisateur_id: Mapped[UUID] = mapped_column(
         ForeignKey("utilisateurs.id", ondelete="CASCADE"), index=True, nullable=False
@@ -168,5 +173,25 @@ class CodeVerification(IdMixin, Base):
     expire_le: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
     utilise_le: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     cree_le: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), nullable=False
+    )
+
+
+class LiaisonTelegram(IdMixin, Base):
+    """Le compte est relié à une conversation privée avec le bot Telegram : ses codes de
+    connexion y arrivent, et les produits peuvent lui y écrire (rappels, annonces).
+
+    Une conversation ne sert qu'un compte, un compte n'a qu'une conversation. Seuls le numéro de
+    la conversation et le nom affiché par Telegram (pour que la personne reconnaisse le sien dans
+    « Mon compte ») sont gardés."""
+
+    __tablename__ = "liaisons_telegram"
+
+    utilisateur_id: Mapped[UUID] = mapped_column(
+        ForeignKey("utilisateurs.id", ondelete="CASCADE"), unique=True, nullable=False
+    )
+    chat_id: Mapped[int] = mapped_column(BigInteger, unique=True, nullable=False)
+    nom_telegram: Mapped[str] = mapped_column(String(120), nullable=False)
+    relie_le: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), nullable=False
     )

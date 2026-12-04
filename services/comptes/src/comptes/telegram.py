@@ -1,0 +1,309 @@
+"""Bot Telegram de Yasal Santé : codes de connexion, puis rappels et annonces des produits.
+
+Une personne relie son compte depuis « Mon compte » : le site lui donne un lien
+`https://t.me/<bot>?start=<compte>_<code>` ; Telegram ouvre la conversation avec le bot et lui
+envoie `/start <compte>_<code>` ; le bot vérifie le code (comptes.codes, objet « telegram ») et
+garde le numéro de la conversation (models.LiaisonTelegram). Ensuite, le code « mot de passe
+oublié » part dans Telegram, gratuit, au lieu d'un SMS.
+
+Le bot lit ses messages en interrogeant Telegram (getUpdates, attente longue) : aucune adresse
+publique n'est exposée, il marche aussi sur un site d'essai sans nom de domaine.
+
+    uv run python -m comptes.telegram    (service comptes-telegram)
+
+Le jeton du bot est secret : il entre dans l'adresse de chaque appel à Telegram. Aucune adresse
+d'appel n'est donc écrite dans les journaux, ni recopiée dans un message d'erreur.
+"""
+
+import asyncio
+import logging
+from collections.abc import Callable
+from typing import Any
+from uuid import UUID
+
+import httpx
+from fastapi import FastAPI
+from sqlalchemy import delete, select
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
+
+from comptes import codes
+from comptes.config import ParametresComptes
+from comptes.models import JournalAudit, LiaisonTelegram, Utilisateur
+from socle.audit import journaliser
+from socle.db import creer_moteur, fabrique_sessions
+from socle.journaux import configurer_journaux
+
+journal = logging.getLogger("comptes.telegram")
+# httpx écrit l'adresse de chaque requête dans ses journaux (niveau INFO) : elle contient le jeton.
+logging.getLogger("httpx").setLevel(logging.WARNING)
+
+COMMANDES = [
+    {"command": "start", "description": "Commencer"},
+    {"command": "aide", "description": "Ce que je sais faire"},
+    {"command": "delier", "description": "Ne plus relier ce Telegram à mon compte"},
+]
+
+ACCUEIL = (
+    "Bonjour ! Je suis le bot de Yasal Santé.\n\n"
+    "Pour recevoir ici vos codes de connexion (mot de passe oublié) et, si vous êtes bénévole, "
+    "vos rappels : sur le site, ouvrez « Mon compte », puis appuyez sur « Relier Telegram »."
+)
+AIDE = (
+    "Ce que je fais :\n"
+    "• je vous envoie vos codes de connexion quand vous avez oublié votre mot de passe ;\n"
+    "• je vous rappelle vos missions et vous transmets les annonces de votre équipe.\n\n"
+    "Pour relier votre compte : « Mon compte » sur le site, puis « Relier Telegram ».\n"
+    "Pour le délier : /delier\n\n"
+    "Je ne vous demanderai jamais votre mot de passe. Ne transférez jamais un code reçu ici."
+)
+LIEN_INVALIDE = (
+    "Ce lien ne marche plus : il a déjà servi ou il a expiré. Sur le site, ouvrez « Mon compte » "
+    "et appuyez de nouveau sur « Relier Telegram »."
+)
+DELIE = "C'est fait : ce Telegram n'est plus relié à votre compte. Vos codes partiront par SMS."
+PAS_RELIE = "Ce Telegram n'est relié à aucun compte."
+PRIVE_SEULEMENT = "Je ne réponds qu'en conversation privée."
+
+
+def texte_relie(nom: str) -> str:
+    return (
+        f"C'est fait : ce Telegram est relié au compte de {nom}.\n\n"
+        "Vous recevrez ici vos codes de connexion et, si vous êtes bénévole, vos rappels. "
+        "Je ne vous demanderai jamais votre mot de passe. "
+        "Ne transférez jamais un code reçu ici.\n\n"
+        "Pour délier : /delier"
+    )
+
+
+class ErreurTelegram(Exception):
+    """Échec d'un appel à Telegram. Le message ne contient jamais l'adresse d'appel (qui porte le
+    jeton du bot)."""
+
+    def __init__(self, methode: str, detail: str, *, bloque: bool = False) -> None:
+        super().__init__(f"Telegram {methode} : {detail}")
+        self.bloque = bloque  # la personne a bloqué le bot ou supprimé la conversation
+
+
+class Telegram:
+    """Client minimal de l'API des bots Telegram."""
+
+    def __init__(self, jeton: str, client: httpx.AsyncClient, api: str) -> None:
+        self._adresse = f"{api.rstrip('/')}/bot{jeton}/"
+        self._client = client
+
+    async def appeler(self, methode: str, **donnees: Any) -> Any:
+        try:
+            reponse = await self._client.post(self._adresse + methode, json=donnees)
+        except httpx.HTTPError as exc:
+            raise ErreurTelegram(methode, type(exc).__name__) from None
+        try:
+            corps = reponse.json()
+        except ValueError:
+            raise ErreurTelegram(methode, f"réponse illisible ({reponse.status_code})") from None
+        if not corps.get("ok"):
+            description = str(corps.get("description", ""))[:200]
+            raise ErreurTelegram(
+                methode,
+                f"{reponse.status_code} {description}",
+                bloque=reponse.status_code == 403,
+            )
+        return corps.get("result")
+
+    async def envoyer(self, chat_id: int, texte: str) -> None:
+        await self.appeler(
+            "sendMessage", chat_id=chat_id, text=texte, link_preview_options={"is_disabled": True}
+        )
+
+
+def client_pour(parametres: ParametresComptes, client: httpx.AsyncClient) -> Telegram:
+    return Telegram(parametres.telegram_jeton.get_secret_value(), client, parametres.telegram_api)
+
+
+def charge_utile(utilisateur_id: UUID, code: str) -> str:
+    """Ce que le lien `t.me/<bot>?start=…` transmet au bot : lettres, chiffres et « _ »
+    seulement, 64 caractères au plus (règle de Telegram)."""
+    return f"{utilisateur_id.hex}_{code}"
+
+
+def lien_liaison(parametres: ParametresComptes, utilisateur_id: UUID, code: str) -> str:
+    return f"https://t.me/{parametres.telegram_bot}?start={charge_utile(utilisateur_id, code)}"
+
+
+def nom_affiche(expediteur: dict[str, Any]) -> str:
+    nom = " ".join(
+        str(expediteur.get(cle, "")).strip() for cle in ("first_name", "last_name")
+    ).strip()
+    if expediteur.get("username"):
+        nom = f"{nom} (@{expediteur['username']})".strip()
+    return (nom or "Telegram")[:120]
+
+
+async def chat_du_compte(session: AsyncSession, utilisateur_id: UUID) -> int | None:
+    chat: int | None = await session.scalar(
+        select(LiaisonTelegram.chat_id).where(LiaisonTelegram.utilisateur_id == utilisateur_id)
+    )
+    return chat
+
+
+async def relier(
+    session: AsyncSession,
+    parametres: ParametresComptes,
+    charge: str,
+    chat_id: int,
+    nom_telegram: str,
+) -> Utilisateur | None:
+    """Relie la conversation au compte si le code du lien est bon ; sinon rien (l'essai manqué
+    est compté). Une conversation déjà reliée à un autre compte passe au nouveau."""
+    compte, _, code = charge.partition("_")
+    try:
+        utilisateur_id = UUID(hex=compte)
+    except ValueError:
+        return None
+    if not (len(code) == 6 and code.isdigit()):
+        return None
+    utilisateur = await session.get(Utilisateur, utilisateur_id, with_for_update=True)
+    if utilisateur is None or not utilisateur.est_actif:
+        return None
+    if await codes.verifier(session, utilisateur, "telegram", code, parametres) is None:
+        await session.commit()
+        return None
+    await session.execute(
+        delete(LiaisonTelegram).where(
+            (LiaisonTelegram.chat_id == chat_id)
+            | (LiaisonTelegram.utilisateur_id == utilisateur.id)
+        )
+    )
+    await session.flush()
+    session.add(
+        LiaisonTelegram(utilisateur_id=utilisateur.id, chat_id=chat_id, nom_telegram=nom_telegram)
+    )
+    journaliser(
+        session,
+        JournalAudit,
+        action="telegram.relie",
+        acteur_id=utilisateur.id,
+        objet_type="utilisateur",
+        objet_id=utilisateur.id,
+    )
+    await session.commit()
+    return utilisateur
+
+
+async def delier_conversation(session: AsyncSession, chat_id: int) -> bool:
+    liaison = await session.scalar(
+        select(LiaisonTelegram).where(LiaisonTelegram.chat_id == chat_id)
+    )
+    if liaison is None:
+        return False
+    await session.delete(liaison)
+    journaliser(
+        session,
+        JournalAudit,
+        action="telegram.delie",
+        acteur_id=liaison.utilisateur_id,
+        objet_type="utilisateur",
+        objet_id=liaison.utilisateur_id,
+    )
+    await session.commit()
+    return True
+
+
+async def traiter(
+    sessions: async_sessionmaker[AsyncSession],
+    bot: Telegram,
+    parametres: ParametresComptes,
+    mise_a_jour: dict[str, Any],
+) -> None:
+    """Répond à un message reçu par le bot."""
+    message = mise_a_jour.get("message")
+    if not isinstance(message, dict):
+        return
+    chat = message.get("chat") or {}
+    chat_id = chat.get("id")
+    if not isinstance(chat_id, int):
+        return
+    if chat.get("type") != "private":
+        await bot.envoyer(chat_id, PRIVE_SEULEMENT)
+        return
+    texte = str(message.get("text") or "").strip()
+    commande, _, argument = texte.partition(" ")
+    commande = commande.split("@", 1)[0].lower()  # « /start@YasalSanteBot » dans un groupe
+    argument = argument.strip()
+
+    if commande == "/start" and argument:
+        async with sessions() as session:
+            utilisateur = await relier(
+                session, parametres, argument, chat_id, nom_affiche(message.get("from") or {})
+            )
+        await bot.envoyer(chat_id, texte_relie(utilisateur.nom) if utilisateur else LIEN_INVALIDE)
+    elif commande == "/start":
+        await bot.envoyer(chat_id, ACCUEIL)
+    elif commande == "/delier":
+        async with sessions() as session:
+            delie = await delier_conversation(session, chat_id)
+        await bot.envoyer(chat_id, DELIE if delie else PAS_RELIE)
+    else:
+        await bot.envoyer(chat_id, AIDE)
+
+
+async def envoyer_code(app: FastAPI, chat_id: int, texte: str, telephone: str) -> None:
+    """Tâche de fond, comme l'envoi par SMS. Si Telegram refuse (bot bloqué, panne), le code
+    part par SMS : la personne n'est pas laissée sans code."""
+    parametres: ParametresComptes = app.state.parametres
+    try:
+        bot: Telegram | None = getattr(app.state, "telegram", None)
+        if bot is not None:
+            await bot.envoyer(chat_id, texte)
+            return
+        async with httpx.AsyncClient(timeout=20) as client:
+            await client_pour(parametres, client).envoyer(chat_id, texte)
+    except Exception as exc:  # noqa: BLE001
+        journal.warning("Code non remis par Telegram, envoi par SMS : %s", exc)
+        await codes.envoyer_sms(app, telephone, texte)
+
+
+async def ecouter(
+    parametres: ParametresComptes,
+    sessions: async_sessionmaker[AsyncSession],
+    bot: Telegram,
+    *,
+    continuer: Callable[[], bool] = lambda: True,
+) -> None:
+    """Lit les messages reçus par le bot, sans fin (attente longue de 50 secondes)."""
+    await bot.appeler("deleteWebhook")  # getUpdates ne marche pas si une adresse est réglée
+    await bot.appeler("setMyCommands", commands=COMMANDES)
+    decalage = 0
+    while continuer():
+        try:
+            mises_a_jour = await bot.appeler(
+                "getUpdates", offset=decalage, timeout=50, allowed_updates=["message"]
+            )
+        except ErreurTelegram as exc:
+            journal.warning("Lecture des messages impossible : %s", exc)
+            await asyncio.sleep(10)
+            continue
+        for mise_a_jour in mises_a_jour or []:
+            decalage = max(decalage, int(mise_a_jour.get("update_id", 0)) + 1)
+            try:
+                await traiter(sessions, bot, parametres, mise_a_jour)
+            except Exception:  # noqa: BLE001 - un message mal traité n'arrête pas le bot
+                journal.exception("Message Telegram non traité")
+
+
+async def principal() -> None:
+    parametres = ParametresComptes()
+    configurer_journaux("comptes-telegram")
+    logging.getLogger("httpx").setLevel(logging.WARNING)
+    if not parametres.telegram_actif:
+        journal.info("Bot Telegram non réglé (TELEGRAM_JETON et TELEGRAM_BOT dans infra/.env)")
+        await asyncio.Event().wait()  # rien à faire : le service reste là, sans redémarrer
+    moteur = creer_moteur(parametres.database_url)
+    async with httpx.AsyncClient(timeout=70) as client:
+        bot = client_pour(parametres, client)
+        moi = await bot.appeler("getMe")
+        journal.info("Bot Telegram prêt : @%s", moi.get("username"))
+        await ecouter(parametres, fabrique_sessions(moteur), bot)
+
+
+if __name__ == "__main__":
+    asyncio.run(principal())

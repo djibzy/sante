@@ -144,6 +144,10 @@ onMounted(async () => {
         </p>
         <CharteSecondFacteur @change="chargerMoi(true)" />
       </section>
+      <section id="telegram" class="carte" aria-labelledby="titre-telegram">
+        <h2 id="titre-telegram">Telegram</h2>
+        <CharteTelegram />
+      </section>
       <section class="carte" aria-labelledby="titre-donnees">
         <h2 id="titre-donnees">Mes données</h2>
         <p v-if="etat" class="aide">

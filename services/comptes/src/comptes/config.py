@@ -42,3 +42,16 @@ class ParametresComptes(ParametresService, ParametresSms):
     # hexadécimaux, tirés au hasard par infra/installer.sh. Obligatoire en production. Perdue ou
     # changée, plus aucun second code ne se vérifie (retrait par l'exploitant, compte par compte).
     second_facteur_cle: SecretStr = SecretStr("")
+
+    # Bot Telegram (voir comptes.telegram et docs/telegram.md) : le jeton donné par BotFather,
+    # secret, et l'identifiant public du bot, sans « @ » (ex. YasalSanteBot). Vides : pas de bot,
+    # les codes partent par SMS.
+    telegram_jeton: SecretStr = SecretStr("")
+    telegram_bot: str = ""
+    telegram_api: str = "https://api.telegram.org"
+    # Liaison d'un compte à Telegram : le lien donné dans « Mon compte » vaut ce temps-là.
+    telegram_liaison_minutes: int = 15
+
+    @property
+    def telegram_actif(self) -> bool:
+        return bool(self.telegram_jeton.get_secret_value() and self.telegram_bot)

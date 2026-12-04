@@ -1,6 +1,6 @@
 """Durées de conservation du service Comptes (loi n° 2013-015) :
 
-- codes envoyés par SMS : effacés le lendemain ;
+- codes envoyés par SMS ou par Telegram, liens de liaison à Telegram : effacés le lendemain ;
 - sessions (jetons de rafraîchissement) expirées ou fermées : effacées après 30 jours ;
 - adresses IP du journal d'audit : effacées après un an, l'action reste tracée.
 

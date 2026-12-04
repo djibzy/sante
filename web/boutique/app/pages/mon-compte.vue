@@ -136,6 +136,10 @@ onMounted(async () => {
         <h2 id="titre-second-code">Second code de connexion</h2>
         <CharteSecondFacteur />
       </section>
+      <section id="telegram" class="carte" aria-labelledby="titre-telegram">
+        <h2 id="titre-telegram">Telegram</h2>
+        <CharteTelegram />
+      </section>
       <section class="carte" aria-labelledby="titre-donnees">
         <h2 id="titre-donnees">Mes données</h2>
         <p class="aide">
