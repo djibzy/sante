@@ -5,7 +5,8 @@ import { randomBytes } from 'node:crypto'
  * scripts du site et ses scripts en ligne, marqués d'un nonce tiré à chaque réponse : un texte
  * injecté dans une page (nom de produit, avis…) ne pourrait pas lancer de script. Les appels ne
  * vont qu'aux services déclarés dans la configuration publique (clés « api… » : l'API du produit
- * et le service Comptes) ; aucune page ne peut être affichée dans le cadre d'un autre site.
+ * et le service Comptes) ; aucune page ne peut être affichée dans le cadre d'un autre site, sauf
+ * ceux du réglage serveur `cadresParents` (Bibou : Telegram, pour sa mini-app).
  */
 const origine = (adresse: string) => {
   try {
@@ -25,7 +26,11 @@ export default defineNitroPlugin((nitro) => {
     html.body = marquer(html.body)
     html.bodyAppend = marquer(html.bodyAppend)
 
-    const publique = useRuntimeConfig(event).public as Record<string, unknown>
+    const config = useRuntimeConfig(event) as Record<string, unknown>
+    const publique = config.public as Record<string, unknown>
+    // Sites autorisés à afficher l'interface dans un cadre (Bibou : Telegram sur le web, pour la
+    // mini-app de vente) ; par défaut, aucun.
+    const parents = String(config.cadresParents ?? '').split(/\s+/).filter(o => /^https:\/\/[a-z0-9.-]+$/.test(o))
     const services = Object.keys(publique)
       .filter(cle => /^api[A-Z]/.test(cle))
       .map(cle => origine(String(publique[cle])))
@@ -44,7 +49,7 @@ export default defineNitroPlugin((nitro) => {
       "object-src 'none'",
       "base-uri 'self'",
       "form-action 'self'",
-      "frame-ancestors 'none'",
+      `frame-ancestors ${parents.length ? parents.join(' ') : "'none'"}`,
       ...(chiffre ? ['upgrade-insecure-requests'] : []),
     ].join('; '))
   })

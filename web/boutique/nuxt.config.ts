@@ -30,6 +30,8 @@ export default defineNuxtConfig({
   runtimeConfig: {
     // Adresse de l'API vue depuis le serveur Nuxt (réseau interne en production).
     apiBoutiqueInterne: '',
+    // La mini-app de vente s'ouvre aussi dans Telegram sur le web, dans un cadre de ce site.
+    cadresParents: 'https://web.telegram.org',
     public: {
       nomMarque: 'Bibou',
       // « true » sur un site d'essai : un bandeau le dit sur chaque page (CharteBandeauEssai).

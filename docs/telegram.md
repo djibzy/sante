@@ -7,7 +7,8 @@ Le bot sert à trois choses, construites l'une après l'autre (décision D39) :
 2. **Rappels et annonces de Campagnes** (fait) : chaque soir à 18 h, chaque bénévole relié reçoit
    ses missions du lendemain ; la coordination envoie une annonce aux bénévoles ou à l'équipe
    d'une campagne (onglet « Missions », bouton « Envoyer une annonce par Telegram »).
-3. **Mini-app de vente de Bibou** (à venir) : la boutique ouverte dans Telegram, vente seulement.
+3. **Mini-app de vente de Bibou** (fait) : le bouton « Boutique » du bot (et la commande
+   `/boutique`) ouvre Bibou dans Telegram, pour la vente seulement.
 
 ## Créer le bot (une fois, sur votre téléphone)
 
@@ -69,3 +70,23 @@ donne un nouveau code. Relancez `sudo bash infra/installer.sh --telegram` avec c
 - Rappels : service `campagnes-rappels` (`python -m campagnes.rappels`), à `HEURE_RAPPELS`
   (18 par défaut, heure de Bamako) ; une fois par jour (réglage `rappels_telegram`) ; ni mission
   refusée ou annulée, ni campagne close.
+
+### Mini-app de vente (Bibou)
+
+- Adresse : `https://boutique.<domaine>/telegram` (`COMPTES_TELEGRAM_MINI_APP`). Le bot la règle
+  lui-même comme bouton de menu (`setChatMenuButton`) à chaque démarrage, et l'offre avec
+  `/start` et `/boutique`. Telegram exige une adresse HTTPS publique : elle ne marche pas avec
+  `essai.localhost`.
+- Telegram ouvre la page avec ses données signées après `#` (`tgWebAppData`). Le script de
+  Telegram n'est pas chargé : la politique de sécurité de Bibou reste sans script d'un autre site.
+- `POST /api/v1/auth/telegram/mini-app` (Comptes) vérifie la signature (HMAC-SHA256, clé dérivée
+  du jeton du bot, données de moins d'une heure) et ouvre la session du compte relié à ce
+  Telegram. Refusé pour un compte de l'équipe ou protégé par un second code (connexion habituelle).
+  Sans compte relié : achat sans compte, ou connexion, après laquelle
+  `POST /api/v1/auth/telegram/mini-app/liaison` relie ce Telegram sans lien à ouvrir.
+- Vente seulement : les pages de l'équipe (`/gestion`, `/atelier`, `/commande-equipe`) renvoient
+  à l'accueil dans la mini-app ; le pied de page n'y montre ni l'espace de l'équipe ni les autres
+  services. Paiement et livraison : ceux du site.
+- Telegram sur le web affiche la mini-app dans un cadre : les pages de Bibou autorisent
+  `https://web.telegram.org` (`frame-ancestors`, réglage `cadresParents`) et Caddy n'envoie pas
+  `X-Frame-Options` pour Bibou. Les autres sites et toutes les API restent non encadrables.

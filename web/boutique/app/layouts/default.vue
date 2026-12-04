@@ -4,6 +4,8 @@ import type { Rayon } from '~/types/catalogue'
 const config = useRuntimeConfig()
 const { data: rayons } = await useBoutiqueFetch<Rayon[]>('/api/v1/rayons')
 const tenues = computed(() => (rayons.value ?? []).filter(r => r.univers === 'tenues'))
+// Mini-app Telegram : la vente seulement, sans les liens de l'équipe ni des autres services.
+const { actif: miniApp } = useMiniApp()
 const whatsapp = computed(() => config.public.whatsapp ? `https://wa.me/${config.public.whatsapp}` : null)
 </script>
 
@@ -35,7 +37,7 @@ const whatsapp = computed(() => config.public.whatsapp ? `https://wa.me/${config
           <a :href="`${config.public.apiBoutique}/api/v1/catalogue.pdf`" target="_blank" rel="noopener">Télécharger le catalogue (PDF)</a>
           <NuxtLink to="/broderie">Broderie et personnalisation</NuxtLink>
           <NuxtLink to="/services#structures">Devis pour les structures</NuxtLink>
-          <NuxtLink to="/services">Nos autres services</NuxtLink>
+          <NuxtLink v-if="!miniApp" to="/services">Nos autres services</NuxtLink>
           <NuxtLink to="/mes-commandes">Suivre ma commande</NuxtLink>
           <NuxtLink to="/hors-ligne">Catalogue hors ligne</NuxtLink>
         </nav>
@@ -44,8 +46,10 @@ const whatsapp = computed(() => config.public.whatsapp ? `https://wa.me/${config
           <p>{{ config.public.adresse || 'Bamako, Mali' }}</p>
           <p v-if="config.public.horaires">{{ config.public.horaires }}</p>
           <a v-if="whatsapp" :href="whatsapp" target="_blank" rel="noopener">WhatsApp</a>
-          <NuxtLink to="/gestion">Espace de l'équipe</NuxtLink>
-          <InstallerApplication />
+          <template v-if="!miniApp">
+            <NuxtLink to="/gestion">Espace de l'équipe</NuxtLink>
+            <InstallerApplication />
+          </template>
         </div>
       </div>
       <p>

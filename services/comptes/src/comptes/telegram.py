@@ -16,10 +16,15 @@ d'appel n'est donc écrite dans les journaux, ni recopiée dans un message d'err
 """
 
 import asyncio
+import hashlib
+import hmac
+import json
 import logging
+import time
 from collections.abc import Callable
 from datetime import UTC, datetime
 from typing import Any
+from urllib.parse import parse_qsl
 from uuid import UUID
 
 import httpx
@@ -40,6 +45,7 @@ logging.getLogger("httpx").setLevel(logging.WARNING)
 
 COMMANDES = [
     {"command": "start", "description": "Commencer"},
+    {"command": "boutique", "description": "Ouvrir la boutique Bibou"},
     {"command": "aide", "description": "Ce que je sais faire"},
     {"command": "delier", "description": "Ne plus relier ce Telegram à mon compte"},
 ]
@@ -64,6 +70,14 @@ LIEN_INVALIDE = (
 DELIE = "C'est fait : ce Telegram n'est plus relié à votre compte. Vos codes partiront par SMS."
 PAS_RELIE = "Ce Telegram n'est relié à aucun compte."
 PRIVE_SEULEMENT = "Je ne réponds qu'en conversation privée."
+BOUTIQUE = "La boutique Bibou s'ouvre ici, dans Telegram : produits, panier, commande."
+BOUTIQUE_ABSENTE = "La boutique n'est pas encore ouverte dans Telegram."
+
+
+def bouton_boutique(parametres: ParametresComptes) -> dict[str, Any] | None:
+    if not parametres.telegram_mini_app:
+        return None
+    return {"text": "Ouvrir la boutique", "web_app": {"url": parametres.telegram_mini_app}}
 
 
 def texte_relie(nom: str) -> str:
@@ -110,9 +124,61 @@ class Telegram:
             )
         return corps.get("result")
 
-    async def envoyer(self, chat_id: int, texte: str) -> None:
+    async def envoyer(self, chat_id: int, texte: str, bouton: dict[str, Any] | None = None) -> None:
+        donnees: dict[str, Any] = {}
+        if bouton is not None:
+            donnees["reply_markup"] = {"inline_keyboard": [[bouton]]}
         await self.appeler(
-            "sendMessage", chat_id=chat_id, text=texte, link_preview_options={"is_disabled": True}
+            "sendMessage",
+            chat_id=chat_id,
+            text=texte,
+            link_preview_options={"is_disabled": True},
+            **donnees,
+        )
+
+
+def verifier_init_data(jeton: str, init_data: str, age_max: int) -> dict[str, Any] | None:
+    """L'utilisateur Telegram d'une mini-app, si `init_data` vient bien de Telegram pour ce bot
+    (signature HMAC-SHA256, clé dérivée du jeton du bot) et a moins de `age_max` secondes ;
+    sinon rien. Voir « Validating data received via the Mini App » (core.telegram.org)."""
+    if not jeton or not init_data or len(init_data) > 4096:
+        return None
+    try:
+        paires = parse_qsl(init_data, keep_blank_values=True, strict_parsing=True)
+    except ValueError:
+        return None
+    champs = dict(paires)
+    if len(champs) != len(paires):
+        return None  # clé répétée
+    recu = champs.pop("hash", "")
+    verification = "\n".join(f"{cle}={valeur}" for cle, valeur in sorted(champs.items()))
+    cle = hmac.new(b"WebAppData", jeton.encode(), hashlib.sha256).digest()
+    attendu = hmac.new(cle, verification.encode(), hashlib.sha256).hexdigest()
+    if not hmac.compare_digest(attendu, recu.lower()):
+        return None
+    try:
+        quand = int(champs.get("auth_date", ""))
+        utilisateur = json.loads(champs.get("user", ""))
+    except ValueError:
+        return None
+    maintenant = time.time()
+    if quand > maintenant + 60 or maintenant - quand > age_max:
+        return None
+    if not isinstance(utilisateur, dict) or not isinstance(utilisateur.get("id"), int):
+        return None
+    return utilisateur
+
+
+async def regler_bouton_boutique(bot: "Telegram", parametres: ParametresComptes) -> None:
+    """Le bouton du bot (à gauche de la saisie) ouvre la mini-app de vente de Bibou."""
+    if parametres.telegram_mini_app:
+        await bot.appeler(
+            "setChatMenuButton",
+            menu_button={
+                "type": "web_app",
+                "text": "Boutique",
+                "web_app": {"url": parametres.telegram_mini_app},
+            },
         )
 
 
@@ -238,7 +304,10 @@ async def traiter(
             )
         await bot.envoyer(chat_id, texte_relie(utilisateur.nom) if utilisateur else LIEN_INVALIDE)
     elif commande == "/start":
-        await bot.envoyer(chat_id, ACCUEIL)
+        await bot.envoyer(chat_id, ACCUEIL, bouton_boutique(parametres))
+    elif commande == "/boutique":
+        bouton = bouton_boutique(parametres)
+        await bot.envoyer(chat_id, BOUTIQUE if bouton else BOUTIQUE_ABSENTE, bouton)
     elif commande == "/delier":
         async with sessions() as session:
             delie = await delier_conversation(session, chat_id)
@@ -273,6 +342,7 @@ async def ecouter(
     """Lit les messages reçus par le bot, sans fin (attente longue de 50 secondes)."""
     await bot.appeler("deleteWebhook")  # getUpdates ne marche pas si une adresse est réglée
     await bot.appeler("setMyCommands", commands=COMMANDES)
+    await regler_bouton_boutique(bot, parametres)
     decalage = 0
     while continuer():
         try:

@@ -64,6 +64,17 @@ export function useSession() {
     }))
   }
 
+  /** Mini-app Telegram : la session d'un compte relié au bot s'ouvre avec les données signées
+   * par Telegram (erreur « non_relie » sinon : la personne se connecte, ou achète sans compte). */
+  async function connexionTelegram(initData: string) {
+    ouvrir(await appeler<ReponseJetons>('/api/v1/auth/telegram/mini-app', { init_data: initData }))
+  }
+
+  /** Mini-app Telegram, une fois connecté : relie ce Telegram au compte. */
+  async function lierTelegram(initData: string) {
+    await appeler('/api/v1/auth/telegram/mini-app/liaison', { init_data: initData })
+  }
+
   async function inscription(donnees: Record<string, unknown>) {
     ouvrir(await appeler<ReponseJetons>('/api/v1/auth/inscription', donnees))
   }
@@ -152,7 +163,7 @@ export function useSession() {
   }
 
   return {
-    jeton, utilisateur, prete, connexion, inscription, demanderCode, reinitialiser, changerMotDePasse,
+    jeton, utilisateur, prete, connexion, connexionTelegram, lierTelegram, inscription, demanderCode, reinitialiser, changerMotDePasse,
     mesDonnees, verifierAvantSuppression, supprimerCompte, fermer, rafraichir, attendre, deconnexion, aLeRole,
     preparerSecondFacteur, activerSecondFacteur, retirerSecondFacteur,
   }
