@@ -413,6 +413,7 @@ export interface Releve {
   observe_le: string
   lien_publication: string
   mesures: Record<string, Comptage>
+  compte_rendu: string
   statut: 'soumis' | 'relu' | 'rejete'
   libelle_statut: string
   motif_revue: string
