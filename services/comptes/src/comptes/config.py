@@ -52,6 +52,10 @@ class ParametresComptes(ParametresService, ParametresSms):
     # Liaison d'un compte à Telegram : le lien donné dans « Mon compte » vaut ce temps-là.
     telegram_liaison_minutes: int = 15
 
+    # Clé partagée avec les autres services (Campagnes…) pour écrire aux comptes reliés par le
+    # bot (route /interne, fermée par Caddy depuis l'extérieur). Vide : la route refuse tout.
+    cle_services: SecretStr = SecretStr("")
+
     @property
     def telegram_actif(self) -> bool:
         return bool(self.telegram_jeton.get_secret_value() and self.telegram_bot)

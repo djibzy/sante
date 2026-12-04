@@ -7,12 +7,14 @@ from sqlalchemy import (
     CheckConstraint,
     DateTime,
     ForeignKey,
+    Index,
     MetaData,
     String,
     UniqueConstraint,
     Uuid,
     false,
     func,
+    text,
 )
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
@@ -193,5 +195,32 @@ class LiaisonTelegram(IdMixin, Base):
     chat_id: Mapped[int] = mapped_column(BigInteger, unique=True, nullable=False)
     nom_telegram: Mapped[str] = mapped_column(String(120), nullable=False)
     relie_le: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), nullable=False
+    )
+
+
+class MessageTelegram(IdMixin, Base):
+    """Boîte d'envoi du bot : un message qu'un produit (Campagnes…) adresse à un compte relié.
+    Le service comptes-telegram l'envoie, au rythme permis par Telegram, puis le garde quelques
+    jours (comptes.entretien) pour savoir ce qui est parti."""
+
+    __tablename__ = "messages_telegram"
+    __table_args__ = (
+        Index(
+            "ix_messages_telegram_a_envoyer",
+            "cree_le",
+            postgresql_where=text("envoye_le IS NULL AND abandonne_le IS NULL"),
+        ),
+    )
+
+    utilisateur_id: Mapped[UUID] = mapped_column(
+        ForeignKey("utilisateurs.id", ondelete="CASCADE"), index=True, nullable=False
+    )
+    source: Mapped[str] = mapped_column(String(30), nullable=False)
+    texte: Mapped[str] = mapped_column(String(4000), nullable=False)
+    essais: Mapped[int] = mapped_column(nullable=False, default=0, server_default="0")
+    envoye_le: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    abandonne_le: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    cree_le: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), nullable=False
     )

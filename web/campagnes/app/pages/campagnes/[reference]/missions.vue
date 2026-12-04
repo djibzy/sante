@@ -161,6 +161,7 @@ quandPret(async () => {
           <button v-if="campagne?.ouverte && edite !== 'nouvelle'" type="button" class="bouton" @click="editer(null)">Confier une mission</button>
         </div>
       </div>
+      <AnnonceTelegram v-if="campagne?.ouverte" :reference="reference" />
       <div v-if="erreur" class="alerte alerte-erreur" role="alert">{{ erreur }}</div>
       <div v-if="message" class="alerte alerte-succes" role="status">{{ message }}</div>
 

@@ -1,3 +1,4 @@
+from pydantic import SecretStr
 from pydantic_settings import SettingsConfigDict
 
 from socle.settings import ParametresService
@@ -59,3 +60,11 @@ class ParametresCampagnes(ParametresService):
     # Durée la plus longue pendant laquelle une sauvegarde chiffrée garde une copie (hors du
     # serveur). Dite dans la notice ; à tenir égale au réglage de la sauvegarde.
     sauvegardes_jours: int = 90
+
+    # Bot Telegram (docs/telegram.md) : annonces et rappels partent par le service Comptes, qui
+    # tient le bot. Adresse interne de Comptes (http://comptes:8000) et clé partagée entre les
+    # services ; vides : pas de message Telegram.
+    url_comptes: str = ""
+    cle_services: SecretStr = SecretStr("")
+    # Heure (UTC, l'heure de Bamako) du rappel des missions du lendemain.
+    heure_rappels: int = 18

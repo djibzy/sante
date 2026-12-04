@@ -4,7 +4,9 @@ Le bot sert à trois choses, construites l'une après l'autre (décision D39) :
 
 1. **Codes de connexion** (fait) : une personne relie son compte au bot depuis « Mon compte » ;
    quand elle oublie son mot de passe, le code arrive dans Telegram, gratuitement, au lieu d'un SMS.
-2. **Rappels et annonces de Campagnes** (à venir) : missions du lendemain, annonces de la direction.
+2. **Rappels et annonces de Campagnes** (fait) : chaque soir à 18 h, chaque bénévole relié reçoit
+   ses missions du lendemain ; la coordination envoie une annonce aux bénévoles ou à l'équipe
+   d'une campagne (onglet « Missions », bouton « Envoyer une annonce par Telegram »).
 3. **Mini-app de vente de Bibou** (à venir) : la boutique ouverte dans Telegram, vente seulement.
 
 ## Créer le bot (une fois, sur votre téléphone)
@@ -50,3 +52,20 @@ donne un nouveau code. Relancez `sudo bash infra/installer.sh --telegram` avec c
   `COMPTES_TELEGRAM_BOT`).
 - Interface : `web/charte/app/components/CharteTelegram.vue`, dans « Mon compte » de Bibou et de
   Campagnes.
+
+### Rappels et annonces (Campagnes)
+
+- Le bot appartient à Comptes, seul à savoir quel compte est relié à quelle conversation.
+  Campagnes lui confie des messages par compte : `POST /interne/v1/telegram/messages`, sur le
+  réseau interne (`http://comptes:8000`), avec la clé `CLE_SERVICES` (tirée au hasard par
+  `installer.sh`) dans l'en-tête `X-Cle-Service`. Caddy répond 404 à `/interne/*` depuis
+  l'extérieur. La réponse ne donne que des nombres (reliés, non reliés).
+- Comptes met les messages dans sa boîte d'envoi (`messages_telegram`, migration 0007) ; le
+  service `comptes-telegram` les remet, 20 par seconde au plus ; une personne qui a bloqué le bot
+  est déliée. Les messages sont effacés après 7 jours et figurent dans « Mes données ».
+- Annonce : `POST /api/v1/campagnes/{reference}/annonces` (propriétaire, direction, responsable
+  des bénévoles), 500 caractères, aux bénévoles, à l'équipe ou à tous ; le texte n'est pas gardé
+  dans Campagnes, le journal note qui, à qui et combien.
+- Rappels : service `campagnes-rappels` (`python -m campagnes.rappels`), à `HEURE_RAPPELS`
+  (18 par défaut, heure de Bamako) ; une fois par jour (réglage `rappels_telegram`) ; ni mission
+  refusée ou annulée, ni campagne close.

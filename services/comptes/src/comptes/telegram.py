@@ -18,6 +18,7 @@ d'appel n'est donc écrite dans les journaux, ni recopiée dans un message d'err
 import asyncio
 import logging
 from collections.abc import Callable
+from datetime import UTC, datetime
 from typing import Any
 from uuid import UUID
 
@@ -28,7 +29,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from comptes import codes
 from comptes.config import ParametresComptes
-from comptes.models import JournalAudit, LiaisonTelegram, Utilisateur
+from comptes.models import JournalAudit, LiaisonTelegram, MessageTelegram, Utilisateur
 from socle.audit import journaliser
 from socle.db import creer_moteur, fabrique_sessions
 from socle.journaux import configurer_journaux
@@ -290,6 +291,76 @@ async def ecouter(
                 journal.exception("Message Telegram non traité")
 
 
+# Telegram accepte une trentaine de messages par seconde d'un bot : on reste en dessous.
+PAR_LOT = 20
+ESSAIS_MAX = 5
+
+
+async def distribuer_un_lot(sessions: async_sessionmaker[AsyncSession], bot: Telegram) -> int:
+    """Remet au plus PAR_LOT messages de la boîte d'envoi ; renvoie le nombre traité.
+
+    Personne qui a bloqué le bot : le message est abandonné et la liaison défaite (elle ne
+    servirait plus) ; autre échec : nouvel essai au lot suivant, abandon après ESSAIS_MAX."""
+    async with sessions() as session:
+        lot = list(
+            await session.execute(
+                select(MessageTelegram, LiaisonTelegram.chat_id)
+                .outerjoin(
+                    LiaisonTelegram,
+                    LiaisonTelegram.utilisateur_id == MessageTelegram.utilisateur_id,
+                )
+                .where(MessageTelegram.envoye_le.is_(None), MessageTelegram.abandonne_le.is_(None))
+                .order_by(MessageTelegram.cree_le)
+                .limit(PAR_LOT)
+                .with_for_update(of=MessageTelegram, skip_locked=True)
+            )
+        )
+        for message, chat_id in lot:
+            maintenant = datetime.now(UTC)
+            if chat_id is None:  # délié entre-temps
+                message.abandonne_le = maintenant
+                continue
+            try:
+                await bot.envoyer(chat_id, message.texte)
+                message.envoye_le = maintenant
+            except ErreurTelegram as exc:
+                message.essais += 1
+                if exc.bloque:
+                    message.abandonne_le = maintenant
+                    await session.execute(
+                        delete(LiaisonTelegram).where(LiaisonTelegram.chat_id == chat_id)
+                    )
+                    journaliser(
+                        session,
+                        JournalAudit,
+                        action="telegram.delie",
+                        objet_type="utilisateur",
+                        objet_id=message.utilisateur_id,
+                        details={"motif": "bot bloqué"},
+                    )
+                elif message.essais >= ESSAIS_MAX:
+                    message.abandonne_le = maintenant
+                    journal.warning("Message Telegram abandonné : %s", exc)
+        await session.commit()
+    return len(lot)
+
+
+async def distribuer(
+    sessions: async_sessionmaker[AsyncSession],
+    bot: Telegram,
+    *,
+    continuer: Callable[[], bool] = lambda: True,
+) -> None:
+    """Vide la boîte d'envoi sans fin : un lot par seconde au plus."""
+    while continuer():
+        try:
+            nombre = await distribuer_un_lot(sessions, bot)
+        except Exception:  # noqa: BLE001 - base indisponible un instant : on réessaie
+            journal.exception("Boîte d'envoi Telegram illisible")
+            nombre = 0
+        await asyncio.sleep(1 if nombre else 3)
+
+
 async def principal() -> None:
     parametres = ParametresComptes()
     configurer_journaux("comptes-telegram")
@@ -302,7 +373,8 @@ async def principal() -> None:
         bot = client_pour(parametres, client)
         moi = await bot.appeler("getMe")
         journal.info("Bot Telegram prêt : @%s", moi.get("username"))
-        await ecouter(parametres, fabrique_sessions(moteur), bot)
+        sessions = fabrique_sessions(moteur)
+        await asyncio.gather(ecouter(parametres, sessions, bot), distribuer(sessions, bot))
 
 
 if __name__ == "__main__":
