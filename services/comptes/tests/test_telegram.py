@@ -263,3 +263,73 @@ async def test_le_bot_ecoute(app: FastAPI, client: AsyncClient) -> None:
     assert envois == [telegram.ACCUEIL, telegram.AIDE]
     lectures = [donnees["offset"] for m, donnees in appels if m == "getUpdates"]
     assert lectures == [0, 43]  # chaque message n'est lu qu'une fois
+
+
+CLE = "cle-partagee-entre-services"
+
+
+@pytest.fixture
+def services(app: FastAPI) -> str:
+    app.state.parametres.cle_services = SecretStr(CLE)
+    return CLE
+
+
+async def ecrire(client: AsyncClient, messages: list[dict[str, Any]], cle: str = CLE) -> Any:
+    return await client.post(
+        "/interne/v1/telegram/messages",
+        json={"source": "campagnes", "messages": messages},
+        headers={"X-Cle-Service": cle},
+    )
+
+
+async def test_un_service_ecrit_aux_comptes_relies(
+    app: FastAPI, client: AsyncClient, bot: FauxBot, services: str
+) -> None:
+    awa = await inscrire(client)
+    moussa = await inscrire(client, "76 00 00 02", "Moussa Keïta")
+    await relier(app, client, bot, awa)
+    envoi = [
+        {"compte_id": awa["utilisateur"]["id"], "texte": "Rappel : stand demain à 9 h"},
+        {"compte_id": moussa["utilisateur"]["id"], "texte": "Rappel : stand demain à 9 h"},
+    ]
+    reponse = await ecrire(client, envoi)
+    assert reponse.status_code == 200, reponse.text
+    assert reponse.json() == {"relies": 1, "non_relies": 1}
+
+    assert await telegram.distribuer_un_lot(app.state.sessions, bot) == 1  # type: ignore[arg-type]
+    assert bot.messages[-1] == (CHAT, "Rappel : stand demain à 9 h")
+    assert await telegram.distribuer_un_lot(app.state.sessions, bot) == 0  # type: ignore[arg-type]
+    donnees = (await client.get("/api/v1/auth/mes-donnees", headers=entete(awa))).json()
+    assert donnees["messages_telegram"][0]["envoye"] is True
+
+
+async def test_route_interne_fermee_sans_la_cle(
+    app: FastAPI, client: AsyncClient, bot: FauxBot
+) -> None:
+    jetons = await inscrire(client)
+    envoi = [{"compte_id": jetons["utilisateur"]["id"], "texte": "x"}]
+    assert (await ecrire(client, envoi, cle="")).status_code == 403  # aucune clé réglée
+    app.state.parametres.cle_services = SecretStr(CLE)
+    assert (await ecrire(client, envoi, cle="mauvaise")).status_code == 403
+    assert (await ecrire(client, envoi)).status_code == 200
+
+
+async def test_bot_bloque_la_liaison_tombe(
+    app: FastAPI, client: AsyncClient, bot: FauxBot, services: str
+) -> None:
+    jetons = await inscrire(client)
+    await relier(app, client, bot, jetons)
+    await ecrire(client, [{"compte_id": jetons["utilisateur"]["id"], "texte": "Annonce"}])
+    bot.panne = True  # la personne a bloqué le bot
+    await telegram.distribuer_un_lot(app.state.sessions, bot)  # type: ignore[arg-type]
+    async with app.state.sessions() as session:
+        assert await session.scalar(select(LiaisonTelegram)) is None
+        message = await session.scalar(select(telegram.MessageTelegram))
+    assert message is not None and message.abandonne_le is not None
+    assert not (await client.get("/api/v1/auth/telegram", headers=entete(jetons))).json()["relie"]
+
+
+async def test_sans_bot_rien_ne_part(client: AsyncClient, services: str) -> None:
+    jetons = await inscrire(client)
+    reponse = await ecrire(client, [{"compte_id": jetons["utilisateur"]["id"], "texte": "x"}])
+    assert reponse.json() == {"relies": 0, "non_relies": 1}

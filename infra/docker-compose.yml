@@ -57,6 +57,9 @@ services:
       # comptes reliés. Réglé par « sudo bash infra/installer.sh --telegram ».
       COMPTES_TELEGRAM_JETON: ${TELEGRAM_JETON:-}
       COMPTES_TELEGRAM_BOT: ${TELEGRAM_BOT:-}
+      # Clé que les autres services présentent pour écrire par le bot (route /interne, fermée
+      # par Caddy depuis l'extérieur). Tirée au hasard par infra/installer.sh.
+      COMPTES_CLE_SERVICES: ${CLE_SERVICES:-}
     depends_on:
       postgres: { condition: service_healthy }
 
@@ -206,6 +209,9 @@ services:
       CAMPAGNES_JWT_CLE_PUBLIQUE: ${BOUTIQUE_JWT_CLE_PUBLIQUE:?}
       # La boutique appelle Campagnes quand une personne y supprime son compte commun.
       CAMPAGNES_CORS_ORIGINES: '["https://campagnes.${DOMAINE}", "https://boutique.${DOMAINE}"]'
+      # Annonces par Telegram : confiées au service Comptes, qui tient le bot.
+      CAMPAGNES_URL_COMPTES: http://comptes:8000
+      CAMPAGNES_CLE_SERVICES: ${CLE_SERVICES:-}
       # Cités dans la notice lue avant toute demande d'espace ; vides, la notice se dit « projet ».
       CAMPAGNES_NOM_SERVICE: ${CAMPAGNES_NOM_SERVICE:-Yasal Santé}
       CAMPAGNES_RESPONSABLE_TRAITEMENT: ${CAMPAGNES_RESPONSABLE_TRAITEMENT:-}
@@ -241,6 +247,25 @@ services:
       CAMPAGNES_DOSSIER_FICHIERS: /fichiers
     volumes:
       - fichiers-campagnes:/fichiers
+    depends_on:
+      campagnes: { condition: service_started }
+
+  # Chaque soir à 18 h, le rappel des missions du lendemain aux bénévoles reliés au bot Telegram.
+  # Sans bot ni clé, il attend sans rien faire.
+  campagnes-rappels:
+    build:
+      context: ..
+      dockerfile: infra/python.Dockerfile
+      args: { SERVICE: campagnes }
+    restart: unless-stopped
+    logging: *journaux
+    command: ["python", "-m", "campagnes.rappels"]
+    environment:
+      CAMPAGNES_ENVIRONNEMENT: production
+      CAMPAGNES_DATABASE_URL: postgresql+asyncpg://campagnes:${CAMPAGNES_DB_MOT_DE_PASSE}@postgres:5432/campagnes
+      CAMPAGNES_URL_COMPTES: http://comptes:8000
+      CAMPAGNES_CLE_SERVICES: ${CLE_SERVICES:-}
+      CAMPAGNES_HEURE_RAPPELS: ${HEURE_RAPPELS:-18}
     depends_on:
       campagnes: { condition: service_started }
 

@@ -25,6 +25,7 @@ from comptes.models import (
     JetonRafraichissement,
     JournalAudit,
     LiaisonTelegram,
+    MessageTelegram,
     Organisation,
     Utilisateur,
 )
@@ -79,6 +80,11 @@ async def mes_donnees(
     liaison = await session.scalar(
         select(LiaisonTelegram).where(LiaisonTelegram.utilisateur_id == u.id)
     )
+    messages = await session.scalars(
+        select(MessageTelegram)
+        .where(MessageTelegram.utilisateur_id == u.id)
+        .order_by(MessageTelegram.cree_le)
+    )
     journal = await session.scalars(
         select(JournalAudit)
         .where(or_(JournalAudit.acteur_id == u.id, JournalAudit.objet_id == str(u.id)))
@@ -122,6 +128,16 @@ async def mes_donnees(
         }
         if liaison
         else None,
+        # Rappels et annonces envoyés par le bot ces 7 derniers jours.
+        "messages_telegram": [
+            {
+                "source": m.source,
+                "texte": m.texte,
+                "le": m.cree_le.isoformat(),
+                "envoye": m.envoye_le is not None,
+            }
+            for m in messages
+        ],
         "sessions_ouvertes": [
             {
                 "appareil": s.appareil,
@@ -179,7 +195,13 @@ async def supprimer(
     u.roles = []
     u.est_actif = False
     u.second_facteur_secret = u.second_facteur_actif_le = u.second_facteur_pas = None
-    for modele in (Consentement, Adhesion, CodeVerification, LiaisonTelegram):
+    for modele in (
+        Consentement,
+        Adhesion,
+        CodeVerification,
+        LiaisonTelegram,
+        MessageTelegram,
+    ):
         await session.execute(delete(modele).where(modele.utilisateur_id == u.id))
     await session.execute(
         update(JetonRafraichissement)

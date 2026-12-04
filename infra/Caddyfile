@@ -23,7 +23,13 @@
 
 comptes.{$DOMAINE} {
 	import securite
-	reverse_proxy comptes:8000
+	# Routes entre services (écrire par le bot Telegram) : jamais depuis l'extérieur.
+	handle /interne/* {
+		respond 404
+	}
+	handle {
+		reverse_proxy comptes:8000
+	}
 }
 
 boutique.{$DOMAINE} {

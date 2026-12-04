@@ -6,7 +6,15 @@ from comptes.cles import charger_cle_privee, jwk_public, pem_public
 from comptes.coffre import Coffre, lire_cle
 from comptes.config import ParametresComptes
 from comptes.jetons import Signataire
-from comptes.routes import auth, cles, donnees, organisations, second_facteur, telegram
+from comptes.routes import (
+    auth,
+    cles,
+    donnees,
+    interne,
+    organisations,
+    second_facteur,
+    telegram,
+)
 from socle.application import creer_application
 
 
@@ -26,6 +34,7 @@ def creer_app(parametres: ParametresComptes | None = None) -> FastAPI:
             donnees.routeur,
             organisations.routeur,
             cles.routeur,
+            interne.routeur,
         ],
         cle_publique_pem=pem_public(cle_publique),
     )

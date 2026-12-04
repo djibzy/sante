@@ -1,6 +1,7 @@
 """Durées de conservation du service Comptes (loi n° 2013-015) :
 
 - codes envoyés par SMS ou par Telegram, liens de liaison à Telegram : effacés le lendemain ;
+- messages du bot Telegram (rappels, annonces) : effacés après 7 jours ;
 - sessions (jetons de rafraîchissement) expirées ou fermées : effacées après 30 jours ;
 - adresses IP du journal d'audit : effacées après un an, l'action reste tracée.
 
@@ -13,7 +14,7 @@ from datetime import UTC, datetime, timedelta
 from sqlalchemy import CursorResult, delete, or_, update
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
-from comptes.models import CodeVerification, JetonRafraichissement, JournalAudit
+from comptes.models import CodeVerification, JetonRafraichissement, JournalAudit, MessageTelegram
 from socle.audit import journaliser
 
 
@@ -22,6 +23,7 @@ class Bilan:
     codes: int = 0
     sessions: int = 0
     adresses_ip: int = 0
+    messages_telegram: int = 0
 
 
 def _nombre(resultat: object) -> int:
@@ -38,6 +40,13 @@ async def entretenir(
             await session.execute(
                 delete(CodeVerification).where(
                     CodeVerification.cree_le < maintenant - timedelta(days=1)
+                )
+            )
+        )
+        bilan.messages_telegram = _nombre(
+            await session.execute(
+                delete(MessageTelegram).where(
+                    MessageTelegram.cree_le < maintenant - timedelta(days=7)
                 )
             )
         )

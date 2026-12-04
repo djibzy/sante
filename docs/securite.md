@@ -114,6 +114,10 @@ calcule sur le téléphone.
   nom du Telegram relié, et se délie d'un geste ; chaque liaison est journalisée.
 - Les codes « mot de passe oublié » d'un compte relié vont dans Telegram : un Telegram pris vaut
   une carte SIM prise. Le second code de connexion reste demandé à la réinitialisation.
+- Les autres services écrivent par le bot via `/interne/v1/telegram/messages` (réseau interne,
+  clé `CLE_SERVICES` tirée au hasard ; Caddy ferme `/interne/*` depuis l'extérieur). Rappels et
+  annonces passent par les serveurs de Telegram : ils ne portent ni information de santé ni
+  donnée sur une autre personne (l'écran d'annonce le rappelle) ; Comptes les efface après 7 jours.
 - Seuls le numéro de la conversation et le nom affiché par Telegram sont gardés ; ils partent avec
   la suppression du compte et figurent (le nom seulement) dans « Mes données ».
 

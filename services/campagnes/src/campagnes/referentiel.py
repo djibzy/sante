@@ -633,6 +633,8 @@ PARTENARIATS_OUVERTS = (
 # Le journal d'audit en clair, pour l'écran du propriétaire. Une action sans libellé s'afficherait
 # avec son code : un test relit le code du service et refuse toute action oubliée ici.
 LIBELLES_JOURNAL = {
+    "annonce.envoyee": "Annonce envoyée par Telegram",
+    "rappels.envoyes": "Rappels des missions envoyés par Telegram",
     "action.creee": "Action du plan créée",
     "action.modifiee": "Action du plan modifiée",
     "action.plan_type": "Plan type proposé",
@@ -712,6 +714,7 @@ LIBELLES_JOURNAL = {
 FAMILLES_JOURNAL = {
     "action": "Plan d'action",
     "activite": "Activités",
+    "annonce": "Annonces par Telegram",
     "affectation": "Missions de terrain",
     "annuaire": "Responsable de l'annuaire",
     "attestation": "Attestations",
@@ -730,6 +733,7 @@ FAMILLES_JOURNAL = {
     "partenariat": "Partenariats",
     "profil": "Fiches de bénévoles",
     "rapport": "Rapports",
+    "rappels": "Rappels par Telegram",
     "risque": "Risques",
     "signalement": "Signalements",
     "structure": "Structures",

@@ -1,0 +1,151 @@
+"""Annonces de la coordination et rappels des missions par le bot Telegram (tenu par Comptes)."""
+
+from datetime import date
+from typing import Any
+from uuid import UUID
+
+import pytest
+from fastapi import FastAPI
+from httpx import AsyncClient
+
+from campagnes import rappels
+from campagnes.messager import Bilan
+
+from .aides import (
+    API,
+    PROPRIETAIRE,
+    activite,
+    benevole,
+    campagne,
+    compte,
+    habiliter,
+    journal,
+    mission,
+    nommer_editeur,
+    ok,
+)
+
+DEMAIN = date(2026, 12, 2)
+
+
+class FauxMessager:
+    """Remplace le service Comptes : garde les messages ; seuls les comptes de `relies` ont
+    Telegram."""
+
+    def __init__(self) -> None:
+        self.messages: list[tuple[UUID, str]] = []
+        self.relies: set[UUID] = set()
+
+    async def ecrire(self, messages: list[tuple[UUID, str]]) -> Bilan:
+        self.messages.extend(messages)
+        nombre = sum(1 for c, _ in messages if c in self.relies)
+        return Bilan(relies=nombre, non_relies=len(messages) - nombre)
+
+
+@pytest.fixture
+def messager(app: FastAPI) -> FauxMessager:
+    faux = FauxMessager()
+    app.state.messager = faux
+    return faux
+
+
+async def annoncer(
+    client: AsyncClient, reference: str, entetes: dict[str, str], **corps: Any
+) -> Any:
+    return await client.post(
+        f"{API}/campagnes/{reference}/annonces",
+        json={"texte": "Réunion de briefing samedi à 9 h au centre.", **corps},
+        headers=entetes,
+    )
+
+
+async def test_annonce_aux_benevoles(
+    app: FastAPI, client: AsyncClient, messager: FauxMessager
+) -> None:
+    await nommer_editeur(client)
+    ca = await campagne(client)
+    autre = await campagne(client, nom="Autre campagne")
+    await benevole(client, 11, [ca["reference"]])
+    await benevole(client, 12, [ca["reference"]], prenom="Moussa", telephone="76 00 00 12")
+    await benevole(client, 13, [autre["reference"]], prenom="Hors", telephone="76 00 00 13")
+    messager.relies = {UUID(int=11)}
+
+    assert (await ok(await client.get(f"{API}/annonces", headers=PROPRIETAIRE)))["telegram"]
+    reponse = await ok(await annoncer(client, ca["reference"], PROPRIETAIRE))
+    assert reponse == {"destinataires": 2, "sur_telegram": 1, "sans_telegram": 1}
+    assert {c for c, _ in messager.messages} == {UUID(int=11), UUID(int=12)}
+    texte = messager.messages[0][1]
+    assert "Parlons VIH" in texte and ca["reference"] in texte and "briefing samedi" in texte
+    assert "annonce.envoyee" in await journal(app)
+
+
+async def test_annonce_a_l_equipe_seulement(client: AsyncClient, messager: FauxMessager) -> None:
+    await nommer_editeur(client)
+    ca = await campagne(client)
+    await benevole(client, 11, [ca["reference"]])
+    await habiliter(
+        client, compte(20), "direction", campagnes=[ca["reference"]], nom="Kadia Coulibaly"
+    )
+    reponse = await ok(
+        await annoncer(client, ca["reference"], PROPRIETAIRE, destinataires="equipe")
+    )
+    assert reponse["destinataires"] == 1
+    assert [c for c, _ in messager.messages] == [UUID(int=20)]
+
+
+async def test_annonce_refusee(app: FastAPI, client: AsyncClient) -> None:
+    await nommer_editeur(client)
+    ca = await campagne(client)
+    entetes, _ = await benevole(client, 11, [ca["reference"]])
+    # Sans bot installé : l'annonce ne part pas, et l'écran le sait.
+    assert not (await ok(await client.get(f"{API}/annonces", headers=PROPRIETAIRE)))["telegram"]
+    assert (await annoncer(client, ca["reference"], PROPRIETAIRE)).status_code == 409
+    app.state.messager = FauxMessager()
+    # Un bénévole n'annonce rien ; un texte vide ou trop long est refusé.
+    assert (await annoncer(client, ca["reference"], entetes)).status_code == 403
+    assert (await annoncer(client, ca["reference"], PROPRIETAIRE, texte="")).status_code == 422
+    trop_long = "x" * 501
+    assert (
+        await annoncer(client, ca["reference"], PROPRIETAIRE, texte=trop_long)
+    ).status_code == 422
+    # Personne sur une campagne sans bénévole.
+    vide = await campagne(client, nom="Vide")
+    assert (await annoncer(client, vide["reference"], PROPRIETAIRE)).status_code == 409
+
+
+async def test_rappel_des_missions_du_lendemain(
+    app: FastAPI, client: AsyncClient, messager: FauxMessager
+) -> None:
+    await nommer_editeur(client)
+    ca = await campagne(client)
+    _, awa = await benevole(client, 11, [ca["reference"]])
+    _, moussa = await benevole(
+        client, 12, [ca["reference"]], prenom="Moussa", telephone="76 00 00 12"
+    )
+    seance = await activite(
+        client, ca["reference"], jour=DEMAIN.isoformat(), lieu="Marché de Médine"
+    )
+    aujourdhui = await activite(client, ca["reference"], titre="Stand du jour")
+    await mission(client, ca["reference"], awa, seance)
+    await mission(client, ca["reference"], awa, aujourdhui)  # pas demain : pas de rappel
+    refusee = await mission(client, ca["reference"], moussa, seance)
+    entetes_moussa = compte(12, "Moussa Diallo")
+    await ok(
+        await client.post(
+            f"{API}/espace-benevole/missions/{refusee['id']}/reponse",
+            json={"reponse": "decliner", "revision_attendue": refusee["revision"]},
+            headers=entetes_moussa,
+        )
+    )
+
+    bilan = await rappels.rappeler(app.state.sessions, messager, DEMAIN)
+    assert bilan is not None
+    [(compte_id, texte)] = messager.messages
+    assert compte_id == UUID(int=11)
+    assert "mercredi 2 décembre" in texte
+    assert "08:30–11:30 · Accueil des participants, Marché de Médine" in texte
+    assert "Référent : Mariam" in texte and ca["reference"] in texte
+    # Une seule fois par jour, même si le service redémarre.
+    assert await rappels.rappeler(app.state.sessions, messager, DEMAIN) is None
+    assert len(messager.messages) == 1
+    assert "rappels.envoyes" in await journal(app)

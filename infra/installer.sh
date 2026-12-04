@@ -81,9 +81,9 @@ regler() {
 compose() { docker compose "$@"; }
 
 # Les secrets que l'installateur tire lui-même : mots de passe des bases, clé qui chiffre au repos
-# la clé du second code, et paire de clés qui signe les connexions (sur plusieurs lignes, entre
+# la clé du second code, clé partagée entre les services (écrire par le bot Telegram), et paire de clés qui signe les connexions (sur plusieurs lignes, entre
 # guillemets).
-SECRETS_TIRES="POSTGRES_PASSWORD COMPTES_DB_MOT_DE_PASSE BOUTIQUE_DB_MOT_DE_PASSE PRESTATIONS_DB_MOT_DE_PASSE CAMPAGNES_DB_MOT_DE_PASSE COMPTES_SECOND_FACTEUR_CLE COMPTES_JWT_CLE_PRIVEE BOUTIQUE_JWT_CLE_PUBLIQUE"
+SECRETS_TIRES="POSTGRES_PASSWORD COMPTES_DB_MOT_DE_PASSE BOUTIQUE_DB_MOT_DE_PASSE PRESTATIONS_DB_MOT_DE_PASSE CAMPAGNES_DB_MOT_DE_PASSE COMPTES_SECOND_FACTEUR_CLE CLE_SERVICES COMPTES_JWT_CLE_PRIVEE BOUTIQUE_JWT_CLE_PUBLIQUE"
 
 # Le fichier de réglages donné, sans les secrets tirés par l'installateur.
 sans_secrets() {
