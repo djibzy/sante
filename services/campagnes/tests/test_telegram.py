@@ -183,7 +183,7 @@ async def test_les_publications_du_jour_sont_annoncees_le_matin(
     assert compte_id == UUID(int=12)
     assert "publications du jour sont prêtes" in texte and "mardi 1 décembre" in texte
     assert "Facebook, TikTok" in texte and ca["reference"] in texte
-    assert "https://campagnes.exemple.ml/benevole/digital" in texte
+    assert "https://campagnes.exemple.ml/benevole/aujourdhui" in texte
     # Une seule fois par jour ; rien un jour sans plan publié.
     assert await rappels.rappeler_le_matin(app.state.sessions, messager, jour) is None
     await rappels.rappeler_le_matin(app.state.sessions, messager, DEMAIN)

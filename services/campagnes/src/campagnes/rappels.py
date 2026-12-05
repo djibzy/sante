@@ -159,11 +159,11 @@ async def messages_du_matin(
                 f"• {campagne.nom} ({campagne.reference}) : {reseaux}"
             )
     entete = f"📣 Les publications du jour sont prêtes, {jour_en_clair(jour)}"
-    lien = f"{adresse_site.rstrip('/')}/benevole/digital" if adresse_site else ""
+    lien = f"{adresse_site.rstrip('/')}/benevole/aujourdhui" if adresse_site else ""
     pied = (
-        "Choisissez la vôtre dans « Missions digitales »"
+        "Votre publication du jour vous attend"
         + (f" : {lien}" if lien else ".")
-        + "\nPubliez avec le texte validé, puis déclarez vos compteurs le soir. Merci !"
+        + "\nCopiez le texte, publiez, puis touchez « J'ai publié ». Merci !"
     )
     return [
         (compte_id, "\n\n".join([entete, "\n".join(lignes), pied]))

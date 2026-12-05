@@ -375,9 +375,9 @@ async def declarer(
     admises = mesures_admises(offre.reseau, offre.format)
     if any(mesure not in admises for mesure in donnees.mesures):
         raise _invalide("Un compteur n'existe pas pour ce réseau et ce format.")
+    # « J'ai publié » d'un seul geste : le bénévole déclare sa publication sans compteur, et les
+    # ajoute plus tard s'il le peut. La publication compte déjà ; les sommes n'en changent pas.
     mesures = {m: v for m, v in donnees.mesures.items() if v is not None}
-    if not mesures:
-        raise _invalide("Renseignez au moins un compteur ; laissez vide ce qui n'est pas mesuré.")
     if cle:
         doublon = await session.scalar(
             select(ReleveDigital.id).where(
