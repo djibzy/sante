@@ -1,7 +1,12 @@
 <script setup lang="ts">
 const route = useRoute()
 useSeoMeta({ title: 'Se connecter' })
-const { connexion } = useSession()
+const { connexion, aLeRole } = useSession()
+function accueilDuCompte(): string {
+  if (aLeRole('boutique:admin')) return '/gestion/tableau-de-bord'
+  if (aLeRole('boutique:atelier')) return '/atelier'
+  return '/'
+}
 const telephone = ref('')
 const motDePasse = ref('')
 const erreur = ref('')
@@ -15,7 +20,9 @@ async function valider() {
   envoi.value = true
   try {
     await connexion(telephone.value, motDePasse.value, codeDemande.value ? secondFacteur.value : undefined)
-    await navigateTo(cheminDeRetour(route.query.retour))
+    // Sans page de retour, chacun arrive là où il travaille : la gestion sur ce qui l'attend,
+    // l'atelier sur ses commandes à fabriquer, le client sur la boutique.
+    await navigateTo(route.query.retour ? cheminDeRetour(route.query.retour) : accueilDuCompte())
   } catch (e) {
     const attendu = secondFacteurAttendu(e)
     if (attendu) {
