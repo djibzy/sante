@@ -335,3 +335,43 @@ async def test_une_fiche_sans_suite_ne_reste_pas(
         assert await capacite.valeur(session, "profils") == 1
         prenoms = (await session.execute(text("SELECT prenom FROM profils"))).scalars().all()
     assert prenoms == ["Awa"]
+
+
+async def test_le_proprietaire_regle_le_responsable_de_la_notice(
+    app: FastAPI, client: AsyncClient
+) -> None:
+    url = f"{API}/admin/notice"
+    awa = compte(70, "Awa")
+    avant = await ok(await client.get(f"{API}/demande", headers=awa))
+    assert avant["notice"]["a_valider"] is True
+    assert (await ok(await client.get(url, headers=PROPRIETAIRE)))["a_valider"] is True
+
+    # Seul le propriétaire règle ces coordonnées.
+    mariam = compte(71, "Mariam")
+    await habiliter(client, mariam, "direction", toutes=True, nom="Mariam")
+    coordonnees = {"responsable": "Yasal Santé, Bamako", "contact": "yasal@exemple.org"}
+    assert (await client.put(url, json=coordonnees, headers=mariam)).status_code == 403
+    assert (await client.get(url, headers=mariam)).status_code == 403
+    assert (await client.put(url, json=coordonnees, headers=awa)).status_code == 403
+
+    reglees = await ok(await client.put(url, json=coordonnees, headers=PROPRIETAIRE))
+    assert reglees == {**coordonnees, "a_valider": False}
+    apres = (await ok(await client.get(f"{API}/demande", headers=awa)))["notice"]
+    assert apres["a_valider"] is False and apres["responsable"] == "Yasal Santé, Bamako"
+    assert "yasal@exemple.org" in apres["paragraphes"][-2]
+    assert apres["paragraphes"][-1] == "Responsable de ces données : Yasal Santé, Bamako."
+    assert not any("Projet de notice" in p for p in apres["paragraphes"])
+    # La notice a changé : une demande faite sur l'ancienne lecture doit la relire.
+    assert apres["empreinte"] != avant["notice"]["empreinte"]
+    perimee = await client.post(f"{API}/demande", json=corps_demande(avant), headers=awa)
+    assert perimee.status_code == 409
+    await demander(client, awa)
+
+    # Effacées, les coordonnées reviennent à celles du serveur (vides ici) : notice en projet.
+    videes = await ok(
+        await client.put(url, json={"responsable": "", "contact": ""}, headers=PROPRIETAIRE)
+    )
+    assert videes["a_valider"] is True
+    illisible = await client.put(url, json={"contact": "a\x07b"}, headers=PROPRIETAIRE)
+    assert illisible.status_code == 422
+    assert (await journal(app)).count("notice.coordonnees") == 2

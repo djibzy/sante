@@ -144,6 +144,11 @@ class EditeurEntree(Entree):
     membre_id: UUID | None = Field(None, description="Vide : le propriétaire lui-même")
 
 
+class NoticeEntree(Entree):
+    responsable: Court = Field("", description="Responsable du traitement (structure ou personne)")
+    contact: Court = Field("", description="Où consulter, corriger ou retirer ses données")
+
+
 class StructureEntree(Entree):
     nom: Titre
     type: Annotated[str, StringConstraints(max_length=80), AfterValidator(_propre)] = ""

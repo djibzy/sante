@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type {
-  CampagneResume, DecisionsEnLot, Demande, Editeur, Habilitation, Membre, NouvelleFiche, PageDemandes,
-  PageMembres, Profil, Structure,
+  CampagneResume, CoordonneesNotice, DecisionsEnLot, Demande, Editeur, Habilitation, Membre, NouvelleFiche,
+  PageDemandes, PageMembres, Profil, Structure,
 } from '~/types/campagnes'
 
 // Qui entre dans Campagnes, avec quel rôle et sur quelles campagnes. Une demande ne donne rien
@@ -14,6 +14,7 @@ const { moi, charger: chargerMoi, quandPret } = useMoi()
 const ONGLETS = [
   { cle: 'demandes', titre: 'Demandes' }, { cle: 'membres', titre: 'Accès donnés' },
   { cle: 'annuaire', titre: 'Responsable de l\'annuaire' },
+  { cle: 'notice', titre: 'Notice' },
 ]
 const onglet = computed(() => ONGLETS.find(o => o.cle === route.query.onglet) ?? ONGLETS[0]!)
 const statut = ref<'en_attente' | 'approuvee' | 'refusee'>('en_attente')
@@ -30,6 +31,8 @@ const campagnes = ref<CampagneResume[]>([])
 const structures = ref<Structure[]>([])
 const editeur = ref<Editeur | null>(null)
 const choixEditeur = ref('')
+const coordonnees = ref<CoordonneesNotice | null>(null)
+const saisieNotice = reactive({ responsable: '', contact: '' })
 const erreur = ref('')
 const message = ref('')
 const refusDuLot = ref<DecisionsEnLot['refus']>([])
@@ -99,6 +102,10 @@ async function charger() {
     suiteMembres.value = pageMembres.suivant
     coordinateurs.value = pageCoordination.membres.filter(m => !m.expire)
     choisies.value = choisies.value.filter(id => pageDemandes.demandes.some(d => d.id === id))
+    if (moi.value?.role === 'proprietaire') {
+      coordonnees.value = await appeler<CoordonneesNotice>('/api/v1/admin/notice')
+      Object.assign(saisieNotice, { responsable: coordonnees.value.responsable, contact: coordonnees.value.contact })
+    }
   } catch (e) {
     erreur.value = messageApi(e)
   }
@@ -193,6 +200,13 @@ const nommer = () => ecrire(async () => {
   })
   await chargerMoi(true)
   return `${nomme.moi ? 'Vous tenez' : `${nomme.nom} tient`} désormais l'annuaire des bénévoles.`
+})
+
+const reglerNotice = () => ecrire(async () => {
+  coordonnees.value = await appeler<CoordonneesNotice>('/api/v1/admin/notice', { method: 'PUT', body: { ...saisieNotice } })
+  return coordonnees.value.a_valider
+    ? 'Enregistré. Tant que le responsable et le contact ne sont pas tous les deux remplis, la notice reste un projet.'
+    : 'Enregistré. Les prochaines personnes liront ce responsable et ce contact dans la notice.'
 })
 
 const perimetre = (m: Membre) => m.toutes_campagnes ? 'toutes les campagnes' : (m.campagnes.join(', ') || 'aucune campagne')
@@ -357,6 +371,30 @@ watch([statut, filtreCampagne], charger)
             </article>
           </div>
           <div v-if="suiteMembres" class="boutons suite"><button type="button" class="bouton bouton-secondaire" @click="suite('membres')">Voir la suite</button></div>
+        </template>
+
+        <!-- Responsable et contact cités par la notice -->
+        <template v-else-if="onglet.cle === 'notice'">
+          <div class="carte fiche">
+            <h2>Qui la notice cite</h2>
+            <p>Chaque personne lit la notice avant de demander son espace. Elle y trouve le responsable de ses données, et le contact à qui écrire pour les consulter, les corriger ou retirer sa demande.</p>
+            <form v-if="moi?.role === 'proprietaire'" @submit.prevent="reglerNotice">
+              <div class="champ nomination">
+                <label for="notice-responsable">Responsable des données</label>
+                <input id="notice-responsable" v-model="saisieNotice.responsable" maxlength="200" placeholder="Par exemple : Yasal Santé, Bamako">
+              </div>
+              <div class="champ nomination">
+                <label for="notice-contact">Contact</label>
+                <input id="notice-contact" v-model="saisieNotice.contact" maxlength="200" placeholder="Une adresse électronique ou un numéro">
+                <span class="aide">Le changement est tracé. Une personne qui lisait l'ancienne notice la relira avant d'envoyer sa demande.</span>
+              </div>
+              <div class="boutons"><button type="submit" class="bouton" :disabled="envoi">Enregistrer</button></div>
+            </form>
+            <p v-else class="aide">Seul le propriétaire règle ces informations.</p>
+            <p v-if="coordonnees?.a_valider" class="alerte alerte-info" role="note">
+              Tant que ces deux champs ne sont pas remplis, la notice dit qu'elle est un projet réservé aux essais. Faites-les relire par un juriste avant d'accueillir le public.
+            </p>
+          </div>
         </template>
 
         <!-- Responsable de l'annuaire -->

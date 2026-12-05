@@ -9,16 +9,34 @@ import hashlib
 import json
 from typing import Any
 
+from sqlalchemy.ext.asyncio import AsyncSession
+
 from campagnes.config import ParametresCampagnes
+from campagnes.models import Reglage
 
-VERSION = "2026-12-01.2"
+VERSION = "2026-12-05.1"
 TITRE = "Avant de demander votre espace"
+# Réglage de l'instance : le responsable et le contact saisis par le propriétaire dans « Accès ».
+# Ils l'emportent sur CAMPAGNES_RESPONSABLE_TRAITEMENT et CAMPAGNES_CONTACT_DONNEES (infra/.env).
+COORDONNEES = "notice"
 
 
-def notice(parametres: ParametresCampagnes) -> dict[str, Any]:
+async def coordonnees(session: AsyncSession, parametres: ParametresCampagnes) -> dict[str, str]:
+    """Le responsable du traitement et le contact cités par la notice : ceux du propriétaire
+    s'il les a saisis, sinon ceux des réglages du serveur."""
+    reglage = await session.get(Reglage, COORDONNEES)
+    valeur = reglage.valeur if reglage else {}
+    return {
+        "responsable": valeur.get("responsable") or parametres.responsable_traitement,
+        "contact": valeur.get("contact") or parametres.contact_donnees,
+    }
+
+
+def notice(parametres: ParametresCampagnes, coordonnees_: dict[str, str]) -> dict[str, Any]:
     nom = parametres.nom_service
-    a_valider = not (parametres.responsable_traitement and parametres.contact_donnees)
-    contact = parametres.contact_donnees or "le propriétaire ou la direction de la campagne"
+    responsable, contact_donnees = coordonnees_["responsable"], coordonnees_["contact"]
+    a_valider = not (responsable and contact_donnees)
+    contact = contact_donnees or "le propriétaire ou la direction de la campagne"
     paragraphes = [
         f"{nom} utilise votre nom, le numéro de téléphone de votre compte YASAL, le type de "
         "participation demandé, la campagne choisie et, si vous les indiquez, votre quartier ou "
@@ -46,6 +64,8 @@ def notice(parametres: ParametresCampagnes) -> dict[str, Any]:
         "« Mon compte ». Vous pouvez aussi les consulter, les faire corriger ou retirer votre "
         f"demande auprès de : {contact}.",
     ]
+    if responsable:
+        paragraphes.append(f"Responsable de ces données : {responsable}.")
     if a_valider:
         paragraphes.append(
             "Projet de notice : le responsable du traitement, les formalités et l'hébergement "
@@ -55,8 +75,8 @@ def notice(parametres: ParametresCampagnes) -> dict[str, Any]:
         "version": VERSION,
         "titre": TITRE,
         "paragraphes": paragraphes,
-        "responsable": parametres.responsable_traitement,
-        "contact": parametres.contact_donnees,
+        "responsable": responsable,
+        "contact": contact_donnees,
         "texte_accord": (
             "J'ai lu cette information, ou elle m'a été expliquée. Je demande cet espace et "
             f"j'accepte que {nom} utilise mes seules données de coordination décrites ci-dessus."

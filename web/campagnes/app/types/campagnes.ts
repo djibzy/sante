@@ -135,6 +135,7 @@ export interface Membre {
 }
 
 export interface Editeur { defini: boolean; nom: string; moi: boolean }
+export interface CoordonneesNotice { responsable: string; contact: string; a_valider: boolean }
 
 /** Ce qu'une décision accorde : un rôle, des campagnes, et le rattachement qui va avec. */
 export interface Habilitation {
