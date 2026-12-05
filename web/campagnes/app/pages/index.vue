@@ -20,7 +20,7 @@ const prenom = computed(() => (moi.value?.nom || utilisateur.value?.nom || '').s
 async function ouvrir() {
   await charger()
   const role = moi.value?.role
-  if (role === 'benevole') return navigateTo('/benevole', { replace: true })
+  if (role === 'benevole') return navigateTo('/benevole/aujourdhui', { replace: true })
   if (role === 'partenaire') return navigateTo('/partenaire', { replace: true })
   // Rôle de coordination sans le second code exigé : rien ne se charge, l'écran dit quoi faire.
   if (!coordonne.value || moi.value?.second_facteur_manquant) return

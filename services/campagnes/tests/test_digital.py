@@ -289,7 +289,6 @@ async def test_le_releve_du_benevole(app: FastAPI, client: AsyncClient) -> None:
         _releve(facebook, mesures={"vues": 0}),
         _releve(facebook, mesures={"abonnes": 900}),  # compteur inconnu
         _releve(facebook, mesures={"vues_engagees": 50}),  # pas pour ce format
-        _releve(facebook, mesures={"vues": None}),  # rien de mesuré
         _releve(facebook, mesures={"vues": "beaucoup"}),
         {**_releve(facebook), "commentaire": "Une amie m'a parlé de son test"},  # champ en trop
     ]
@@ -526,3 +525,39 @@ async def test_un_telephone_un_peu_en_avance(client: AsyncClient) -> None:
     assert releve["observe_le"].startswith(f"{JOUR}T12:00") and releve["publie_le"].startswith(
         f"{JOUR}T12:00"
     )
+
+
+async def test_j_ai_publie_sans_compteur(client: AsyncClient) -> None:
+    """« J'ai publié » d'un seul geste : la publication compte, les compteurs viennent après."""
+    ca, contenu = await _decor(client)
+    awa, _ = await benevole(client, 10, [ca["reference"]])
+    plan_ = await plan(client, ca["reference"], [offre(contenu)])
+    await ok(await _choisir(client, awa, plan_, 0), 201)
+    (mission,) = await _missions(client, awa)
+    publie = _releve(
+        mission,
+        publie_le=f"{JOUR}T11:00:00Z",
+        observe_le=f"{JOUR}T11:00:00Z",
+        lien_publication="",
+        mesures={},
+    )
+    releve = await ok(await _declarer(client, awa, publie))
+    assert releve["statut"] == "soumis" and releve["mesures"] == {}
+    (mission,) = await _missions(client, awa)
+    assert mission["releve"]["revision"] == 1
+
+    # La direction voit une publication de plus ; aucun total n'est inventé.
+    url = f"{API}/campagnes/{ca['reference']}/digital"
+    synthese = (await ok(await client.get(url, headers=PROPRIETAIRE)))["synthese"]
+    vues = next(x for x in synthese["lignes"] if x["mesure"] == "vues")
+    assert vues["declare"]["parts"] == 1 and vues["declare"]["valeur"] is None
+
+    # Plus tard, la bénévole ajoute ses compteurs à la même publication.
+    suite = _releve(
+        mission,
+        1,
+        publie_le=f"{JOUR}T11:00:00Z",
+        observe_le=f"{JOUR}T11:45:00Z",
+        mesures={"vues": 40},
+    )
+    assert (await ok(await _declarer(client, awa, suite)))["mesures"] == {"vues": 40}

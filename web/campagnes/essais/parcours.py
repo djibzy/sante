@@ -154,7 +154,7 @@ def connecter(
         page.clock.install()
     controle.aller(page, "/connexion", "connexion")
     saisir_identifiants(page, telephone, mot_de_passe)
-    page.wait_for_url(re.compile(f"{re.escape(ADRESSE)}/(benevole|partenaire)?$"))
+    page.wait_for_url(re.compile(f"{re.escape(ADRESSE)}/(benevole/aujourdhui|partenaire)?$"))
     page.wait_for_load_state("networkidle")
     return page
 
@@ -392,8 +392,10 @@ def main() -> int:
         succes(proprio, "Mission confiée")
 
         # La bénévole retrouve son espace : elle confirme, prend une publication, déclare.
-        controle.aller(awa, "/", "espace de la bénévole")
-        awa.wait_for_url(f"{ADRESSE}/benevole")
+        controle.aller(awa, "/", "écran du jour de la bénévole")
+        awa.wait_for_url(f"{ADRESSE}/benevole/aujourdhui")
+        controle.verifier(awa, "écran du jour de la bénévole")
+        controle.aller(awa, "/benevole", "espace de la bénévole")
         mission = awa.locator("article", has_text="Accueil des participants")
         expect(mission).to_contain_text("Lycée de Lafiabougou")
         expect(mission).to_contain_text("Mariam Référente")
@@ -407,6 +409,13 @@ def main() -> int:
         controle.verifier(awa, "missions digitales")
         offre.get_by_role("button", name="Je prends cette publication").click()
         succes(awa, "est dans vos publications")
+        # L'écran du jour la montre, prête à copier, avec « J'ai publié ».
+        controle.aller(awa, "/benevole/aujourdhui", "publication du jour")
+        jour = awa.locator("article", has_text="Le dépistage est gratuit et confidentiel")
+        expect(jour.get_by_role("button", name="Copier le texte")).to_be_visible()
+        expect(jour.get_by_role("button", name="J'ai publié")).to_be_visible()
+        controle.verifier(awa, "publication du jour")
+        controle.aller(awa, "/benevole/digital", "missions digitales")
         awa.get_by_role("button", name="J'ai publié : déclarer mes compteurs").click()
         awa.get_by_label(re.compile("Heure de publication")).fill("00:00")
         awa.get_by_label("Lien public de votre publication").fill(
@@ -804,7 +813,8 @@ def main() -> int:
         demande.get_by_role("button", name="Accepter et donner cet accès").click()
         succes(proprio, f"Binta Liste{numero} : accès donné")
         controle.aller(binta, "/", "espace de la bénévole reconnue")
-        binta.wait_for_url(f"{ADRESSE}/benevole")
+        binta.wait_for_url(f"{ADRESSE}/benevole/aujourdhui")
+        controle.aller(binta, "/benevole", "fiche de la bénévole reconnue")
         expect(binta.get_by_text("Équipe 2")).to_be_visible()  # c'est bien la fiche importée
 
         # Cheick change d'avis : depuis « Mon compte », il supprime son compte et ses données.
@@ -1077,12 +1087,12 @@ def main() -> int:
         # passe par l'accueil, qui la redirige après avoir lu son rôle. Avancer le temps pendant
         # cette redirection mesurerait une situation impossible (20 minutes en un instant).
         try:
-            patiente.wait_for_url(f"{ADRESSE}/benevole")
-            expect(patiente.get_by_role("heading", name="Mes missions", exact=True)).to_be_visible()
+            patiente.wait_for_url(f"{ADRESSE}/benevole/aujourdhui")
+            expect(patiente.get_by_role("heading", name=re.compile("^Bonjour"))).to_be_visible()
             journal_patiente.append(f"avant l'horloge : {patiente.url}")
             patiente.clock.fast_forward("20:00")
             patiente.clock.run_for(1_000)
-            expect(patiente.get_by_role("heading", name="Mes missions", exact=True)).to_be_visible()
+            expect(patiente.get_by_role("heading", name=re.compile("^Bonjour"))).to_be_visible()
         except (AssertionError, PlaywrightTimeout):
             diagnostic()
             raise
