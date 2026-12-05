@@ -13,26 +13,31 @@ const couleur = computed(() => ({
   'pastille-succes': props.campagne?.cycle === 'en_cours',
 }))
 
-interface Rubrique { nom: string; chemin: string; mots: string; onglet: boolean; aussi?: string }
-// Les rubriques de la campagne : les onglets, et ce que l'on y trouve (pour la recherche).
-// Une campagne digitale a aussi ses formations et ses directs : les activités et leurs missions
-// sont de tous les modes.
+type Groupe = 'jour' | 'preparer' | 'equipe' | 'resultats'
+interface Rubrique { nom: string; chemin: string; mots: string; groupe: Groupe; aussi?: string }
+// Quatre groupes au lieu d'une douzaine d'onglets : ce qui se passe aujourd'hui, ce qui se
+// prépare, l'équipe, les résultats. Chacun ne voit que les rubriques de son rôle (l'API vérifie).
+const GROUPES: { cle: Groupe; nom: string }[] = [
+  { cle: 'jour', nom: 'Aujourd\'hui' }, { cle: 'preparer', nom: 'Préparer' },
+  { cle: 'equipe', nom: 'Équipe' }, { cle: 'resultats', nom: 'Résultats' },
+]
 const rubriques = computed<Rubrique[]>(() => {
   const b = base.value
   const toutes: (Rubrique & { si?: boolean })[] = [
-    { nom: 'Vue d\'ensemble', chemin: b, onglet: true, mots: 'étape, lancement, prérequis, validations, à traiter aujourd\'hui, invitation des bénévoles, évaluation, rapport PDF, supprimer' },
-    { nom: 'Cadrage', chemin: `${b}/cadrage`, onglet: false, si: pilote.value, mots: 'nom, dates, public, objectif, lieux, canaux, structure, recrutement, conservation des données' },
-    { nom: 'Plan', chemin: `${b}/plan`, onglet: true, mots: 'actions, tâches, responsables, échéances, retards, blocages, risques' },
-    { nom: 'Activités', chemin: `${b}/activites`, onglet: true, mots: 'séances, causeries, formations, directs, lieu, autorisation, matériel, participation, comptage' },
-    { nom: 'Missions', chemin: `${b}/missions`, onglet: true, aussi: '/presences', mots: 'bénévoles affectés, équipe, présences, heures, feuille de présence, attestation' },
-    { nom: 'Contenus', chemin: `${b}/contenus`, onglet: true, si: pilote.value, mots: 'messages, textes, validation, relecture, calendrier des publications, pré-test' },
-    { nom: 'Digital', chemin: `${b}/digital`, onglet: true, si: digital.value, mots: 'plan du jour, offres, missions digitales, réseaux sociaux, objectifs' },
-    { nom: 'Relevés', chemin: `${b}/releves`, onglet: true, si: pilote.value && digital.value, mots: 'publications déclarées, vues, partages, relecture, liens' },
-    { nom: 'Indicateurs', chemin: `${b}/indicateurs`, onglet: true, mots: 'mesure, cibles, valeurs par semaine, suivi, résultats' },
-    { nom: 'Moyens', chemin: `${b}/moyens`, onglet: true, si: pilote.value, mots: 'budget, dépenses, postes, financement, partenariats, promesses, contreparties, relances' },
-    { nom: 'Fichiers', chemin: `${b}/fichiers`, onglet: true, mots: 'supports, kits, visuels, scripts, quiz, questionnaire, logo, identité visuelle, preuves, téléchargement' },
-    { nom: 'Signalements', chemin: `${b}/signalements`, onglet: true, si: pilote.value, mots: 'problèmes signalés par les bénévoles, incidents, réponses' },
-    { nom: 'Bilan', chemin: `${b}/bilan`, onglet: true, si: pilote.value, mots: 'synthèse, totaux, avis des bénévoles, export, archive ZIP, PDF' },
+    { nom: 'Publications du jour', chemin: `${b}/aujourdhui`, groupe: 'jour', si: digital.value, mots: 'qui a publié, relancer, bénévoles du jour, WhatsApp' },
+    { nom: pilote.value ? 'À valider' : 'Vue d\'ensemble', chemin: b, groupe: 'jour', mots: 'étape, lancement, prérequis, validations, à traiter aujourd\'hui, invitation des bénévoles, évaluation, rapport PDF, supprimer' },
+    { nom: 'Cadrage', chemin: `${b}/cadrage`, groupe: 'preparer', si: pilote.value, mots: 'nom, dates, public, objectif, lieux, canaux, structure, recrutement, conservation des données' },
+    { nom: 'Plan', chemin: `${b}/plan`, groupe: 'preparer', mots: 'actions, tâches, responsables, échéances, retards, blocages, risques' },
+    { nom: 'Contenus', chemin: `${b}/contenus`, groupe: 'preparer', si: pilote.value, mots: 'messages, textes, validation, relecture, calendrier des publications, pré-test' },
+    { nom: 'Publications', chemin: `${b}/digital`, groupe: 'preparer', si: digital.value, mots: 'plan du jour, offres, missions digitales, réseaux sociaux, objectifs' },
+    { nom: 'Fichiers', chemin: `${b}/fichiers`, groupe: 'preparer', mots: 'supports, kits, visuels, vidéos, scripts, quiz, questionnaire, logo, identité visuelle, preuves, téléchargement' },
+    { nom: 'Budget', chemin: `${b}/moyens`, groupe: 'preparer', si: pilote.value, mots: 'moyens, budget, dépenses, postes, financement, partenariats, promesses, contreparties, relances' },
+    { nom: 'Missions', chemin: `${b}/missions`, groupe: 'equipe', aussi: '/presences', mots: 'bénévoles affectés, équipe, présences, heures, feuille de présence, attestation' },
+    { nom: 'Activités', chemin: `${b}/activites`, groupe: 'equipe', mots: 'séances, causeries, formations, directs, lieu, autorisation, matériel, participation, comptage' },
+    { nom: 'Signalements', chemin: `${b}/signalements`, groupe: 'equipe', si: pilote.value, mots: 'problèmes signalés par les bénévoles, incidents, réponses' },
+    { nom: 'Relevés', chemin: `${b}/releves`, groupe: 'resultats', si: pilote.value && digital.value, mots: 'publications déclarées, vues, partages, relecture, liens' },
+    { nom: 'Indicateurs', chemin: `${b}/indicateurs`, groupe: 'resultats', mots: 'mesure, cibles, valeurs par semaine, suivi, résultats' },
+    { nom: 'Bilan', chemin: `${b}/bilan`, groupe: 'resultats', si: pilote.value, mots: 'synthèse, totaux, avis des bénévoles, export, archive ZIP, PDF' },
   ]
   return toutes.filter(r => r.si !== false)
 })
@@ -43,6 +48,12 @@ function actif(r: Rubrique): boolean {
   if (r.chemin === base.value) return chemin.value === ici
   return chemin.value.startsWith(ici) || (!!r.aussi && chemin.value.endsWith(r.aussi))
 }
+
+const groupeActif = computed<Groupe>(() => rubriques.value.find(r => actif(r))?.groupe ?? 'jour')
+const groupes = computed(() => GROUPES
+  .map(g => ({ ...g, rubriques: rubriques.value.filter(r => r.groupe === g.cle) }))
+  .filter(g => g.rubriques.length))
+const sousRubriques = computed(() => groupes.value.find(g => g.cle === groupeActif.value)?.rubriques ?? [])
 
 // « Aller à… » : la personne tape ce qu'elle cherche (« budget », « présences », « export »),
 // la rubrique qui en parle s'ouvre.
@@ -84,8 +95,16 @@ async function aller() {
       ont été effacés le {{ formaterDate(campagne.nominatif_efface_le) }}. Le bilan reste, figé à cette date.
     </p>
     <template v-if="campagne">
-      <nav class="onglets" aria-label="Rubriques de la campagne">
-        <NuxtLink v-for="r in rubriques.filter(r => r.onglet)" :key="r.chemin" :to="r.chemin" :class="{ actif: actif(r) }">{{ r.nom }}</NuxtLink>
+      <nav class="groupes" aria-label="Parties de la campagne">
+        <NuxtLink
+          v-for="g in groupes" :key="g.cle" :to="g.rubriques[0]!.chemin"
+          :class="{ actif: g.cle === groupeActif }" :aria-current="g.cle === groupeActif ? 'true' : undefined"
+        >
+          {{ g.nom }}
+        </NuxtLink>
+      </nav>
+      <nav v-if="sousRubriques.length > 1" class="onglets" aria-label="Rubriques">
+        <NuxtLink v-for="r in sousRubriques" :key="r.chemin" :to="r.chemin" :class="{ actif: actif(r) }">{{ r.nom }}</NuxtLink>
       </nav>
       <form class="aller" role="search" @submit.prevent="aller">
         <label for="aller-a" class="visuellement-cache">Chercher une rubrique de la campagne</label>
@@ -103,6 +122,10 @@ async function aller() {
 </template>
 
 <style scoped>
+.groupes { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(46%, 120px), 1fr)); gap: 4px; margin: 6px 0 10px; padding: 4px; border-radius: 12px; background: var(--fond-doux); }
+.groupes a { padding: 9px 10px; border-radius: 9px; text-align: center; font-weight: 700; color: var(--texte); text-decoration: none; }
+.groupes a:hover { background: var(--surface); }
+.groupes a.actif { background: var(--surface); color: var(--primaire-fonce); box-shadow: var(--ombre); }
 .aller { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; margin: -4px 0 16px; }
 .aller input {
   width: min(100%, 330px); min-height: 38px; padding: 0 0.9em; border: 1.5px solid var(--bordure);

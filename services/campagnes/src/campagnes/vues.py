@@ -2,6 +2,7 @@
 vue nomme — le bénévole sa fiche et ses missions, le partenaire ce qui lui est partagé."""
 
 from collections.abc import Mapping, Sequence
+from datetime import datetime
 from typing import Any
 from uuid import UUID
 
@@ -303,6 +304,22 @@ def profil(p: Profil) -> dict[str, Any]:
         "statut_demande": p.statut_demande,
         "libelle_statut": LIBELLES_DEMANDE[StatutDemande(p.statut_demande)],
         "revision": p.revision,
+    }
+
+
+def benevole_du_jour(
+    p: Profil, etat: str, titre: str, publie_le: datetime | None
+) -> dict[str, Any]:
+    """Où en est un bénévole aujourd'hui, pour l'équipe : de quoi le reconnaître et le joindre."""
+    return {
+        "id": p.id,
+        "nom": f"{p.prenom} {p.nom}",
+        "telephone": p.telephone,
+        "zone": p.zone,
+        "equipe": p.equipe,
+        "etat": etat,
+        "titre": titre,
+        "publie_le": publie_le,
     }
 
 

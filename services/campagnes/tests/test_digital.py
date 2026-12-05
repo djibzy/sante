@@ -561,3 +561,38 @@ async def test_j_ai_publie_sans_compteur(client: AsyncClient) -> None:
         mesures={"vues": 40},
     )
     assert (await ok(await _declarer(client, awa, suite)))["mesures"] == {"vues": 40}
+
+
+async def test_publications_du_jour(client: AsyncClient) -> None:
+    """L'équipe voit qui a publié, qui a choisi sans publier, qui n'a rien pris aujourd'hui."""
+    ca, contenu = await _decor(client)
+    reference = ca["reference"]
+    awa, _ = await benevole(client, 10, [reference])
+    binta, _ = await benevole(client, 11, [reference], prenom="Binta", nom="Koné")
+    await benevole(client, 12, [reference], prenom="Carine", nom="Traoré")
+    plan_ = await plan(client, reference, [offre(contenu)])
+    for entetes in (awa, binta):
+        await ok(await _choisir(client, entetes, plan_, 0), 201)
+    (mission,) = await _missions(client, awa)
+    publie = _releve(mission, lien_publication="", mesures={})
+    await ok(await _declarer(client, awa, {**publie, "observe_le": f"{JOUR}T08:00:00Z"}))
+
+    url = f"{API}/campagnes/{reference}/publications-du-jour"
+    mariam = compte(2, "Mariam")
+    await habiliter(client, mariam, "responsable_benevoles", campagnes=[reference])
+    jour = await ok(await client.get(url, headers=mariam))
+    assert jour["jour"] == JOUR and jour["plan_publie"] is True
+    assert (jour["publie"], jour["choisi"], jour["rien"]) == (1, 1, 1)
+    etats = {b["nom"]: b["etat"] for b in jour["benevoles"]}
+    assert etats == {"Awa Diallo": "publie", "Binta Koné": "choisi", "Carine Traoré": "rien"}
+    assert set(jour["benevoles"][0]) == {
+        "id", "nom", "telephone", "zone", "equipe", "etat", "titre", "publie_le"
+    }  # fmt: skip
+
+    # Un bénévole ne voit pas les autres ; une autre campagne n'est pas couverte.
+    assert (await client.get(url, headers=awa)).status_code == 403
+    autre = await lancer(client, await campagne(client, nom="Autre campagne"))
+    loin = await client.get(
+        f"{API}/campagnes/{autre['reference']}/publications-du-jour", headers=mariam
+    )
+    assert loin.status_code in (403, 404)
