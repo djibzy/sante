@@ -104,6 +104,11 @@ ou plus ; son numéro est celui de son compte, il ne le retape pas. Rien ne lui 
 votre décision. L'outil n'envoie aucun message : prévenez-le par votre canal habituel une fois sa
 demande acceptée.
 
+**Qui la notice cite.** Dans **Accès → Notice**, le propriétaire écrit le responsable des données
+et le contact à qui chacun s'adresse pour consulter, corriger ou retirer sa demande. Tant que l'un
+des deux manque, la notice se dit « projet réservé aux essais ». Faites-les relire par un juriste.
+Changer ces lignes change la notice : une personne en train de lire l'ancienne la relit.
+
 **Examiner.** Dans **Accès → Demandes**, les demandes en attente se lisent dans leur ordre
 d'arrivée, par page de 25, avec un filtre par campagne et une recherche par nom. Chaque demande
 montre le **numéro du compte** : avant d'accepter quelqu'un que vous ne connaissez pas,

@@ -17,7 +17,7 @@ from campagnes import acces, annuaire, horloge, referentiel, vues
 from campagnes.acces import Contexte
 from campagnes.charte import charte
 from campagnes.models import Campagne, DemandeAcces, Membre, Profil, Reglage, Structure
-from campagnes.notice import notice
+from campagnes.notice import COORDONNEES, coordonnees, notice
 from campagnes.referentiel import (
     COORDINATION,
     FERMEES,
@@ -48,6 +48,7 @@ from campagnes.schemas import (
     EditeurEntree,
     Habilitation,
     MembreModif,
+    NoticeEntree,
     ProfilEntree,
 )
 from socle.db import session_db
@@ -194,7 +195,7 @@ async def lire_ma_demande(
     demande = await _demande(session, ctx.compte_id)
     motif = await _blocage(session, ctx, demande)
     return {
-        "notice": notice(parametres(request)),
+        "notice": notice(parametres(request), await coordonnees(session, parametres(request))),
         "charte": charte(parametres(request)),
         # Le numéro du compte : celui que la direction rappellera, et celui de la future fiche.
         "telephone": ctx.telephone,
@@ -260,7 +261,7 @@ async def envoyer_ma_demande(
     motif = await _blocage(session, ctx, demande)
     if motif:
         raise conflit(motif)
-    lue = notice(parametres(request))
+    lue = notice(parametres(request), await coordonnees(session, parametres(request)))
     if (donnees.notice_version, donnees.notice_empreinte) != (lue["version"], lue["empreinte"]):
         raise conflit("La notice a changé : relisez-la avant d'envoyer votre demande.")
     campagne, engagements = await _controler_la_demande(session, request, donnees)
@@ -797,3 +798,35 @@ async def nommer_l_editeur(
     )
     await session.commit()
     return {"defini": True, "nom": nom, "moi": compte_id == ctx.compte_id}
+
+
+# --- Le responsable du traitement et le contact cités par la notice ------------------------------
+
+
+@routeur.get("/admin/notice", summary="Le responsable et le contact cités par la notice")
+async def lire_les_coordonnees(
+    request: Request,
+    ctx: Contexte = Depends(acces.exiger(Role.PROPRIETAIRE)),
+    session: AsyncSession = Depends(session_db),
+) -> dict[str, Any]:
+    lue = notice(parametres(request), await coordonnees(session, parametres(request)))
+    return {cle: lue[cle] for cle in ("responsable", "contact", "a_valider")}
+
+
+@routeur.put("/admin/notice", summary="Régler le responsable et le contact cités par la notice")
+async def regler_les_coordonnees(
+    donnees: NoticeEntree,
+    request: Request,
+    ctx: Contexte = Depends(acces.exiger(Role.PROPRIETAIRE)),
+    session: AsyncSession = Depends(session_db),
+) -> dict[str, Any]:
+    valeur = {"responsable": donnees.responsable.strip(), "contact": donnees.contact.strip()}
+    reglage = await session.get(Reglage, COORDONNEES, with_for_update=True)
+    if reglage is None:
+        session.add(Reglage(cle=COORDONNEES, valeur=valeur))
+    else:
+        reglage.valeur = valeur
+    # La notice change, donc sa version lue : une demande en cours la fera relire.
+    acces.tracer(session, ctx, request, "notice.coordonnees", "reglage", COORDONNEES)
+    await session.commit()
+    return await lire_les_coordonnees(request, ctx, session)
