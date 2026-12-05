@@ -22,20 +22,59 @@ ADRESSE = os.environ.get("BIBOU_ADRESSE", "http://localhost:3000")
 TELEPHONE = os.environ.get("BIBOU_EQUIPE_TELEPHONE", "70 00 00 01")
 MOT_DE_PASSE = os.environ.get("BIBOU_EQUIPE_MOT_DE_PASSE", "bibou-equipe-2026")
 PUBLIQUES = [
-    "/", "/tenues-medicales", "/rayons/blouses-medicales", "/rayons/chaussures", "/metiers/infirmier",
-    "/produits/kit-hygiene", "/produits/blouse-medicale-brodee", "/produits/tunique-col-v?couleur=Bordeaux",
-    "/produits/baskets-soignant", "/produits/gants-steriles", "/panier", "/commande", "/devis",
-    "/recherche?q=blouse", "/favoris", "/guide-des-tailles", "/broderie", "/services", "/hors-ligne",
-    "/conditions", "/confidentialite", "/mentions-legales", "/connexion", "/inscription",
-    "/mot-de-passe-oublie", "/nouveautes", "/promotions", "/explorer", "/explorer?famille=bleu",
-    "/explorer?proche=1f4fa8", "/composer", "/composer?vide=1", "/commande-equipe", "/a-vos-couleurs",
+    "/",
+    "/tenues-medicales",
+    "/rayons/blouses-medicales",
+    "/rayons/chaussures",
+    "/metiers/infirmier",
+    "/produits/kit-hygiene",
+    "/produits/blouse-medicale-brodee",
+    "/produits/tunique-col-v?couleur=Bordeaux",
+    "/produits/baskets-soignant",
+    "/produits/gants-steriles",
+    "/panier",
+    "/commande",
+    "/devis",
+    "/recherche?q=blouse",
+    "/favoris",
+    "/guide-des-tailles",
+    "/broderie",
+    "/services",
+    "/hors-ligne",
+    "/conditions",
+    "/confidentialite",
+    "/mentions-legales",
+    "/connexion",
+    "/inscription",
+    "/mot-de-passe-oublie",
+    "/nouveautes",
+    "/promotions",
+    "/explorer",
+    "/explorer?famille=bleu",
+    "/explorer?proche=1f4fa8",
+    "/composer",
+    "/composer?vide=1",
+    "/commande-equipe",
+    "/a-vos-couleurs",
     "/a-vos-couleurs?p=1f4fa8,e07b1f&mur=9001&nom=Clinique%20du%20Fleuve",
-    "/commande-equipe?produit=blouse-medicale-brodee", "/collection/Wax", "/univers/equipement",
+    "/commande-equipe?produit=blouse-medicale-brodee",
+    "/collection/Wax",
+    "/univers/equipement",
 ]
 EQUIPE = [
-    "/gestion/tableau-de-bord", "/gestion", "/gestion/livraisons", "/gestion/stock", "/gestion/catalogue",
-    "/gestion/avis", "/gestion/tenues", "/gestion/codes-promo", "/gestion?onglet=a-rembourser", "/atelier",
-    "/mon-compte", "/mes-commandes", "/composer",
+    "/gestion/tableau-de-bord",
+    "/gestion",
+    "/gestion/livraisons",
+    "/gestion/stock",
+    "/gestion/catalogue",
+    "/gestion/avis",
+    "/gestion/tenues",
+    "/gestion/codes-promo",
+    "/gestion?onglet=a-rembourser",
+    "/atelier",
+    "/mon-compte",
+    "/mes-commandes",
+    "/composer",
 ]
 # Bruit sans conséquence : session absente (401), préchargements servis par le service worker.
 # 401 : pages de l'équipe avant connexion. NUXT_E5002 : le manifeste de l'application, demandé
@@ -137,7 +176,9 @@ def main() -> int:
         expect(page.locator(".tenue")).to_have_count(3)
         if page.evaluate("document.documentElement.scrollWidth") > 391:
             erreurs.append("/a-vos-couleurs : le rendu déborde de l'écran du téléphone")
-        erreurs.extend(f"/a-vos-couleurs (exemple) : accessibilité, {d}" for d in accessibilite(page))
+        erreurs.extend(
+            f"/a-vos-couleurs (exemple) : accessibilité, {d}" for d in accessibilite(page)
+        )
 
         courante["chemin"] = "/connexion (équipe)"
         page.goto(f"{ADRESSE}/connexion?retour=/gestion", wait_until="networkidle")
@@ -145,6 +186,13 @@ def main() -> int:
         page.get_by_label("Mot de passe").fill(MOT_DE_PASSE)
         page.get_by_role("button", name="Se connecter").click()
         page.wait_for_url(f"{ADRESSE}/gestion")
+        # La gestion en trois parties ; celle des commandes ouverte, avec ses rubriques.
+        equipe = page.get_by_role("navigation", name="Espace de l'équipe")
+        for partie in ("Aujourd'hui", "Commandes", "Catalogue"):
+            expect(equipe.get_by_role("link", name=partie, exact=True)).to_be_visible()
+        expect(
+            page.get_by_role("navigation", name="Commandes").get_by_role("link", name="Livraisons")
+        ).to_be_visible()
         for chemin in EQUIPE:
             courante["chemin"] = chemin
             page.goto(f"{ADRESSE}{chemin}", wait_until="networkidle")
@@ -190,7 +238,9 @@ def main() -> int:
         expect(page.locator(".remboursement")).to_be_visible()
         if page.evaluate("document.documentElement.scrollWidth") > 391:
             erreurs.append(f"{chemin} : le remboursement déborde de l'écran du téléphone")
-        erreurs.extend(f"{chemin} (remboursement) : accessibilité, {d}" for d in accessibilite(page))
+        erreurs.extend(
+            f"{chemin} (remboursement) : accessibilité, {d}" for d in accessibilite(page)
+        )
         page.get_by_role("button", name="Enregistrer le remboursement").click()
         expect(page.locator(".remboursement")).to_have_count(0)
         expect(page.locator(".rendus li")).to_have_count(1)

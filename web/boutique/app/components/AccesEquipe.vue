@@ -4,6 +4,31 @@ const props = withDefaults(defineProps<{ roles?: string[] }>(), { roles: () => [
 const route = useRoute()
 const secondCodeExige = useSecondCodeExige()
 const { verifie, autorise, utilisateur, estGestionnaire } = useEquipe(props.roles)
+
+const GROUPES = [
+  { nom: 'Aujourd\'hui', liens: [{ nom: 'Ce qui attend', lien: '/gestion/tableau-de-bord' }] },
+  {
+    nom: 'Commandes',
+    liens: [
+      { nom: 'Commandes', lien: '/gestion' }, { nom: 'Livraisons', lien: '/gestion/livraisons' },
+      { nom: 'Atelier', lien: '/atelier' },
+    ],
+  },
+  {
+    nom: 'Catalogue',
+    liens: [
+      { nom: 'Produits', lien: '/gestion/catalogue' }, { nom: 'Stock', lien: '/gestion/stock' },
+      { nom: 'Tenues proposées', lien: '/gestion/tenues' }, { nom: 'Codes promo', lien: '/gestion/codes-promo' },
+      { nom: 'Avis', lien: '/gestion/avis' },
+    ],
+  },
+]
+// La partie ouverte : celle dont un lien mène à la page (le catalogue garde ses sous-pages).
+const groupe = computed(() => {
+  const ici = route.path.replace(/\/$/, '') || '/'
+  const touche = (lien: string) => ici === lien || (lien !== '/gestion' && ici.startsWith(`${lien}/`))
+  return GROUPES.find(g => g.liens.some(l => touche(l.lien))) ?? null
+})
 </script>
 
 <template>
@@ -12,17 +37,15 @@ const { verifie, autorise, utilisateur, estGestionnaire } = useEquipe(props.role
     <!-- L'API a refusé faute de second code : il s'active ici, puis l'écran se rouvre. -->
     <CharteSecondCodeExige v-if="secondCodeExige" />
     <template v-else>
-      <nav class="navigation-equipe" aria-label="Espace de l'équipe">
-        <NuxtLink v-if="estGestionnaire" to="/gestion/tableau-de-bord">Tableau de bord</NuxtLink>
-        <NuxtLink v-if="estGestionnaire" to="/gestion">Commandes</NuxtLink>
-        <NuxtLink v-if="estGestionnaire" to="/gestion/livraisons">Livraisons</NuxtLink>
-        <NuxtLink to="/atelier">Atelier</NuxtLink>
-        <NuxtLink v-if="estGestionnaire" to="/gestion/stock">Stock</NuxtLink>
-        <NuxtLink v-if="estGestionnaire" to="/gestion/catalogue">Catalogue</NuxtLink>
-        <NuxtLink v-if="estGestionnaire" to="/gestion/tenues">Tenues proposées</NuxtLink>
-        <NuxtLink v-if="estGestionnaire" to="/gestion/codes-promo">Codes promo</NuxtLink>
-        <NuxtLink v-if="estGestionnaire" to="/gestion/avis">Avis</NuxtLink>
-      </nav>
+      <!-- Trois parties pour la gestion ; l'atelier n'a que son écran, sans menu. -->
+      <template v-if="estGestionnaire">
+        <nav class="navigation-equipe" aria-label="Espace de l'équipe">
+          <NuxtLink v-for="g in GROUPES" :key="g.nom" :to="g.liens[0]!.lien" :class="{ actif: g === groupe }">{{ g.nom }}</NuxtLink>
+        </nav>
+        <nav v-if="groupe && groupe.liens.length > 1" class="sous-navigation" :aria-label="groupe.nom">
+          <NuxtLink v-for="l in groupe.liens" :key="l.lien" :to="l.lien">{{ l.nom }}</NuxtLink>
+        </nav>
+      </template>
       <slot />
     </template>
   </template>
@@ -41,5 +64,11 @@ const { verifie, autorise, utilisateur, estGestionnaire } = useEquipe(props.role
   padding: 10px 14px; font-weight: 650; color: var(--texte-doux); text-decoration: none; white-space: nowrap;
   border-bottom: 3px solid transparent; margin-bottom: -1px;
 }
-.navigation-equipe a.router-link-exact-active { color: var(--primaire); border-bottom-color: var(--primaire); }
+.navigation-equipe a.actif { color: var(--primaire); border-bottom-color: var(--primaire); }
+.sous-navigation { display: flex; gap: 6px; flex-wrap: wrap; margin: -6px 0 16px; }
+.sous-navigation a {
+  padding: 6px 12px; border-radius: 999px; border: 1.5px solid var(--bordure); font-weight: 600;
+  color: var(--texte); text-decoration: none; white-space: nowrap;
+}
+.sous-navigation a.router-link-exact-active { background: var(--primaire); border-color: var(--primaire); color: #fff; }
 </style>

@@ -6,6 +6,11 @@ import type { Metier, Rayon } from '~/types/catalogue'
 const route = useRoute()
 const { nombre } = usePanier()
 const { nombre: favoris } = useFavoris()
+// Un compte de l'équipe retrouve son espace depuis la boutique ; un client ne le voit pas.
+const { aLeRole } = useSession()
+const espaceEquipe = computed(() => aLeRole('boutique:admin')
+  ? { nom: 'Gestion', lien: '/gestion/tableau-de-bord' }
+  : aLeRole('boutique:atelier') ? { nom: 'Atelier', lien: '/atelier' } : null)
 const { data: rayons } = await useBoutiqueFetch<Rayon[]>('/api/v1/rayons')
 const { data: metiers } = await useBoutiqueFetch<Metier[]>('/api/v1/metiers')
 const tenues = computed(() => (rayons.value ?? []).filter(r => r.univers === 'tenues'))
@@ -55,6 +60,9 @@ const LIENS = [
       </NuxtLink>
       <FormulaireRecherche class="recherche-entete" />
       <nav aria-label="Mon espace" class="mon-espace">
+        <ClientOnly>
+          <NuxtLink v-if="espaceEquipe" :to="espaceEquipe.lien" class="bouton bouton-secondaire lien-equipe">{{ espaceEquipe.nom }}</NuxtLink>
+        </ClientOnly>
         <NuxtLink to="/favoris" class="bouton bouton-discret lien-favoris" :aria-label="`Favoris (${favoris})`">
           <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20s-7-4.4-9.2-8.6C1.3 8.4 3 5 6.4 5c2 0 3.4 1.2 4 2.3.6-1.1 2-2.3 4-2.3C17.9 5 20 8 18.6 11.4 16.9 15.6 12 20 12 20z" /></svg>
           <span v-if="favoris" class="nombre-favoris">{{ favoris }}</span>
@@ -117,6 +125,7 @@ const LIENS = [
     <NuxtLink to="/composer" class="lien-tiroir">Composer ma tenue</NuxtLink>
     <NuxtLink to="/guide-des-tailles" class="lien-tiroir">Guide des tailles</NuxtLink>
     <NuxtLink to="/favoris" class="lien-tiroir">Mes favoris</NuxtLink>
+    <NuxtLink v-if="espaceEquipe" :to="espaceEquipe.lien" class="lien-tiroir">Espace de l'équipe : {{ espaceEquipe.nom.toLowerCase() }}</NuxtLink>
   </aside>
 </template>
 
@@ -133,7 +142,7 @@ const LIENS = [
 /* Plus précis que la règle propre au composant enfant : ne dépend pas de l'ordre des styles. */
 .ligne-haute .recherche-entete { flex: 1; max-width: 460px; margin: 0 auto; }
 .mon-espace { display: flex; align-items: center; gap: 4px; margin-left: auto; }
-.lien-commandes { white-space: nowrap; }
+.lien-commandes, .lien-equipe { white-space: nowrap; }
 .lien-favoris { position: relative; padding: 0 0.6em; }
 .lien-favoris svg { fill: none; stroke: currentColor; stroke-width: 1.8; max-width: none; }
 .nombre-favoris {
@@ -173,6 +182,7 @@ const LIENS = [
   .lien-commandes .long { display: none; }
   .lien-commandes .court { display: inline; }
   .lien-commandes { padding: 0 0.4em; font-size: 0.92rem; }
+  .lien-equipe { display: none; }
   .lien-panier { padding: 0 0.6em 0 0.8em; gap: 6px; }
   .logo { height: 34px; }
   .burger { padding: 6px 4px; }
