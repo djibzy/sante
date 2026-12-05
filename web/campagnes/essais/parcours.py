@@ -1092,7 +1092,7 @@ def main() -> int:
             journal_patiente.append(f"avant l'horloge : {patiente.url}")
             patiente.clock.fast_forward("20:00")
             patiente.clock.run_for(1_000)
-            expect(patiente.get_by_role("heading", name="Mes missions", exact=True)).to_be_visible()
+            expect(patiente.get_by_role("heading", name=re.compile("^Bonjour"))).to_be_visible()
         except (AssertionError, PlaywrightTimeout):
             diagnostic()
             raise
