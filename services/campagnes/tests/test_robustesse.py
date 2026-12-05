@@ -3,7 +3,7 @@ dit clairement, une limite suit le compte et non la salle, une liste arrive page
 
 import asyncio
 import logging
-from datetime import timedelta
+from datetime import datetime, timedelta
 from typing import Any
 from uuid import UUID
 
@@ -12,6 +12,7 @@ from fastapi import FastAPI
 from httpx import AsyncClient
 from sqlalchemy import select, text
 
+from campagnes import horloge
 from campagnes.models import Affectation, DemandeAcces
 from campagnes.routes import habilitations
 from socle import uuid7
@@ -224,7 +225,7 @@ async def test_les_acces_donnes_se_lisent_page_par_page(client: AsyncClient) -> 
 
 
 async def test_la_page_du_benevole_ne_grossit_pas_avec_la_campagne(
-    app: FastAPI, client: AsyncClient
+    app: FastAPI, client: AsyncClient, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     await nommer_editeur(client)
     ca = await lancer(client, await campagne(client, debut_le="2026-11-01"))
@@ -233,6 +234,9 @@ async def test_la_page_du_benevole_ne_grossit_pas_avec_la_campagne(
     du_jour = await plan(client, ca["reference"], [offre(contenu)])
     awa, _ = await benevole(client, 20, [ca["reference"]])
     for plan_ in (ancien, du_jour):
+        # Chaque offre se prend le jour de son plan (un jour passé ne se choisit plus).
+        moment = datetime.fromisoformat(f"{plan_['jour']}T12:00:00+00:00")
+        monkeypatch.setattr(horloge, "maintenant", lambda moment=moment: moment)
         await ok(
             await client.post(
                 f"{ESPACE}/choix",

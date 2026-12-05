@@ -4,7 +4,8 @@ Le bot sert à trois choses, construites l'une après l'autre (décision D39) :
 
 1. **Codes de connexion** (fait) : une personne relie son compte au bot depuis « Mon compte » ;
    quand elle oublie son mot de passe, le code arrive dans Telegram, gratuitement, au lieu d'un SMS.
-2. **Rappels et annonces de Campagnes** (fait) : chaque soir à 18 h, chaque bénévole relié reçoit
+2. **Rappels et annonces de Campagnes** (fait) : chaque matin à 8 h, les publications du jour
+   sont annoncées aux bénévoles qui n'en ont pas encore pris ; chaque soir à 18 h, chaque bénévole relié reçoit
    ses missions du lendemain ; la coordination envoie une annonce aux bénévoles ou à l'équipe
    d'une campagne (onglet « Missions », bouton « Envoyer une annonce par Telegram »).
 3. **Mini-app de vente de Bibou** (fait) : le bouton « Boutique » du bot (et la commande
@@ -70,6 +71,11 @@ donne un nouveau code. Relancez `sudo bash infra/installer.sh --telegram` avec c
 - Rappels : service `campagnes-rappels` (`python -m campagnes.rappels`), à `HEURE_RAPPELS`
   (18 par défaut, heure de Bamako) ; une fois par jour (réglage `rappels_telegram`) ; ni mission
   refusée ou annulée, ni campagne close.
+- Message du matin : même service, à `HEURE_RAPPEL_MATIN` (8 par défaut) : « les publications
+  du jour sont prêtes », aux bénévoles d'une campagne qui a un plan digital publié ce jour-là
+  (avec au moins un texte validé) et qui n'y ont encore rien pris ; lien vers « Missions
+  digitales » (`https://campagnes.<domaine>`) ; une fois par jour (réglage
+  `rappels_matin_telegram`).
 
 ### Mini-app de vente (Bibou)
 

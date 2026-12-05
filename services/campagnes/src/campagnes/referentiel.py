@@ -635,6 +635,7 @@ PARTENARIATS_OUVERTS = (
 LIBELLES_JOURNAL = {
     "annonce.envoyee": "Annonce envoyée par Telegram",
     "rappels.envoyes": "Rappels des missions envoyés par Telegram",
+    "rappels.matin_envoyes": "Publications du jour annoncées par Telegram",
     "action.creee": "Action du plan créée",
     "action.modifiee": "Action du plan modifiée",
     "action.plan_type": "Plan type proposé",

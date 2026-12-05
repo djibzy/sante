@@ -13,16 +13,21 @@ from campagnes.messager import Bilan
 
 from .aides import (
     API,
+    JOUR,
     PROPRIETAIRE,
     activite,
     benevole,
     campagne,
     compte,
+    contenu_valide,
     habiliter,
     journal,
+    lancer,
     mission,
     nommer_editeur,
+    offre,
     ok,
+    plan,
 )
 
 DEMAIN = date(2026, 12, 2)
@@ -149,3 +154,38 @@ async def test_rappel_des_missions_du_lendemain(
     assert await rappels.rappeler(app.state.sessions, messager, DEMAIN) is None
     assert len(messager.messages) == 1
     assert "rappels.envoyes" in await journal(app)
+
+
+async def test_les_publications_du_jour_sont_annoncees_le_matin(
+    app: FastAPI, client: AsyncClient, messager: FauxMessager
+) -> None:
+    await nommer_editeur(client)
+    ca = await lancer(client, await campagne(client))
+    contenu = await contenu_valide(client, ca["reference"])
+    awa, _ = await benevole(client, 11, [ca["reference"]])
+    await benevole(client, 12, [ca["reference"]], prenom="Moussa", telephone="76 00 00 12")
+    plan_ = await plan(client, ca["reference"], [offre(contenu), offre(contenu, "tiktok", "video")])
+    # Awa a déjà pris sa publication : seul Moussa est prévenu.
+    await ok(
+        await client.post(
+            f"{API}/espace-benevole/digital/choix",
+            headers=awa,
+            json={"plan_id": plan_["id"], "offres": [plan_["offres"][0]["id"]]},
+        ),
+        201,
+    )
+    jour = date.fromisoformat(JOUR)
+    bilan = await rappels.rappeler_le_matin(
+        app.state.sessions, messager, jour, "https://campagnes.exemple.ml/"
+    )
+    assert bilan is not None
+    [(compte_id, texte)] = messager.messages
+    assert compte_id == UUID(int=12)
+    assert "publications du jour sont prêtes" in texte and "mardi 1 décembre" in texte
+    assert "Facebook, TikTok" in texte and ca["reference"] in texte
+    assert "https://campagnes.exemple.ml/benevole/digital" in texte
+    # Une seule fois par jour ; rien un jour sans plan publié.
+    assert await rappels.rappeler_le_matin(app.state.sessions, messager, jour) is None
+    await rappels.rappeler_le_matin(app.state.sessions, messager, DEMAIN)
+    assert len(messager.messages) == 1
+    assert "rappels.matin_envoyes" in await journal(app)

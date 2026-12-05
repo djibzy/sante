@@ -68,3 +68,8 @@ class ParametresCampagnes(ParametresService):
     cle_services: SecretStr = SecretStr("")
     # Heure (UTC, l'heure de Bamako) du rappel des missions du lendemain.
     heure_rappels: int = 18
+    # Heure (UTC) du message du matin : « les publications du jour sont prêtes », aux bénévoles
+    # d'une campagne qui a un plan digital publié ce jour-là et qui n'y ont encore rien pris.
+    heure_rappel_matin: int = 8
+    # Adresse publique de Campagnes, citée dans ce message (vide : pas de lien).
+    adresse_site: str = ""

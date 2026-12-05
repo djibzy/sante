@@ -396,7 +396,7 @@ export interface Synthese {
   avertissement: string
 }
 
-export interface ContenuValide { id: string; titre: string; version: number; texte: string }
+export interface ContenuValide { id: string; titre: string; version: number; texte: string; prevu_le: string | null; lien: string }
 
 export interface TableauDigital {
   pilotage: boolean

@@ -49,6 +49,9 @@ from campagnes.schemas import ChoixEntree, ObjectifsEntree, PlanEntree, ReleveEn
 
 AVEC_OFFRES = selectinload(PlanDigital.offres).selectinload(OffreDigitale.contenu)
 INDISPONIBLE = "Ces offres ne sont plus disponibles."
+JOUR_PASSE = "Ce jour est passé : choisissez une publication d'aujourd'hui ou d'un jour à venir."
+# Avance admise sur l'horloge d'un téléphone qui déclare ses compteurs.
+AVANCE_TOLEREE = timedelta(minutes=10)
 
 
 def _invalide(message: str) -> HTTPException:
@@ -222,6 +225,10 @@ async def choisir(
     )
     if plan is None or not ctx.couvre(plan.campagne_id) or plan.statut != StatutPlan.PUBLIE:
         raise _conflit(INDISPONIBLE)
+    if plan.jour < horloge.aujourd_hui():
+        # Le relevé est daté du jour du plan : une publication prise après ce jour ne pourrait
+        # plus être déclarée.
+        raise _conflit(JOUR_PASSE)
     campagne = await acces.campagne_par_id(session, ctx, plan.campagne_id)
     acces.ouverte(campagne)
     acces.datee(campagne)
@@ -339,8 +346,20 @@ async def declarer(
     publie, observe = _utc(donnees.publie_le), _utc(donnees.observe_le)
     if publie.date() != mission.jour:
         raise _invalide("La publication est datée du jour prévu par le plan.")
-    if observe < publie or observe > maintenant + timedelta(minutes=1):
-        raise _invalide("L'observation suit la publication et n'est pas dans le futur.")
+    if observe < publie:
+        raise _invalide("Les compteurs se relèvent après la publication, pas avant.")
+    if observe > maintenant + AVANCE_TOLEREE:
+        raise _invalide(
+            "L'heure saisie est dans le futur. Vérifiez l'heure de votre téléphone (heure de "
+            "Bamako), puis réessayez."
+        )
+    # Un téléphone un peu en avance : l'instant retenu est celui du serveur, à la minute, pour
+    # qu'un relevé suivant (qui reprend l'heure de publication à la minute) reste accepté.
+    juste = maintenant.replace(second=0, microsecond=0)
+    observe = min(observe, juste)
+    publie = min(publie, observe)
+    if publie.date() != mission.jour:
+        raise _invalide("La publication est datée du jour prévu par le plan.")
     if ancien and (publie != ancien.publie_le or observe < ancien.observe_le):
         raise _invalide(
             "Un nouveau relevé garde la date de publication et une observation plus récente."

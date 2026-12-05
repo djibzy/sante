@@ -170,10 +170,17 @@ la réponse dans son espace. Ce n'est pas un numéro d'urgence, et l'écran le d
 
 **Sur les réseaux.** Dans **Digital**, « Composer un plan » pour un jour : une offre par réseau
 et par format, chacune avec un contenu validé ; un bénévole prend une offre, ou plusieurs si vous
-le permettez. « Publié » ouvre le choix, « Fermé » l'arrête. Le bénévole, dans **Missions
-digitales**, prend une publication, copie le texte, publie sur son propre compte, puis déclare
-ses compteurs (heure de publication, lien public, vues, réactions…). Dans **Relevés**, vous
-ouvrez le lien, puis « Confirmer ce relevé » ou « Ne pas retenir » avec un motif.
+le permettez. « Publié » ouvre le choix, « Fermé » l'arrête. Pour les jours suivants,
+« Copier pour un autre jour » reprend les offres d'un plan sur le premier jour libre ; le contenu
+prévu ce jour-là dans **Contenus** (avec son lien) est mis sur chaque offre, sinon « Le même
+contenu pour toutes les offres » le choisit d'un coup. Le bénévole, dans **Missions digitales**,
+voit d'abord les publications d'aujourd'hui et de demain (les jours suivants sur un bouton),
+prend une publication, copie le texte, publie sur son propre compte, puis déclare ses compteurs
+(heure de publication, lien public, vues, réactions…). Une publication d'un jour passé ne se
+prend plus : son relevé ne pourrait plus être daté. Avec le bot Telegram, les bénévoles qui
+n'ont encore rien pris reçoivent à 8 h « les publications du jour sont prêtes ». Dans
+**Relevés**, vous ouvrez le lien, puis « Confirmer ce relevé » ou « Ne pas retenir » avec un
+motif.
 
 Trois règles que l'outil applique seul :
 

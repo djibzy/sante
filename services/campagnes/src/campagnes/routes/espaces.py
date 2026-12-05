@@ -165,7 +165,8 @@ async def espace_digital(
     """Par défaut, les jours récents et à venir : la page d'un téléphone ne grossit pas avec la
     durée de la campagne. `tout` rend aussi les publications plus anciennes."""
     profil = await fiche_benevole(session, ctx)
-    depuis = None if tout else horloge.aujourd_hui() - RECENT
+    aujourdhui = horloge.aujourd_hui()
+    depuis = None if tout else aujourdhui - RECENT
     miennes = (
         Affectation.profil_id == profil.id,
         Affectation.genre == Genre.DIGITALE,
@@ -200,7 +201,8 @@ async def espace_digital(
         for plan in await digital.plans(
             session, campagne.id, StatutPlan.PUBLIE, StatutPlan.FERME, depuis=depuis
         ):
-            ouvert = ouverte and plan.statut == StatutPlan.PUBLIE
+            # Un jour passé ne se choisit plus : son relevé ne pourrait plus être déclaré.
+            ouvert = ouverte and plan.statut == StatutPlan.PUBLIE and plan.jour >= aujourdhui
             offres = []
             for offre in plan.offres:
                 propre = propres.get(offre.id)
