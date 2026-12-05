@@ -8,7 +8,7 @@ from fastapi import APIRouter, Depends, Query, Request, status
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from campagnes import acces, bilans, digital, vues
+from campagnes import acces, bilans, digital, horloge, vues
 from campagnes.acces import Contexte
 from campagnes.models import (
     Affectation,
@@ -19,8 +19,18 @@ from campagnes.models import (
     Profil,
     ReleveDigital,
 )
-from campagnes.referentiel import FORMATS, PILOTAGE, StatutPlan, StatutReleve, nom_reseau
+from campagnes.referentiel import (
+    FORMATS,
+    PILOTAGE,
+    Genre,
+    Role,
+    StatutMission,
+    StatutPlan,
+    StatutReleve,
+    nom_reseau,
+)
 from campagnes.routes import COORDINATEUR, PILOTE, introuvable, parametres
+from campagnes.routes.annonces import comptes_habilites
 from campagnes.schemas import ObjectifsEntree, PlanEntree, RevueEntree
 from socle.db import session_db
 
@@ -68,6 +78,72 @@ async def tableau_digital(
         ],
         "objectifs": [vues.objectif(o) for o in objectifs],
         "synthese": await bilans.synthese_digitale(session, campagne),
+    }
+
+
+@routeur.get(
+    "/campagnes/{reference}/publications-du-jour",
+    summary="Qui a publié aujourd'hui, qui a choisi sans publier, qui n'a rien pris",
+)
+async def publications_du_jour(
+    reference: str,
+    ctx: Contexte = Depends(COORDINATEUR),
+    session: AsyncSession = Depends(session_db),
+) -> dict[str, Any]:
+    """L'écran du jour de l'équipe : chaque bénévole de la campagne et où il en est aujourd'hui.
+    Seules les huit données de coordination servent : nom, téléphone, zone, équipe."""
+    campagne = await acces.campagne(session, ctx, reference)
+    jour = horloge.aujourd_hui()
+    membres = await comptes_habilites(session, campagne, (Role.BENEVOLE,))
+    ids = {m.profil_id for m in membres if m.profil_id}
+    profils = (
+        list(
+            await session.scalars(
+                select(Profil)
+                .where(Profil.id.in_(ids), Profil.efface_le.is_(None))
+                .order_by(Profil.prenom, Profil.nom)
+            )
+        )
+        if ids
+        else []
+    )
+    missions = (
+        await session.execute(
+            select(Affectation.profil_id, Affectation.titre, ReleveDigital.publie_le)
+            .outerjoin(ReleveDigital, ReleveDigital.affectation_id == Affectation.id)
+            .where(
+                Affectation.campagne_id == campagne.id,
+                Affectation.genre == Genre.DIGITALE,
+                Affectation.jour == jour,
+                Affectation.statut != StatutMission.ANNULEE,
+            )
+            .order_by(Affectation.id)
+        )
+    ).all()
+    publie: dict[Any, Any] = {}
+    choisi: dict[Any, str] = {}
+    for profil_id, titre, publie_le in missions:
+        choisi.setdefault(profil_id, titre)
+        if publie_le is not None:
+            publie.setdefault(profil_id, publie_le)
+    plan_publie = await session.scalar(
+        select(PlanDigital.id).where(
+            PlanDigital.campagne_id == campagne.id,
+            PlanDigital.jour == jour,
+            PlanDigital.statut == StatutPlan.PUBLIE,
+        )
+    )
+    benevoles = []
+    for p in profils:
+        etat = "publie" if p.id in publie else "choisi" if p.id in choisi else "rien"
+        benevoles.append(vues.benevole_du_jour(p, etat, choisi.get(p.id, ""), publie.get(p.id)))
+    return {
+        "jour": jour,
+        "plan_publie": plan_publie is not None,
+        "publie": sum(b["etat"] == "publie" for b in benevoles),
+        "choisi": sum(b["etat"] == "choisi" for b in benevoles),
+        "rien": sum(b["etat"] == "rien" for b in benevoles),
+        "benevoles": benevoles,
     }
 
 

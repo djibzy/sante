@@ -839,3 +839,24 @@ export interface PageJournal {
   suivant: string | null
   familles?: { cle: string; libelle: string }[]
 }
+
+/** Où en est chaque bénévole de la campagne aujourd'hui (écran du jour de l'équipe). */
+export interface BenevoleDuJour {
+  id: string
+  nom: string
+  telephone: string
+  zone: string
+  equipe: string
+  etat: 'publie' | 'choisi' | 'rien'
+  titre: string
+  publie_le: string | null
+}
+
+export interface PublicationsDuJour {
+  jour: string
+  plan_publie: boolean
+  publie: number
+  choisi: number
+  rien: number
+  benevoles: BenevoleDuJour[]
+}
