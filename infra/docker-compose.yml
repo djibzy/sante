@@ -270,6 +270,8 @@ services:
       CAMPAGNES_URL_COMPTES: http://comptes:8000
       CAMPAGNES_CLE_SERVICES: ${CLE_SERVICES:-}
       CAMPAGNES_HEURE_RAPPELS: ${HEURE_RAPPELS:-18}
+      CAMPAGNES_HEURE_RAPPEL_MATIN: ${HEURE_RAPPEL_MATIN:-8}
+      CAMPAGNES_ADRESSE_SITE: https://campagnes.${DOMAINE}
     depends_on:
       campagnes: { condition: service_started }
 

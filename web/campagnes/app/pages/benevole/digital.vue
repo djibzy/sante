@@ -34,6 +34,12 @@ function offreDe(plans: Plan[], offreId: string): Offre | null {
 }
 
 const aProposer = (plan: Plan) => plan.offres.filter(o => !o.choisie && !o.mission_id)
+// Sur un téléphone, aujourd'hui et demain d'abord ; les jours suivants sur demande.
+const suivants = ref(false)
+const demain = () => new Date(Date.now() + 86_400_000).toISOString().slice(0, 10)
+const proposables = (plans: Plan[]) => plans.filter(x => x.ouvert && aProposer(x).length)
+const prochains = (plans: Plan[]) => proposables(plans).filter(x => suivants.value || x.jour <= demain())
+const plusTard = (plans: Plan[]) => suivants.value ? 0 : proposables(plans).filter(x => x.jour > demain()).length
 
 async function prendre(plan: Plan, offre: Offre) {
   erreur.value = message.value = ''
@@ -81,8 +87,8 @@ quandPret(charger, ['benevole'])
           <ListeFichiers :fichiers="kit.fichiers" />
         </template>
 
-        <template v-for="p in c.plans.filter(x => x.ouvert && aProposer(x).length)" :key="p.id">
-          <h3>Proposé pour {{ jourLong(p.jour) }}</h3>
+        <template v-for="p in prochains(c.plans)" :key="p.id">
+          <h3>Proposé pour {{ p.jour === aujourdHui() ? 'aujourd\'hui' : jourLong(p.jour) }}</h3>
           <p class="aide">
             <template v-if="!p.restants">Vous avez pris tout ce que ce plan permet.</template>
             <template v-else-if="p.max_choix === 1">Choisissez une publication.</template>
@@ -100,6 +106,12 @@ quandPret(charger, ['benevole'])
             </article>
           </div>
         </template>
+
+        <div v-if="plusTard(c.plans)" class="boutons">
+          <button type="button" class="bouton bouton-secondaire bouton-petit" @click="suivants = true">
+            Voir les jours suivants ({{ plusTard(c.plans) }})
+          </button>
+        </div>
 
         <h3>Mes publications</h3>
         <p v-if="!c.missions.length" class="aide">

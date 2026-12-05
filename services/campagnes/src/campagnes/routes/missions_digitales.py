@@ -55,7 +55,14 @@ async def tableau_digital(
             for p in await digital.plans(session, campagne.id)
         ],
         "contenus_valides": [
-            {"id": c.id, "titre": c.titre, "version": c.version, "texte": c.texte_publication}
+            {
+                "id": c.id,
+                "titre": c.titre,
+                "version": c.version,
+                "texte": c.texte_publication,
+                "prevu_le": c.prevu_le,
+                "lien": c.lien,
+            }
             for c in contenus
             if vues.contenu_approuve(c, campagne)
         ],

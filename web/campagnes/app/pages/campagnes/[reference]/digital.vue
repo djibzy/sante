@@ -15,6 +15,21 @@ const message = ref('')
 const envoi = ref(false)
 const edite = ref<string | null>(null) // id du plan, « nouveau » ou rien
 const cibles = ref(false)
+const modele = ref<Plan | null>(null) // le plan copié par « Copier pour un autre jour »
+
+/** Le premier jour après celui du modèle qui n'a pas encore de plan, dans la campagne. */
+const jourLibre = computed(() => {
+  if (!modele.value) return null
+  const pris = new Set((tableau.value?.plans ?? []).map(p => p.jour))
+  const jour = new Date(`${modele.value.jour}T00:00:00Z`)
+  for (let i = 0; i < 60; i++) {
+    jour.setUTCDate(jour.getUTCDate() + 1)
+    const texte = jour.toISOString().slice(0, 10)
+    if (campagne.value?.fin_le && texte > campagne.value.fin_le) return null
+    if (!pris.has(texte)) return texte
+  }
+  return null
+})
 
 async function charger() {
   try {
@@ -71,10 +86,13 @@ const enregistrerCibles = (objectifs: Objectif[]) => ecrire(
   'Cibles enregistrées.',
 )
 
-function ouvrir(plan: string) {
+function ouvrir(plan: string, copie: Plan | null = null) {
   erreur.value = message.value = ''
   cibles.value = false
+  modele.value = copie
   edite.value = plan
+  // La copie s'ouvre en haut de la liste : on y emmène l'écran.
+  if (copie) nextTick(() => document.getElementById('plan-nouveau')?.scrollIntoView({ block: 'start' }))
 }
 
 quandPret(async () => {
@@ -120,7 +138,7 @@ quandPret(async () => {
       </div>
       <p v-if="tableau && !tableau.pilotage" class="rappel">Vous voyez les plans publiés. La direction compose les plans et relit les relevés.</p>
       <FormulairePlan
-        v-if="edite === 'nouveau' && referentiel && tableau" :plan="null" :referentiel="referentiel"
+        v-if="edite === 'nouveau' && referentiel && tableau" id="plan-nouveau" :key="modele?.id ?? 'vide'" :plan="null" :modele="modele" :jour-propose="jourLibre" :referentiel="referentiel"
         :contenus="tableau.contenus_valides ?? []" :debut="campagne?.debut_le ?? null" :fin="campagne?.fin_le ?? null"
         :envoi="envoi" @enregistrer="enregistrerPlan" @fermer="edite = null"
       />
@@ -147,6 +165,7 @@ quandPret(async () => {
             </ul>
             <div v-if="pilote && campagne?.ouverte" class="boutons">
               <button type="button" class="bouton bouton-discret" @click="ouvrir(p.id)">Modifier</button>
+              <button type="button" class="bouton bouton-discret" @click="ouvrir('nouveau', p)">Copier pour un autre jour</button>
               <button v-if="p.statut === 'brouillon'" type="button" class="bouton bouton-secondaire bouton-petit" :disabled="envoi" @click="changerStatut(p, 'publie')">Publier</button>
               <button v-if="p.statut === 'publie'" type="button" class="bouton bouton-discret" :disabled="envoi" @click="changerStatut(p, 'ferme')">Fermer aux nouveaux choix</button>
               <button v-if="p.statut === 'ferme'" type="button" class="bouton bouton-discret" :disabled="envoi" @click="changerStatut(p, 'publie')">Rouvrir</button>

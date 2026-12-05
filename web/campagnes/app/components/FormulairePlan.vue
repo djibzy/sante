@@ -15,6 +15,9 @@ interface OffreSaisie {
 
 const props = defineProps<{
   plan: Plan | null
+  // Copie : un nouveau plan qui reprend les offres de ce plan, pour le jour `jourPropose`.
+  modele?: Plan | null
+  jourPropose?: string | null
   referentiel: Referentiel
   contenus: ContenuValide[]
   debut: string | null
@@ -28,17 +31,46 @@ const offreVide = (): OffreSaisie => ({
   titre: '', reseau: '', format: '', consignes: '', lien_ressource: '',
   contenu: props.contenus.length === 1 ? cle(props.contenus[0]!.id, props.contenus[0]!.version) : '',
 })
+const source = props.plan ?? props.modele ?? null
+const copie = !props.plan && !!props.modele
 const fiche = reactive({
-  jour: props.plan?.jour ?? (props.debut && props.debut > aujourdHui() ? props.debut : aujourdHui()),
-  multiple: props.plan?.mode_choix === 'multiple',
-  max_choix: props.plan?.max_choix ?? 1,
+  jour: props.plan?.jour ?? props.jourPropose ?? (props.debut && props.debut > aujourdHui() ? props.debut : aujourdHui()),
+  multiple: source?.mode_choix === 'multiple',
+  max_choix: source?.max_choix ?? 1,
   statut: props.plan?.statut ?? 'brouillon',
-  offres: (props.plan?.offres ?? []).map((o): OffreSaisie => ({
-    id: o.id, titre: o.titre, reseau: o.reseau, format: o.format, consignes: o.consignes,
+  offres: (source?.offres ?? []).map((o): OffreSaisie => ({
+    ...(copie ? {} : { id: o.id }), titre: o.titre, reseau: o.reseau, format: o.format, consignes: o.consignes,
     contenu: cle(o.contenu_id ?? '', o.contenu_version ?? 0), lien_ressource: o.lien_ressource,
   })),
 })
 if (!fiche.offres.length) fiche.offres.push(offreVide())
+
+// Dans une copie, le contenu prévu pour le jour choisi (dans « Contenus ») remplace celui du
+// modèle sur toutes les offres, avec son lien ; sinon le contenu se choisit ci-dessous.
+const contenuDuJour = computed(() => {
+  const prevus = props.contenus.filter(c => c.prevu_le === fiche.jour)
+  return prevus.length === 1 ? prevus[0]! : null
+})
+function appliquerContenuDuJour() {
+  const c = contenuDuJour.value
+  for (const o of fiche.offres) {
+    o.contenu = c ? cle(c.id, c.version) : ''
+    o.lien_ressource = c?.lien ?? ''
+  }
+}
+if (copie) {
+  appliquerContenuDuJour()
+  watch(() => fiche.jour, appliquerContenuDuJour)
+}
+const toutContenu = ref('')
+function memeContenuPartout() {
+  const c = props.contenus.find(x => cle(x.id, x.version) === toutContenu.value)
+  if (!c) return
+  for (const o of fiche.offres) {
+    o.contenu = toutContenu.value
+    if (c.lien) o.lien_ressource = c.lien
+  }
+}
 
 // Les contenus validés, plus ceux que citent déjà les offres (une version peut attendre sa revalidation).
 const choixContenus = computed(() => {
@@ -80,7 +112,11 @@ function envoyer() {
 
 <template>
   <form class="carte fiche" @submit.prevent="envoyer">
-    <h3>{{ plan ? `Plan du ${jourLong(plan.jour)}` : 'Nouveau plan' }}</h3>
+    <h3>{{ plan ? `Plan du ${jourLong(plan.jour)}` : copie ? `Copie du plan du ${jourLong(modele!.jour)}` : 'Nouveau plan' }}</h3>
+    <p v-if="copie" class="aide">
+      Mêmes réseaux, formats et consignes. Choisissez le jour : le contenu prévu ce jour-là dans « Contenus » est repris
+      sur chaque offre<template v-if="!contenuDuJour"> (aucun contenu validé n'est prévu ce jour : choisissez-le ci-dessous)</template>.
+    </p>
     <p v-if="!contenus.length" class="alerte alerte-info" role="note">
       Aucun contenu validé : un plan ne se publie qu'avec des textes validés. Passez par « Contenus ».
     </p>
@@ -105,6 +141,14 @@ function envoyer() {
     <div v-if="fiche.multiple" class="champ court">
       <label for="plan-max">Nombre d'offres au plus par bénévole</label>
       <input id="plan-max" v-model.number="fiche.max_choix" type="number" inputmode="numeric" min="1" :max="Math.min(7, fiche.offres.length)" required>
+    </div>
+
+    <div v-if="fiche.offres.length > 1 && choixContenus.length" class="champ">
+      <label for="plan-tout-contenu">Le même contenu pour toutes les offres</label>
+      <select id="plan-tout-contenu" v-model="toutContenu" @change="memeContenuPartout">
+        <option value="">Choisir…</option>
+        <option v-for="c in choixContenus" :key="c.valeur" :value="c.valeur">{{ c.libelle }}</option>
+      </select>
     </div>
 
     <fieldset v-for="(o, i) in fiche.offres" :key="i" class="offre">

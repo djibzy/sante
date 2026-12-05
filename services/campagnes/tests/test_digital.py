@@ -1,11 +1,15 @@
 """Missions digitales : le plan et ses offres, le choix borné, le relevé cumulatif, la relecture,
 la synthèse sans petits nombres — et qui voit quoi."""
 
+from datetime import UTC, datetime
 from typing import Any
 
+import pytest
 from fastapi import FastAPI
 from httpx import AsyncClient
 from sqlalchemy import text
+
+from campagnes import horloge
 
 from .aides import (
     API,
@@ -26,6 +30,7 @@ from .aides import (
 
 ESPACE = f"{API}/espace-benevole/digital"
 LIEN = "https://www.facebook.com/awa/posts/123"
+LENDEMAIN = "2026-12-02"
 
 
 async def _choisir(
@@ -487,3 +492,37 @@ async def test_le_partenaire_ne_recoit_que_le_relu(client: AsyncClient) -> None:
     }
     texte = str(apres)
     assert "facebook.com" not in texte and "Diallo" not in texte and "declare" not in texte
+
+
+async def test_un_jour_passe_ne_se_choisit_plus(
+    client: AsyncClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    ca, contenu = await _decor(client)
+    awa, _ = await benevole(client, 10, [ca["reference"]])
+    hier = await plan(client, ca["reference"], [offre(contenu)])
+    aujourdhui = await plan(client, ca["reference"], [offre(contenu)], jour=LENDEMAIN)
+    # Le lendemain : le plan de la veille n'est plus proposé, ni choisissable.
+    monkeypatch.setattr(horloge, "maintenant", lambda: datetime(2026, 12, 2, 9, 0, tzinfo=UTC))
+    espace = await ok(await client.get(ESPACE, headers=awa))
+    proposes = [p["jour"] for c in espace["campagnes"] for p in c["plans"] if p["ouvert"]]
+    assert proposes == [LENDEMAIN]
+    refus = await _choisir(client, awa, hier, 0)
+    assert refus.status_code == 409 and "jour est passé" in refus.json()["detail"]
+    await ok(await _choisir(client, awa, aujourdhui, 0), 201)
+
+
+async def test_un_telephone_un_peu_en_avance(client: AsyncClient) -> None:
+    ca, contenu = await _decor(client)
+    awa, _ = await benevole(client, 10, [ca["reference"]])
+    plan_ = await plan(client, ca["reference"], [offre(contenu)])
+    await ok(await _choisir(client, awa, plan_, 0), 201)
+    (mission,) = await _missions(client, awa)
+    # Il est midi au serveur ; le téléphone indique 12 h 15 : refusé, avec la consigne.
+    loin = await _declarer(client, awa, _releve(mission, observe_le=f"{JOUR}T12:15:00Z"))
+    assert loin.status_code == 422 and "heure de votre téléphone" in loin.text
+    # Le téléphone indique 12 h 07 (publié à 12 h 05) : accepté, ramené à l'heure du serveur.
+    proche = _releve(mission, publie_le=f"{JOUR}T12:05:00Z", observe_le=f"{JOUR}T12:07:00Z")
+    releve = await ok(await _declarer(client, awa, proche))
+    assert releve["observe_le"].startswith(f"{JOUR}T12:00") and releve["publie_le"].startswith(
+        f"{JOUR}T12:00"
+    )
