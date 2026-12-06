@@ -79,11 +79,15 @@ async function aller() {
 </script>
 
 <template>
-  <div>
+  <div class="entete-campagne" :style="campagne?.identite?.couleur ? { '--campagne': campagne.identite.couleur } : undefined">
     <div v-if="erreur" class="alerte alerte-erreur" role="alert">{{ erreur }}</div>
     <p class="sur-titre"><NuxtLink to="/campagnes">Campagnes</NuxtLink> · {{ reference }}</p>
-    <div class="entete-page">
-      <h1>{{ campagne?.nom ?? 'Campagne' }}</h1>
+    <div class="entete-page identite">
+      <LogoCampagne v-if="campagne" :reference="reference" :nom="campagne.nom" :identite="campagne.identite" :version="campagne.revision" :taille="52" />
+      <div class="titres">
+        <h1>{{ campagne?.nom ?? 'Campagne' }}</h1>
+        <p v-if="campagne?.identite?.slogan" class="slogan">{{ campagne.identite.slogan }}</p>
+      </div>
       <span v-if="campagne" class="pastille" :class="couleur">{{ campagne.libelle_cycle }}</span>
     </div>
     <p v-if="campagne" class="rappel">
@@ -122,10 +126,15 @@ async function aller() {
 </template>
 
 <style scoped>
+.entete-campagne { --campagne: var(--primaire); }
+.identite { align-items: center; gap: 12px; padding-bottom: 10px; border-bottom: 4px solid var(--campagne); }
+.titres { flex: 1; min-width: 0; }
+.titres h1 { margin: 0; }
+.slogan { margin: 2px 0 0; color: var(--campagne); font-weight: 700; }
 .groupes { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(46%, 120px), 1fr)); gap: 4px; margin: 6px 0 10px; padding: 4px; border-radius: 12px; background: var(--fond-doux); }
 .groupes a { padding: 9px 10px; border-radius: 9px; text-align: center; font-weight: 700; color: var(--texte); text-decoration: none; }
 .groupes a:hover { background: var(--surface); }
-.groupes a.actif { background: var(--surface); color: var(--primaire-fonce); box-shadow: var(--ombre); }
+.groupes a.actif { background: var(--surface); color: var(--campagne); box-shadow: var(--ombre); }
 .aller { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; margin: -4px 0 16px; }
 .aller input {
   width: min(100%, 330px); min-height: 38px; padding: 0 0.9em; border: 1.5px solid var(--bordure);

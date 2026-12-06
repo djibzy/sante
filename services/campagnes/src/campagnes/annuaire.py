@@ -14,7 +14,7 @@ from pydantic import ValidationError
 from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from campagnes import acces, capacite, horloge
+from campagnes import acces, capacite, horloge, identite
 from campagnes.acces import Contexte
 from campagnes.config import ParametresCampagnes
 from campagnes.models import Affectation, Membre, Profil, ReleveDigital
@@ -217,6 +217,7 @@ async def effacer(session: AsyncSession, profil: Profil) -> dict[str, Any]:
     await session.execute(
         update(Membre).where(Membre.profil_id == profil.id).values(profil_id=None)
     )
+    await identite.oublier_profil(session, profil.id)
     missions = list(
         await session.scalars(
             select(Affectation).where(Affectation.profil_id == profil.id).with_for_update()

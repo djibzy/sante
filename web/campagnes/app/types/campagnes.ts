@@ -86,6 +86,7 @@ export interface Charte {
 export interface CampagneOuverte {
   reference: string
   nom: string
+  identite: IdentiteCampagne
   commune: string
   debut_le: string | null
   fin_le: string | null
@@ -160,10 +161,20 @@ export interface Structure {
   revision: number
 }
 
+/** Ce qui fait reconnaître une campagne : son slogan, sa couleur, et si elle a un logo. */
+export interface IdentiteCampagne {
+  slogan: string
+  /** « #b01e2d » ; vide : la couleur de l'organisation. */
+  couleur: string
+  /** Le logo se lit par /api/v1/campagnes/{reference}/logo (voir LogoCampagne). */
+  logo: boolean
+}
+
 export interface CampagneResume {
   reference: string
   nom: string
   theme: string
+  identite: IdentiteCampagne
   mode: 'physique' | 'digitale' | 'mixte'
   cycle: Cycle
   libelle_cycle: string
@@ -212,7 +223,26 @@ export interface Campagne extends CampagneResume {
   portail_partenaire?: boolean
   objectif_partenaire?: string
   recrutement_ouvert?: boolean
+  logo_id?: string | null
+  /** Qui signe les attestations des bénévoles, et à quel titre. */
+  signataire_nom?: string
+  signataire_fonction?: string
   prerequis?: Prerequis
+}
+
+/** Ce que montre la vérification publique d'une attestation (page /verifier). */
+export interface AttestationVerifiee {
+  numero: string
+  emetteur: string
+  /** Prénom et initiale du nom ; vide une fois la fiche effacée. */
+  titulaire: string
+  campagne: string
+  reference: string
+  periode: string
+  commune: string
+  emise_le: string
+  identite: { couleur: string; slogan: string }
+  nom_efface: boolean
 }
 
 export type NatureActivite = 'terrain' | 'formation' | 'direct'
@@ -463,7 +493,7 @@ export interface EspaceBenevole {
     disponibilites: Choix[]
     role: string
   }
-  campagnes: { reference: string; nom: string; ouverte: boolean }[]
+  campagnes: { reference: string; nom: string; ouverte: boolean; identite: IdentiteCampagne }[]
   missions: Mission[]
   avertissement: string
 }
@@ -487,6 +517,7 @@ export interface EspaceDigital {
   campagnes: {
     reference: string
     nom: string
+    identite: IdentiteCampagne
     ouverte: boolean
     plans: Plan[]
     missions: MissionDigitale[]
@@ -504,6 +535,7 @@ export interface EspacePartenaire {
     reference: string
     nom: string
     theme: string
+    identite: IdentiteCampagne
     libelle_cycle: string
     debut_le: string | null
     fin_le: string | null

@@ -549,6 +549,20 @@ def main() -> int:
             engagement.get_by_role("button", name="Télécharger mon attestation (PDF)").click()
         if attestation.value.suggested_filename != f"attestation-{reference}.pdf":
             controle.erreurs.append("attestation : nom du fichier inattendu")
+        # Le numéro imprimé se vérifie sans compte ; un numéro inventé est dit inconnu.
+        numero = re.search(rb"AT-\d+-[0-9A-F]{8}", Path(attestation.value.path()).read_bytes())
+        inconnu = controle.contexte().new_page()
+        if numero:
+            verifier = f"/verifier/{numero.group().decode()}"
+            controle.aller(inconnu, verifier, "vérifier une attestation")
+            expect(inconnu.get_by_text("Attestation authentique")).to_be_visible()
+            expect(inconnu.get_by_role("status")).to_contain_text("Awa ")
+            controle.verifier(inconnu, "vérifier une attestation")
+        controle.tolere = ("404",)  # le numéro inventé : refus attendu
+        controle.aller(inconnu, "/verifier/AT-999-00000000", "attestation inconnue")
+        expect(inconnu.get_by_text("Aucune attestation ne porte ce numéro")).to_be_visible()
+        controle.tolere = ()
+        inconnu.context.close()
         awa.get_by_role("main").get_by_role("link", name="Signaler un problème").click()
         awa.wait_for_url(f"{ADRESSE}/benevole/signalement")
         awa.get_by_label("De quoi s'agit-il ?").select_option("materiel")
@@ -629,6 +643,27 @@ def main() -> int:
         proprio.get_by_role("button", name="Enregistrer le cadrage").click()
         proprio.wait_for_url(re.compile(rf"{base}$"))
         expect(proprio.get_by_text("Jeunes de 18 à 30 ans et leurs parents")).to_be_visible()
+
+        # L'identité de la campagne : couleur, slogan, signataire ; puis l'exemple d'attestation.
+        controle.aller(proprio, f"{base}/cadrage", "identité de la campagne")
+        proprio.get_by_label("Rouge").check()
+        proprio.get_by_label("Slogan ou mot-dièse").fill("Informé, protégé : parlons-en")
+        proprio.get_by_label("Fonction").fill("Coordinatrice de la campagne")
+        proprio.get_by_label("Nom", exact=True).fill("Fatoumata Diarra")
+        controle.verifier(proprio, "identité de la campagne")
+        proprio.get_by_role("button", name="Enregistrer l'identité").click()
+        succes(proprio, "Identité enregistrée")
+        slogan = proprio.locator(".entete-campagne .slogan")
+        expect(slogan).to_have_text("Informé, protégé : parlons-en")
+        with proprio.expect_download() as exemple:
+            proprio.get_by_role("button", name="Voir une attestation d'exemple (PDF)").click()
+        if exemple.value.suggested_filename != f"attestation-exemple-{reference}.pdf":
+            controle.erreurs.append("attestation d'exemple : nom du fichier inattendu")
+        controle.aller(proprio, f"{base}/missions", "attestations en lot")
+        with proprio.expect_download() as lot:
+            proprio.get_by_role("button", name="Toutes les attestations (PDF)").click()
+        if lot.value.suggested_filename != f"attestations-{reference}.pdf":
+            controle.erreurs.append("attestations en lot : nom du fichier inattendu")
 
         controle.aller(proprio, f"{base}/digital", "cibles")
         proprio.get_by_role("button", name="Fixer les cibles").click()

@@ -8,7 +8,7 @@ from uuid import UUID
 from fastapi import APIRouter, Depends, Request, Response, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from campagnes import acces, documents, engagements, horloge
+from campagnes import acces, documents, engagements, identite
 from campagnes.acces import Contexte
 from campagnes.models import Campagne, Profil
 from campagnes.routes import (
@@ -21,7 +21,6 @@ from campagnes.routes import (
     parametres,
 )
 from campagnes.schemas import AvisEntree
-from socle import uuid7
 from socle.db import session_db
 from socle.limites import LimiteParCompte
 
@@ -39,24 +38,22 @@ async def _attestation(
             "L'attestation se télécharge après une première mission tenue ou une première "
             "publication déclarée."
         )
-    # Le numéro est noté au journal : c'est là que l'organisation vérifie qu'elle l'a bien émise.
-    numero = f"AT-{campagne.numero}-{uuid7().hex[-8:].upper()}"
+    # Un numéro par bénévole et par campagne, gardé d'un téléchargement à l'autre : c'est lui
+    # que la vérification en ligne retrouve. Chaque remise est aussi notée au journal.
+    emise = await identite.emettre(session, campagne, profil)
     contenu = documents.attestation_pdf(
-        documents.Attestation(
-            numero=numero,
-            emetteur=parametres(request).nom_service,
-            benevole=f"{profil.prenom} {profil.nom}",
-            campagne=campagne.nom,
-            reference=campagne.reference,
-            debut=campagne.debut_le,
-            fin=campagne.fin_le,
-            commune=campagne.commune,
-            participation=participation,
-            emise_le=horloge.aujourd_hui(),
+        identite.attestation(
+            campagne,
+            f"{profil.prenom} {profil.nom}",
+            emise.numero,
+            emise.emise_le,
+            participation,
+            await identite.document(session, campagne, parametres(request)),
+            parametres(request),
         )
     )
     acces.tracer(
-        session, ctx, request, "attestation.emise", "attestation", numero,
+        session, ctx, request, "attestation.emise", "attestation", emise.numero,
         {"campagne": campagne.reference, "profil": str(profil.id)},
     )  # fmt: skip
     await session.commit()

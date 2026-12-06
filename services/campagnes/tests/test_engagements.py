@@ -352,11 +352,11 @@ async def test_l_attestation_de_participation(client: AsyncClient, app: FastAPI)
     reponse = await client.get(chemin, headers=awa)
     assert reponse.status_code == 200 and reponse.headers["content-type"] == "application/pdf"
     texte = _texte(reponse.content)
-    assert "Attestation de participation" in texte and "Awa Diallo" in texte
+    assert "ATTESTATION DE PARTICIPATION" in texte and "Awa Diallo" in texte
     assert "« Parlons VIH » (CA-101), du 1er décembre 2026 au 31 décembre 2026, à Bamako" in texte
     assert "Formation des bénévoles : 1 séance suivie" in texte
     assert "2 missions tenues, 3 heures déclarées" in texte
-    assert "Fait le 1er décembre 2026" in texte
+    assert "Fait à Bamako, le 1er décembre 2026" in texte
 
     # Le numéro de l'attestation est au journal : l'organisation peut confirmer l'avoir émise.
     async with app.state.sessions() as session:
