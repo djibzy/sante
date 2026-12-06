@@ -6,6 +6,9 @@ const { data: rayons } = await useBoutiqueFetch<Rayon[]>('/api/v1/rayons')
 const tenues = computed(() => (rayons.value ?? []).filter(r => r.univers === 'tenues'))
 // Mini-app Telegram : la vente seulement, sans les liens de l'équipe ni des autres services.
 const { actif: miniApp } = useMiniApp()
+// L'accueil dit déjà ses promesses sous le bandeau : pas de seconde bande en bas de page.
+const route = useRoute()
+const accueil = computed(() => route.path === '/')
 const whatsapp = computed(() => config.public.whatsapp ? `https://wa.me/${config.public.whatsapp}` : null)
 </script>
 
@@ -17,7 +20,7 @@ const whatsapp = computed(() => config.public.whatsapp ? `https://wa.me/${config
     <main>
       <slot />
     </main>
-    <section class="reassurance" aria-label="Nos engagements">
+    <section v-if="!accueil" class="reassurance" aria-label="Nos engagements">
       <div class="conteneur reassurance-contenu">
         <div><strong>Brodé à Bamako</strong><span>Dans notre atelier, à votre nom.</span></div>
         <div><strong>Paiement à la livraison</strong><span>Espèces, Orange Money ou Moov Money.</span></div>
@@ -63,6 +66,7 @@ const whatsapp = computed(() => config.public.whatsapp ? `https://wa.me/${config
       </nav>
       <p class="signature-pied">par <strong>Yasal Santé</strong></p>
     </ChartePied>
+    <BarreOnglets />
   </div>
 </template>
 

@@ -92,6 +92,29 @@ onMounted(() => {
   }
 })
 
+// Aperçu du texte à broder sur la tenue dessinée (pas sur une photo : on ne sait pas où tombe la
+// poitrine). Fil blanc sur une couleur foncée, bleu Bibou sur une couleur claire.
+const apercuBroderie = computed(() => {
+  const texte = personnalisation.value.trim()
+  if (!texte || !produit.value?.personnalisable || !forme.value || !teinte.value) return null
+  if (produit.value.images[photo.value] && !photoAbsente.value) return null
+  return { texte, couleur: estClaire(teinte.value) ? 'var(--primaire)' : '#ffffff' }
+})
+
+// Barre d'achat fixe en bas du téléphone : le prix et le bouton restent sous le pouce. Sans taille
+// choisie, elle ramène au choix de la taille.
+const choixTaille = ref<HTMLElement | null>(null)
+function ajouterDepuisLaBarre() {
+  const p = produit.value!
+  if (p.variantes.length && !variante.value) {
+    erreur.value = p.tailles.length ? 'Choisissez votre taille.' : 'Choisissez une couleur.'
+    choixTaille.value?.scrollIntoView({ behavior: 'smooth', block: 'center' })
+    return
+  }
+  ajouterAuPanier()
+}
+const resumeChoix = computed(() => [couleur.value, taille.value].filter(Boolean).join(' · '))
+
 function ajouterAuPanier() {
   const p = produit.value!
   if (p.variantes.length && !variante.value) {
@@ -206,6 +229,7 @@ useHead(() => {
           <span v-if="produit.est_nouveau" class="badge">Nouveau</span>
           <span v-if="remise" class="badge badge-promo">−{{ remise }} %</span>
         </span>
+        <span v-if="apercuBroderie" class="apercu-broderie" :style="{ color: apercuBroderie.couleur }" aria-hidden="true">{{ apercuBroderie.texte }}</span>
         <BoutonFavori :slug="produit.slug" :nom="produit.nom" class="bouton-favori" />
         <div v-if="produit.images.length > 1" class="vignettes">
           <button
@@ -246,7 +270,7 @@ useHead(() => {
             </div>
           </fieldset>
 
-          <fieldset v-if="produit.tailles.length" class="choix">
+          <fieldset v-if="produit.tailles.length" ref="choixTaille" class="choix">
             <legend>
               {{ produit.rayon_slug === 'chaussures' ? 'Pointure' : 'Taille' }}
               <NuxtLink to="/guide-des-tailles" class="guide">Guide des tailles</NuxtLink>
@@ -267,7 +291,7 @@ useHead(() => {
           <div v-if="produit.personnalisable" class="champ">
             <label for="personnalisation">Texte à broder (facultatif)</label>
             <input id="personnalisation" v-model="personnalisation" maxlength="60" placeholder="Aminata Traoré, sage-femme">
-            <span class="aide">Nom et fonction. Nous vérifions l'orthographe avec vous avant de broder. <NuxtLink to="/broderie">En savoir plus</NuxtLink></span>
+            <span class="aide">Nom et fonction, affichés sur la tenue dessinée. Nous vérifions l'orthographe avec vous avant de broder. <NuxtLink to="/broderie">En savoir plus</NuxtLink></span>
           </div>
 
           <div class="achat">
@@ -332,6 +356,18 @@ useHead(() => {
       <h2>Dans le même rayon</h2>
       <GrilleProduits :produits="suggestions" />
     </section>
+
+    <template v-if="produit.vendable_en_ligne && prix !== null">
+      <div class="espace-barre" />
+      <div class="barre-achat" aria-label="Achat rapide" role="region">
+        <span class="barre-prix">
+          <strong>{{ formaterFcfa(prix) }}</strong>
+          <small :class="{ manque: erreur }">{{ erreur || resumeChoix || 'Choisissez votre taille' }}</small>
+        </span>
+        <NuxtLink v-if="ajoute" to="/panier" class="bouton bouton-sourire">Voir le panier</NuxtLink>
+        <button v-else type="button" class="bouton" @click="ajouterDepuisLaBarre">Ajouter</button>
+      </div>
+    </template>
   </section>
 </template>
 
@@ -366,7 +402,7 @@ useHead(() => {
 .choix legend { font-weight: 650; margin-bottom: 8px; display: flex; gap: 12px; align-items: baseline; }
 .guide { font-weight: 500; font-size: 0.9rem; }
 .couleurs, .tailles { display: flex; flex-wrap: wrap; gap: 8px; }
-.couleur { width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; cursor: pointer; box-shadow: inset 0 0 0 1.5px var(--bordure); }
+.couleur { width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; cursor: pointer; box-shadow: inset 0 0 0 1.5px var(--bordure); }
 .couleur.actif { box-shadow: inset 0 0 0 2.5px var(--primaire); }
 .teinte { width: 28px; height: 28px; border-radius: 50%; box-shadow: inset 0 0 0 1px rgba(23, 21, 58, 0.25); }
 .taille {
@@ -391,4 +427,23 @@ useHead(() => {
 .metiers { display: flex; flex-wrap: wrap; gap: 6px; }
 .metiers a { text-decoration: none; }
 .suggestions { margin-top: 40px; }
+.apercu-broderie {
+  position: absolute; left: 57%; top: 33%; max-width: 30%; font-family: Georgia, 'Times New Roman', serif; font-style: italic;
+  font-size: clamp(0.62rem, 2.6vw, 0.95rem); line-height: 1.15; overflow-wrap: anywhere; pointer-events: none;
+}
+.espace-barre, .barre-achat { display: none; }
+@media (max-width: 900px) {
+  .espace-barre { display: block; height: calc(76px + env(safe-area-inset-bottom)); }
+  .barre-achat {
+    position: fixed; left: 0; right: 0; bottom: 0; z-index: 25; display: flex; align-items: center; gap: 12px;
+    padding: 10px 16px calc(10px + env(safe-area-inset-bottom)); background: var(--surface);
+    border-top: 1px solid var(--bordure); box-shadow: 0 -6px 20px rgba(23, 21, 58, 0.08);
+  }
+  .barre-prix { display: grid; line-height: 1.25; min-width: 0; }
+  .barre-prix strong { font-size: 1.1rem; }
+  .barre-prix small { color: var(--texte-doux); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .barre-prix .manque { color: var(--danger); font-weight: 650; }
+  .barre-achat .bouton { flex: 1; min-height: 50px; font-size: 1.05rem; }
+}
+@media print { .barre-achat, .espace-barre { display: none !important; } }
 </style>

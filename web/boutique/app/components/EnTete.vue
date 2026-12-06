@@ -69,7 +69,8 @@ const LIENS = [
         </NuxtLink>
         <NuxtLink to="/mes-commandes" class="bouton bouton-discret lien-commandes"><span class="long">Mes commandes</span><span class="court">Commandes</span></NuxtLink>
         <NuxtLink to="/panier" class="bouton lien-panier">
-          Panier
+          <svg class="icone-panier" width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 8h14l-1.2 12H6.2zM9 8V6a3 3 0 0 1 6 0v2" /></svg>
+          <span class="texte-panier">Panier</span>
           <span class="compteur" :class="{ vide: !nombre }">{{ nombre }}</span>
           <span class="visuellement-cache">articles</span>
         </NuxtLink>
@@ -125,6 +126,7 @@ const LIENS = [
     <NuxtLink to="/composer" class="lien-tiroir">Composer ma tenue</NuxtLink>
     <NuxtLink to="/guide-des-tailles" class="lien-tiroir">Guide des tailles</NuxtLink>
     <NuxtLink to="/favoris" class="lien-tiroir">Mes favoris</NuxtLink>
+    <NuxtLink to="/mes-commandes" class="lien-tiroir">Mes commandes</NuxtLink>
     <NuxtLink v-if="espaceEquipe" :to="espaceEquipe.lien" class="lien-tiroir">Espace de l'équipe : {{ espaceEquipe.nom.toLowerCase() }}</NuxtLink>
   </aside>
 </template>
@@ -132,7 +134,12 @@ const LIENS = [
 <style scoped>
 .annonce { background: var(--primaire-fonce); color: #fff; font-size: 0.85rem; }
 .annonce-contenu { display: flex; justify-content: center; gap: 36px; padding-top: 7px; padding-bottom: 7px; }
-@media (max-width: 720px) { .annonce .secondaire { display: none; } }
+@media (max-width: 720px) {
+  .annonce-contenu { gap: 0; }
+  .annonce .secondaire { display: none; }
+  .annonce .secondaire:first-of-type { display: inline; }
+  .annonce .secondaire:first-of-type::before { content: '\00a0·\00a0'; }
+}
 .entete { background: var(--surface); border-bottom: 1px solid var(--bordure); position: sticky; top: 0; z-index: 20; }
 .ligne-haute { display: flex; align-items: center; gap: 12px; min-height: 66px; }
 .burger { display: none; flex-shrink: 0; padding: 8px; border: 0; background: transparent; color: var(--texte); cursor: pointer; }
@@ -172,18 +179,24 @@ const LIENS = [
 .mega a:hover { color: var(--primaire); }
 .titre-colonne { margin: 0 0 6px; font-weight: 800; color: var(--primaire-fonce); }
 .mega .tout { font-weight: 700; color: var(--primaire); }
+.icone-panier { display: none; fill: none; stroke: currentColor; stroke-width: 2; stroke-linejoin: round; }
+/* Téléphone : favoris et commandes passent dans la barre d'onglets du bas ; la recherche prend
+   toute la largeur sous le logo, toujours visible. */
 @media (max-width: 900px) {
   .burger { display: block; }
-  .menu, .ligne-haute .recherche-entete { display: none; }
-  .ligne-haute { gap: 6px; }
+  .menu { display: none; }
+  .ligne-haute { gap: 6px; flex-wrap: wrap; min-height: 0; padding-top: 8px; padding-bottom: 10px; }
+  .ligne-haute .recherche-entete { order: 10; flex: 1 0 100%; max-width: none; margin: 2px 0 0; }
+  .lien-favoris, .lien-commandes { display: none; }
+  .lien-panier { position: relative; min-width: 46px; padding: 0; background: transparent; color: var(--texte); }
+  .lien-panier:hover { background: var(--primaire-clair); }
+  .icone-panier { display: block; }
+  .texte-panier { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  .lien-panier .compteur { position: absolute; top: 2px; right: -2px; min-width: 18px; height: 18px; padding: 0 4px; font-size: 0.7rem; }
+  .lien-panier .compteur.vide { display: none; }
 }
 @media (max-width: 440px) {
-  .lien-favoris { display: none; }
-  .lien-commandes .long { display: none; }
-  .lien-commandes .court { display: inline; }
-  .lien-commandes { padding: 0 0.4em; font-size: 0.92rem; }
   .lien-equipe { display: none; }
-  .lien-panier { padding: 0 0.6em 0 0.8em; gap: 6px; }
   .logo { height: 34px; }
   .burger { padding: 6px 4px; }
 }
