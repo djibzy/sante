@@ -17,7 +17,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from boutique import logos, photos
 from boutique.commandes import acces
 from boutique.config import ROLE_ADMIN_BOUTIQUE, ROLE_ATELIER, ParametresBoutique
-from boutique.models import OrdreFabrication
+from boutique.models import JournalAudit, OrdreFabrication, PrixLogo
+from socle.audit import journaliser
 from socle.db import session_db
 from socle.limites import LimiteDebit
 from socle.security import Principal, exiger_role, exiger_un_role
@@ -103,3 +104,41 @@ async def logo_de_l_ordre(
 ) -> FileResponse:
     nom = await session.scalar(select(OrdreFabrication.logo).where(OrdreFabrication.id == ordre_id))
     return _image(logos.chemin(_dossier(request), nom))
+
+
+class PrixDesLogos(BaseModel):
+    """Prix d'un logo par pièce (FCFA) ; vide : confirmé au téléphone, rien n'est ajouté."""
+
+    poitrine: int | None = Field(None, ge=0, le=1_000_000)
+    dos: int | None = Field(None, ge=0, le=1_000_000)
+    manche: int | None = Field(None, ge=0, le=1_000_000)
+
+
+@routeur.get("/logos/prix", summary="Prix d'un logo par pièce, selon l'emplacement")
+async def lire_prix(session: AsyncSession = Depends(session_db)) -> PrixDesLogos:
+    return PrixDesLogos(**await logos.prix(session))
+
+
+@routeur.put("/admin/logos/prix", summary="Régler le prix d'un logo par pièce")
+async def regler_prix(
+    donnees: PrixDesLogos,
+    principal: Principal = Depends(equipe),
+    session: AsyncSession = Depends(session_db),
+) -> PrixDesLogos:
+    avant = await logos.prix(session)
+    for emplacement, prix in donnees.model_dump().items():
+        regle = await session.get(PrixLogo, emplacement, with_for_update=True)
+        if regle is None:
+            session.add(PrixLogo(emplacement=emplacement, prix=prix))
+        else:
+            regle.prix = prix
+    journaliser(
+        session,
+        JournalAudit,
+        action="logos.prix",
+        acteur_id=principal.id,
+        objet_type="boutique",
+        details={"avant": avant, "apres": donnees.model_dump()},
+    )
+    await session.commit()
+    return PrixDesLogos(**await logos.prix(session))

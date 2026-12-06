@@ -78,6 +78,9 @@ class LigneChiffree(BaseModel):
     personnalisation: str | None
     logo: str | None = None
     emplacement_logo: str | None = None
+    prix_logo: int | None = Field(
+        None, description="Supplément du logo par pièce, compris dans le prix ; vide : à confirmer"
+    )
     commandable: bool
     motif: str | None
 

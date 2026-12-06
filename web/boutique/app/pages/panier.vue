@@ -9,6 +9,7 @@ onMounted(() => { monte.value = true })
 // Les remarques du serveur (article retiré, taille à choisir…) suivent l'ordre des lignes.
 const remarque = (index: number) => chiffrage.value?.lignes[index]?.motif ?? null
 const montant = (index: number) => chiffrage.value?.lignes[index]?.montant
+const prixLogo = (index: number) => chiffrage.value?.lignes[index]?.prix_logo ?? null
 const aLaDemande = (index: number) => !!chiffrage.value?.acompte && !!chiffrage.value.lignes[index]?.a_la_demande
 </script>
 
@@ -38,7 +39,8 @@ const aLaDemande = (index: number) => !!chiffrage.value?.acompte && !!chiffrage.
             <span v-if="ligne.personnalisation" class="aide">Texte : « {{ ligne.personnalisation }} »</span>
             <span v-if="ligne.logo" class="aide avec-logo">
               <img v-if="ligne.logo_vignette" :src="ligne.logo_vignette" alt="" width="28" height="28">
-              Votre logo : {{ libelleEmplacement(ligne.emplacement_logo) }} (prix confirmé à l'appel)
+              Votre logo : {{ libelleEmplacement(ligne.emplacement_logo) }}
+              ({{ prixLogo(index) !== null ? `+ ${formaterFcfa(prixLogo(index)!)} par pièce` : 'prix confirmé à l\'appel' }})
             </span>
             <span v-if="aLaDemande(index)" class="aide">Fait à la demande : compte dans l'acompte</span>
             <span v-if="remarque(index)" class="alerte alerte-erreur remarque">{{ remarque(index) }}</span>

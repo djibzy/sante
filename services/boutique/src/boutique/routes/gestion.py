@@ -9,6 +9,7 @@ from sqlalchemy import ColumnElement, func, or_, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from boutique import logos
 from boutique.commandes import acces, acompte, factures, operations, remboursements
 from boutique.commandes.cycle import LIBELLES, ModeLivraison, Statut, passage_autorise
 from boutique.commandes.pdf import MOYENS, reponse_devis, reponse_facture
@@ -326,6 +327,7 @@ def _ligne_devis(
     produits: dict[UUID, Produit],
     professionnel: bool,
     logos_du_client: set[str],
+    prix_logos: dict[str, int | None],
 ) -> LigneCommande:
     # Un logo ne passe d'une ligne à l'autre qu'au sein de la commande qui l'a reçu.
     if ligne.logo and ligne.logo not in logos_du_client:
@@ -358,6 +360,8 @@ def _ligne_devis(
     prix = ligne.prix_unitaire
     if prix is None:
         prix = prix_catalogue(produit, variante, professionnel) or 0
+        if emplacement and produit.personnalisable:
+            prix += prix_logos.get(emplacement) or 0  # supplément du logo, réglé par la gestion
     return LigneCommande(
         produit_id=produit.id,
         variante_id=variante.id if variante else None,
@@ -388,8 +392,9 @@ async def emettre_devis(
         session, (ligne.produit_id for ligne in donnees.lignes if ligne.produit_id)
     )
     logos_du_client = {a.logo for a in commande.lignes if a.logo}
+    prix_logos = await logos.prix(session)
     lignes = [
-        _ligne_devis(i, ligne, produits, commande.tarif_professionnel, logos_du_client)
+        _ligne_devis(i, ligne, produits, commande.tarif_professionnel, logos_du_client, prix_logos)
         for i, ligne in enumerate(donnees.lignes)
     ]
     sous_total = sum(ligne.montant for ligne in lignes)
@@ -464,8 +469,9 @@ async def modifier_articles(
     anciens = {(a.produit_id, a.variante_id): a.prix_unitaire for a in commande.lignes}
     demandees = [_prix_d_origine(ligne, anciens) for ligne in donnees.lignes]
     logos_du_client = {a.logo for a in commande.lignes if a.logo}
+    prix_logos = await logos.prix(session)
     lignes = [
-        _ligne_devis(i, ligne, produits, commande.tarif_professionnel, logos_du_client)
+        _ligne_devis(i, ligne, produits, commande.tarif_professionnel, logos_du_client, prix_logos)
         for i, ligne in enumerate(demandees)
     ]
     sous_total = sum(ligne.montant for ligne in lignes)

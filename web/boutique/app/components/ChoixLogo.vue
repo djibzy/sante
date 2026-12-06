@@ -12,6 +12,10 @@ const champ = ref<HTMLInputElement | null>(null)
 const envoi = ref(false)
 const erreur = ref('')
 const emplacement = ref<Emplacement>(props.modelValue?.emplacement ?? 'poitrine')
+// Prix réglés par la boutique, par pièce ; vide : confirmé au téléphone.
+const { data: prix } = useBoutiqueFetch<Record<Emplacement, number | null>>('/api/v1/logos/prix', { server: false })
+const prixDe = (code: Emplacement) => prix.value?.[code] ?? null
+const aucunPrix = computed(() => !prix.value || Object.values(prix.value).every(p => p === null))
 
 watch(emplacement, (choisi) => {
   if (props.modelValue) emit('update:modelValue', { ...props.modelValue, emplacement: choisi })
@@ -75,8 +79,11 @@ onBeforeUnmount(() => {
     <legend>Votre logo (facultatif)</legend>
     <p class="aide">
       Clinique, association, équipe : envoyez votre logo, nous le brodons ou l'imprimons à Bamako.
-      Son prix dépend de sa taille et du nombre de pièces : nous vous le confirmons quand nous
-      vous appelons, avant toute fabrication.
+      <template v-if="aucunPrix">
+        Son prix dépend de sa taille et du nombre de pièces : nous vous le confirmons quand nous
+        vous appelons, avant toute fabrication.
+      </template>
+      <template v-else>Le prix du logo s'ajoute à celui de chaque pièce, selon l'emplacement.</template>
     </p>
 
     <div v-if="modelValue" class="logo-choisi">
@@ -93,7 +100,8 @@ onBeforeUnmount(() => {
     <div v-if="modelValue" class="emplacements" role="radiogroup" aria-label="Emplacement du logo">
       <label v-for="(libelle, code) in LIBELLES_EMPLACEMENT" :key="code" class="emplacement" :class="{ actif: emplacement === code }">
         <input v-model="emplacement" type="radio" name="emplacement-logo" :value="code" class="visuellement-cache">
-        {{ libelle }}
+        <span>{{ libelle }}</span>
+        <small v-if="!aucunPrix">{{ prixDe(code) !== null ? `+ ${formaterFcfa(prixDe(code)!)}` : 'prix à l\'appel' }}</small>
       </label>
     </div>
     <p v-if="modelValue && !dessin" class="aide">
@@ -118,9 +126,10 @@ onBeforeUnmount(() => {
 .nom-fichier { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--texte-doux); }
 .emplacements { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
 .emplacement {
-  min-height: 44px; padding: 0 14px; display: inline-grid; place-items: center; font-weight: 650;
+  min-height: 44px; padding: 4px 14px; display: inline-grid; place-items: center; font-weight: 650; line-height: 1.2;
   border: 1.5px solid var(--bordure); border-radius: 10px; background: var(--surface); cursor: pointer;
 }
+.emplacement small { font-weight: 500; color: var(--texte-doux); }
 .emplacement.actif { border-color: var(--primaire); background: var(--primaire-clair); color: var(--primaire-fonce); }
 .emplacement:focus-within { outline: 3px solid var(--accent); outline-offset: 2px; }
 </style>

@@ -26,6 +26,7 @@ export interface LigneChiffree {
   personnalisation: string | null
   logo?: string | null // jeton du logo du client, à broder ou imprimer
   emplacement_logo?: string | null
+  prix_logo?: number | null // supplément du logo par pièce, compris dans le prix ; vide : à confirmer
   commandable: boolean
   motif: string | null
 }

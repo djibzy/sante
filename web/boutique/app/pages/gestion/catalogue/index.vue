@@ -68,6 +68,7 @@ watch([verifie, rayon], charger)
         </tbody>
       </table>
       <p v-else-if="verifie" class="aide">Aucun produit.</p>
+      <PrixDesLogos v-if="verifie && autorise" />
     </AccesEquipe>
   </section>
 </template>

@@ -15,7 +15,7 @@ from sqlalchemy import select, text
 
 from boutique import logos
 from boutique.entretien import entretenir
-from boutique.models import Commande, LigneCommande, OrdreFabrication
+from boutique.models import Commande, JournalAudit, LigneCommande, OrdreFabrication
 
 from .aides import commander, ligne
 from .conftest import jeton
@@ -226,3 +226,48 @@ async def test_conservation_des_logos(app: FastAPI, client: AsyncClient) -> None
         ]
         assert restes and all(nom is None for nom in restes)
         assert await session.scalar(select(Commande.nom_client)) == "Client anonymisé"
+
+
+async def test_la_gestion_regle_le_prix_du_logo(app: FastAPI, client: AsyncClient) -> None:
+    # Sans prix réglé : rien n'est ajouté, le prix est confirmé au téléphone.
+    assert (await client.get("/api/v1/logos/prix")).json() == {
+        "poitrine": None,
+        "dos": None,
+        "manche": None,
+    }
+    logo = await jeton_logo(client)
+    sans = (
+        await client.post(
+            "/api/v1/panier/chiffrage", json={"lignes": [await blouse_avec_logo(client, logo)]}
+        )
+    ).json()["lignes"][0]
+    assert sans["prix_logo"] is None
+    base = sans["prix_unitaire"]
+
+    reglage = {"poitrine": 1_500, "dos": 3_000, "manche": None}
+    assert (
+        await client.put("/api/v1/admin/logos/prix", json=reglage, headers=jeton())
+    ).status_code == 403
+    regle = await client.put("/api/v1/admin/logos/prix", json=reglage, headers=ADMIN)
+    assert regle.status_code == 200 and regle.json() == reglage
+    assert (await client.get("/api/v1/logos/prix")).json() == reglage
+    negatif = await client.put("/api/v1/admin/logos/prix", json={"dos": -1}, headers=ADMIN)
+    assert negatif.status_code == 422
+
+    dos = {**(await blouse_avec_logo(client, logo)), "quantite": 4}
+    chiffrage = (await client.post("/api/v1/panier/chiffrage", json={"lignes": [dos]})).json()
+    ligne_dos = chiffrage["lignes"][0]
+    assert (ligne_dos["prix_logo"], ligne_dos["prix_unitaire"]) == (3_000, base + 3_000)
+    assert ligne_dos["montant"] == 4 * (base + 3_000)
+    manche = await blouse_avec_logo(client, logo, "manche")
+    ligne_manche = (
+        await client.post("/api/v1/panier/chiffrage", json={"lignes": [manche]})
+    ).json()["lignes"][0]
+    assert (ligne_manche["prix_logo"], ligne_manche["prix_unitaire"]) == (None, base)
+
+    # La commande garde le prix du moment ; la gestion corrige en reprenant le prix réglé.
+    creee = await commander(client, [dos])
+    assert creee["commande"]["lignes"][0]["prix_unitaire"] == base + 3_000
+    async with app.state.sessions() as session:
+        actions = list(await session.scalars(select(JournalAudit.action)))
+    assert "logos.prix" in actions
