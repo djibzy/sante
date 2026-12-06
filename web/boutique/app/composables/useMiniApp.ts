@@ -26,4 +26,4 @@ export function lireInitData(): string {
 }
 
 /** Pages de l'équipe : jamais dans la mini-app, qui ne sert qu'à vendre. */
-export const PAGES_EQUIPE = ['/gestion', '/atelier', '/commande-equipe']
+export const PAGES_EQUIPE = ['/gestion', '/atelier', '/partenaire', '/commande-equipe']

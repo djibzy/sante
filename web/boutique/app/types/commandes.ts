@@ -24,6 +24,9 @@ export interface LigneChiffree {
   prix_unitaire: number | null
   montant: number
   personnalisation: string | null
+  logo?: string | null // jeton du logo du client, à broder ou imprimer
+  emplacement_logo?: string | null
+  prix_logo?: number | null // supplément du logo par pièce, compris dans le prix ; vide : à confirmer
   commandable: boolean
   motif: string | null
 }
@@ -68,6 +71,8 @@ export interface LigneCommande {
   prix_unitaire: number
   montant: number
   personnalisation: string | null
+  logo?: string | null // logo du client (image lue par l'équipe seulement)
+  emplacement_logo?: string | null
 }
 
 export interface Evenement {
@@ -174,6 +179,7 @@ export interface CommandeGestion extends Commande {
   du_au_client: number // payé au-delà de ce que la boutique garde : à rendre
   historique_complet: (Evenement & { visible_client: boolean })[]
   passages_possibles: Statut[]
+  confiee_a?: { id: string, nom: string, libelle: string } | null // partenaire ou membre de l'équipe
 }
 
 /** Couleur de pastille : ce qui attend l'équipe, ce qui avance, ce qui est terminé. */

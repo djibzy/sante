@@ -10,7 +10,8 @@ const { nombre: favoris } = useFavoris()
 const { aLeRole } = useSession()
 const espaceEquipe = computed(() => aLeRole('boutique:admin')
   ? { nom: 'Gestion', lien: '/gestion/tableau-de-bord' }
-  : aLeRole('boutique:atelier') ? { nom: 'Atelier', lien: '/atelier' } : null)
+  : aLeRole('boutique:atelier') ? { nom: 'Atelier', lien: '/atelier' }
+    : aLeRole('boutique:partenaire') ? { nom: 'Mes travaux', lien: '/partenaire' } : null)
 const { data: rayons } = await useBoutiqueFetch<Rayon[]>('/api/v1/rayons')
 const { data: metiers } = await useBoutiqueFetch<Metier[]>('/api/v1/metiers')
 const tenues = computed(() => (rayons.value ?? []).filter(r => r.univers === 'tenues'))

@@ -1,8 +1,9 @@
 <script setup lang="ts">
 import type { Commande } from '~/types/commandes'
 
-// Articles, montants et réception : commun au suivi du client et à la gestion.
-defineProps<{ commande: Commande }>()
+// Articles, montants et réception : commun au suivi du client et à la gestion. `base` (gestion
+// seulement) : l'équipe voit aussi l'image du logo à broder, lue par l'API.
+defineProps<{ commande: Commande, base?: string }>()
 </script>
 
 <template>
@@ -17,6 +18,8 @@ defineProps<{ commande: Commande }>()
           <td>
             {{ ligne.libelle }}
             <span v-if="ligne.personnalisation" class="aide">Texte : « {{ ligne.personnalisation }} »</span>
+            <span v-if="ligne.logo" class="aide">Logo : {{ libelleEmplacement(ligne.emplacement_logo) }}</span>
+            <ImageDuFil v-if="ligne.logo && base" :chemin="`${base}/lignes/${ligne.id}/logo`" :description="`Logo du client, ${libelleEmplacement(ligne.emplacement_logo)}`" class="logo-client" />
             <span class="aide">{{ formaterFcfa(ligne.prix_unitaire) }} l'unité</span>
           </td>
           <td>{{ ligne.quantite }}</td>
@@ -49,6 +52,8 @@ defineProps<{ commande: Commande }>()
 .articles th { text-align: left; font-size: 0.85rem; color: var(--texte-doux); font-weight: 600; padding: 0 0 6px; }
 .articles td { padding: 10px 0; border-top: 1px solid var(--bordure); vertical-align: top; }
 .articles td .aide { display: block; }
+/* Plus précis que la règle du composant enfant (ImageDuFil). */
+.articles td .logo-client { max-width: 120px; margin: 6px 0; background: var(--fond-doux); }
 .articles th:not(:first-child), .articles td:not(:first-child) { text-align: right; padding-left: 12px; white-space: nowrap; }
 .montants { margin: 12px 0 0; display: grid; gap: 4px; }
 .montants div { display: flex; justify-content: space-between; gap: 12px; }

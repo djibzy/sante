@@ -3,6 +3,7 @@
 from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import UTC, date, datetime, timedelta
+from pathlib import Path
 from uuid import UUID
 
 from fastapi import HTTPException, status
@@ -10,6 +11,7 @@ from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from boutique import logos
 from boutique.atelier import delais, fabrication, stock
 from boutique.atelier.etats import EtatOrdre
 from boutique.commandes import acces, acompte, factures
@@ -72,7 +74,14 @@ async def zone_de(session: AsyncSession, livraison: Livraison) -> ZoneLivraison 
 
 def demandes(lignes: Sequence[LigneDemandee]) -> list[Demande]:
     return [
-        Demande(ligne.produit_id, ligne.variante_id, ligne.quantite, ligne.personnalisation)
+        Demande(
+            ligne.produit_id,
+            ligne.variante_id,
+            ligne.quantite,
+            ligne.personnalisation,
+            ligne.logo,
+            ligne.emplacement_logo,
+        )
         for ligne in lignes
     ]
 
@@ -272,6 +281,9 @@ async def creer(
     professionnel = principal is not None and principal.a_role(ROLE_PRO)
     tarifees = await tarifer(session, demandes(lignes), professionnel)
     refuser_si_non_commandable(tarifees)
+    dossier = Path(parametres.dossier_medias)
+    if any(ligne.logo and logos.chemin(dossier, ligne.logo) is None for ligne in tarifees):
+        raise HTTPException(_422, "Votre logo n'a pas été retrouvé : envoyez-le de nouveau")
     sous_total = sum(ligne.montant for ligne in tarifees)
     frais = frais_de_livraison(livraison.mode, zone)
     acteur = principal.id if principal else None
@@ -325,6 +337,8 @@ async def creer(
             prix_unitaire=ligne.prix_unitaire or 0,
             montant=ligne.montant,
             personnalisation=ligne.personnalisation,
+            logo=ligne.logo,
+            emplacement_logo=ligne.emplacement_logo,
             position=position,
         )
         for position, ligne in enumerate(tarifees)

@@ -32,6 +32,7 @@ class Etiquette:
     poste: str  # nom affiché
     poste_code: str
     date_promise: date | None
+    logo: str | None = None  # emplacement du logo du client (« dos »), s'il y en a un
 
 
 def _morceaux(pdf: FPDF, mot: str, largeur: float) -> list[str]:
@@ -119,6 +120,13 @@ def _etiquette(pdf: FPDF, x: float, y: float, e: Etiquette) -> None:
         pdf.set_xy(gauche, curseur + 0.5)
         pdf.cell(utile, 5.5, _couper(pdf, variante, utile, 1)[0])
         curseur += 6.5
+
+    if e.logo:
+        pdf.set_font("Liberation", "B", 9.5)
+        pdf.set_text_color(*BLEU)
+        pdf.set_xy(gauche, curseur + 0.5)
+        pdf.cell(utile, 4.5, _couper(pdf, f"Logo du client : {e.logo}", utile, 1)[0])
+        curseur += 5.5
 
     if e.personnalisation:
         curseur += 1

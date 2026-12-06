@@ -11,6 +11,7 @@ from pathlib import Path
 from fastapi import HTTPException, Response, status
 from fpdf import FPDF, FontFace
 
+from boutique import logos
 from boutique.commandes.cycle import Moyen
 from boutique.commandes.lettres import francs_cfa
 from boutique.config import ParametresBoutique
@@ -141,6 +142,8 @@ def _document(
             designation = ligne.libelle
             if ligne.personnalisation:
                 designation += f"\nBroderie : {ligne.personnalisation}"
+            if ligne.logo:
+                designation += f"\nLogo du client : {logos.libelle(ligne.emplacement_logo)}"
             rangee.cell(designation)
             rangee.cell(str(ligne.quantite))
             rangee.cell(fcfa(ligne.prix_unitaire))

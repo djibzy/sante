@@ -9,6 +9,7 @@ from sqlalchemy import ColumnElement, func, or_, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from boutique import logos
 from boutique.commandes import acces, acompte, factures, operations, remboursements
 from boutique.commandes.cycle import LIBELLES, ModeLivraison, Statut, passage_autorise
 from boutique.commandes.pdf import MOYENS, reponse_devis, reponse_facture
@@ -44,6 +45,7 @@ from boutique.commandes.tarifs import (
 )
 from boutique.commandes.vues import vue_gestion, vue_resume
 from boutique.config import ROLE_ADMIN_BOUTIQUE, ParametresBoutique
+from boutique.logos import Emplacement
 from boutique.messagerie import operations as fil
 from boutique.messagerie.etats import Auteur
 from boutique.models import (
@@ -320,8 +322,18 @@ async def rembourser(
 
 
 def _ligne_devis(
-    position: int, ligne: LigneDevis, produits: dict[UUID, Produit], professionnel: bool
+    position: int,
+    ligne: LigneDevis,
+    produits: dict[UUID, Produit],
+    professionnel: bool,
+    logos_du_client: set[str],
+    prix_logos: dict[str, int | None],
 ) -> LigneCommande:
+    # Un logo ne passe d'une ligne à l'autre qu'au sein de la commande qui l'a reçu.
+    if ligne.logo and ligne.logo not in logos_du_client:
+        raise HTTPException(_422, f"Ligne {position + 1} : ce logo n'appartient pas à la commande")
+    logo = ligne.logo or None
+    emplacement = (ligne.emplacement_logo or Emplacement.POITRINE) if logo else None
     if ligne.produit_id is None:
         if not ligne.libelle or ligne.prix_unitaire is None:
             raise HTTPException(_422, "Une ligne libre demande un libellé et un prix")
@@ -331,6 +343,8 @@ def _ligne_devis(
             prix_unitaire=ligne.prix_unitaire,
             montant=ligne.quantite * ligne.prix_unitaire,
             personnalisation=ligne.personnalisation,
+            logo=logo,
+            emplacement_logo=emplacement,
             position=position,
         )
     produit = produits.get(ligne.produit_id)
@@ -346,6 +360,8 @@ def _ligne_devis(
     prix = ligne.prix_unitaire
     if prix is None:
         prix = prix_catalogue(produit, variante, professionnel) or 0
+        if emplacement and produit.personnalisable:
+            prix += prix_logos.get(emplacement) or 0  # supplément du logo, réglé par la gestion
     return LigneCommande(
         produit_id=produit.id,
         variante_id=variante.id if variante else None,
@@ -355,6 +371,8 @@ def _ligne_devis(
         prix_unitaire=prix,
         montant=ligne.quantite * prix,
         personnalisation=ligne.personnalisation if produit.personnalisable else None,
+        logo=logo if produit.personnalisable else None,
+        emplacement_logo=emplacement if produit.personnalisable else None,
         position=position,
     )
 
@@ -373,8 +391,10 @@ async def emettre_devis(
     produits = await charger_produits(
         session, (ligne.produit_id for ligne in donnees.lignes if ligne.produit_id)
     )
+    logos_du_client = {a.logo for a in commande.lignes if a.logo}
+    prix_logos = await logos.prix(session)
     lignes = [
-        _ligne_devis(i, ligne, produits, commande.tarif_professionnel)
+        _ligne_devis(i, ligne, produits, commande.tarif_professionnel, logos_du_client, prix_logos)
         for i, ligne in enumerate(donnees.lignes)
     ]
     sous_total = sum(ligne.montant for ligne in lignes)
@@ -448,8 +468,10 @@ async def modifier_articles(
     # Une ligne déjà commandée (même article, même variante) garde son prix d'origine.
     anciens = {(a.produit_id, a.variante_id): a.prix_unitaire for a in commande.lignes}
     demandees = [_prix_d_origine(ligne, anciens) for ligne in donnees.lignes]
+    logos_du_client = {a.logo for a in commande.lignes if a.logo}
+    prix_logos = await logos.prix(session)
     lignes = [
-        _ligne_devis(i, ligne, produits, commande.tarif_professionnel)
+        _ligne_devis(i, ligne, produits, commande.tarif_professionnel, logos_du_client, prix_logos)
         for i, ligne in enumerate(demandees)
     ]
     sous_total = sum(ligne.montant for ligne in lignes)

@@ -3,6 +3,10 @@
 Caddy ferme `/interne/*` depuis l'extérieur ; les services les appellent sur le réseau interne de
 Compose (`http://comptes:8000`), avec la clé partagée `COMPTES_CLE_SERVICES` dans l'en-tête
 `X-Cle-Service`. Sans clé réglée, tout est refusé.
+
+Un service ne donne que ses propres rôles d'équipe (ROLES_DELEGUES) : jamais « admin », jamais
+ceux d'un autre produit. Le service vérifie lui-même, avant d'appeler, que la personne connectée
+en a le droit ; Comptes journalise qui l'a demandé.
 """
 
 import hmac
@@ -13,9 +17,11 @@ from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from comptes.models import LiaisonTelegram, MessageTelegram
+from comptes.models import JournalAudit, LiaisonTelegram, MessageTelegram, Utilisateur
 from comptes.routes.auth import _parametres
+from socle.audit import journaliser
 from socle.db import session_db
+from socle.telephones import NumeroInvalide, normaliser_telephone
 
 routeur = APIRouter(prefix="/interne/v1", tags=["entre services"], include_in_schema=False)
 
@@ -74,3 +80,71 @@ async def ecrire(
             nombre += 1
     await session.commit()
     return BilanEnvoi(relies=nombre, non_relies=len(envoi.messages) - nombre)
+
+
+# Rôles qu'un service peut donner depuis son propre espace d'équipe.
+ROLES_DELEGUES: dict[str, frozenset[str]] = {
+    "boutique": frozenset({"boutique:admin", "boutique:atelier", "boutique:partenaire"}),
+}
+SANS_COMPTE = (
+    "Aucun compte à ce numéro : la personne crée d'abord son compte (« Créer mon compte »), "
+    "puis vous l'ajoutez"
+)
+
+
+class ChangementRole(BaseModel):
+    source: str = Field(pattern=r"^[a-z]{3,30}$")
+    telephone: str = Field(min_length=6, max_length=30)
+    role: str = Field(max_length=40)
+    retirer: bool = False
+    demande_par: UUID = Field(description="Compte de la personne qui a fait le changement")
+
+
+class CompteEquipe(BaseModel):
+    compte_id: UUID
+    nom: str
+    telephone: str
+    roles: list[str]
+
+
+@routeur.post(
+    "/roles",
+    summary="Donner ou retirer un rôle d'équipe du service appelant",
+    dependencies=[Depends(service_reconnu)],
+)
+async def changer_role(
+    demande: ChangementRole, request: Request, session: AsyncSession = Depends(session_db)
+) -> CompteEquipe:
+    if demande.role not in ROLES_DELEGUES.get(demande.source, frozenset()):
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "Ce rôle ne se donne pas depuis ce service")
+    try:
+        telephone = normaliser_telephone(demande.telephone, _parametres(request).region_telephone)
+    except NumeroInvalide as exc:
+        raise HTTPException(
+            status.HTTP_422_UNPROCESSABLE_CONTENT, "Numéro de téléphone invalide"
+        ) from exc
+    utilisateur = await session.scalar(
+        select(Utilisateur).where(Utilisateur.telephone == telephone).with_for_update()
+    )
+    if utilisateur is None or not utilisateur.est_actif:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, SANS_COMPTE)
+    avait = demande.role in utilisateur.roles
+    autres = [r for r in utilisateur.roles if r != demande.role]
+    utilisateur.roles = autres if demande.retirer else [*autres, demande.role]
+    if avait == demande.retirer:  # vraiment changé : tracé
+        journaliser(
+            session,
+            JournalAudit,
+            action="utilisateur.role_retire" if demande.retirer else "utilisateur.role_attribue",
+            acteur_id=demande.demande_par,
+            objet_type="utilisateur",
+            objet_id=utilisateur.id,
+            details={"role": demande.role, "par": demande.source},
+        )
+    await session.commit()
+    return CompteEquipe(
+        compte_id=utilisateur.id,
+        nom=utilisateur.nom,
+        telephone=utilisateur.telephone,
+        roles=list(utilisateur.roles),
+    )

@@ -9,6 +9,8 @@
   anonymisées 3 ans après leur dernière modification ; commandes facturées : 10 ans après la
   facture (obligation comptable OHADA). Montants, articles et facture restent, pour les
   comptes ; nom, téléphone, adresse, courriel, notes et textes brodés disparaissent.
+- Logos envoyés pour une broderie : effacés avec la commande anonymisée, ou au bout d'une
+  semaine si aucune commande ne les reprend.
 - Avis refusés : effacés 30 jours après la décision (ils peuvent contenir ce qu'on a refusé
   de publier, une information médicale par exemple).
 - Tentatives de paiement en ligne jamais abouties : effacées après 90 jours.
@@ -23,6 +25,7 @@ from uuid import UUID
 from sqlalchemy import ColumnElement, CursorResult, and_, delete, exists, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
+from boutique import logos
 from boutique.commandes.cycle import Statut
 from boutique.messagerie import images
 from boutique.messagerie.etats import EtatProposition
@@ -35,6 +38,7 @@ from boutique.models import (
     LigneCommande,
     Message,
     Notification,
+    OrdreFabrication,
     TransactionPaiement,
 )
 from socle.audit import journaliser
@@ -62,6 +66,7 @@ class Bilan:
     avis: int = 0
     tentatives: int = 0
     adresses_ip: int = 0
+    logos: int = 0  # logos orphelins effacés du disque
 
 
 def _nombre(resultat: object) -> int:
@@ -92,16 +97,29 @@ async def effacer_messages(
 
 
 def supprimer_images(dossier_medias: Path | None, fichiers: list[str]) -> None:
+    """Images des messages et logos des clients (noms uniques : chacun n'est que dans l'un
+    des deux dossiers)."""
     if dossier_medias is not None:
         for nom in fichiers:
             images.supprimer(dossier_medias, nom)
+        logos.supprimer(dossier_medias, fichiers)
 
 
 async def anonymiser(session: AsyncSession, commandes: list[UUID]) -> list[str]:
     """Retire des commandes tout ce qui désigne la personne ; montants et articles restent.
-    Renvoie les images de leurs messages, à supprimer du disque après validation."""
+    Renvoie les images de leurs messages et leurs logos, à supprimer du disque après
+    validation."""
     if not commandes:
         return []
+    envoyes = [
+        nom
+        for nom in await session.scalars(
+            select(LigneCommande.logo).where(
+                LigneCommande.commande_id.in_(commandes), LigneCommande.logo.is_not(None)
+            )
+        )
+        if nom
+    ]
     await session.execute(
         update(Commande)
         .where(Commande.id.in_(commandes))
@@ -117,7 +135,12 @@ async def anonymiser(session: AsyncSession, commandes: list[UUID]) -> list[str]:
     await session.execute(
         update(LigneCommande)
         .where(LigneCommande.commande_id.in_(commandes))
-        .values(personnalisation=None)
+        .values(personnalisation=None, logo=None, emplacement_logo=None)
+    )
+    await session.execute(
+        update(OrdreFabrication)
+        .where(OrdreFabrication.commande_id.in_(commandes))
+        .values(personnalisation=None, logo=None, emplacement_logo=None)
     )
     await session.execute(
         update(EvenementCommande)
@@ -125,7 +148,7 @@ async def anonymiser(session: AsyncSession, commandes: list[UUID]) -> list[str]:
         .values(note="")
     )
     _, fichiers = await effacer_messages(session, commandes, garder_les_accords=False)
-    return fichiers
+    return fichiers + envoyes
 
 
 async def _anonymiser_commandes(
@@ -218,5 +241,20 @@ async def entretenir(
                 details=asdict(bilan),
             )
         await session.commit()
-    supprimer_images(dossier_medias, fichiers)
+        supprimer_images(dossier_medias, fichiers)
+        if dossier_medias is not None:
+            bilan.logos = logos.supprimer_orphelins(
+                dossier_medias, await _logos_repris(session), maintenant.timestamp()
+            )
     return bilan
+
+
+async def _logos_repris(session: AsyncSession) -> set[str]:
+    """Logos qu'une commande ou un ordre de fabrication reprend encore."""
+    lignes = await session.scalars(
+        select(LigneCommande.logo).where(LigneCommande.logo.is_not(None))
+    )
+    ordres = await session.scalars(
+        select(OrdreFabrication.logo).where(OrdreFabrication.logo.is_not(None))
+    )
+    return {nom for nom in [*lignes, *ordres] if nom}

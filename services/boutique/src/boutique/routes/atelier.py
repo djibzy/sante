@@ -8,6 +8,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
 from sqlalchemy import Select, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from boutique import logos
 from boutique.atelier.delais import charges_par_poste
 from boutique.atelier.etats import LIBELLES_ORDRE, OUVERTS, PASSAGES_ORDRE, EtatOrdre
 from boutique.atelier.etiquettes import Etiquette, etiquettes_pdf
@@ -15,7 +16,13 @@ from boutique.atelier.schemas import ChangementEtat, ModificationPoste, OrdreVue
 from boutique.commandes import operations
 from boutique.commandes.tarifs import aujourd_hui
 from boutique.config import ROLE_ADMIN_BOUTIQUE, ROLE_ATELIER
-from boutique.models import Commande, JournalAudit, OrdreFabrication, PosteAtelier
+from boutique.models import (
+    Commande,
+    JournalAudit,
+    LigneCommande,
+    OrdreFabrication,
+    PosteAtelier,
+)
 from socle.audit import journaliser
 from socle.db import session_db
 from socle.security import Principal, exiger_role, exiger_un_role
@@ -34,6 +41,7 @@ def _vue(ordre: OrdreFabrication, numero: int, etablissement: str | None, nom: s
         poste=ordre.poste,
         libelle=ordre.libelle,
         personnalisation=ordre.personnalisation,
+        logo=logos.libelle(ordre.emplacement_logo) if ordre.logo else None,
         quantite=ordre.quantite,
         etat=etat,
         etat_libelle=LIBELLES_ORDRE[etat],
@@ -54,6 +62,14 @@ def _requete() -> Select[OrdreFabrication, int, str | None, str]:
     ).join(Commande, OrdreFabrication.commande_id == Commande.id)
 
 
+# Rang de la ligne dans sa commande : les ordres créés ensemble gardent l'ordre du client.
+_POSITION = (
+    select(LigneCommande.position)
+    .where(LigneCommande.id == OrdreFabrication.ligne_id)
+    .scalar_subquery()
+)
+
+
 @routeur.get("/atelier/ordres", summary="File de fabrication, la plus urgente d'abord")
 async def file(
     poste: str | None = Query(None, max_length=20),
@@ -68,6 +84,7 @@ async def file(
             OrdreFabrication.date_promise.asc().nulls_last(),
             Commande.numero,
             OrdreFabrication.cree_le,
+            _POSITION,  # même instant : l'ordre des lignes de la commande
         )
         .limit(300)
     )
@@ -96,6 +113,7 @@ async def etiquettes(
             OrdreFabrication.date_promise.asc().nulls_last(),
             Commande.numero,
             OrdreFabrication.cree_le,
+            _POSITION,  # même instant : l'ordre des lignes de la commande
         )
         .limit(300)
     )
@@ -108,6 +126,7 @@ async def etiquettes(
                 client=etablissement or nom,
                 libelle=ordre.libelle,
                 personnalisation=ordre.personnalisation,
+                logo=logos.libelle(ordre.emplacement_logo) if ordre.logo else None,
                 quantite=ordre.quantite,
                 poste=nom_poste,
                 poste_code=ordre.poste,
@@ -136,6 +155,21 @@ async def changer_etat(
     ordre = await session.get(OrdreFabrication, ordre_id)
     if ordre is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Ordre de fabrication introuvable")
+    await avancer(session, ordre, donnees, principal.id)
+    await session.commit()
+    return await vue_de(session, ordre_id)
+
+
+async def vue_de(session: AsyncSession, ordre_id: UUID) -> OrdreVue:
+    ligne = (await session.execute(_requete().where(OrdreFabrication.id == ordre_id))).one()
+    return _vue(*ligne)
+
+
+async def avancer(
+    session: AsyncSession, ordre: OrdreFabrication, donnees: ChangementEtat, acteur_id: UUID
+) -> None:
+    """Fait passer la pièce à l'état demandé (atelier ou partenaire), journalisé ; sans valider
+    la transaction."""
     depart, arrivee = EtatOrdre(ordre.etat), donnees.etat
     if arrivee not in PASSAGES_ORDRE[depart]:
         raise HTTPException(
@@ -151,19 +185,16 @@ async def changer_etat(
     if donnees.note.strip():
         ordre.note = donnees.note.strip()
     await session.flush()
-    await operations.apres_changement_ordre(session, ordre, principal.id)
+    await operations.apres_changement_ordre(session, ordre, acteur_id)
     journaliser(
         session,
         JournalAudit,
         action="atelier.ordre",
-        acteur_id=principal.id,
+        acteur_id=acteur_id,
         objet_type="ordre_fabrication",
         objet_id=ordre.id,
         details={"de": depart.value, "vers": arrivee.value},
     )
-    await session.commit()
-    ligne = (await session.execute(_requete().where(OrdreFabrication.id == ordre_id))).one()
-    return _vue(*ligne)
 
 
 async def _postes(session: AsyncSession) -> list[PosteVue]:

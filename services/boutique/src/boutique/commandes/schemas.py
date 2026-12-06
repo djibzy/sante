@@ -6,6 +6,7 @@ from uuid import UUID
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from boutique.commandes.cycle import ModeLivraison, ModePaiement, Moyen, Statut
+from boutique.logos import MOTIF_JETON, Emplacement
 
 _CLE = r"^[A-Za-z0-9_-]+$"
 
@@ -46,6 +47,10 @@ class LigneDemandee(BaseModel):
     variante_id: UUID | None = None
     quantite: int = Field(ge=1, le=500)
     personnalisation: str | None = Field(None, max_length=200, description="Texte à broder")
+    logo: str | None = Field(
+        None, pattern=MOTIF_JETON, description="Jeton du logo envoyé (POST /api/v1/logos)"
+    )
+    emplacement_logo: Emplacement | None = None
 
 
 class Livraison(BaseModel):
@@ -71,6 +76,11 @@ class LigneChiffree(BaseModel):
     prix_unitaire: int | None
     montant: int
     personnalisation: str | None
+    logo: str | None = None
+    emplacement_logo: str | None = None
+    prix_logo: int | None = Field(
+        None, description="Supplément du logo par pièce, compris dans le prix ; vide : à confirmer"
+    )
     commandable: bool
     motif: str | None
 
@@ -133,6 +143,8 @@ class LigneVue(BaseModel):
     prix_unitaire: int
     montant: int
     personnalisation: str | None
+    logo: str | None = Field(None, description="Logo du client à broder (lu par l'équipe)")
+    emplacement_logo: str | None = None
 
 
 class EvenementVue(BaseModel):
@@ -239,6 +251,14 @@ class PaiementVue(BaseModel):
     encaisse_le: datetime
 
 
+class Confiee(BaseModel):
+    """Personne à qui la commande est confiée (partenaire ou membre de l'équipe)."""
+
+    id: UUID
+    nom: str
+    libelle: str = Field(description="« Atelier de couture », « Atelier Bibou »…")
+
+
 class CommandeGestion(CommandeClient):
     """Vue complète pour l'équipe : notes internes, paiements, passages possibles."""
 
@@ -253,6 +273,7 @@ class CommandeGestion(CommandeClient):
     du_au_client: int = Field(description="Payé au-delà de ce que la boutique garde : à rendre")
     historique_complet: list[EvenementGestion]
     passages_possibles: list[Statut]
+    confiee_a: Confiee | None = None
 
 
 class ChangementStatut(BaseModel):
@@ -379,6 +400,10 @@ class LigneDevis(BaseModel):
     quantite: int = Field(ge=1, le=10_000)
     prix_unitaire: int | None = Field(None, ge=0, le=100_000_000)
     personnalisation: str | None = Field(None, max_length=200)
+    logo: str | None = Field(
+        None, pattern=MOTIF_JETON, description="Logo déjà envoyé par le client pour cette commande"
+    )
+    emplacement_logo: Emplacement | None = None
 
 
 class ModificationArticles(BaseModel):

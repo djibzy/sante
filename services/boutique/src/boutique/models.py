@@ -33,6 +33,7 @@ from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
 
 from boutique.atelier.etats import EtatOrdre, MotifStock
 from boutique.commandes.cycle import ModeLivraison, Moyen, Statut, valeurs_sql
+from boutique.equipe.etats import Metier, RoleMembre
 from boutique.messagerie.etats import Auteur, EtatProposition
 from boutique.metiers import GENRES, MANCHES, UNIVERS
 from socle.audit import JournalAuditMixin
@@ -221,6 +222,40 @@ class Livreur(IdMixin, HorodatageMixin, Base):
     est_actif: Mapped[bool] = mapped_column(nullable=False, default=True, server_default=true())
 
 
+class MembreEquipe(IdMixin, HorodatageMixin, Base):
+    """Personne de l'équipe ou partenaire (atelier de couture, imprimeur), ajoutée par la gestion.
+    Ses droits sont un rôle de son compte (service Comptes) ; ici, ce que la boutique en sait."""
+
+    __tablename__ = "membres_equipe"
+    __table_args__ = (
+        CheckConstraint(f"role IN ({valeurs_sql(RoleMembre)})", name="role_valide"),
+        CheckConstraint(
+            f"metier IS NULL OR metier IN ({valeurs_sql(Metier)})", name="metier_valide"
+        ),
+    )
+
+    compte_id: Mapped[UUID] = mapped_column(unique=True, nullable=False)  # compte (Comptes)
+    nom: Mapped[str] = mapped_column(String(120), nullable=False)
+    telephone: Mapped[str] = mapped_column(String(20), nullable=False)  # E.164
+    role: Mapped[str] = mapped_column(String(20), nullable=False)
+    metier: Mapped[str | None] = mapped_column(String(20))
+    est_actif: Mapped[bool] = mapped_column(nullable=False, default=True, server_default=true())
+
+
+class PrixLogo(Base):
+    """Prix d'un logo du client brodé ou imprimé, par pièce et par emplacement (FCFA), réglé
+    par la gestion. Vide : le prix est confirmé au téléphone, rien n'est ajouté en ligne."""
+
+    __tablename__ = "prix_logos"
+    __table_args__ = (CheckConstraint("prix IS NULL OR prix >= 0", name="prix_positif"),)
+
+    emplacement: Mapped[str] = mapped_column(String(20), primary_key=True)
+    prix: Mapped[int | None] = mapped_column()
+    modifie_le: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), onupdate=func.now(), nullable=False
+    )
+
+
 class Commande(IdMixin, HorodatageMixin, Base):
     """Commande d'un client, ou devis demandé par une structure qui devient commande s'il est
     accepté. Le numéro (référence BB-1001) est attribué par la base."""
@@ -290,9 +325,12 @@ class Commande(IdMixin, HorodatageMixin, Base):
     # Lien « payer pour un proche » : ne permet que de voir le montant dû et de payer en ligne.
     empreinte_cle_paiement: Mapped[str | None] = mapped_column(String(64), unique=True)
     livreur_id: Mapped[UUID | None] = mapped_column(ForeignKey("livreurs.id"), index=True)
+    # Personne (partenaire ou membre de l'équipe) à qui la commande est confiée.
+    confiee_a_id: Mapped[UUID | None] = mapped_column(ForeignKey("membres_equipe.id"), index=True)
 
     zone: Mapped[ZoneLivraison | None] = relationship(lazy="raise")
     livreur: Mapped["Livreur | None"] = relationship(lazy="raise")
+    confiee_a: Mapped[MembreEquipe | None] = relationship(lazy="raise")
     facture: Mapped["Facture | None"] = relationship(lazy="raise", back_populates="commande")
     lignes: Mapped[list["LigneCommande"]] = relationship(
         back_populates="commande",
@@ -348,6 +386,9 @@ class LigneCommande(IdMixin, Base):
     prix_unitaire: Mapped[int] = mapped_column(nullable=False)
     montant: Mapped[int] = mapped_column(nullable=False)
     personnalisation: Mapped[str | None] = mapped_column(String(200))  # texte à broder
+    # Logo du client à broder ou imprimer (boutique.logos) : nom du fichier privé, emplacement.
+    logo: Mapped[str | None] = mapped_column(String(60))
+    emplacement_logo: Mapped[str | None] = mapped_column(String(20))
     position: Mapped[int] = mapped_column(nullable=False, default=0, server_default="0")
 
     commande: Mapped[Commande] = relationship(back_populates="lignes", lazy="raise")
@@ -433,6 +474,8 @@ class OrdreFabrication(IdMixin, HorodatageMixin, Base):
     poste: Mapped[str] = mapped_column(ForeignKey("postes_atelier.code"), nullable=False)
     libelle: Mapped[str] = mapped_column(String(250), nullable=False)
     personnalisation: Mapped[str | None] = mapped_column(String(200))
+    logo: Mapped[str | None] = mapped_column(String(60))
+    emplacement_logo: Mapped[str | None] = mapped_column(String(20))
     quantite: Mapped[int] = mapped_column(nullable=False)
     etat: Mapped[str] = mapped_column(String(20), index=True, nullable=False)
     date_promise: Mapped[date | None] = mapped_column(Date)

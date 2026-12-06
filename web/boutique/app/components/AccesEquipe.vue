@@ -22,6 +22,7 @@ const GROUPES = [
       { nom: 'Avis', lien: '/gestion/avis' },
     ],
   },
+  { nom: 'Équipe', liens: [{ nom: 'Équipe et partenaires', lien: '/gestion/equipe' }] },
 ]
 // La partie ouverte : celle dont un lien mène à la page (le catalogue garde ses sous-pages).
 const groupe = computed(() => {
@@ -37,7 +38,7 @@ const groupe = computed(() => {
     <!-- L'API a refusé faute de second code : il s'active ici, puis l'écran se rouvre. -->
     <CharteSecondCodeExige v-if="secondCodeExige" />
     <template v-else>
-      <!-- Trois parties pour la gestion ; l'atelier n'a que son écran, sans menu. -->
+      <!-- Quatre parties pour la gestion ; l'atelier n'a que son écran, sans menu. -->
       <template v-if="estGestionnaire">
         <nav class="navigation-equipe" aria-label="Espace de l'équipe">
           <NuxtLink v-for="g in GROUPES" :key="g.nom" :to="g.liens[0]!.lien" :class="{ actif: g === groupe }">{{ g.nom }}</NuxtLink>

@@ -6,6 +6,7 @@ from boutique.commandes.schemas import (
     CommandeClient,
     CommandeGestion,
     CommandeResume,
+    Confiee,
     EvenementGestion,
     EvenementVue,
     LigneVue,
@@ -13,7 +14,8 @@ from boutique.commandes.schemas import (
     RemboursementVue,
 )
 from boutique.commandes.tarifs import aujourd_hui
-from boutique.models import Commande
+from boutique.equipe.etats import LIBELLES_METIER, LIBELLES_ROLE, Metier, RoleMembre
+from boutique.models import Commande, MembreEquipe
 
 DEVIS = frozenset({Statut.DEVIS_DEMANDE, Statut.DEVIS_ENVOYE, Statut.DEVIS_REFUSE})
 
@@ -103,7 +105,19 @@ def vue_gestion(commande: Commande) -> CommandeGestion:
             for e in commande.evenements
         ],
         passages_possibles=[s for s in Statut if s in PASSAGES[Statut(commande.statut)]],
+        confiee_a=_confiee(commande.confiee_a),
     )
+
+
+def _confiee(membre: MembreEquipe | None) -> Confiee | None:
+    if membre is None:
+        return None
+    libelle = (
+        LIBELLES_METIER[Metier(membre.metier)]
+        if membre.metier
+        else LIBELLES_ROLE[RoleMembre(membre.role)]
+    )
+    return Confiee(id=membre.id, nom=membre.nom, libelle=libelle)
 
 
 def vue_resume(

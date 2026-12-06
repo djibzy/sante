@@ -7,6 +7,9 @@ export interface LignePanier {
   variante_id: string | null
   quantite: number
   personnalisation: string | null
+  logo?: string | null // jeton du logo envoyé (l'image reste sur le serveur, privée)
+  emplacement_logo?: string | null
+  logo_vignette?: string | null // petite image du logo, pour le panier de cet appareil
   slug: string
   nom: string
   variante: string | null
@@ -84,7 +87,9 @@ export function usePanier() {
     const meme = lignes.value.find(l =>
       l.produit_id === ligne.produit_id
       && l.variante_id === ligne.variante_id
-      && (l.personnalisation ?? '') === (ligne.personnalisation ?? ''))
+      && (l.personnalisation ?? '') === (ligne.personnalisation ?? '')
+      && (l.logo ?? '') === (ligne.logo ?? '')
+      && (l.emplacement_logo ?? '') === (ligne.emplacement_logo ?? ''))
     if (meme) meme.quantite = Math.min(meme.quantite + ligne.quantite, QUANTITE_MAX)
     else lignes.value.push({ ...ligne, quantite: Math.min(ligne.quantite, QUANTITE_MAX) })
     enregistrer()
@@ -115,6 +120,8 @@ export function usePanier() {
     variante_id: l.variante_id,
     quantite: l.quantite,
     personnalisation: l.personnalisation,
+    logo: l.logo ?? null,
+    emplacement_logo: l.logo ? l.emplacement_logo ?? null : null,
   })))
 
   return {

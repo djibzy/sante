@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import type { Equipe, Membre } from '~/types/equipe'
 import type { ClientDeLaCommande, CommandeGestion, Livreur, Paiement, Statut } from '~/types/commandes'
 import type { ProduitGestion } from '~/types/gestion'
 import { classeStatut } from '~/types/commandes'
@@ -77,6 +78,8 @@ interface LigneEditee {
   quantite: number
   prix_unitaire: number
   personnalisation: string | null
+  logo?: string | null
+  emplacement_logo?: string | null
 }
 const devis = reactive({ lignes: [] as LigneEditee[], remise: 0, frais_livraison: 0, validite_jours: 30, note: '' })
 const devisModifiable = computed(() => ['devis_demande', 'devis_envoye'].includes(commande.value?.statut ?? ''))
@@ -92,6 +95,8 @@ interface LigneCorrigee {
   quantite: number
   prix_unitaire: number | null
   personnalisation: string | null
+  logo?: string | null
+  emplacement_logo?: string | null
 }
 const articles = reactive({ ouvert: false, lignes: [] as LigneCorrigee[], note: '', prevenir: true, ajout: { produit_id: '', variante_id: '', quantite: 1 } })
 const articlesModifiables = computed(() => ['en_attente', 'acompte_attendu'].includes(commande.value?.statut ?? ''))
@@ -114,6 +119,7 @@ async function ouvrirArticles() {
   articles.lignes = c.lignes.map(l => ({
     produit_id: l.produit_id, variante_id: l.variante_id, libelle: l.libelle, quantite: l.quantite,
     prix_unitaire: l.prix_unitaire, personnalisation: l.personnalisation,
+    logo: l.logo ?? null, emplacement_logo: l.emplacement_logo ?? null,
   }))
   articles.prevenir = true
   articles.ouvert = true
@@ -142,6 +148,7 @@ async function enregistrerArticles() {
       produit_id: l.produit_id, variante_id: l.variante_id, quantite: l.quantite,
       prix_unitaire: l.produit_id ? null : l.prix_unitaire, personnalisation: l.personnalisation,
       libelle: l.produit_id ? null : l.libelle,
+      logo: l.logo ?? null, emplacement_logo: l.emplacement_logo ?? null,
     })),
     note: articles.note,
     prevenir_client: articles.prevenir,
@@ -154,6 +161,7 @@ async function enregistrerArticles() {
 
 function preparer(c: CommandeGestion) {
   commande.value = c
+  confiee.value = c.confiee_a?.id ?? ''
   encaissement.montant = c.statut === 'acompte_attendu' ? c.acompte_restant : c.reste_a_payer
   remboursement.montant = c.du_au_client
   etape.date_promise = c.date_promise ?? ''
@@ -161,6 +169,7 @@ function preparer(c: CommandeGestion) {
   devis.lignes = c.lignes.map(l => ({
     produit_id: l.produit_id, variante_id: l.variante_id, libelle: l.libelle,
     quantite: l.quantite, prix_unitaire: l.prix_unitaire, personnalisation: l.personnalisation,
+    logo: l.logo ?? null, emplacement_logo: l.emplacement_logo ?? null,
   }))
   devis.remise = c.remise
   devis.frais_livraison = c.frais_livraison
@@ -213,6 +222,7 @@ async function envoyerDevis() {
     lignes: devis.lignes.map(l => ({
       produit_id: l.produit_id, variante_id: l.variante_id, quantite: l.quantite, prix_unitaire: l.prix_unitaire,
       personnalisation: l.personnalisation, libelle: l.produit_id ? null : l.libelle,
+      logo: l.logo ?? null, emplacement_logo: l.emplacement_logo ?? null,
     })),
     remise: devis.remise,
     frais_livraison: devis.frais_livraison,
@@ -234,6 +244,23 @@ async function facturer() {
 
 // Le même numéro dans les autres commandes : cliente fidèle, commandes souvent annulées…
 const client = ref<ClientDeLaCommande | null>(null)
+// À qui la commande est confiée : un partenaire (couture, impression) ou un membre de l'équipe.
+const membres = ref<Membre[]>([])
+const confiee = ref('')
+const terminee = computed(() => ['livree', 'annulee', 'devis_refuse'].includes(commande.value?.statut ?? ''))
+async function confier() {
+  envoi.value = true
+  try {
+    const c = await appeler<CommandeGestion>(`${base}/confiee`, { method: 'PUT', body: { membre_id: confiee.value || null } })
+    preparer(c)
+    await fil.value?.charger()
+    erreur.value = ''
+  } catch (e) {
+    erreur.value = messageErreur(e)
+  } finally {
+    envoi.value = false
+  }
+}
 const moisAnnee = (iso: string) => new Date(iso).toLocaleDateString('fr-FR', { month: 'long', year: 'numeric', timeZone: 'UTC' })
 
 watch(verifie, async () => {
@@ -242,6 +269,7 @@ watch(verifie, async () => {
     livreurs.value = (await appeler<Livreur[]>('/api/v1/admin/livreurs')).filter(l => l.est_actif)
     preparer(await appeler<CommandeGestion>(base))
     client.value = await appeler<ClientDeLaCommande>(`${base}/client`)
+    membres.value = (await appeler<Equipe>('/api/v1/admin/equipe').catch(() => ({ reliee: false, membres: [] }))).membres.filter(m => m.est_actif)
   } catch (e) {
     erreur.value = messageErreur(e)
   }
@@ -300,7 +328,7 @@ watch(verifie, async () => {
               <div class="table-devis">
                 <div v-for="(l, i) in devis.lignes" :key="i" class="ligne-devis">
                   <input v-if="!l.produit_id" v-model="l.libelle" aria-label="Libellé" placeholder="Libellé de la ligne">
-                  <span v-else>{{ l.libelle }}<small v-if="l.personnalisation">, texte « {{ l.personnalisation }} »</small></span>
+                  <span v-else>{{ l.libelle }}<small v-if="l.personnalisation">, texte « {{ l.personnalisation }} »</small><small v-if="l.logo">, logo : {{ libelleEmplacement(l.emplacement_logo) }}</small></span>
                   <label>Qté <input v-model.number="l.quantite" type="number" min="1" inputmode="numeric"></label>
                   <label>Prix <input v-model.number="l.prix_unitaire" type="number" min="0" step="500" inputmode="numeric"></label>
                   <button type="button" class="bouton bouton-discret" @click="devis.lignes.splice(i, 1)">Retirer</button>
@@ -328,7 +356,7 @@ watch(verifie, async () => {
                 <div class="table-devis">
                   <div v-for="(l, i) in articles.lignes" :key="i" class="ligne-devis ligne-article">
                     <input v-if="!l.produit_id" v-model="l.libelle" aria-label="Libellé" placeholder="Libellé de la ligne">
-                    <span v-else>{{ l.libelle.split(' – ')[0] }}<small v-if="l.personnalisation">, texte « {{ l.personnalisation }} »</small></span>
+                    <span v-else>{{ l.libelle.split(' – ')[0] }}<small v-if="l.personnalisation">, texte « {{ l.personnalisation }} »</small><small v-if="l.logo">, logo : {{ libelleEmplacement(l.emplacement_logo) }}</small></span>
                     <label v-if="l.produit_id && variantesDe[l.produit_id]?.length">
                       Variante
                       <select v-model="l.variante_id">
@@ -365,7 +393,7 @@ watch(verifie, async () => {
                 </div>
               </template>
               <template v-else>
-                <DetailCommande :commande="commande" />
+                <DetailCommande :commande="commande" :base="base" />
                 <div v-if="articlesModifiables" class="corriger">
                   <button type="button" class="bouton bouton-secondaire" @click="ouvrirArticles">Corriger les articles</button>
                   <span class="aide">Taille, quantité, ajout ou retrait, avant la fabrication. Total, acompte et code promo suivent.</span>
@@ -381,6 +409,19 @@ watch(verifie, async () => {
           </div>
 
           <aside class="lateral">
+            <div v-if="!terminee && (membres.length || commande.confiee_a)" class="carte bloc">
+              <h2>Confiée à</h2>
+              <p v-if="commande.confiee_a"><strong>{{ commande.confiee_a.nom }}</strong>, {{ commande.confiee_a.libelle.toLowerCase() }}</p>
+              <p v-else class="aide">Personne pour l'instant. Un partenaire ne voit que les commandes que vous lui confiez.</p>
+              <div class="champ">
+                <label for="confiee-a">Confier à</label>
+                <select id="confiee-a" v-model="confiee">
+                  <option value="">Personne</option>
+                  <option v-for="m in membres" :key="m.id" :value="m.id">{{ m.nom }} ({{ m.metier_libelle ?? m.role_libelle }})</option>
+                </select>
+              </div>
+              <button type="button" class="bouton bouton-secondaire" :disabled="envoi || confiee === (commande.confiee_a?.id ?? '')" @click="confier">{{ confiee ? 'Confier la commande' : 'Ne plus la confier' }}</button>
+            </div>
             <div v-if="passages.length" class="carte bloc">
               <h2>Étape suivante</h2>
               <div class="champ">
