@@ -16,6 +16,7 @@ from boutique.atelier.schemas import ChangementEtat, ModificationPoste, OrdreVue
 from boutique.commandes import operations
 from boutique.commandes.tarifs import aujourd_hui
 from boutique.config import ROLE_ADMIN_BOUTIQUE, ROLE_ATELIER
+from boutique.equipe.autorisations import Autorisation, exiger
 from boutique.models import (
     Commande,
     JournalAudit,
@@ -25,11 +26,11 @@ from boutique.models import (
 )
 from socle.audit import journaliser
 from socle.db import session_db
-from socle.security import Principal, exiger_role, exiger_un_role
+from socle.security import Principal, exiger_un_role
 
 routeur = APIRouter(prefix="/api/v1", tags=["atelier"])
 atelier = exiger_un_role(ROLE_ATELIER, ROLE_ADMIN_BOUTIQUE)
-equipe = exiger_role(ROLE_ADMIN_BOUTIQUE)
+traiter = exiger(Autorisation.COMMANDES_TRAITER)
 
 
 def _vue(ordre: OrdreFabrication, numero: int, etablissement: str | None, nom: str) -> OrdreVue:
@@ -224,7 +225,7 @@ async def postes(
 async def modifier_poste(
     code: str,
     donnees: ModificationPoste,
-    principal: Principal = Depends(equipe),
+    principal: Principal = Depends(traiter),
     session: AsyncSession = Depends(session_db),
 ) -> list[PosteVue]:
     poste = await session.scalar(select(PosteAtelier).where(PosteAtelier.code == code))

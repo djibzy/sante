@@ -19,15 +19,15 @@ from boutique.avis.schemas import (
     PageAvisGestion,
 )
 from boutique.commandes import acces
-from boutique.config import ROLE_ADMIN_BOUTIQUE
+from boutique.equipe.autorisations import Autorisation, exiger
 from boutique.models import Avis, Commande, Produit
 from boutique.routes.commandes import CLE, LIMITE_DEMANDES, LIMITE_LECTURES
 from socle.db import session_db
-from socle.security import Principal, exiger_role, principal_requis
+from socle.security import Principal, principal_requis
 
 routeur = APIRouter(prefix="/api/v1", tags=["avis"])
 routeur_equipe = APIRouter(prefix="/api/v1/admin", tags=["avis"])
-equipe = exiger_role(ROLE_ADMIN_BOUTIQUE)
+equipe = exiger(Autorisation.CLIENTS)
 
 
 def _ip(request: Request) -> str | None:

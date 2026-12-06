@@ -20,7 +20,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import contains_eager, selectinload
 
 from boutique import photos
-from boutique.config import ROLE_ADMIN_BOUTIQUE, ParametresBoutique
+from boutique.config import ParametresBoutique
+from boutique.equipe.autorisations import Autorisation, exiger
 from boutique.models import ImageProduit, JournalAudit, Produit, Rayon, Variante
 from boutique.schemas import (
     ImagesProduit,
@@ -32,10 +33,10 @@ from boutique.schemas import (
 from boutique.vues import vue_image
 from socle.audit import journaliser
 from socle.db import session_db
-from socle.security import Principal, exiger_role
+from socle.security import Principal
 
 routeur = APIRouter(prefix="/api/v1/admin", tags=["gestion du catalogue"])
-equipe = exiger_role(ROLE_ADMIN_BOUTIQUE)
+equipe = exiger(Autorisation.CATALOGUE)
 
 
 def _vue(produit: Produit) -> ProduitGestion:

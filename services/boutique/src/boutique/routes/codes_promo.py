@@ -8,16 +8,16 @@ from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from boutique.commandes.tarifs import aujourd_hui
-from boutique.config import ROLE_ADMIN_BOUTIQUE
+from boutique.equipe.autorisations import Autorisation, exiger
 from boutique.models import CodePromo, Commande, JournalAudit
 from boutique.promotions.schemas import CodeVue, ModificationCode, NouveauCode
 from boutique.promotions.service import SANS_EFFET, normaliser
 from socle.audit import journaliser
 from socle.db import session_db
-from socle.security import Principal, exiger_role
+from socle.security import Principal
 
 routeur = APIRouter(prefix="/api/v1/admin/codes-promo", tags=["gestion du catalogue"])
-equipe = exiger_role(ROLE_ADMIN_BOUTIQUE)
+equipe = exiger(Autorisation.CATALOGUE)
 
 
 async def _vues(session: AsyncSession, codes: list[CodePromo]) -> list[CodeVue]:

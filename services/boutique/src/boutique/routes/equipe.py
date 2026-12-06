@@ -1,6 +1,6 @@
 """Équipe et partenaires, depuis la gestion : ajouter une personne par son numéro (gestion,
 atelier, atelier de couture ou imprimeur partenaire), changer son rôle, la retirer, et lui
-confier une commande.
+confier une commande ; créer les postes de l'équipe et cocher ce que chacun permet.
 
 La personne crée d'abord son compte ; la gestion lui donne ensuite son rôle (service Comptes),
 qui prend effet à son prochain renouvellement de session (15 minutes au plus).
@@ -12,13 +12,16 @@ from fastapi import APIRouter, Depends, HTTPException, Request, status
 from pydantic import BaseModel, Field
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import selectinload
 
 from boutique.commandes import acces, operations
 from boutique.commandes.cycle import FINIES, Statut
 from boutique.commandes.schemas import CommandeGestion
 from boutique.commandes.vues import vue_gestion
 from boutique.config import ROLE_ADMIN_BOUTIQUE
+from boutique.equipe import autorisations as droits
 from boutique.equipe.annuaire import Annuaire, AnnuaireIndisponible, SansCompte
+from boutique.equipe.autorisations import Autorisation, exiger
 from boutique.equipe.etats import (
     LIBELLES_METIER,
     LIBELLES_ROLE,
@@ -26,30 +29,43 @@ from boutique.equipe.etats import (
     Metier,
     RoleMembre,
 )
-from boutique.models import Commande, JournalAudit, MembreEquipe
+from boutique.models import Commande, JournalAudit, MembreEquipe, PosteEquipe
 from socle.audit import journaliser
 from socle.db import session_db
 from socle.security import Principal, exiger_role
 
 routeur = APIRouter(prefix="/api/v1/admin", tags=["équipe"])
-equipe = exiger_role(ROLE_ADMIN_BOUTIQUE)
+gestion = exiger_role(ROLE_ADMIN_BOUTIQUE)
+voir_equipe = exiger(
+    Autorisation.EQUIPE_MEMBRES, Autorisation.EQUIPE_POSTES, Autorisation.COMMANDES_CONFIER
+)
+membres = exiger(Autorisation.EQUIPE_MEMBRES)
+postes = exiger(Autorisation.EQUIPE_POSTES)
+confiance = exiger(Autorisation.COMMANDES_CONFIER)
 NON_RELIEE = (
     "La boutique n'est pas encore reliée au service des comptes : les rôles se donnent en "
     "ligne de commande en attendant (voir docs/securite.md)"
 )
 INDISPONIBLE = "Le service des comptes ne répond pas : réessayez dans un instant"
+TROP_DE_DROITS = "Vous ne pouvez pas donner une autorisation que vous n'avez pas vous-même"
+PLUS_DE_DROITS = "Cette personne a des autorisations que vous n'avez pas : demandez à la gérance"
+POSTE_INTROUVABLE = "Ce poste n'existe plus"
 
 
 class NouveauMembre(BaseModel):
     telephone: str = Field(min_length=6, max_length=30)
     role: RoleMembre
     metier: Metier | None = Field(None, description="Pour un partenaire : son métier")
+    poste_id: UUID | None = Field(None, description="Pour la gestion : vide, tous les droits")
 
 
 class ModificationMembre(BaseModel):
     role: RoleMembre | None = None
     metier: Metier | None = None
     est_actif: bool | None = None
+    poste_id: UUID | None = Field(
+        None, description="Pour la gestion ; donné vide (null) : tous les droits"
+    )
 
 
 class MembreVue(BaseModel):
@@ -61,12 +77,56 @@ class MembreVue(BaseModel):
     metier: Metier | None
     metier_libelle: str | None
     est_actif: bool
+    poste_id: UUID | None
+    poste_nom: str | None
     commandes_confiees: int = Field(description="Commandes en cours qui lui sont confiées")
 
 
 class Equipe(BaseModel):
     reliee: bool = Field(description="Faux : la boutique n'est pas reliée au service des comptes")
     membres: list[MembreVue]
+
+
+class AutorisationVue(BaseModel):
+    code: Autorisation
+    libelle: str
+
+
+class GroupeAutorisations(BaseModel):
+    titre: str
+    autorisations: list[AutorisationVue]
+
+
+class PosteVue(BaseModel):
+    id: UUID
+    nom: str
+    description: str | None
+    autorisations: list[Autorisation]
+    membres: int = Field(description="Personnes actives qui ont ce poste")
+
+
+class Postes(BaseModel):
+    groupes: list[GroupeAutorisations] = Field(description="Les autorisations, par groupe")
+    postes: list[PosteVue]
+    mes_autorisations: list[Autorisation]
+
+
+class NouveauPoste(BaseModel):
+    nom: str = Field(min_length=2, max_length=60)
+    description: str | None = Field(None, max_length=300)
+    autorisations: list[Autorisation] = Field(max_length=len(Autorisation))
+
+
+class ModificationPoste(BaseModel):
+    nom: str | None = Field(None, min_length=2, max_length=60)
+    description: str | None = Field(None, max_length=300)
+    autorisations: list[Autorisation] | None = Field(None, max_length=len(Autorisation))
+
+
+class Moi(BaseModel):
+    nom: str
+    poste: str | None = Field(description="Vide : tous les droits")
+    autorisations: list[Autorisation]
 
 
 class Confier(BaseModel):
@@ -92,7 +152,38 @@ def _vue(membre: MembreEquipe, confiees: int = 0) -> MembreVue:
         metier=metier,
         metier_libelle=LIBELLES_METIER[metier] if metier else None,
         est_actif=membre.est_actif,
+        poste_id=membre.poste_id,
+        poste_nom=membre.poste.nom if membre.poste else None,
         commandes_confiees=confiees,
+    )
+
+
+def _droits_du_poste(poste: PosteEquipe | None) -> frozenset[Autorisation]:
+    return droits.TOUTES if poste is None else frozenset(droits.valeurs(poste.autorisations))
+
+
+def _droits_donnes(role: RoleMembre, actif: bool, poste: PosteEquipe | None) -> frozenset[str]:
+    """Ce que la personne pourra faire en gestion : rien pour l'atelier et les partenaires."""
+    if not actif or role != RoleMembre.GESTION:
+        return frozenset()
+    return _droits_du_poste(poste)
+
+
+async def _poste(session: AsyncSession, poste_id: UUID | None) -> PosteEquipe | None:
+    if poste_id is None:
+        return None
+    poste = await session.get(PosteEquipe, poste_id)
+    if poste is None:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, POSTE_INTROUVABLE)
+    return poste
+
+
+async def _membre(session: AsyncSession, membre_id: UUID) -> MembreEquipe | None:
+    return await session.scalar(
+        select(MembreEquipe)
+        .where(MembreEquipe.id == membre_id)
+        .options(selectinload(MembreEquipe.poste))
+        .with_for_update(of=MembreEquipe)
     )
 
 
@@ -112,7 +203,7 @@ async def _changer(
 @routeur.get("/equipe", summary="L'équipe et les partenaires")
 async def lister(
     request: Request,
-    _: Principal = Depends(equipe),
+    _: Principal = Depends(voir_equipe),
     session: AsyncSession = Depends(session_db),
 ) -> Equipe:
     requete = (
@@ -124,12 +215,14 @@ async def lister(
     for membre_id, nombre in await session.execute(requete):
         if membre_id is not None:
             confiees[membre_id] = nombre
-    membres = await session.scalars(
-        select(MembreEquipe).order_by(MembreEquipe.est_actif.desc(), MembreEquipe.nom)
+    personnes = await session.scalars(
+        select(MembreEquipe)
+        .options(selectinload(MembreEquipe.poste))
+        .order_by(MembreEquipe.est_actif.desc(), MembreEquipe.nom)
     )
     return Equipe(
         reliee=request.app.state.annuaire is not None,
-        membres=[_vue(m, confiees.get(m.id, 0)) for m in membres],
+        membres=[_vue(m, confiees.get(m.id, 0)) for m in personnes],
     )
 
 
@@ -139,9 +232,13 @@ async def lister(
 async def ajouter(
     donnees: NouveauMembre,
     request: Request,
-    principal: Principal = Depends(equipe),
+    principal: Principal = Depends(membres),
     session: AsyncSession = Depends(session_db),
 ) -> MembreVue:
+    mes_droits = await droits.droits_de(session, principal)
+    poste = await _poste(session, donnees.poste_id if donnees.role == RoleMembre.GESTION else None)
+    if not _droits_donnes(donnees.role, True, poste) <= mes_droits:
+        raise HTTPException(status.HTTP_403_FORBIDDEN, TROP_DE_DROITS)
     annuaire = _annuaire(request)
     try:
         compte = await annuaire.changer_role(
@@ -156,8 +253,14 @@ async def ajouter(
         raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, INDISPONIBLE) from exc
     metier = donnees.metier if donnees.role == RoleMembre.PARTENAIRE else None
     membre = await session.scalar(
-        select(MembreEquipe).where(MembreEquipe.compte_id == compte.compte_id)
+        select(MembreEquipe)
+        .where(MembreEquipe.compte_id == compte.compte_id)
+        .options(selectinload(MembreEquipe.poste))
     )
+    if membre is not None and not (
+        _droits_donnes(RoleMembre(membre.role), membre.est_actif, membre.poste) <= mes_droits
+    ):
+        raise HTTPException(status.HTTP_403_FORBIDDEN, PLUS_DE_DROITS)
     if membre is not None and membre.est_actif and membre.role != donnees.role:
         # Déjà là avec un autre rôle : le nouveau remplace l'ancien.
         await _changer(annuaire, compte.telephone, RoleMembre(membre.role), True, principal)
@@ -168,6 +271,7 @@ async def ajouter(
     membre.telephone = compte.telephone
     membre.role = donnees.role
     membre.metier = metier
+    membre.poste = poste
     membre.est_actif = True
     await session.flush()
     journaliser(
@@ -177,7 +281,11 @@ async def ajouter(
         acteur_id=principal.id,
         objet_type="membre_equipe",
         objet_id=membre.id,
-        details={"role": donnees.role.value, "metier": metier.value if metier else None},
+        details={
+            "role": donnees.role.value,
+            "metier": metier.value if metier else None,
+            "poste_id": str(poste.id) if poste else None,
+        },
     )
     await session.commit()
     return _vue(membre)
@@ -188,24 +296,35 @@ async def modifier(
     membre_id: UUID,
     donnees: ModificationMembre,
     request: Request,
-    principal: Principal = Depends(equipe),
+    principal: Principal = Depends(membres),
     session: AsyncSession = Depends(session_db),
 ) -> MembreVue:
-    membre = await session.get(MembreEquipe, membre_id, with_for_update=True)
+    membre = await _membre(session, membre_id)
     if membre is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Personne introuvable")
+    change_de_poste = "poste_id" in donnees.model_fields_set and donnees.poste_id != membre.poste_id
     if membre.compte_id == principal.id and (
-        donnees.est_actif is False or (donnees.role and donnees.role != RoleMembre.GESTION)
+        donnees.est_actif is False
+        or (donnees.role and donnees.role != RoleMembre.GESTION)
+        or change_de_poste
     ):
         raise HTTPException(
             status.HTTP_409_CONFLICT,
             "Vous ne pouvez pas retirer vos propres droits : demandez à une autre personne de "
             "la gestion",
         )
-    annuaire = _annuaire(request)
+    mes_droits = await droits.droits_de(session, principal)
     ancien = RoleMembre(membre.role)
+    if not _droits_donnes(ancien, membre.est_actif, membre.poste) <= mes_droits:
+        raise HTTPException(status.HTTP_403_FORBIDDEN, PLUS_DE_DROITS)
     role = donnees.role or ancien
     actif = membre.est_actif if donnees.est_actif is None else donnees.est_actif
+    poste = await _poste(session, donnees.poste_id) if change_de_poste else membre.poste
+    if role != RoleMembre.GESTION:
+        poste = None
+    if not _droits_donnes(role, actif, poste) <= mes_droits:
+        raise HTTPException(status.HTTP_403_FORBIDDEN, TROP_DE_DROITS)
+    annuaire = _annuaire(request)
     if membre.est_actif and (not actif or role != ancien):
         await _changer(annuaire, membre.telephone, ancien, True, principal)
     if actif and (not membre.est_actif or role != ancien):
@@ -214,6 +333,7 @@ async def modifier(
     if donnees.metier is not None or role != RoleMembre.PARTENAIRE:
         membre.metier = donnees.metier if role == RoleMembre.PARTENAIRE else None
     membre.est_actif = actif
+    membre.poste = poste
     journaliser(
         session,
         JournalAudit,
@@ -221,7 +341,7 @@ async def modifier(
         acteur_id=principal.id,
         objet_type="membre_equipe",
         objet_id=membre.id,
-        details=donnees.model_dump(mode="json", exclude_none=True),
+        details=donnees.model_dump(mode="json", exclude_unset=True),
     )
     await session.commit()
     return _vue(membre)
@@ -234,7 +354,7 @@ async def modifier(
 async def confier(
     reference: str,
     donnees: Confier,
-    principal: Principal = Depends(equipe),
+    principal: Principal = Depends(confiance),
     session: AsyncSession = Depends(session_db),
 ) -> CommandeGestion:
     commande = await acces.charger(session, reference)
@@ -268,3 +388,185 @@ async def confier(
     )
     await session.commit()
     return vue_gestion(await acces.charger(session, reference))
+
+
+@routeur.get("/moi", summary="Mon poste et mes autorisations dans la gestion")
+async def moi(
+    principal: Principal = Depends(gestion), session: AsyncSession = Depends(session_db)
+) -> Moi:
+    membre = await session.scalar(
+        select(MembreEquipe)
+        .where(MembreEquipe.compte_id == principal.id)
+        .options(selectinload(MembreEquipe.poste))
+    )
+    mes_droits = await droits.droits_de(session, principal)
+    poste = membre.poste.nom if membre and membre.poste and mes_droits != droits.TOUTES else None
+    return Moi(nom=principal.nom, poste=poste, autorisations=droits.valeurs(mes_droits))
+
+
+async def _vue_postes(session: AsyncSession, principal: Principal) -> Postes:
+    nombres: dict[UUID, int] = {}
+    requete = (
+        select(MembreEquipe.poste_id, func.count(MembreEquipe.id))
+        .where(MembreEquipe.poste_id.is_not(None), MembreEquipe.est_actif)
+        .group_by(MembreEquipe.poste_id)
+    )
+    for poste_id, nombre in await session.execute(requete):
+        if poste_id is not None:
+            nombres[poste_id] = nombre
+    liste = await session.scalars(select(PosteEquipe).order_by(PosteEquipe.nom))
+    return Postes(
+        groupes=[
+            GroupeAutorisations(
+                titre=titre,
+                autorisations=[AutorisationVue(code=a, libelle=droits.LIBELLES[a]) for a in codes],
+            )
+            for titre, codes in droits.GROUPES
+        ],
+        postes=[
+            PosteVue(
+                id=p.id,
+                nom=p.nom,
+                description=p.description,
+                autorisations=droits.valeurs(p.autorisations),
+                membres=nombres.get(p.id, 0),
+            )
+            for p in liste
+        ],
+        mes_autorisations=droits.valeurs(await droits.droits_de(session, principal)),
+    )
+
+
+@routeur.get("/postes-equipe", summary="Les postes de l'équipe et ce que chacun permet")
+async def lister_postes(
+    principal: Principal = Depends(voir_equipe), session: AsyncSession = Depends(session_db)
+) -> Postes:
+    return await _vue_postes(session, principal)
+
+
+async def _nom_libre(session: AsyncSession, nom: str, sauf: UUID | None = None) -> None:
+    requete = select(PosteEquipe.id).where(func.lower(PosteEquipe.nom) == nom.lower())
+    if sauf is not None:
+        requete = requete.where(PosteEquipe.id != sauf)
+    if await session.scalar(requete) is not None:
+        raise HTTPException(status.HTTP_409_CONFLICT, "Un poste porte déjà ce nom")
+
+
+@routeur.post(
+    "/postes-equipe", status_code=status.HTTP_201_CREATED, summary="Créer un poste de l'équipe"
+)
+async def creer_poste(
+    donnees: NouveauPoste,
+    principal: Principal = Depends(postes),
+    session: AsyncSession = Depends(session_db),
+) -> Postes:
+    if not set(donnees.autorisations) <= await droits.droits_de(session, principal):
+        raise HTTPException(status.HTTP_403_FORBIDDEN, TROP_DE_DROITS)
+    nom = donnees.nom.strip()
+    await _nom_libre(session, nom)
+    poste = PosteEquipe(
+        nom=nom,
+        description=(donnees.description or "").strip() or None,
+        autorisations=[a.value for a in droits.valeurs(frozenset(donnees.autorisations))],
+    )
+    session.add(poste)
+    await session.flush()
+    journaliser(
+        session,
+        JournalAudit,
+        action="equipe.poste_cree",
+        acteur_id=principal.id,
+        objet_type="poste_equipe",
+        objet_id=poste.id,
+        details={"nom": poste.nom, "autorisations": poste.autorisations},
+    )
+    await session.commit()
+    return await _vue_postes(session, principal)
+
+
+async def _poste_modifiable(
+    session: AsyncSession, poste_id: UUID, principal: Principal
+) -> tuple[PosteEquipe, frozenset[Autorisation]]:
+    poste = await session.get(PosteEquipe, poste_id, with_for_update=True)
+    if poste is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, POSTE_INTROUVABLE)
+    mien = await session.scalar(
+        select(MembreEquipe.id).where(
+            MembreEquipe.compte_id == principal.id, MembreEquipe.poste_id == poste.id
+        )
+    )
+    if mien is not None:
+        raise HTTPException(
+            status.HTTP_409_CONFLICT,
+            "Vous ne pouvez pas modifier votre propre poste : demandez à une autre personne",
+        )
+    mes_droits = await droits.droits_de(session, principal)
+    if not _droits_du_poste(poste) <= mes_droits:
+        raise HTTPException(status.HTTP_403_FORBIDDEN, PLUS_DE_DROITS)
+    return poste, mes_droits
+
+
+@routeur.patch(
+    "/postes-equipe/{poste_id}", summary="Renommer un poste ou changer ses autorisations"
+)
+async def modifier_poste(
+    poste_id: UUID,
+    donnees: ModificationPoste,
+    principal: Principal = Depends(postes),
+    session: AsyncSession = Depends(session_db),
+) -> Postes:
+    poste, mes_droits = await _poste_modifiable(session, poste_id, principal)
+    if donnees.nom is not None:
+        nom = donnees.nom.strip()
+        await _nom_libre(session, nom, sauf=poste.id)
+        poste.nom = nom
+    if "description" in donnees.model_fields_set:
+        poste.description = (donnees.description or "").strip() or None
+    if donnees.autorisations is not None:
+        if not set(donnees.autorisations) <= mes_droits:
+            raise HTTPException(status.HTTP_403_FORBIDDEN, TROP_DE_DROITS)
+        poste.autorisations = [a.value for a in droits.valeurs(frozenset(donnees.autorisations))]
+    journaliser(
+        session,
+        JournalAudit,
+        action="equipe.poste_modifie",
+        acteur_id=principal.id,
+        objet_type="poste_equipe",
+        objet_id=poste.id,
+        details=donnees.model_dump(mode="json", exclude_unset=True),
+    )
+    await session.commit()
+    return await _vue_postes(session, principal)
+
+
+@routeur.delete("/postes-equipe/{poste_id}", summary="Supprimer un poste que personne n'occupe")
+async def supprimer_poste(
+    poste_id: UUID,
+    principal: Principal = Depends(postes),
+    session: AsyncSession = Depends(session_db),
+) -> Postes:
+    poste, _ = await _poste_modifiable(session, poste_id, principal)
+    occupants = list(
+        await session.scalars(select(MembreEquipe).where(MembreEquipe.poste_id == poste.id))
+    )
+    if any(m.est_actif for m in occupants):
+        raise HTTPException(
+            status.HTTP_409_CONFLICT,
+            "Des personnes ont encore ce poste : donnez-leur d'abord un autre poste",
+        )
+    for ancien in occupants:
+        ancien.poste_id = None
+    await session.flush()
+    nom = poste.nom
+    await session.delete(poste)
+    journaliser(
+        session,
+        JournalAudit,
+        action="equipe.poste_supprime",
+        acteur_id=principal.id,
+        objet_type="poste_equipe",
+        objet_id=poste_id,
+        details={"nom": nom},
+    )
+    await session.commit()
+    return await _vue_postes(session, principal)

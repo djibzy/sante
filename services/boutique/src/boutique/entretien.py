@@ -31,6 +31,7 @@ from boutique.messagerie import images
 from boutique.messagerie.etats import EtatProposition
 from boutique.models import (
     Avis,
+    AvisEquipe,
     Commande,
     EvenementCommande,
     Facture,
@@ -147,6 +148,8 @@ async def anonymiser(session: AsyncSession, commandes: list[UUID]) -> list[str]:
         .where(EvenementCommande.commande_id.in_(commandes))
         .values(note="")
     )
+    # Les avis de l'équipe peuvent citer le client : ils partent avec ce qui le désigne.
+    await session.execute(delete(AvisEquipe).where(AvisEquipe.commande_id.in_(commandes)))
     _, fichiers = await effacer_messages(session, commandes, garder_les_accords=False)
     return fichiers + envoyes
 

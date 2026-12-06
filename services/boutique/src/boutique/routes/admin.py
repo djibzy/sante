@@ -8,7 +8,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import contains_eager, selectinload
 
-from boutique.config import ROLE_ADMIN_BOUTIQUE
+from boutique.equipe.autorisations import Autorisation, exiger
 from boutique.models import CATEGORIE_LIBRE, JournalAudit, PosteAtelier, Produit, Rayon, Variante
 from boutique.schemas import (
     CreationProduit,
@@ -22,10 +22,10 @@ from boutique.schemas import (
 from boutique.vues import vers_detail
 from socle.audit import journaliser
 from socle.db import session_db
-from socle.security import Principal, exiger_role
+from socle.security import Principal
 
 routeur = APIRouter(prefix="/api/v1/admin", tags=["administration"])
-administrateur = exiger_role(ROLE_ADMIN_BOUTIQUE)
+administrateur = exiger(Autorisation.CATALOGUE)
 _PRIX_REQUIS = "Un produit vendu en ligne doit avoir un prix public"
 
 

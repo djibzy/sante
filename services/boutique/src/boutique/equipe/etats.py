@@ -33,3 +33,18 @@ LIBELLES_METIER = {
     Metier.BRODERIE: "Broderie",
     Metier.AUTRE: "Autre",
 }
+
+
+class SensAvis(StrEnum):
+    """L'avis d'une personne de l'équipe sur une commande ou un devis."""
+
+    FAVORABLE = "favorable"
+    A_REVOIR = "a_revoir"
+    DEFAVORABLE = "defavorable"
+
+
+LIBELLES_AVIS = {
+    SensAvis.FAVORABLE: "Favorable",
+    SensAvis.A_REVOIR: "À revoir",
+    SensAvis.DEFAVORABLE: "Défavorable",
+}
