@@ -550,10 +550,10 @@ def main() -> int:
         if attestation.value.suggested_filename != f"attestation-{reference}.pdf":
             controle.erreurs.append("attestation : nom du fichier inattendu")
         # Le numéro imprimé se vérifie sans compte ; un numéro inventé est dit inconnu.
-        numero = re.search(rb"AT-\d+-[0-9A-F]{8}", Path(attestation.value.path()).read_bytes())
+        imprime = re.search(rb"AT-\d+-[0-9A-F]{8}", Path(attestation.value.path()).read_bytes())
         inconnu = controle.contexte().new_page()
-        if numero:
-            verifier = f"/verifier/{numero.group().decode()}"
+        if imprime:
+            verifier = f"/verifier/{imprime.group().decode()}"
             controle.aller(inconnu, verifier, "vérifier une attestation")
             expect(inconnu.get_by_text("Attestation authentique")).to_be_visible()
             expect(inconnu.get_by_role("status")).to_contain_text("Awa ")
