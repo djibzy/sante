@@ -1,8 +1,8 @@
 """Équipe et partenaires : les personnes ajoutées par la gestion (gestion, atelier, ateliers
 extérieurs de couture ou d'impression) et la personne à qui une commande est confiée.
 
-Révision : 0020
-Précédente : 0019
+Révision : 0021
+Précédente : 0020
 Créée le : 2026-12-06 18:40:00
 """
 
@@ -11,8 +11,8 @@ from collections.abc import Sequence
 import sqlalchemy as sa
 from alembic import op
 
-revision: str = "0020"
-down_revision: str | None = "0019"
+revision: str = "0021"
+down_revision: str | None = "0020"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 

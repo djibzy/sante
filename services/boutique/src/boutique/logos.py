@@ -14,7 +14,11 @@ import time
 from enum import StrEnum
 from pathlib import Path
 
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
+
 from boutique import photos
+from boutique.models import PrixLogo
 from socle.ids import uuid7
 
 SOUS_DOSSIER = "logos"
@@ -34,6 +38,12 @@ LIBELLES = {
     Emplacement.DOS: "dos",
     Emplacement.MANCHE: "manche gauche",
 }
+
+
+async def prix(session: AsyncSession) -> dict[str, int | None]:
+    """Prix d'un logo par pièce, par emplacement, réglés par la gestion (None : à confirmer)."""
+    regles = {p.emplacement: p.prix for p in await session.scalars(select(PrixLogo))}
+    return {e.value: regles.get(e.value) for e in Emplacement}
 
 
 def libelle(emplacement: str | None) -> str:

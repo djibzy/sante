@@ -4,7 +4,7 @@ Le navigateur n'envoie que des identifiants et des quantités : aucun prix venan
 n'est jamais repris, sauf ceux qu'un membre de l'équipe fixe dans un devis.
 """
 
-from collections.abc import Iterable, Sequence
+from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import UTC, date, datetime
 from uuid import UUID
@@ -13,6 +13,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
+from boutique import logos
 from boutique.commandes.cycle import ModeLivraison
 from boutique.logos import Emplacement
 from boutique.models import Produit, Variante, ZoneLivraison
@@ -48,6 +49,7 @@ class LigneTarifee:
     motif: str | None = None  # renseigné quand la ligne ne peut pas être commandée
     logo: str | None = None
     emplacement_logo: str | None = None
+    prix_logo: int | None = None  # supplément du logo, par pièce, compris dans prix_unitaire
 
     @property
     def commandable(self) -> bool:
@@ -85,7 +87,12 @@ async def charger_produits(session: AsyncSession, ids: Iterable[UUID]) -> dict[U
     return {p.id: p for p in (await session.execute(requete)).scalars()}
 
 
-def tarifer_ligne(demande: Demande, produit: Produit | None, professionnel: bool) -> LigneTarifee:
+def tarifer_ligne(
+    demande: Demande,
+    produit: Produit | None,
+    professionnel: bool,
+    prix_logos: Mapping[str, int | None] | None = None,
+) -> LigneTarifee:
     if produit is None or not produit.est_actif:
         return LigneTarifee(
             produit_id=demande.produit_id,
@@ -110,6 +117,11 @@ def tarifer_ligne(demande: Demande, produit: Produit | None, professionnel: bool
         motif = VARIANTE_INDISPONIBLE
     personnalisation = (demande.personnalisation or "").strip() or None
     logo = demande.logo if produit.personnalisable else None
+    emplacement = (demande.emplacement_logo or Emplacement.POITRINE) if logo else None
+    prix = prix_catalogue(produit, variante, professionnel)
+    # Le logo s'ajoute au prix de la pièce quand la gestion en a fixé le prix ; sinon il est
+    # confirmé au téléphone.
+    prix_logo = (prix_logos or {}).get(emplacement) if emplacement and prix is not None else None
     return LigneTarifee(
         produit_id=produit.id,
         variante_id=variante.id if variante else None,
@@ -117,13 +129,14 @@ def tarifer_ligne(demande: Demande, produit: Produit | None, professionnel: bool
         libelle=libelle(produit, variante),
         sku=variante.sku if variante else None,
         quantite=demande.quantite,
-        prix_unitaire=prix_catalogue(produit, variante, professionnel),
+        prix_unitaire=prix + (prix_logo or 0) if prix is not None else None,
         personnalisation=personnalisation if produit.personnalisable else None,
         delai_jours=produit.delai_jours,
         poste=produit.poste_atelier,
         motif=motif,
         logo=logo,
-        emplacement_logo=(demande.emplacement_logo or Emplacement.POITRINE) if logo else None,
+        emplacement_logo=emplacement,
+        prix_logo=prix_logo,
     )
 
 
@@ -131,7 +144,10 @@ async def tarifer(
     session: AsyncSession, demandes: Sequence[Demande], professionnel: bool
 ) -> list[LigneTarifee]:
     produits = await charger_produits(session, (d.produit_id for d in demandes))
-    return [tarifer_ligne(d, produits.get(d.produit_id), professionnel) for d in demandes]
+    prix_logos = await logos.prix(session) if any(d.logo for d in demandes) else None
+    return [
+        tarifer_ligne(d, produits.get(d.produit_id), professionnel, prix_logos) for d in demandes
+    ]
 
 
 def frais_de_livraison(mode: ModeLivraison, zone: ZoneLivraison | None) -> int:
