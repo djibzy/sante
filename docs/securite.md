@@ -11,7 +11,7 @@ semaine 4. Elle sera refaite avant l'ouverture au public, puis à chaque nouveau
 | Droits des personnes | « Mon compte » : télécharger toutes ses données (compte, consentements, journal, commandes, avis) ; supprimer son compte (mot de passe demandé) : compte anonymisé et numéro libéré, sessions coupées, commandes terminées anonymisées, commandes facturées détachées (gardées 10 ans), avis effacés ; impossible tant qu'une commande est attendue |
 | Mot de passe oublié | Code à 6 chiffres par SMS : seule son empreinte est gardée, 10 minutes, 5 essais, 3 codes par heure et par compte ; même réponse qu'un compte existe ou non (SMS envoyé après la réponse) ; nouveau mot de passe = toutes les sessions coupées ; 12 caractères au moins pour les comptes de l'équipe |
 | Jetons | Accès de 15 minutes signé Ed25519 (émetteur et audience vérifiés) ; rafraîchissement à usage unique, stocké en empreinte, dans un cookie httpOnly, Secure, SameSite=Lax ; réutilisation d'un jeton remplacé = toutes les sessions coupées |
-| Droits | Rôles vérifiés par l'API à chaque appel : `boutique:admin` (gestion), `boutique:atelier` (file de fabrication, sans téléphone des clients), `boutique:pro` (prix professionnel) ; attribués en ligne de commande, journalisés |
+| Droits | Rôles vérifiés par l'API à chaque appel : `boutique:admin` (gestion), `boutique:atelier` (file de fabrication, sans téléphone des clients), `boutique:partenaire` (atelier extérieur : seulement les commandes qui lui sont confiées, sans téléphone, adresse ni montant ; son accès se ferme aussitôt que la gestion le retire), `boutique:pro` (prix professionnel) ; attribués en ligne de commande, ou par la gestion depuis « Équipe et partenaires » (la boutique appelle la route interne de Comptes avec la clé partagée, qui n'accepte que les rôles de la boutique) ; journalisés des deux côtés |
 | Suivi sans compte | Clé de 128 bits tirée par l'appareil, stockée en empreinte SHA-256 ; même réponse pour une référence inconnue et une mauvaise clé ; la clé ne part pas vers les autres sites (Referrer-Policy) |
 | Abus | Limites par adresse IP (commandes, devis, suivi, connexion, inscription), assez larges pour une salle de 150 personnes derrière une même adresse (opérateurs mobiles, Wi-Fi commun) : 200 créations de compte par heure, 200 essais de connexion par 10 minutes. Compteurs gardés dans la base de chaque service, donc communs à tous ses processus et gardés après un redémarrage (`socle.limites`) ; 5 demandes non traitées au plus par numéro sur 24 heures |
 | Données | Aucune donnée de santé dans la boutique ; rappel « n'indiquez aucune information médicale » dans les champs libres ; journal d'audit sans nom ni téléphone ; numéros masqués dans les journaux d'envoi des SMS |
@@ -179,6 +179,8 @@ calcule sur le téléphone.
 
 - Donner un rôle : `docker compose exec comptes python -m comptes.outils attribuer-role
   --telephone "76…" --role boutique:admin` (retirer : `retirer-role`).
+  Les rôles de la boutique se donnent aussi depuis la gestion, page « Équipe et partenaires » ;
+  le premier compte de la gestion se crée toujours en ligne de commande.
 - Sauvegarde immédiate : `docker compose exec sauvegarde env UNE_FOIS=1 sh /sauvegarde.sh`.
 - Essai de restauration (chaque mois) : `docker compose exec sauvegarde sh
   /essai-restauration.sh` restaure la dernière sauvegarde de chaque base dans une base

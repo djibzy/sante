@@ -5,6 +5,7 @@ const { connexion, aLeRole } = useSession()
 function accueilDuCompte(): string {
   if (aLeRole('boutique:admin')) return '/gestion/tableau-de-bord'
   if (aLeRole('boutique:atelier')) return '/atelier'
+  if (aLeRole('boutique:partenaire')) return '/partenaire'
   return '/'
 }
 const telephone = ref('')

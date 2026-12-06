@@ -251,6 +251,14 @@ class PaiementVue(BaseModel):
     encaisse_le: datetime
 
 
+class Confiee(BaseModel):
+    """Personne à qui la commande est confiée (partenaire ou membre de l'équipe)."""
+
+    id: UUID
+    nom: str
+    libelle: str = Field(description="« Atelier de couture », « Atelier Bibou »…")
+
+
 class CommandeGestion(CommandeClient):
     """Vue complète pour l'équipe : notes internes, paiements, passages possibles."""
 
@@ -265,6 +273,7 @@ class CommandeGestion(CommandeClient):
     du_au_client: int = Field(description="Payé au-delà de ce que la boutique garde : à rendre")
     historique_complet: list[EvenementGestion]
     passages_possibles: list[Statut]
+    confiee_a: Confiee | None = None
 
 
 class ChangementStatut(BaseModel):

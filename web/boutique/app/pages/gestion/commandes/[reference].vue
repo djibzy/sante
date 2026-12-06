@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import type { Equipe, Membre } from '~/types/equipe'
 import type { ClientDeLaCommande, CommandeGestion, Livreur, Paiement, Statut } from '~/types/commandes'
 import type { ProduitGestion } from '~/types/gestion'
 import { classeStatut } from '~/types/commandes'
@@ -160,6 +161,7 @@ async function enregistrerArticles() {
 
 function preparer(c: CommandeGestion) {
   commande.value = c
+  confiee.value = c.confiee_a?.id ?? ''
   encaissement.montant = c.statut === 'acompte_attendu' ? c.acompte_restant : c.reste_a_payer
   remboursement.montant = c.du_au_client
   etape.date_promise = c.date_promise ?? ''
@@ -242,6 +244,23 @@ async function facturer() {
 
 // Le même numéro dans les autres commandes : cliente fidèle, commandes souvent annulées…
 const client = ref<ClientDeLaCommande | null>(null)
+// À qui la commande est confiée : un partenaire (couture, impression) ou un membre de l'équipe.
+const membres = ref<Membre[]>([])
+const confiee = ref('')
+const terminee = computed(() => ['livree', 'annulee', 'devis_refuse'].includes(commande.value?.statut ?? ''))
+async function confier() {
+  envoi.value = true
+  try {
+    const c = await appeler<CommandeGestion>(`${base}/confiee`, { method: 'PUT', body: { membre_id: confiee.value || null } })
+    preparer(c)
+    await fil.value?.charger()
+    erreur.value = ''
+  } catch (e) {
+    erreur.value = messageErreur(e)
+  } finally {
+    envoi.value = false
+  }
+}
 const moisAnnee = (iso: string) => new Date(iso).toLocaleDateString('fr-FR', { month: 'long', year: 'numeric', timeZone: 'UTC' })
 
 watch(verifie, async () => {
@@ -250,6 +269,7 @@ watch(verifie, async () => {
     livreurs.value = (await appeler<Livreur[]>('/api/v1/admin/livreurs')).filter(l => l.est_actif)
     preparer(await appeler<CommandeGestion>(base))
     client.value = await appeler<ClientDeLaCommande>(`${base}/client`)
+    membres.value = (await appeler<Equipe>('/api/v1/admin/equipe').catch(() => ({ reliee: false, membres: [] }))).membres.filter(m => m.est_actif)
   } catch (e) {
     erreur.value = messageErreur(e)
   }
@@ -389,6 +409,19 @@ watch(verifie, async () => {
           </div>
 
           <aside class="lateral">
+            <div v-if="!terminee && (membres.length || commande.confiee_a)" class="carte bloc">
+              <h2>Confiée à</h2>
+              <p v-if="commande.confiee_a"><strong>{{ commande.confiee_a.nom }}</strong>, {{ commande.confiee_a.libelle.toLowerCase() }}</p>
+              <p v-else class="aide">Personne pour l'instant. Un partenaire ne voit que les commandes que vous lui confiez.</p>
+              <div class="champ">
+                <label for="confiee-a">Confier à</label>
+                <select id="confiee-a" v-model="confiee">
+                  <option value="">Personne</option>
+                  <option v-for="m in membres" :key="m.id" :value="m.id">{{ m.nom }} ({{ m.metier_libelle ?? m.role_libelle }})</option>
+                </select>
+              </div>
+              <button type="button" class="bouton bouton-secondaire" :disabled="envoi || confiee === (commande.confiee_a?.id ?? '')" @click="confier">{{ confiee ? 'Confier la commande' : 'Ne plus la confier' }}</button>
+            </div>
             <div v-if="passages.length" class="carte bloc">
               <h2>Étape suivante</h2>
               <div class="champ">

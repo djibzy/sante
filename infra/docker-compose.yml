@@ -125,6 +125,10 @@ services:
       BOUTIQUE_CINETPAY_SITE_ID: ${BOUTIQUE_CINETPAY_SITE_ID:-}
       BOUTIQUE_TELEPHONES_EQUIPE: ${BOUTIQUE_TELEPHONES_EQUIPE:-[]}
       BOUTIQUE_ACOMPTE_POURCENT: ${BOUTIQUE_ACOMPTE_POURCENT:-50}
+      # « Équipe et partenaires » : la gestion donne les rôles de la boutique par le service
+      # Comptes (route interne, clé partagée).
+      BOUTIQUE_URL_COMPTES: http://comptes:8000
+      BOUTIQUE_CLE_SERVICES: ${CLE_SERVICES:-}
     volumes:
       - medias:/medias
     depends_on:

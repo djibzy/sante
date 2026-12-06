@@ -155,6 +155,21 @@ async def changer_etat(
     ordre = await session.get(OrdreFabrication, ordre_id)
     if ordre is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Ordre de fabrication introuvable")
+    await avancer(session, ordre, donnees, principal.id)
+    await session.commit()
+    return await vue_de(session, ordre_id)
+
+
+async def vue_de(session: AsyncSession, ordre_id: UUID) -> OrdreVue:
+    ligne = (await session.execute(_requete().where(OrdreFabrication.id == ordre_id))).one()
+    return _vue(*ligne)
+
+
+async def avancer(
+    session: AsyncSession, ordre: OrdreFabrication, donnees: ChangementEtat, acteur_id: UUID
+) -> None:
+    """Fait passer la pièce à l'état demandé (atelier ou partenaire), journalisé ; sans valider
+    la transaction."""
     depart, arrivee = EtatOrdre(ordre.etat), donnees.etat
     if arrivee not in PASSAGES_ORDRE[depart]:
         raise HTTPException(
@@ -170,19 +185,16 @@ async def changer_etat(
     if donnees.note.strip():
         ordre.note = donnees.note.strip()
     await session.flush()
-    await operations.apres_changement_ordre(session, ordre, principal.id)
+    await operations.apres_changement_ordre(session, ordre, acteur_id)
     journaliser(
         session,
         JournalAudit,
         action="atelier.ordre",
-        acteur_id=principal.id,
+        acteur_id=acteur_id,
         objet_type="ordre_fabrication",
         objet_id=ordre.id,
         details={"de": depart.value, "vers": arrivee.value},
     )
-    await session.commit()
-    ligne = (await session.execute(_requete().where(OrdreFabrication.id == ordre_id))).one()
-    return _vue(*ligne)
 
 
 async def _postes(session: AsyncSession) -> list[PosteVue]:

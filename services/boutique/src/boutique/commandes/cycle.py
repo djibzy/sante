@@ -57,6 +57,8 @@ PASSAGES: dict[Statut, frozenset[Statut]] = {
 ANNULABLES_PAR_CLIENT = frozenset(
     {Statut.DEVIS_DEMANDE, Statut.DEVIS_ENVOYE, Statut.EN_ATTENTE, Statut.ACOMPTE_ATTENDU}
 )
+# Plus rien ne se passera : livrée, annulée ou devis refusé.
+FINIES = frozenset({Statut.LIVREE, Statut.ANNULEE, Statut.DEVIS_REFUSE})
 # Demandes pas encore traitées par l'équipe : limitées par numéro de téléphone.
 EN_ATTENTE_DE_L_EQUIPE = frozenset({Statut.DEVIS_DEMANDE, Statut.EN_ATTENTE})
 

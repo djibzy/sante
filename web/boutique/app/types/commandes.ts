@@ -179,6 +179,7 @@ export interface CommandeGestion extends Commande {
   du_au_client: number // payé au-delà de ce que la boutique garde : à rendre
   historique_complet: (Evenement & { visible_client: boolean })[]
   passages_possibles: Statut[]
+  confiee_a?: { id: string, nom: string, libelle: string } | null // partenaire ou membre de l'équipe
 }
 
 /** Couleur de pastille : ce qui attend l'équipe, ce qui avance, ce qui est terminé. */
