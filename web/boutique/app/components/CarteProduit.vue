@@ -66,6 +66,7 @@ const delai = computed(() => {
 .badge-promo { background: var(--accent); color: var(--texte); }
 .texte { padding: 10px 2px 0; display: grid; gap: 4px; }
 h3 { font-size: 1rem; font-weight: 650; margin: 0; line-height: 1.3; }
+@media (max-width: 560px) { h3 { font-size: 0.93rem; } }
 .prix { margin: 0; display: flex; align-items: baseline; gap: 8px; font-weight: 750; }
 /* Plus précis que la règle propre au composant enfant : ne dépend pas de l'ordre des styles. */
 .prix .prix { font-weight: inherit; }

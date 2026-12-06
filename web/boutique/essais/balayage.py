@@ -144,6 +144,20 @@ def main() -> int:
                 erreurs.append(f"{chemin} : la page déborde de l'écran du téléphone")
             erreurs.extend(f"{chemin} : accessibilité, {d}" for d in accessibilite(page))
 
+        # Téléphone : barre d'onglets en bas de l'accueil, remplacée sur la fiche d'un produit par
+        # la barre d'achat, qui ramène au choix de la taille tant qu'il n'est pas fait.
+        courante["chemin"] = "navigation du téléphone"
+        page.goto(f"{ADRESSE}/", wait_until="networkidle")
+        onglets = page.get_by_role("navigation", name="Navigation principale")
+        expect(onglets.get_by_role("link", name="Panier")).to_be_visible()
+        page.goto(f"{ADRESSE}/produits/tunique-col-v", wait_until="networkidle")
+        expect(onglets).to_have_count(0)
+        achat = page.get_by_role("region", name="Achat rapide")
+        achat.get_by_role("button", name="Ajouter", exact=True).click()
+        expect(achat).to_contain_text("Choisissez votre taille.")
+        page.get_by_label("Texte à broder (facultatif)").fill("Awa Sidibé, infirmière")
+        expect(page.locator(".apercu-broderie")).to_have_text("Awa Sidibé, infirmière")
+
         # Gestes essentiels : taille conseillée, ajout au panier, filtre par couleur.
         courante["chemin"] = "parcours d'achat"
         page.goto(f"{ADRESSE}/produits/tunique-col-v", wait_until="networkidle")
