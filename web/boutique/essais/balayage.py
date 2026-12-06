@@ -11,7 +11,9 @@ compte de l'équipe doivent tourner (voir .github/workflows/ci.yml).
 
 import os
 import re
+import struct
 import sys
+import zlib
 from contextlib import suppress
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
@@ -82,6 +84,33 @@ EQUIPE = [
 IGNORES = ("401", "cross-world service worker", "NUXT_E5002")
 AXE = (Path(__file__).resolve().parents[1] / "node_modules" / "axe-core" / "axe.min.js").read_text()
 REGLES = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]
+
+
+def logo_png(cote: int = 64) -> bytes:
+    """Petit logo d'essai (carré vert sur fond transparent), sans bibliothèque d'images."""
+
+    def bloc(nature: bytes, donnees: bytes) -> bytes:
+        corps = nature + donnees
+        return struct.pack(">I", len(donnees)) + corps + struct.pack(">I", zlib.crc32(corps))
+
+    marge = cote // 4
+    lignes = b"".join(
+        b"\x00"
+        + b"".join(
+            bytes((0, 122, 94, 255))
+            if marge <= x < cote - marge and marge <= y < cote - marge
+            else bytes(4)
+            for x in range(cote)
+        )
+        for y in range(cote)
+    )
+    entete = struct.pack(">IIBBBBB", cote, cote, 8, 6, 0, 0, 0)
+    return (
+        b"\x89PNG\r\n\x1a\n"
+        + bloc(b"IHDR", entete)
+        + bloc(b"IDAT", zlib.compress(lignes))
+        + bloc(b"IEND", b"")
+    )
 
 
 def accessibilite(page: Page) -> list[str]:
@@ -157,6 +186,16 @@ def main() -> int:
         expect(achat).to_contain_text("Choisissez votre taille.")
         page.get_by_label("Texte à broder (facultatif)").fill("Awa Sidibé, infirmière")
         expect(page.locator(".apercu-broderie")).to_have_text("Awa Sidibé, infirmière")
+        # Impression à la demande : le logo envoyé se pose sur la tenue dessinée.
+        page.locator(".choix-logo input[type=file]").set_input_files(
+            {"name": "logo.png", "mimeType": "image/png", "buffer": logo_png()}
+        )
+        expect(page.locator(".apercu-logo.logo-poitrine")).to_be_visible()
+        page.locator(".choix-logo").get_by_text("Dos", exact=True).click()
+        expect(page.locator(".apercu-logo.logo-dos")).to_be_visible()
+        expect(page.get_by_text("Aperçu du dos")).to_be_visible()
+        expect(page.locator(".apercu-broderie")).to_have_count(0)
+        erreurs.extend(f"fiche avec logo : accessibilité, {d}" for d in accessibilite(page))
 
         # Gestes essentiels : taille conseillée, ajout au panier, filtre par couleur.
         courante["chemin"] = "parcours d'achat"

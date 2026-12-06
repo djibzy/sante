@@ -98,7 +98,7 @@ async def chiffrer(
             LigneChiffree(
                 produit_id=ligne.produit_id,
                 a_la_demande=acompte.a_la_demande(
-                    ligne.poste, ligne.personnalisation, regle.acompte_postes
+                    ligne.poste, ligne.personnalisation, regle.acompte_postes, ligne.logo
                 ),
                 variante_id=ligne.variante_id,
                 produit_slug=ligne.produit_slug,
@@ -108,6 +108,9 @@ async def chiffrer(
                 prix_unitaire=ligne.prix_unitaire,
                 montant=ligne.montant,
                 personnalisation=ligne.personnalisation,
+                logo=ligne.logo,
+                emplacement_logo=ligne.emplacement_logo,
+                prix_logo=ligne.prix_logo,
                 commandable=ligne.commandable,
                 motif=ligne.motif,
             )

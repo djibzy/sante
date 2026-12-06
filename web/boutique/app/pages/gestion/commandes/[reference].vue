@@ -77,6 +77,8 @@ interface LigneEditee {
   quantite: number
   prix_unitaire: number
   personnalisation: string | null
+  logo?: string | null
+  emplacement_logo?: string | null
 }
 const devis = reactive({ lignes: [] as LigneEditee[], remise: 0, frais_livraison: 0, validite_jours: 30, note: '' })
 const devisModifiable = computed(() => ['devis_demande', 'devis_envoye'].includes(commande.value?.statut ?? ''))
@@ -92,6 +94,8 @@ interface LigneCorrigee {
   quantite: number
   prix_unitaire: number | null
   personnalisation: string | null
+  logo?: string | null
+  emplacement_logo?: string | null
 }
 const articles = reactive({ ouvert: false, lignes: [] as LigneCorrigee[], note: '', prevenir: true, ajout: { produit_id: '', variante_id: '', quantite: 1 } })
 const articlesModifiables = computed(() => ['en_attente', 'acompte_attendu'].includes(commande.value?.statut ?? ''))
@@ -114,6 +118,7 @@ async function ouvrirArticles() {
   articles.lignes = c.lignes.map(l => ({
     produit_id: l.produit_id, variante_id: l.variante_id, libelle: l.libelle, quantite: l.quantite,
     prix_unitaire: l.prix_unitaire, personnalisation: l.personnalisation,
+    logo: l.logo ?? null, emplacement_logo: l.emplacement_logo ?? null,
   }))
   articles.prevenir = true
   articles.ouvert = true
@@ -142,6 +147,7 @@ async function enregistrerArticles() {
       produit_id: l.produit_id, variante_id: l.variante_id, quantite: l.quantite,
       prix_unitaire: l.produit_id ? null : l.prix_unitaire, personnalisation: l.personnalisation,
       libelle: l.produit_id ? null : l.libelle,
+      logo: l.logo ?? null, emplacement_logo: l.emplacement_logo ?? null,
     })),
     note: articles.note,
     prevenir_client: articles.prevenir,
@@ -161,6 +167,7 @@ function preparer(c: CommandeGestion) {
   devis.lignes = c.lignes.map(l => ({
     produit_id: l.produit_id, variante_id: l.variante_id, libelle: l.libelle,
     quantite: l.quantite, prix_unitaire: l.prix_unitaire, personnalisation: l.personnalisation,
+    logo: l.logo ?? null, emplacement_logo: l.emplacement_logo ?? null,
   }))
   devis.remise = c.remise
   devis.frais_livraison = c.frais_livraison
@@ -213,6 +220,7 @@ async function envoyerDevis() {
     lignes: devis.lignes.map(l => ({
       produit_id: l.produit_id, variante_id: l.variante_id, quantite: l.quantite, prix_unitaire: l.prix_unitaire,
       personnalisation: l.personnalisation, libelle: l.produit_id ? null : l.libelle,
+      logo: l.logo ?? null, emplacement_logo: l.emplacement_logo ?? null,
     })),
     remise: devis.remise,
     frais_livraison: devis.frais_livraison,
@@ -300,7 +308,7 @@ watch(verifie, async () => {
               <div class="table-devis">
                 <div v-for="(l, i) in devis.lignes" :key="i" class="ligne-devis">
                   <input v-if="!l.produit_id" v-model="l.libelle" aria-label="Libellé" placeholder="Libellé de la ligne">
-                  <span v-else>{{ l.libelle }}<small v-if="l.personnalisation">, texte « {{ l.personnalisation }} »</small></span>
+                  <span v-else>{{ l.libelle }}<small v-if="l.personnalisation">, texte « {{ l.personnalisation }} »</small><small v-if="l.logo">, logo : {{ libelleEmplacement(l.emplacement_logo) }}</small></span>
                   <label>Qté <input v-model.number="l.quantite" type="number" min="1" inputmode="numeric"></label>
                   <label>Prix <input v-model.number="l.prix_unitaire" type="number" min="0" step="500" inputmode="numeric"></label>
                   <button type="button" class="bouton bouton-discret" @click="devis.lignes.splice(i, 1)">Retirer</button>
@@ -328,7 +336,7 @@ watch(verifie, async () => {
                 <div class="table-devis">
                   <div v-for="(l, i) in articles.lignes" :key="i" class="ligne-devis ligne-article">
                     <input v-if="!l.produit_id" v-model="l.libelle" aria-label="Libellé" placeholder="Libellé de la ligne">
-                    <span v-else>{{ l.libelle.split(' – ')[0] }}<small v-if="l.personnalisation">, texte « {{ l.personnalisation }} »</small></span>
+                    <span v-else>{{ l.libelle.split(' – ')[0] }}<small v-if="l.personnalisation">, texte « {{ l.personnalisation }} »</small><small v-if="l.logo">, logo : {{ libelleEmplacement(l.emplacement_logo) }}</small></span>
                     <label v-if="l.produit_id && variantesDe[l.produit_id]?.length">
                       Variante
                       <select v-model="l.variante_id">
@@ -365,7 +373,7 @@ watch(verifie, async () => {
                 </div>
               </template>
               <template v-else>
-                <DetailCommande :commande="commande" />
+                <DetailCommande :commande="commande" :base="base" />
                 <div v-if="articlesModifiables" class="corriger">
                   <button type="button" class="bouton bouton-secondaire" @click="ouvrirArticles">Corriger les articles</button>
                   <span class="aide">Taille, quantité, ajout ou retrait, avant la fabrication. Total, acompte et code promo suivent.</span>

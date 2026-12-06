@@ -7,6 +7,7 @@ export interface Ordre {
   poste: string
   libelle: string
   personnalisation: string | null
+  logo?: string | null // emplacement du logo du client (« dos »), image : /atelier/ordres/{id}/logo
   quantite: number
   etat: EtatOrdre
   etat_libelle: string

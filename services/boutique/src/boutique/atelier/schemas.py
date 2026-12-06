@@ -16,6 +16,9 @@ class OrdreVue(BaseModel):
     poste: str
     libelle: str
     personnalisation: str | None
+    logo: str | None = Field(
+        None, description="Emplacement du logo du client, s'il y en a un (image : …/logo)"
+    )
     quantite: int
     etat: EtatOrdre
     etat_libelle: str

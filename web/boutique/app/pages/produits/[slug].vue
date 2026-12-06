@@ -2,6 +2,7 @@
 import type { PageAvis } from '~/types/avis'
 import { formaterNote } from '~/types/avis'
 import type { Metier, PageProduits, ProduitDetail } from '~/types/catalogue'
+import type { LogoChoisi } from '~/utils/logos'
 
 const route = useRoute()
 const config = useRuntimeConfig()
@@ -42,6 +43,7 @@ const remise = computed(() => {
 const metiersDuProduit = computed(() => (metiers.value ?? []).filter(m => produit.value?.metiers.includes(m.slug)))
 const quantite = ref(1)
 const personnalisation = ref('')
+const logo = ref<LogoChoisi | null>(null)
 const ajoute = ref(false)
 const erreur = ref('')
 const { ajouter } = usePanier()
@@ -98,7 +100,14 @@ const apercuBroderie = computed(() => {
   const texte = personnalisation.value.trim()
   if (!texte || !produit.value?.personnalisable || !forme.value || !teinte.value) return null
   if (produit.value.images[photo.value] && !photoAbsente.value) return null
+  if (logo.value?.emplacement === 'dos') return null // aperçu du dos : le nom est devant
   return { texte, couleur: estClaire(teinte.value) ? 'var(--primaire)' : '#ffffff' }
+})
+const dessinVisible = computed(() => !!forme.value && !!teinte.value && (!produit.value?.images[photo.value] || photoAbsente.value))
+// Le logo du client, posé sur la tenue dessinée à l'emplacement choisi.
+const apercuLogo = computed(() => {
+  if (!logo.value || !produit.value?.personnalisable || !dessinVisible.value) return null
+  return { adresse: logo.value.apercu, emplacement: logo.value.emplacement }
 })
 
 // Barre d'achat fixe en bas du téléphone : le prix et le bouton restent sous le pouce. Sans taille
@@ -126,6 +135,9 @@ function ajouterAuPanier() {
     variante_id: variante.value?.id ?? null,
     quantite: Math.max(1, Math.min(500, Math.round(quantite.value) || 1)),
     personnalisation: p.personnalisable ? personnalisation.value.trim() || null : null,
+    logo: p.personnalisable ? logo.value?.jeton ?? null : null,
+    emplacement_logo: p.personnalisable && logo.value ? logo.value.emplacement : null,
+    logo_vignette: p.personnalisable ? logo.value?.vignette ?? null : null,
     slug: p.slug,
     nom: p.nom,
     variante: variante.value?.libelle ?? null,
@@ -135,7 +147,7 @@ function ajouterAuPanier() {
   if (taille.value) retenirTaille(p.rayon_slug, taille.value)
   ajoute.value = true
 }
-watch([couleur, taille, quantite, personnalisation], () => {
+watch([couleur, taille, quantite, personnalisation, logo], () => {
   ajoute.value = false
   erreur.value = ''
 })
@@ -156,6 +168,9 @@ const acompte = computed(() => {
   if (!p.acompte_pourcent) return null
   if (p.acompte_toujours) {
     return `Fait à la demande : un acompte de ${p.acompte_pourcent} % vous est demandé une fois la commande confirmée. La fabrication commence à sa réception ; il n'est pas remboursable si vous annulez.`
+  }
+  if (logo.value) {
+    return `Avec votre logo, l'article est fait pour vous : acompte de ${p.acompte_pourcent} % à la confirmation, non remboursable si vous annulez.`
   }
   if (personnalisation.value.trim()) {
     return `Avec votre texte, l'article est fait pour vous : acompte de ${p.acompte_pourcent} % à la confirmation, non remboursable si vous annulez.`
@@ -230,6 +245,10 @@ useHead(() => {
           <span v-if="remise" class="badge badge-promo">−{{ remise }} %</span>
         </span>
         <span v-if="apercuBroderie" class="apercu-broderie" :style="{ color: apercuBroderie.couleur }" aria-hidden="true">{{ apercuBroderie.texte }}</span>
+        <template v-if="apercuLogo">
+          <img :src="apercuLogo.adresse" alt="" class="apercu-logo" :class="`logo-${apercuLogo.emplacement}`" aria-hidden="true">
+          <span v-if="apercuLogo.emplacement === 'dos'" class="vue-de-dos">Aperçu du dos</span>
+        </template>
         <BoutonFavori :slug="produit.slug" :nom="produit.nom" class="bouton-favori" />
         <div v-if="produit.images.length > 1" class="vignettes">
           <button
@@ -293,6 +312,7 @@ useHead(() => {
             <input id="personnalisation" v-model="personnalisation" maxlength="60" placeholder="Aminata Traoré, sage-femme">
             <span class="aide">Nom et fonction, affichés sur la tenue dessinée. Nous vérifions l'orthographe avec vous avant de broder. <NuxtLink to="/broderie">En savoir plus</NuxtLink></span>
           </div>
+          <ChoixLogo v-if="produit.personnalisable" v-model="logo" :dessin="dessinVisible" />
 
           <div class="achat">
             <div class="champ quantite">
@@ -430,6 +450,15 @@ useHead(() => {
 .apercu-broderie {
   position: absolute; left: 57%; top: 33%; max-width: 30%; font-family: Georgia, 'Times New Roman', serif; font-style: italic;
   font-size: clamp(0.62rem, 2.6vw, 0.95rem); line-height: 1.15; overflow-wrap: anywhere; pointer-events: none;
+}
+/* Logo du client sur la tenue dessinée (repère : le dessin fait 100 × 125). */
+.visuel .apercu-logo { position: absolute; width: 14%; height: auto; object-fit: contain; pointer-events: none; }
+.visuel .logo-poitrine { left: 58%; top: 38%; width: 11%; }
+.visuel .logo-manche { left: 71.5%; top: 37%; width: 8%; transform: rotate(-10deg); }
+.visuel .logo-dos { left: 35%; top: 30%; width: 30%; }
+.vue-de-dos {
+  position: absolute; top: 14px; left: 50%; transform: translateX(-50%); padding: 4px 12px; border-radius: 999px;
+  background: var(--surface); color: var(--texte); font-size: 0.85rem; font-weight: 700; box-shadow: 0 2px 8px rgba(23, 21, 58, 0.12);
 }
 .espace-barre, .barre-achat { display: none; }
 @media (max-width: 900px) {
