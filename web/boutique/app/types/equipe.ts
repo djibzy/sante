@@ -11,6 +11,9 @@ export interface Membre {
   metier: MetierPartenaire | null
   metier_libelle: string | null
   est_actif: boolean
+  /** Pour la gestion : vide, tous les droits. */
+  poste_id: string | null
+  poste_nom: string | null
   commandes_confiees: number
 }
 
@@ -18,6 +21,49 @@ export interface Equipe {
   reliee: boolean
   membres: Membre[]
 }
+
+/** Ce qu'un poste de l'équipe permet dans la gestion (vérifié par l'API à chaque appel). */
+export type Autorisation =
+  | 'commandes.voir' | 'commandes.traiter' | 'commandes.confier' | 'commandes.avis' | 'paiements'
+  | 'clients' | 'catalogue' | 'livraisons' | 'chiffres' | 'equipe.membres' | 'equipe.postes'
+
+export interface PosteEquipe {
+  id: string
+  nom: string
+  description: string | null
+  autorisations: Autorisation[]
+  membres: number
+}
+
+export interface Postes {
+  groupes: { titre: string, autorisations: { code: Autorisation, libelle: string }[] }[]
+  postes: PosteEquipe[]
+  mes_autorisations: Autorisation[]
+}
+
+export interface Moi {
+  nom: string
+  poste: string | null
+  autorisations: Autorisation[]
+}
+
+export type SensAvis = 'favorable' | 'a_revoir' | 'defavorable'
+
+export interface AvisEquipe {
+  id: string
+  auteur: string
+  est_le_mien: boolean
+  sens: SensAvis
+  sens_libelle: string
+  commentaire: string
+  modifie_le: string
+}
+
+export const SENS_AVIS: { code: SensAvis, nom: string }[] = [
+  { code: 'favorable', nom: 'Favorable' },
+  { code: 'a_revoir', nom: 'À revoir' },
+  { code: 'defavorable', nom: 'Défavorable' },
+]
 
 export const ROLES_MEMBRE: { code: RoleMembre, nom: string, aide: string }[] = [
   { code: 'gestion', nom: 'Gestion de la boutique', aide: 'Commandes, catalogue, équipe : tout l\'espace équipe.' },

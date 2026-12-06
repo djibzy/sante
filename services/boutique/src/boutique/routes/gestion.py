@@ -44,7 +44,8 @@ from boutique.commandes.tarifs import (
     prix_catalogue,
 )
 from boutique.commandes.vues import vue_gestion, vue_resume
-from boutique.config import ROLE_ADMIN_BOUTIQUE, ParametresBoutique
+from boutique.config import ParametresBoutique
+from boutique.equipe.autorisations import Autorisation, exiger
 from boutique.logos import Emplacement
 from boutique.messagerie import operations as fil
 from boutique.messagerie.etats import Auteur
@@ -63,10 +64,13 @@ from boutique.notifications import boite, messages
 from boutique.promotions.service import montant as montant_promo
 from socle.audit import journaliser
 from socle.db import session_db
-from socle.security import Principal, exiger_role
+from socle.security import Principal
 
 routeur = APIRouter(prefix="/api/v1/admin", tags=["gestion des commandes"])
-equipe = exiger_role(ROLE_ADMIN_BOUTIQUE)
+voir = exiger(Autorisation.COMMANDES_VOIR)
+traiter = exiger(Autorisation.COMMANDES_TRAITER)
+encaissement = exiger(Autorisation.PAIEMENTS)
+livraison = exiger(Autorisation.LIVRAISONS)
 _409 = status.HTTP_409_CONFLICT
 _422 = status.HTTP_422_UNPROCESSABLE_CONTENT
 DEVIS_MODIFIABLES = frozenset({Statut.DEVIS_DEMANDE, Statut.DEVIS_ENVOYE})
@@ -90,7 +94,7 @@ async def lister(
     messages_a_lire: bool = Query(False, description="Seulement celles où un client a écrit"),
     page: int = Query(1, ge=1),
     par_page: int = Query(30, ge=1, le=100),
-    _: Principal = Depends(equipe),
+    _: Principal = Depends(voir),
     session: AsyncSession = Depends(session_db),
 ) -> PageCommandes:
     filtres: list[ColumnElement[bool]] = []
@@ -133,7 +137,7 @@ async def lister(
 @routeur.get("/commandes/{reference}", summary="Détail d'une commande")
 async def detail(
     reference: str,
-    _: Principal = Depends(equipe),
+    _: Principal = Depends(voir),
     session: AsyncSession = Depends(session_db),
 ) -> CommandeGestion:
     return vue_gestion(await acces.charger(session, reference))
@@ -143,7 +147,7 @@ async def detail(
 async def changer_statut(
     reference: str,
     donnees: ChangementStatut,
-    principal: Principal = Depends(equipe),
+    principal: Principal = Depends(traiter),
     session: AsyncSession = Depends(session_db),
 ) -> CommandeGestion:
     commande = await acces.charger(session, reference)
@@ -188,7 +192,7 @@ async def changer_statut(
 async def encaisser(
     reference: str,
     donnees: NouveauPaiement,
-    principal: Principal = Depends(equipe),
+    principal: Principal = Depends(encaissement),
     session: AsyncSession = Depends(session_db),
 ) -> CommandeGestion:
     commande = await acces.charger(session, reference)
@@ -232,7 +236,7 @@ async def encaisser(
 )
 async def client_de_la_commande(
     reference: str,
-    principal: Principal = Depends(equipe),
+    principal: Principal = Depends(voir),
     session: AsyncSession = Depends(session_db),
 ) -> ClientDeLaCommande:
     commande = await acces.charger(session, reference)
@@ -278,7 +282,7 @@ async def client_de_la_commande(
 async def rembourser(
     reference: str,
     donnees: NouveauRemboursement,
-    principal: Principal = Depends(equipe),
+    principal: Principal = Depends(encaissement),
     session: AsyncSession = Depends(session_db),
 ) -> CommandeGestion:
     commande = await acces.charger(session, reference)
@@ -382,7 +386,7 @@ async def emettre_devis(
     reference: str,
     donnees: EmissionDevis,
     request: Request,
-    principal: Principal = Depends(equipe),
+    principal: Principal = Depends(traiter),
     session: AsyncSession = Depends(session_db),
 ) -> CommandeGestion:
     commande = await acces.charger(session, reference)
@@ -450,7 +454,7 @@ async def modifier_articles(
     reference: str,
     donnees: ModificationArticles,
     request: Request,
-    principal: Principal = Depends(equipe),
+    principal: Principal = Depends(traiter),
     session: AsyncSession = Depends(session_db),
 ) -> CommandeGestion:
     commande = await acces.charger(session, reference)
@@ -519,7 +523,7 @@ async def modifier_articles(
 async def devis_en_pdf(
     reference: str,
     request: Request,
-    _: Principal = Depends(equipe),
+    _: Principal = Depends(voir),
     session: AsyncSession = Depends(session_db),
 ) -> Response:
     return reponse_devis(await acces.charger(session, reference), _parametres(request))
@@ -527,7 +531,7 @@ async def devis_en_pdf(
 
 @routeur.get("/zones-livraison", summary="Toutes les zones, actives ou non")
 async def lister_zones(
-    _: Principal = Depends(equipe), session: AsyncSession = Depends(session_db)
+    _: Principal = Depends(livraison), session: AsyncSession = Depends(session_db)
 ) -> list[ZoneGestion]:
     requete = select(ZoneLivraison).order_by(ZoneLivraison.position, ZoneLivraison.nom)
     return [ZoneGestion.model_validate(z) for z in (await session.execute(requete)).scalars()]
@@ -536,7 +540,7 @@ async def lister_zones(
 @routeur.post("/zones-livraison", status_code=status.HTTP_201_CREATED, summary="Ajouter une zone")
 async def creer_zone(
     donnees: CreationZone,
-    principal: Principal = Depends(equipe),
+    principal: Principal = Depends(livraison),
     session: AsyncSession = Depends(session_db),
 ) -> ZoneGestion:
     zone = ZoneLivraison(**donnees.model_dump())
@@ -563,7 +567,7 @@ async def creer_zone(
 async def modifier_zone(
     zone_id: UUID,
     donnees: ModificationZone,
-    principal: Principal = Depends(equipe),
+    principal: Principal = Depends(livraison),
     session: AsyncSession = Depends(session_db),
 ) -> ZoneGestion:
     zone = await session.get(ZoneLivraison, zone_id)
@@ -589,7 +593,7 @@ async def modifier_zone(
 @routeur.post("/commandes/{reference}/facture", summary="Émettre la facture sans attendre")
 async def emettre_facture(
     reference: str,
-    principal: Principal = Depends(equipe),
+    principal: Principal = Depends(encaissement),
     session: AsyncSession = Depends(session_db),
 ) -> CommandeGestion:
     commande = await acces.charger(session, reference)
@@ -613,7 +617,7 @@ async def emettre_facture(
 async def facture_en_pdf(
     reference: str,
     request: Request,
-    _: Principal = Depends(equipe),
+    _: Principal = Depends(voir),
     session: AsyncSession = Depends(session_db),
 ) -> Response:
     return reponse_facture(await acces.charger(session, reference), _parametres(request))
@@ -621,7 +625,7 @@ async def facture_en_pdf(
 
 @routeur.get("/livraisons", summary="Feuille de route : à livrer et en cours de livraison")
 async def livraisons(
-    _: Principal = Depends(equipe), session: AsyncSession = Depends(session_db)
+    _: Principal = Depends(livraison), session: AsyncSession = Depends(session_db)
 ) -> list[ArretLivraison]:
     requete = (
         acces.requete_resumes()
@@ -660,7 +664,7 @@ async def livraisons(
 
 @routeur.get("/livreurs", summary="Livreurs")
 async def lister_livreurs(
-    _: Principal = Depends(equipe), session: AsyncSession = Depends(session_db)
+    _: Principal = Depends(livraison), session: AsyncSession = Depends(session_db)
 ) -> list[LivreurVue]:
     livreurs = await session.scalars(select(Livreur).order_by(Livreur.nom))
     return [LivreurVue.model_validate(livreur) for livreur in livreurs]
@@ -669,7 +673,7 @@ async def lister_livreurs(
 @routeur.post("/livreurs", status_code=status.HTTP_201_CREATED, summary="Ajouter un livreur")
 async def creer_livreur(
     donnees: CreationLivreur,
-    principal: Principal = Depends(equipe),
+    principal: Principal = Depends(livraison),
     session: AsyncSession = Depends(session_db),
 ) -> LivreurVue:
     telephone = operations.telephone(donnees.telephone)
@@ -696,7 +700,7 @@ async def creer_livreur(
 async def modifier_livreur(
     livreur_id: UUID,
     donnees: ModificationLivreur,
-    principal: Principal = Depends(equipe),
+    principal: Principal = Depends(livraison),
     session: AsyncSession = Depends(session_db),
 ) -> LivreurVue:
     livreur = await session.get(Livreur, livreur_id)

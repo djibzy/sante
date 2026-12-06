@@ -1,34 +1,50 @@
 <script setup lang="ts">
+import type { Autorisation } from '~/types/equipe'
+
 // Enveloppe des écrans de l'équipe : attend la session, puis affiche le contenu ou l'invitation.
 const props = withDefaults(defineProps<{ roles?: string[] }>(), { roles: () => ['boutique:admin'] })
 const route = useRoute()
 const secondCodeExige = useSecondCodeExige()
 const { verifie, autorise, utilisateur, estGestionnaire } = useEquipe(props.roles)
 
-const GROUPES = [
-  { nom: 'Aujourd\'hui', liens: [{ nom: 'Ce qui attend', lien: '/gestion/tableau-de-bord' }] },
+const { peut, charger } = useDroits()
+watch(verifie, (pret) => { if (pret && estGestionnaire.value) void charger() }, { immediate: true })
+
+// Chaque lien n'apparaît qu'avec l'autorisation qu'il demande (l'API la vérifie aussi).
+type Lien = { nom: string, lien: string, droits?: Autorisation[] }
+const TOUS_LES_GROUPES: { nom: string, liens: Lien[] }[] = [
+  { nom: 'Aujourd\'hui', liens: [{ nom: 'Ce qui attend', lien: '/gestion/tableau-de-bord', droits: ['chiffres'] }] },
   {
     nom: 'Commandes',
     liens: [
-      { nom: 'Commandes', lien: '/gestion' }, { nom: 'Livraisons', lien: '/gestion/livraisons' },
+      { nom: 'Commandes', lien: '/gestion', droits: ['commandes.voir'] },
+      { nom: 'Livraisons', lien: '/gestion/livraisons', droits: ['livraisons'] },
       { nom: 'Atelier', lien: '/atelier' },
     ],
   },
   {
     nom: 'Catalogue',
     liens: [
-      { nom: 'Produits', lien: '/gestion/catalogue' }, { nom: 'Stock', lien: '/gestion/stock' },
-      { nom: 'Tenues proposées', lien: '/gestion/tenues' }, { nom: 'Codes promo', lien: '/gestion/codes-promo' },
-      { nom: 'Avis', lien: '/gestion/avis' },
+      { nom: 'Produits', lien: '/gestion/catalogue', droits: ['catalogue'] },
+      { nom: 'Stock', lien: '/gestion/stock', droits: ['catalogue'] },
+      { nom: 'Tenues proposées', lien: '/gestion/tenues', droits: ['catalogue'] },
+      { nom: 'Codes promo', lien: '/gestion/codes-promo', droits: ['catalogue'] },
+      { nom: 'Avis', lien: '/gestion/avis', droits: ['clients'] },
     ],
   },
-  { nom: 'Équipe', liens: [{ nom: 'Équipe et partenaires', lien: '/gestion/equipe' }] },
+  {
+    nom: 'Équipe',
+    liens: [{ nom: 'Équipe et postes', lien: '/gestion/equipe', droits: ['equipe.membres', 'equipe.postes'] }],
+  },
 ]
+const GROUPES = computed(() => TOUS_LES_GROUPES
+  .map(g => ({ ...g, liens: g.liens.filter(l => !l.droits || peut(...l.droits)) }))
+  .filter(g => g.liens.length))
 // La partie ouverte : celle dont un lien mène à la page (le catalogue garde ses sous-pages).
 const groupe = computed(() => {
   const ici = route.path.replace(/\/$/, '') || '/'
   const touche = (lien: string) => ici === lien || (lien !== '/gestion' && ici.startsWith(`${lien}/`))
-  return GROUPES.find(g => g.liens.some(l => touche(l.lien))) ?? null
+  return GROUPES.value.find(g => g.liens.some(l => touche(l.lien))) ?? null
 })
 </script>
 

@@ -12,7 +12,7 @@ from boutique.atelier.etats import MotifStock
 from boutique.atelier.schemas import Inventaire, LigneStock, MouvementVue, NouveauMouvement
 from boutique.atelier.stock import est_en_stock, lignes_de_stock
 from boutique.commandes.cycle import Statut
-from boutique.config import ROLE_ADMIN_BOUTIQUE
+from boutique.equipe.autorisations import Autorisation, exiger
 from boutique.models import (
     Commande,
     JournalAudit,
@@ -21,10 +21,10 @@ from boutique.models import (
 )
 from socle.audit import journaliser
 from socle.db import session_db
-from socle.security import Principal, exiger_role
+from socle.security import Principal
 
 routeur = APIRouter(prefix="/api/v1/admin/stock", tags=["stock"])
-equipe = exiger_role(ROLE_ADMIN_BOUTIQUE)
+equipe = exiger(Autorisation.CATALOGUE)
 _422 = status.HTTP_422_UNPROCESSABLE_CONTENT
 A_PREPARER = (Statut.CONFIRMEE, Statut.EN_PREPARATION)
 

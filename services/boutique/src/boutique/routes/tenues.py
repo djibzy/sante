@@ -7,18 +7,18 @@ from fastapi import APIRouter, Depends, HTTPException, Response, status
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from boutique.config import ROLE_ADMIN_BOUTIQUE
+from boutique.equipe.autorisations import Autorisation, exiger
 from boutique.models import JournalAudit, TenueProposee
 from boutique.schemas import Metier
 from boutique.tenues import service
 from boutique.tenues.schemas import ModificationTenue, NouvelleTenue, TenueGestion, TenueVue
 from socle.audit import journaliser
 from socle.db import session_db
-from socle.security import Principal, exiger_role
+from socle.security import Principal
 
 routeur = APIRouter(prefix="/api/v1", tags=["catalogue"])
 routeur_equipe = APIRouter(prefix="/api/v1/admin", tags=["gestion du catalogue"])
-equipe = exiger_role(ROLE_ADMIN_BOUTIQUE)
+equipe = exiger(Autorisation.CATALOGUE)
 ORDRE = (TenueProposee.position, TenueProposee.cree_le)
 
 

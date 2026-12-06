@@ -16,7 +16,8 @@ from fastapi.responses import FileResponse
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from boutique.commandes import acces
-from boutique.config import ROLE_ADMIN_BOUTIQUE, ParametresBoutique
+from boutique.config import ParametresBoutique
+from boutique.equipe.autorisations import Autorisation, exiger
 from boutique.messagerie import operations
 from boutique.messagerie.etats import Auteur
 from boutique.messagerie.operations import Acteur
@@ -25,10 +26,11 @@ from boutique.models import Commande
 from boutique.routes.commandes import CLE, LIMITE_LECTURES
 from socle.db import session_db
 from socle.limites import LimiteDebit
-from socle.security import Principal, exiger_role, principal_requis
+from socle.security import Principal, principal_requis
 
 routeur = APIRouter(prefix="/api/v1", tags=["messagerie"])
-equipe = exiger_role(ROLE_ADMIN_BOUTIQUE)
+voir = exiger(Autorisation.COMMANDES_VOIR)
+clients = exiger(Autorisation.CLIENTS)
 # Par adresse IP ; la vraie limite est celle des messages par commande et par jour.
 LIMITE_MESSAGES = Depends(LimiteDebit("messages", nombre=40, secondes=600))
 
@@ -182,7 +184,7 @@ GESTION = "/admin/commandes/{reference}"
 
 @routeur.get(f"{GESTION}/fil", summary="Le fil d'une commande, étapes internes comprises")
 async def lire_en_gestion(
-    reference: str, _: Principal = Depends(equipe), session: AsyncSession = Depends(session_db)
+    reference: str, _: Principal = Depends(voir), session: AsyncSession = Depends(session_db)
 ) -> Fil:
     return await operations.fil(session, await acces.charger(session, reference), Auteur.EQUIPE)
 
@@ -198,7 +200,7 @@ async def ecrire_au_client(
     texte: str = Form("", max_length=TEXTE_MAX),
     proposition: bool = Form(False),
     image: UploadFile | None = File(None),
-    principal: Principal = Depends(equipe),
+    principal: Principal = Depends(clients),
     session: AsyncSession = Depends(session_db),
 ) -> EntreeFil:
     parametres = _parametres(request)
@@ -220,7 +222,7 @@ async def ecrire_au_client(
     summary="L'équipe a lu les messages du client",
 )
 async def lu_par_l_equipe(
-    reference: str, _: Principal = Depends(equipe), session: AsyncSession = Depends(session_db)
+    reference: str, _: Principal = Depends(clients), session: AsyncSession = Depends(session_db)
 ) -> None:
     await operations.marquer_lus(session, await acces.charger(session, reference), Auteur.EQUIPE)
     await session.commit()
@@ -235,7 +237,7 @@ async def retirer(
     message_id: UUID,
     donnees: Retrait,
     request: Request,
-    principal: Principal = Depends(equipe),
+    principal: Principal = Depends(clients),
     session: AsyncSession = Depends(session_db),
 ) -> EntreeFil:
     message = await operations.retirer(
@@ -258,7 +260,7 @@ async def annuler_proposition(
     reference: str,
     message_id: UUID,
     request: Request,
-    principal: Principal = Depends(equipe),
+    principal: Principal = Depends(clients),
     session: AsyncSession = Depends(session_db),
 ) -> EntreeFil:
     message = await operations.annuler_proposition(
@@ -280,7 +282,7 @@ async def voir_en_gestion(
     reference: str,
     message_id: UUID,
     request: Request,
-    _: Principal = Depends(equipe),
+    _: Principal = Depends(voir),
     session: AsyncSession = Depends(session_db),
 ) -> FileResponse:
     commande = await acces.charger(session, reference)

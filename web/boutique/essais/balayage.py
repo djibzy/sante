@@ -13,6 +13,7 @@ import os
 import re
 import struct
 import sys
+import time
 import zlib
 from contextlib import suppress
 from pathlib import Path
@@ -252,10 +253,30 @@ def main() -> int:
             page.goto(f"{ADRESSE}{chemin}", wait_until="networkidle")
             erreurs.extend(f"{chemin} : accessibilité, {d}" for d in accessibilite(page))
 
-        # La commande passée plus haut, ouverte par l'équipe, articles en cours de correction.
+        # Un poste de l'équipe, créé avec ses autorisations cochées.
+        courante["chemin"] = "/gestion/equipe (nouveau poste)"
+        page.goto(f"{ADRESSE}/gestion/equipe", wait_until="networkidle")
+        page.get_by_role("button", name="Créer un poste").click()
+        page.get_by_label("Nom du poste").fill(f"Vente {int(time.time())}")
+        page.get_by_label("Voir les commandes et les demandes de devis").check()
+        page.get_by_label("Donner son avis sur une commande ou un devis").check()
+        if page.evaluate("document.documentElement.scrollWidth") > 391:
+            erreurs.append("/gestion/equipe : le nouveau poste déborde de l'écran du téléphone")
+        erreurs.extend(
+            f"/gestion/equipe (nouveau poste) : accessibilité, {d}" for d in accessibilite(page)
+        )
+        page.get_by_role("button", name="Créer le poste").click()
+        expect(page.get_by_role("button", name="Créer un poste")).to_be_visible()
+
+        # La commande passée plus haut, ouverte par l'équipe : l'avis de l'équipe, puis les
+        # articles en cours de correction.
         chemin = f"/gestion/commandes/{reference}"
         courante["chemin"] = chemin
         page.goto(f"{ADRESSE}{chemin}", wait_until="networkidle")
+        page.get_by_label("À revoir").check()
+        page.get_by_label("Pourquoi (facultatif)").fill("Taille à confirmer avec la clinique")
+        page.get_by_role("button", name="Donner mon avis").click()
+        expect(page.locator(".avis-equipe .sens-a_revoir")).to_be_visible()
         page.get_by_role("button", name="Corriger les articles").click()
         expect(page.locator(".ligne-article")).to_have_count(1)
         if page.evaluate("document.documentElement.scrollWidth") > 391:

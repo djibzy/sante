@@ -17,14 +17,16 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from boutique import logos, photos
 from boutique.commandes import acces
 from boutique.config import ROLE_ADMIN_BOUTIQUE, ROLE_ATELIER, ParametresBoutique
+from boutique.equipe.autorisations import Autorisation, exiger
 from boutique.models import JournalAudit, OrdreFabrication, PrixLogo
 from socle.audit import journaliser
 from socle.db import session_db
 from socle.limites import LimiteDebit
-from socle.security import Principal, exiger_role, exiger_un_role
+from socle.security import Principal, exiger_un_role
 
 routeur = APIRouter(prefix="/api/v1", tags=["logos"])
-equipe = exiger_role(ROLE_ADMIN_BOUTIQUE)
+voir = exiger(Autorisation.COMMANDES_VOIR)
+catalogue = exiger(Autorisation.CATALOGUE)
 atelier = exiger_un_role(ROLE_ATELIER, ROLE_ADMIN_BOUTIQUE)
 # Par adresse IP : de quoi essayer plusieurs logos, pas de quoi remplir le disque.
 LIMITE_ENVOIS = Depends(LimiteDebit("logos", nombre=20, secondes=3600))
@@ -83,7 +85,7 @@ async def logo_de_la_ligne(
     reference: str,
     ligne_id: UUID,
     request: Request,
-    _: Principal = Depends(equipe),
+    _: Principal = Depends(voir),
     session: AsyncSession = Depends(session_db),
 ) -> FileResponse:
     commande = await acces.charger(session, reference)
@@ -122,7 +124,7 @@ async def lire_prix(session: AsyncSession = Depends(session_db)) -> PrixDesLogos
 @routeur.put("/admin/logos/prix", summary="Régler le prix d'un logo par pièce")
 async def regler_prix(
     donnees: PrixDesLogos,
-    principal: Principal = Depends(equipe),
+    principal: Principal = Depends(catalogue),
     session: AsyncSession = Depends(session_db),
 ) -> PrixDesLogos:
     avant = await logos.prix(session)

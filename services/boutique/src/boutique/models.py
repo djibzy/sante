@@ -33,7 +33,7 @@ from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
 
 from boutique.atelier.etats import EtatOrdre, MotifStock
 from boutique.commandes.cycle import ModeLivraison, Moyen, Statut, valeurs_sql
-from boutique.equipe.etats import Metier, RoleMembre
+from boutique.equipe.etats import Metier, RoleMembre, SensAvis
 from boutique.messagerie.etats import Auteur, EtatProposition
 from boutique.metiers import GENRES, MANCHES, UNIVERS
 from socle.audit import JournalAuditMixin
@@ -222,6 +222,19 @@ class Livreur(IdMixin, HorodatageMixin, Base):
     est_actif: Mapped[bool] = mapped_column(nullable=False, default=True, server_default=true())
 
 
+class PosteEquipe(IdMixin, HorodatageMixin, Base):
+    """Poste de l'équipe créé par la gestion (vendeuse, responsable des devis…) et les
+    autorisations qu'il donne (``equipe.autorisations``)."""
+
+    __tablename__ = "postes_equipe"
+
+    nom: Mapped[str] = mapped_column(String(60), unique=True, nullable=False)
+    description: Mapped[str | None] = mapped_column(String(300))
+    autorisations: Mapped[list[str]] = mapped_column(
+        ARRAY(String(30)), nullable=False, default=list, server_default="{}"
+    )
+
+
 class MembreEquipe(IdMixin, HorodatageMixin, Base):
     """Personne de l'équipe ou partenaire (atelier de couture, imprimeur), ajoutée par la gestion.
     Ses droits sont un rôle de son compte (service Comptes) ; ici, ce que la boutique en sait."""
@@ -240,6 +253,10 @@ class MembreEquipe(IdMixin, HorodatageMixin, Base):
     role: Mapped[str] = mapped_column(String(20), nullable=False)
     metier: Mapped[str | None] = mapped_column(String(20))
     est_actif: Mapped[bool] = mapped_column(nullable=False, default=True, server_default=true())
+    # Pour la gestion : vide, tous les droits ; sinon, ceux du poste.
+    poste_id: Mapped[UUID | None] = mapped_column(ForeignKey("postes_equipe.id"), index=True)
+
+    poste: Mapped[PosteEquipe | None] = relationship(lazy="raise")
 
 
 class PrixLogo(Base):
@@ -409,6 +426,26 @@ class EvenementCommande(IdMixin, Base):
     cree_le: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, default=_maintenant
     )
+
+
+class AvisEquipe(IdMixin, HorodatageMixin, Base):
+    """Avis d'une personne de l'équipe sur une commande ou un devis, pour décider ensemble.
+    Interne : le client ne le voit jamais. Un avis par personne et par commande, qu'elle peut
+    changer."""
+
+    __tablename__ = "avis_equipe"
+    __table_args__ = (
+        CheckConstraint(f"sens IN ({valeurs_sql(SensAvis)})", name="sens_valide"),
+        UniqueConstraint("commande_id", "auteur_id", name="un_avis_par_personne"),
+    )
+
+    commande_id: Mapped[UUID] = mapped_column(
+        ForeignKey("commandes.id", ondelete="CASCADE"), index=True, nullable=False
+    )
+    auteur_id: Mapped[UUID] = mapped_column(Uuid, nullable=False)  # compte (Comptes)
+    auteur_nom: Mapped[str] = mapped_column(String(120), nullable=False)
+    sens: Mapped[str] = mapped_column(String(20), nullable=False)
+    commentaire: Mapped[str] = mapped_column(Text, nullable=False, default="", server_default="")
 
 
 class Paiement(IdMixin, Base):

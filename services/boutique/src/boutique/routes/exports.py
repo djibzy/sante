@@ -13,15 +13,15 @@ from sqlalchemy.orm import contains_eager
 
 from boutique.commandes.cycle import LIBELLES, Moyen, Statut
 from boutique.commandes.pdf import MOYENS
-from boutique.config import ROLE_ADMIN_BOUTIQUE
+from boutique.equipe.autorisations import Autorisation, exiger
 from boutique.models import Commande, Facture, JournalAudit, Paiement, Remboursement
 from socle.audit import journaliser
 from socle.db import session_db
-from socle.security import Principal, exiger_role
+from socle.security import Principal
 from socle.tableurs import en_csv
 
 routeur = APIRouter(prefix="/api/v1/admin/exports", tags=["tableau de bord"])
-equipe = exiger_role(ROLE_ADMIN_BOUTIQUE)
+equipe = exiger(Autorisation.CHIFFRES)
 Nature = Literal["factures", "encaissements", "commandes"]
 LIBELLES_MOYENS = {**MOYENS, Moyen.MOBILE_MONEY: "paiement mobile"}
 # Devis pas encore acceptés, devis refusés, commandes annulées : le client ne doit rien.

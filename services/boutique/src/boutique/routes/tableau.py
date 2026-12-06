@@ -5,14 +5,14 @@ from datetime import UTC, date, datetime, timedelta
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from boutique.config import ROLE_ADMIN_BOUTIQUE
+from boutique.equipe.autorisations import Autorisation, exiger
 from boutique.indicateurs.calculs import tableau_de_bord
 from boutique.indicateurs.schemas import TableauDeBord
 from socle.db import session_db
-from socle.security import Principal, exiger_role
+from socle.security import Principal
 
 routeur = APIRouter(prefix="/api/v1/admin", tags=["tableau de bord"])
-equipe = exiger_role(ROLE_ADMIN_BOUTIQUE)
+equipe = exiger(Autorisation.CHIFFRES)
 _422 = status.HTTP_422_UNPROCESSABLE_CONTENT
 
 

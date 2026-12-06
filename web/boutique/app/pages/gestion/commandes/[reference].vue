@@ -8,6 +8,7 @@ const route = useRoute()
 const reference = String(route.params.reference).toUpperCase()
 useSeoMeta({ title: reference, robots: 'noindex' })
 const { appeler, telecharger } = useApiBoutique()
+const { peut } = useDroits()
 const { verifie, autorise } = useEquipe()
 const commande = ref<CommandeGestion | null>(null)
 const erreur = ref('')
@@ -266,8 +267,9 @@ const moisAnnee = (iso: string) => new Date(iso).toLocaleDateString('fr-FR', { m
 watch(verifie, async () => {
   if (!autorise.value) return
   try {
-    livreurs.value = (await appeler<Livreur[]>('/api/v1/admin/livreurs')).filter(l => l.est_actif)
     preparer(await appeler<CommandeGestion>(base))
+    // Selon le poste, certaines listes sont refusées : la fiche s'affiche quand même.
+    livreurs.value = (await appeler<Livreur[]>('/api/v1/admin/livreurs').catch(() => [])).filter(l => l.est_actif)
     client.value = await appeler<ClientDeLaCommande>(`${base}/client`)
     membres.value = (await appeler<Equipe>('/api/v1/admin/equipe').catch(() => ({ reliee: false, membres: [] }))).membres.filter(m => m.est_actif)
   } catch (e) {
@@ -409,6 +411,7 @@ watch(verifie, async () => {
           </div>
 
           <aside class="lateral">
+            <AvisDeLEquipe v-if="peut('commandes.avis', 'commandes.voir')" class="carte bloc" :base="base" :peut-donner="peut('commandes.avis')" />
             <div v-if="!terminee && (membres.length || commande.confiee_a)" class="carte bloc">
               <h2>Confiée à</h2>
               <p v-if="commande.confiee_a"><strong>{{ commande.confiee_a.nom }}</strong>, {{ commande.confiee_a.libelle.toLowerCase() }}</p>
