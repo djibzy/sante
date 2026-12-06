@@ -348,6 +348,9 @@ class LigneCommande(IdMixin, Base):
     prix_unitaire: Mapped[int] = mapped_column(nullable=False)
     montant: Mapped[int] = mapped_column(nullable=False)
     personnalisation: Mapped[str | None] = mapped_column(String(200))  # texte à broder
+    # Logo du client à broder ou imprimer (boutique.logos) : nom du fichier privé, emplacement.
+    logo: Mapped[str | None] = mapped_column(String(60))
+    emplacement_logo: Mapped[str | None] = mapped_column(String(20))
     position: Mapped[int] = mapped_column(nullable=False, default=0, server_default="0")
 
     commande: Mapped[Commande] = relationship(back_populates="lignes", lazy="raise")
@@ -433,6 +436,8 @@ class OrdreFabrication(IdMixin, HorodatageMixin, Base):
     poste: Mapped[str] = mapped_column(ForeignKey("postes_atelier.code"), nullable=False)
     libelle: Mapped[str] = mapped_column(String(250), nullable=False)
     personnalisation: Mapped[str | None] = mapped_column(String(200))
+    logo: Mapped[str | None] = mapped_column(String(60))
+    emplacement_logo: Mapped[str | None] = mapped_column(String(20))
     quantite: Mapped[int] = mapped_column(nullable=False)
     etat: Mapped[str] = mapped_column(String(20), index=True, nullable=False)
     date_promise: Mapped[date | None] = mapped_column(Date)

@@ -101,7 +101,7 @@ onBeforeUnmount(() => clearInterval(minuterie))
         <button type="button" class="bouton bouton-secondaire" :disabled="impression" @click="etiquettes">
           {{ impression ? 'Préparation…' : `Imprimer les étiquettes (${ordres.length})` }}
         </button>
-        <span class="aide">Une par pièce de la file, avec le texte à broder en entier : à épingler sur le vêtement.</span>
+        <span class="aide">Une par pièce de la file, avec le texte à broder en entier et l'emplacement du logo : à épingler sur le vêtement.</span>
       </div>
       <div v-if="erreur" class="alerte alerte-erreur" role="alert">{{ erreur }}</div>
       <p v-if="verifie && !ordres.length" class="vide">Rien à fabriquer pour le moment.</p>
@@ -116,6 +116,10 @@ onBeforeUnmount(() => clearInterval(minuterie))
           </div>
           <p class="quoi"><span class="quantite">{{ o.quantite }} ×</span> {{ o.libelle }}</p>
           <p v-if="o.personnalisation" class="texte-a-broder">« {{ o.personnalisation }} »</p>
+          <div v-if="o.logo" class="logo-a-broder">
+            <ImageDuFil :chemin="`/api/v1/atelier/ordres/${o.id}/logo`" :description="`Logo du client, ${o.logo}`" class="image-logo" />
+            <span>Logo du client : <strong>{{ o.logo }}</strong></span>
+          </div>
           <p class="pour">
             Pour {{ o.client }}<template v-if="o.date_promise">, promis le {{ formaterDate(o.date_promise) }}</template>
           </p>
@@ -163,4 +167,7 @@ onBeforeUnmount(() => clearInterval(minuterie))
 .pour { color: var(--texte-doux); }
 .actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 4px; }
 .actions .bouton { min-height: 54px; flex: 1; font-size: 1.05rem; }
+.logo-a-broder { display: flex; align-items: center; gap: 12px; margin: 8px 0; }
+/* Plus précis que la règle du composant enfant (ImageDuFil). */
+.logo-a-broder .image-logo { max-width: 110px; background: var(--fond-doux); }
 </style>

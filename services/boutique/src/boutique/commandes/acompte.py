@@ -17,8 +17,11 @@ from boutique.models import Commande, LigneCommande, Produit
 ARRONDI = 100  # FCFA
 
 
-def a_la_demande(poste: str | None, personnalisation: str | None, postes: list[str]) -> bool:
-    return poste in postes or bool(personnalisation and personnalisation.strip())
+def a_la_demande(
+    poste: str | None, personnalisation: str | None, postes: list[str], logo: str | None = None
+) -> bool:
+    """Fabriqué par l'atelier, brodé d'un texte ou du logo du client."""
+    return poste in postes or bool(logo) or bool(personnalisation and personnalisation.strip())
 
 
 def calculer(montant_a_la_demande: int, total: int, pourcent: int) -> int:
@@ -34,7 +37,7 @@ def pour_panier(lignes: Iterable[LigneTarifee], total: int, regle: ParametresBou
         ligne.montant
         for ligne in lignes
         if ligne.commandable
-        and a_la_demande(ligne.poste, ligne.personnalisation, regle.acompte_postes)
+        and a_la_demande(ligne.poste, ligne.personnalisation, regle.acompte_postes, ligne.logo)
     )
     return calculer(montant, total, regle.acompte_pourcent)
 
@@ -50,7 +53,7 @@ def pour_lignes(
     for ligne in lignes:
         produit = produits.get(ligne.produit_id) if ligne.produit_id else None
         poste = produit.poste_atelier if produit else None
-        if a_la_demande(poste, ligne.personnalisation, regle.acompte_postes):
+        if a_la_demande(poste, ligne.personnalisation, regle.acompte_postes, ligne.logo):
             montant += ligne.montant
     return calculer(montant, total, regle.acompte_pourcent)
 

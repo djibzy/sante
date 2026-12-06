@@ -24,6 +24,8 @@ export interface LigneChiffree {
   prix_unitaire: number | null
   montant: number
   personnalisation: string | null
+  logo?: string | null // jeton du logo du client, à broder ou imprimer
+  emplacement_logo?: string | null
   commandable: boolean
   motif: string | null
 }
@@ -68,6 +70,8 @@ export interface LigneCommande {
   prix_unitaire: number
   montant: number
   personnalisation: string | null
+  logo?: string | null // logo du client (image lue par l'équipe seulement)
+  emplacement_logo?: string | null
 }
 
 export interface Evenement {

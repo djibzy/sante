@@ -30,12 +30,16 @@ const aLaDemande = (index: number) => !!chiffrage.value?.acompte && !!chiffrage.
     </div>
     <div v-else class="colonnes">
       <ul class="lignes" aria-label="Articles du panier">
-        <li v-for="(ligne, index) in lignes" :key="`${ligne.produit_id}-${ligne.variante_id}-${ligne.personnalisation}`" class="carte ligne">
+        <li v-for="(ligne, index) in lignes" :key="`${ligne.produit_id}-${ligne.variante_id}-${ligne.personnalisation}-${ligne.logo}-${ligne.emplacement_logo}`" class="carte ligne">
           <ChartePictogramme :type="ligne.rayon_slug" :taille="52" />
           <div class="infos">
             <NuxtLink :to="`/produits/${ligne.slug}`" class="nom">{{ ligne.nom }}</NuxtLink>
             <span v-if="ligne.variante" class="aide">{{ ligne.variante }}</span>
             <span v-if="ligne.personnalisation" class="aide">Texte : « {{ ligne.personnalisation }} »</span>
+            <span v-if="ligne.logo" class="aide avec-logo">
+              <img v-if="ligne.logo_vignette" :src="ligne.logo_vignette" alt="" width="28" height="28">
+              Votre logo : {{ libelleEmplacement(ligne.emplacement_logo) }} (prix confirmé à l'appel)
+            </span>
             <span v-if="aLaDemande(index)" class="aide">Fait à la demande : compte dans l'acompte</span>
             <span v-if="remarque(index)" class="alerte alerte-erreur remarque">{{ remarque(index) }}</span>
           </div>
@@ -96,4 +100,6 @@ const aLaDemande = (index: number) => !!chiffrage.value?.acompte && !!chiffrage.
 .retirer { grid-area: retirer; justify-self: end; min-height: 36px; font-size: 0.9rem; }
 .resume { padding: 18px; display: grid; gap: 12px; position: sticky; top: 84px; }
 .desactive { opacity: 0.5; pointer-events: auto; cursor: not-allowed; }
+.avec-logo { display: flex; align-items: center; gap: 6px; }
+.avec-logo img { width: 28px; height: 28px; object-fit: contain; border-radius: 6px; background: var(--fond-doux); }
 </style>

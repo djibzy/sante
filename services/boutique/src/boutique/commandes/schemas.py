@@ -6,6 +6,7 @@ from uuid import UUID
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from boutique.commandes.cycle import ModeLivraison, ModePaiement, Moyen, Statut
+from boutique.logos import MOTIF_JETON, Emplacement
 
 _CLE = r"^[A-Za-z0-9_-]+$"
 
@@ -46,6 +47,10 @@ class LigneDemandee(BaseModel):
     variante_id: UUID | None = None
     quantite: int = Field(ge=1, le=500)
     personnalisation: str | None = Field(None, max_length=200, description="Texte à broder")
+    logo: str | None = Field(
+        None, pattern=MOTIF_JETON, description="Jeton du logo envoyé (POST /api/v1/logos)"
+    )
+    emplacement_logo: Emplacement | None = None
 
 
 class Livraison(BaseModel):
@@ -71,6 +76,8 @@ class LigneChiffree(BaseModel):
     prix_unitaire: int | None
     montant: int
     personnalisation: str | None
+    logo: str | None = None
+    emplacement_logo: str | None = None
     commandable: bool
     motif: str | None
 
@@ -133,6 +140,8 @@ class LigneVue(BaseModel):
     prix_unitaire: int
     montant: int
     personnalisation: str | None
+    logo: str | None = Field(None, description="Logo du client à broder (lu par l'équipe)")
+    emplacement_logo: str | None = None
 
 
 class EvenementVue(BaseModel):
@@ -379,6 +388,10 @@ class LigneDevis(BaseModel):
     quantite: int = Field(ge=1, le=10_000)
     prix_unitaire: int | None = Field(None, ge=0, le=100_000_000)
     personnalisation: str | None = Field(None, max_length=200)
+    logo: str | None = Field(
+        None, pattern=MOTIF_JETON, description="Logo déjà envoyé par le client pour cette commande"
+    )
+    emplacement_logo: Emplacement | None = None
 
 
 class ModificationArticles(BaseModel):

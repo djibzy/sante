@@ -14,6 +14,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
 from boutique.commandes.cycle import ModeLivraison
+from boutique.logos import Emplacement
 from boutique.models import Produit, Variante, ZoneLivraison
 
 PHARMACIEN = "délivré par notre pharmacien partenaire, il ne peut pas être commandé en ligne"
@@ -28,6 +29,8 @@ class Demande:
     variante_id: UUID | None
     quantite: int
     personnalisation: str | None = None
+    logo: str | None = None  # jeton du logo envoyé (boutique.logos)
+    emplacement_logo: str | None = None
 
 
 @dataclass(frozen=True)
@@ -43,6 +46,8 @@ class LigneTarifee:
     delai_jours: int
     poste: str | None = None  # poste de l'atelier qui fabrique l'article
     motif: str | None = None  # renseigné quand la ligne ne peut pas être commandée
+    logo: str | None = None
+    emplacement_logo: str | None = None
 
     @property
     def commandable(self) -> bool:
@@ -104,6 +109,7 @@ def tarifer_ligne(demande: Demande, produit: Produit | None, professionnel: bool
     elif demande.variante_id is not None and (variante is None or not variante.est_active):
         motif = VARIANTE_INDISPONIBLE
     personnalisation = (demande.personnalisation or "").strip() or None
+    logo = demande.logo if produit.personnalisable else None
     return LigneTarifee(
         produit_id=produit.id,
         variante_id=variante.id if variante else None,
@@ -116,6 +122,8 @@ def tarifer_ligne(demande: Demande, produit: Produit | None, professionnel: bool
         delai_jours=produit.delai_jours,
         poste=produit.poste_atelier,
         motif=motif,
+        logo=logo,
+        emplacement_logo=(demande.emplacement_logo or Emplacement.POITRINE) if logo else None,
     )
 
 
