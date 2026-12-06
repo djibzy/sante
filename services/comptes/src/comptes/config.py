@@ -9,6 +9,7 @@ ROLES_EQUIPE = frozenset(
         "admin",
         "boutique:admin",
         "boutique:atelier",
+        "boutique:partenaire",
         "prestations:admin",
         "prestations:terrain",
         "campagnes:proprietaire",

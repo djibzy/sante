@@ -70,6 +70,7 @@ ROLES_CONNUS = frozenset(
         ROLE_ADMIN,
         "boutique:admin",
         "boutique:atelier",
+        "boutique:partenaire",
         "boutique:pro",
         "prestations:admin",
         "prestations:terrain",

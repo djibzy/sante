@@ -51,6 +51,7 @@ _COMPLETE = (
     selectinload(Commande.zone),
     selectinload(Commande.livreur),
     selectinload(Commande.facture),
+    selectinload(Commande.confiee_a),
 )
 
 

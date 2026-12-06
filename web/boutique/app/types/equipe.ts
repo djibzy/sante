@@ -1,0 +1,51 @@
+/** Équipe et partenaires de la boutique (gestion, atelier, ateliers extérieurs). */
+export type RoleMembre = 'gestion' | 'atelier' | 'partenaire'
+export type MetierPartenaire = 'couture' | 'impression' | 'broderie' | 'autre'
+
+export interface Membre {
+  id: string
+  nom: string
+  telephone: string
+  role: RoleMembre
+  role_libelle: string
+  metier: MetierPartenaire | null
+  metier_libelle: string | null
+  est_actif: boolean
+  commandes_confiees: number
+}
+
+export interface Equipe {
+  reliee: boolean
+  membres: Membre[]
+}
+
+export const ROLES_MEMBRE: { code: RoleMembre, nom: string, aide: string }[] = [
+  { code: 'gestion', nom: 'Gestion de la boutique', aide: 'Commandes, catalogue, équipe : tout l\'espace équipe.' },
+  { code: 'atelier', nom: 'Atelier Bibou', aide: 'La file de fabrication, sans le téléphone des clients.' },
+  { code: 'partenaire', nom: 'Partenaire', aide: 'Atelier de couture, imprimeur : seulement les commandes que vous lui confiez.' },
+]
+
+export const METIERS_PARTENAIRE: { code: MetierPartenaire, nom: string }[] = [
+  { code: 'couture', nom: 'Atelier de couture' },
+  { code: 'impression', nom: 'Impression' },
+  { code: 'broderie', nom: 'Broderie' },
+  { code: 'autre', nom: 'Autre' },
+]
+
+/** Ce que voit un partenaire d'une commande qui lui est confiée (ni téléphone, ni montant). */
+export interface LignePartenaire {
+  id: string
+  libelle: string
+  quantite: number
+  personnalisation: string | null
+  logo: string | null // emplacement du logo (« dos »)
+}
+
+export interface CommandePartenaire {
+  reference: string
+  client: string
+  statut_libelle: string
+  date_promise: string | null
+  lignes: LignePartenaire[]
+  ordres: import('~/types/atelier').Ordre[]
+}

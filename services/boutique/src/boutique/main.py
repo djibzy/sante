@@ -8,6 +8,7 @@ from fastapi.staticfiles import StaticFiles
 
 from boutique import photos
 from boutique.config import ParametresBoutique
+from boutique.equipe.annuaire import annuaire_pour
 from boutique.paiements.fournisseurs import configuration_incomplete
 from boutique.routes import (
     admin,
@@ -17,6 +18,7 @@ from boutique.routes import (
     catalogue_gestion,
     codes_promo,
     commandes,
+    equipe,
     explorer,
     exports,
     gestion,
@@ -24,6 +26,7 @@ from boutique.routes import (
     mes_donnees,
     messagerie,
     paiements,
+    partenaire,
     stock,
     tableau,
     tenues,
@@ -50,6 +53,8 @@ def creer_app(parametres: ParametresBoutique | None = None) -> FastAPI:
             catalogue_gestion.routeur,
             codes_promo.routeur,
             gestion.routeur,
+            equipe.routeur,
+            partenaire.routeur,
             logos.routeur,
             avis.routeur_equipe,
             atelier.routeur,
@@ -71,4 +76,6 @@ def creer_app(parametres: ParametresBoutique | None = None) -> FastAPI:
         logging.getLogger("boutique.paiements").warning(
             "Paiement mobile éteint", extra={"raison": manque}
         )
+    # Ajout des membres de l'équipe et des partenaires (rôles des comptes, service Comptes).
+    application.state.annuaire = annuaire_pour(p)
     return application

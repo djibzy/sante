@@ -9,6 +9,8 @@ from socle.telephones import normaliser_telephone
 ROLE_ADMIN_BOUTIQUE = "boutique:admin"
 # Atelier : voit la file de fabrication (sans les téléphones des clients), rien d'autre.
 ROLE_ATELIER = "boutique:atelier"
+# Partenaire (atelier de couture, imprimeur) : ne voit que les commandes qu'on lui confie.
+ROLE_PARTENAIRE = "boutique:partenaire"
 # Soignant ou structure dont le statut a été vérifié : il paie le prix professionnel.
 ROLE_PRO = "boutique:pro"
 
@@ -51,6 +53,12 @@ class ParametresBoutique(ParametresService, ParametresSms):
     @classmethod
     def _numeros_e164(cls, numeros: list[str]) -> list[str]:
         return [normaliser_telephone(numero) for numero in numeros]
+
+    # Service Comptes sur le réseau interne (ex. http://comptes:8000) et clé partagée entre
+    # services : la gestion y ajoute les membres de l'équipe et les partenaires. Vides : la page
+    # « Équipe et partenaires » le dit, et les rôles se donnent en ligne de commande.
+    url_comptes: str = ""
+    cle_services: SecretStr = SecretStr("")
 
     # Adresse publique de la boutique, pour les liens de suivi envoyés par SMS.
     url_publique: str = ""

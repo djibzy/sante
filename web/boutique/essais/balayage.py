@@ -72,6 +72,7 @@ EQUIPE = [
     "/gestion/avis",
     "/gestion/tenues",
     "/gestion/codes-promo",
+    "/gestion/equipe",
     "/gestion?onglet=a-rembourser",
     "/atelier",
     "/mon-compte",
