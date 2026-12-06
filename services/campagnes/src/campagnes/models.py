@@ -173,6 +173,20 @@ class Campagne(IdMixin, HorodatageMixin, Base):
     # (campagnes.conservation). Le bilan, figé juste avant, reste : il n'a que des totaux.
     nominatif_efface_le: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     bilan_fige: Mapped[dict[str, Any] | None] = mapped_column(JSONB)
+    # L'identité de la campagne : ce qui la fait reconnaître sur ses pages et ses documents.
+    slogan: Mapped[str] = mapped_column(String(120), nullable=False, default="", server_default="")
+    # « #1b6b45 » ; vide : la couleur de l'organisation. Toujours assez foncée pour un texte blanc.
+    couleur: Mapped[str] = mapped_column(String(7), nullable=False, default="", server_default="")
+    # Une image déposée dans les fichiers de la campagne. Sans clé étrangère : un fichier retiré
+    # laisse simplement la campagne sans logo.
+    logo_id: Mapped[UUID | None] = mapped_column(Uuid)
+    # Qui signe les attestations des bénévoles, et à quel titre.
+    signataire_nom: Mapped[str] = mapped_column(
+        String(NOM), nullable=False, default="", server_default=""
+    )
+    signataire_fonction: Mapped[str] = mapped_column(
+        String(100), nullable=False, default="", server_default=""
+    )
     revision: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
     cree_par: Mapped[UUID | None] = mapped_column(Uuid)
 
@@ -881,3 +895,27 @@ class CompteurLimite(LimiteDebitMixin, Base):
     """Compteurs des limites de débit, partagés par les processus du service (socle.limites)."""
 
     __tablename__ = "limites_debit"
+
+
+class AttestationEmise(IdMixin, Base):
+    """Une attestation de participation remise : un numéro par bénévole et par campagne, gardé
+    d'un téléchargement à l'autre, que l'on vérifie en ligne (QR code imprimé sur le document).
+
+    Le nom du titulaire s'efface avec la fiche, ou à la fin de conservation de la campagne : le
+    numéro reste alors vérifiable, sans nom."""
+
+    __tablename__ = "attestations"
+    __table_args__ = (
+        UniqueConstraint("campagne_id", "profil_id", name="uq_attestations_campagne_profil"),
+        Index("ix_attestations_profil", "profil_id"),
+    )
+
+    numero: Mapped[str] = mapped_column(String(24), nullable=False, unique=True)
+    campagne_id: Mapped[UUID] = mapped_column(
+        ForeignKey("campagnes.id", ondelete="CASCADE"), nullable=False
+    )
+    profil_id: Mapped[UUID | None] = mapped_column(ForeignKey("profils.id", ondelete="SET NULL"))
+    titulaire: Mapped[str] = mapped_column(String(2 * NOM + 1), nullable=False, default="")
+    premiere_le: Mapped[date] = mapped_column(Date, nullable=False)
+    emise_le: Mapped[date] = mapped_column(Date, nullable=False)
+    emissions: Mapped[int] = mapped_column(Integer, nullable=False, default=1)

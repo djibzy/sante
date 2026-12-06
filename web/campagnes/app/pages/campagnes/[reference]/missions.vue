@@ -128,6 +128,20 @@ async function annuler(m: Affectation) {
   await lister()
 }
 
+/** Toutes les attestations de la campagne, une page par bénévole : à imprimer, signer, tamponner. */
+const enLot = ref(false)
+async function attestationsEnLot() {
+  erreur.value = message.value = ''
+  enLot.value = true
+  try {
+    await telecharger(`/api/v1/campagnes/${reference.value}/attestations`, `attestations-${reference.value}.pdf`)
+  } catch (e) {
+    erreur.value = messageApi(e)
+  } finally {
+    enLot.value = false
+  }
+}
+
 /** L'attestation du bénévole, remise par la coordination (pour qui n'a pas de compte). */
 async function attestation(m: Affectation) {
   erreur.value = message.value = ''
@@ -158,6 +172,7 @@ quandPret(async () => {
         <h2>Missions</h2>
         <div class="boutons">
           <NuxtLink class="bouton bouton-secondaire" :to="`/campagnes/${reference}/presences`">Équipe et présences</NuxtLink>
+          <button type="button" class="bouton bouton-secondaire" :disabled="enLot" @click="attestationsEnLot">{{ enLot ? 'Préparation…' : 'Toutes les attestations (PDF)' }}</button>
           <button v-if="campagne?.ouverte && edite !== 'nouvelle'" type="button" class="bouton" @click="editer(null)">Confier une mission</button>
         </div>
       </div>

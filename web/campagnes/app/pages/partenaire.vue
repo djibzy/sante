@@ -29,7 +29,7 @@ quandPret(async () => {
         <p v-if="!espace.campagnes.length" class="aide">Aucune campagne n'est partagée avec votre structure pour le moment.</p>
         <article v-for="c in espace.campagnes" :key="c.reference" class="carte fiche">
           <div class="entete-page">
-            <h2>{{ c.nom }}</h2>
+            <MarqueCampagne :reference="c.reference" :nom="c.nom" :identite="c.identite" niveau="h2" :taille="44" />
             <span class="pastille">{{ c.libelle_cycle }}</span>
           </div>
           <p>{{ c.theme }}<template v-if="c.theme"> · </template>{{ periode(c.debut_le, c.fin_le) }}<template v-if="c.commune"> · {{ c.commune }}</template></p>

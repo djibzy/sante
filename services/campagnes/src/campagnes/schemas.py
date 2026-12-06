@@ -3,6 +3,7 @@ courts, les choix viennent de listes. Les réponses sont des projections écrite
 (campagnes.vues), par rôle : rien ne sort qui n'y soit nommé.
 """
 
+import re
 from datetime import date, datetime, time
 from typing import Annotated, Literal
 from uuid import UUID
@@ -196,6 +197,44 @@ class ValidationsEntree(Entree):
     validation_structure: bool
     relecteur_clinique: Nom = ""
     reference_validations: Court = ""
+    revision_attendue: Revision
+
+
+def _couleur(valeur: str) -> str:
+    """« #1B6B45 » → « #1b6b45 » ; vide : la couleur de l'organisation. Le blanc doit rester
+    lisible dessus (contraste d'au moins 4,5 contre 1, la règle WCAG d'un texte courant)."""
+    if not valeur:
+        return ""
+    if not re.fullmatch(r"#[0-9a-fA-F]{6}", valeur):
+        raise ValueError("Couleur attendue sous la forme #1b6b45.")
+    if contraste_blanc(valeur) < 4.5:
+        raise ValueError(
+            "Cette couleur est trop claire : un texte blanc posé dessus ne se lirait pas. "
+            "Choisissez une teinte plus foncée."
+        )
+    return valeur.lower()
+
+
+def contraste_blanc(couleur: str) -> float:
+    """Le contraste entre le blanc et cette couleur (de 1 à 21)."""
+
+    def canal(hexa: str) -> float:
+        v = int(hexa, 16) / 255
+        return v / 12.92 if v <= 0.03928 else ((v + 0.055) / 1.055) ** 2.4
+
+    r, g, b = (canal(couleur[i : i + 2]) for i in (1, 3, 5))
+    luminance = 0.2126 * r + 0.7152 * g + 0.0722 * b
+    return 1.05 / (luminance + 0.05)
+
+
+class IdentiteEntree(Entree):
+    """Ce qui fait reconnaître la campagne, et qui signe les attestations de ses bénévoles."""
+
+    slogan: Annotated[str, StringConstraints(max_length=120), AfterValidator(_propre)] = ""
+    couleur: Annotated[str, StringConstraints(max_length=7), AfterValidator(_couleur)] = ""
+    logo_id: UUID | None = None
+    signataire_nom: Nom = ""
+    signataire_fonction: Mot = ""
     revision_attendue: Revision
 
 

@@ -105,11 +105,18 @@ def structure(s: Structure) -> dict[str, Any]:
     }
 
 
+def identite(c: Campagne) -> dict[str, Any]:
+    """Ce qui fait reconnaître la campagne à l'écran. Le logo se lit par
+    /api/v1/campagnes/{reference}/logo, qui vérifie le rôle."""
+    return {"slogan": c.slogan, "couleur": c.couleur, "logo": c.logo_id is not None}
+
+
 def campagne_resume(c: Campagne) -> dict[str, Any]:
     return {
         "reference": c.reference,
         "nom": c.nom,
         "theme": c.theme,
+        "identite": identite(c),
         "mode": c.mode,
         "cycle": c.cycle,
         "libelle_cycle": LIBELLES_CYCLE[Cycle(c.cycle)],
@@ -206,6 +213,9 @@ def campagne_detail(
             "portail_partenaire": c.portail_partenaire,
             "objectif_partenaire": c.objectif_partenaire,
             "recrutement_ouvert": c.recrutement_ouvert,
+            "logo_id": c.logo_id,
+            "signataire_nom": c.signataire_nom,
+            "signataire_fonction": c.signataire_fonction,
             "prerequis": prerequis(c, activites),
         }
     return vue

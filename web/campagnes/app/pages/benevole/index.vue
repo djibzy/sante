@@ -7,6 +7,7 @@ useSeoMeta({ title: 'Mes missions', robots: 'noindex' })
 const { appeler, telecharger } = useApiCampagnes()
 const { quandPret } = useMoi()
 const espace = ref<EspaceBenevole | null>(null)
+const identiteDe = (reference: string) => espace.value?.campagnes.find(c => c.reference === reference)?.identite ?? null
 const engagements = ref<Engagements | null>(null)
 const avis = reactive<Record<string, Record<string, number>>>({})
 const erreur = ref('')
@@ -128,7 +129,7 @@ quandPret(charger, ['benevole'])
           <h2>Mon engagement</h2>
           <div class="liste-cartes">
             <article v-for="c in engagements.campagnes" :key="c.reference" class="carte ligne">
-              <header><h3>{{ c.nom }}</h3></header>
+              <header><MarqueCampagne :reference="c.reference" :nom="c.nom" :identite="identiteDe(c.reference)" niveau="h3" :taille="40" /></header>
               <template v-if="c.attestable">
                 <ul class="participation"><li v-for="ligne in c.participation" :key="ligne">{{ ligne }}</li></ul>
                 <div class="boutons">

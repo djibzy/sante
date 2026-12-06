@@ -26,7 +26,7 @@ from sqlalchemy import CursorResult, Integer, and_, cast, delete, func, or_, sel
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from sqlalchemy.orm import selectinload
 
-from campagnes import acces, bilans, capacite, horloge
+from campagnes import acces, bilans, capacite, horloge, identite
 from campagnes.config import ParametresCampagnes
 from campagnes.models import (
     Affectation,
@@ -225,6 +225,8 @@ async def _effacer(session: AsyncSession, campagne: Campagne) -> Bilan:
         await session.execute(delete(Signalement).where(Signalement.campagne_id == campagne.id))
     )
     await session.execute(delete(AvisDonne).where(AvisDonne.campagne_id == campagne.id))
+    # Les attestations remises restent vérifiables par leur numéro, sans le nom du titulaire.
+    await identite.oublier_campagne(session, campagne)
 
     # La campagne sort du périmètre des bénévoles. Celui qui n'en garde aucune autre n'a plus
     # d'accès : il s'efface avec la demande qui l'avait ouvert, et la personne pourra en refaire

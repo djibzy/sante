@@ -219,12 +219,26 @@ donner. Elle s'écrit pendant la campagne ou après sa clôture. **Clôturer** a
 les missions et les relevés ; le plan, les risques, les valeurs des indicateurs et l'évaluation
 se complètent encore, jusqu'à l'**archivage**, qui fige tout.
 
+**L'identité de la campagne.** Dans **Préparer → Cadrage**, rubrique « Identité et
+attestations » : le logo (une image déposée, ou les initiales de la campagne), la couleur (une
+teinte assez foncée pour qu'un texte blanc se lise dessus), le slogan ou le mot-dièse, et la
+fonction et le nom de la personne qui signe les attestations. Ils apparaissent en tête des pages
+de la campagne, sur l'écran « Aujourd'hui » des bénévoles, dans l'espace partenaire, sur la page
+de demande d'espace et sur les attestations. « Voir une attestation d'exemple » télécharge un
+aperçu sans valeur.
+
 **L'attestation.** Chaque bénévole télécharge son attestation de participation (PDF) depuis
 **Mes missions → Mon engagement**, dès une première mission tenue ou une première publication
 déclarée. Elle reprend ce que la coordination a consigné (formations suivies, missions tenues,
-heures, publications) et porte un numéro noté au journal. Pour un bénévole sans compte, la
-coordination la remet : dans **Missions**, sur une de ses missions réalisées, « Attestation
-(PDF) ». Elle se télécharge avant la fin de conservation : ensuite, les missions sont effacées.
+heures, publications), aux couleurs de la campagne, avec le signataire et, si son accord est
+consigné, le professionnel qui a relu les messages. Son numéro (AT-101-3F9A2C71) reste le même
+d'un téléchargement à l'autre ; le QR code imprimé mène à **/verifier**, où chacun, sans compte,
+vérifie qu'elle est authentique (campagne, date, prénom et initiale du nom). Pour un bénévole sans
+compte, la coordination la remet : dans **Missions**, sur une de ses missions réalisées,
+« Attestation (PDF) ». **Toutes les attestations (PDF)** donne, en un fichier, une page par
+bénévole qui a tenu une mission ou déclaré une publication : à imprimer, signer et tamponner.
+Elle se télécharge avant la fin de conservation : ensuite, les missions sont effacées, et le
+numéro reste vérifiable sans le nom.
 
 **L'avis des bénévoles.** La dernière semaine de la campagne, chaque bénévole peut répondre à
 quatre questions fermées. Ses réponses s'ajoutent à des totaux : l'outil note seulement qu'il a

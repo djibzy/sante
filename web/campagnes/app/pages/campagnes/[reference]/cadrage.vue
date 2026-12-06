@@ -59,6 +59,8 @@ async function enregistrer(cadrage: Cadrage) {
       <FormulaireCadrage v-else-if="initial" :initial="initial" :structures="structures" libelle="Enregistrer le cadrage" :envoi="envoi" :reprise="reprise" @enregistrer="enregistrer">
         <NuxtLink :to="`/campagnes/${reference}`" class="bouton bouton-discret">Annuler</NuxtLink>
       </FormulaireCadrage>
+      <!-- L'identité se règle aussi une fois la campagne clôturée : les attestations se remettent après. -->
+      <FormulaireIdentite v-if="campagne && campagne.cycle !== 'archivee'" id="identite" :campagne="campagne" @enregistree="c => campagne = c" />
     </AccesRole>
   </section>
 </template>

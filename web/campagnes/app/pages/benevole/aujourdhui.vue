@@ -128,6 +128,7 @@ quandPret(charger, ['benevole'])
       <p v-if="!espace && !erreur" class="aide" role="status">Chargement…</p>
 
       <template v-for="c in ouvertes" :key="c.reference">
+        <MarqueCampagne class="marque-du-jour" :reference="c.reference" :nom="c.nom" :identite="c.identite" niveau="p" :taille="40" />
         <!-- Ma publication du jour, déjà choisie. -->
         <article v-for="m in duJour(c)" :key="m.id" class="carte publication">
           <p class="sur-titre">{{ c.nom }} · {{ m.nom_reseau }}</p>
@@ -199,6 +200,7 @@ quandPret(charger, ['benevole'])
 </template>
 
 <style scoped>
+.conteneur .marque-du-jour { margin: 14px 0 8px; }
 .etroit { max-width: 560px; }
 h1 { font-size: 1.6rem; margin-bottom: 0; }
 h2 { font-size: 1.2rem; margin: 0.2rem 0 0.6rem; }

@@ -277,6 +277,7 @@ dependencies = [
     { name = "fpdf2" },
     { name = "pillow" },
     { name = "python-multipart" },
+    { name = "segno" },
     { name = "socle" },
     { name = "uvicorn", extra = ["standard"] },
 ]
@@ -287,6 +288,7 @@ requires-dist = [
     { name = "fpdf2", specifier = ">=2.8" },
     { name = "pillow", specifier = ">=11" },
     { name = "python-multipart", specifier = ">=0.0.18" },
+    { name = "segno", specifier = ">=1.6" },
     { name = "socle", editable = "socle" },
     { name = "uvicorn", extras = ["standard"], specifier = ">=0.32" },
 ]

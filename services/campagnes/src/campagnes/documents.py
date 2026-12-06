@@ -7,10 +7,13 @@ d'information de santé ; la feuille de présence est nominative et le dit.
 """
 
 from collections.abc import Sequence
+from contextlib import suppress
 from dataclasses import dataclass
 from datetime import date, time
+from io import BytesIO
 from typing import Any
 
+import segno
 from fpdf import FPDF, FontFace
 
 from socle import polices
@@ -61,6 +64,8 @@ class Document(FPDF):
         self.set_author(emetteur)
 
     def footer(self) -> None:
+        if not self.pied:
+            return
         self.set_y(-14)
         self.set_font("Liberation", "", 8)
         self.set_text_color(*DOUX)
@@ -106,6 +111,28 @@ class Document(FPDF):
 
 
 @dataclass(frozen=True)
+class Identite:
+    """L'identité de la campagne sur ses documents."""
+
+    couleur: tuple[int, int, int] = VERT
+    slogan: str = ""
+    logo: bytes | None = None
+
+
+def couleur_rgb(valeur: str) -> tuple[int, int, int]:
+    """« #1b6b45 » → (27, 107, 69) ; vide : le vert de l'organisation."""
+    if len(valeur) != 7:
+        return VERT
+    return int(valeur[1:3], 16), int(valeur[3:5], 16), int(valeur[5:7], 16)
+
+
+def teinte(couleur: tuple[int, int, int], part: float) -> tuple[int, int, int]:
+    """La couleur éclaircie vers le blanc : `part` de blanc (0,9 : un fond très pâle)."""
+    r, g, b = (round(c + (255 - c) * part) for c in couleur)
+    return r, g, b
+
+
+@dataclass(frozen=True)
 class Attestation:
     numero: str
     emetteur: str
@@ -117,6 +144,12 @@ class Attestation:
     commune: str
     participation: dict[str, Any]
     emise_le: date
+    identite: Identite = Identite()
+    signataire_nom: str = ""
+    signataire_fonction: str = ""
+    relecteur: str = ""  # le professionnel qui a relu les messages, si son accord est consigné
+    verification: str = ""  # l'adresse où vérifier ce numéro ; vide : pas de QR code
+    exemple: bool = False
 
 
 def lignes_participation(participation: dict[str, Any]) -> list[str]:
@@ -149,43 +182,157 @@ def lignes_participation(participation: dict[str, Any]) -> list[str]:
     return lignes
 
 
-def attestation_pdf(a: Attestation) -> bytes:
-    pdf = Document(a.emetteur, f"{a.emetteur} – attestation n° {a.numero}")
-    pdf.set_title(f"Attestation de participation {a.numero}")
+def qr_png(adresse: str) -> bytes:
+    """Le QR code d'une adresse, en PNG noir sur blanc, sans marge (le document en met une)."""
+    sortie = BytesIO()
+    segno.make(adresse, error="m").save(sortie, kind="png", scale=8, border=0)
+    return sortie.getvalue()
+
+
+def _page_attestation(pdf: Document, a: Attestation) -> None:
+    couleur = a.identite.couleur
+    pale = teinte(couleur, 0.92)
     pdf.add_page()
-    pdf.marque(a.emetteur, f"Attestation n° {a.numero}")
-    pdf.ln(14)
-    pdf.ecrire("Attestation de participation", 22, gras=True, couleur=VERT, centre=True)
-    pdf.ln(12)
-    pdf.ecrire(f"{a.emetteur} atteste que", 12, centre=True)
+    largeur, hauteur = pdf.w, pdf.h
+
+    # Le cadre : un trait épais à la couleur de la campagne, un trait fin à l'intérieur.
+    pdf.set_draw_color(*couleur)
+    pdf.set_line_width(1.6)
+    pdf.rect(8, 8, largeur - 16, hauteur - 16)
+    pdf.set_line_width(0.3)
+    pdf.rect(11, 11, largeur - 22, hauteur - 22)
+    # Un bandeau en haut, où se posent le logo et le nom de l'émetteur.
+    pdf.set_fill_color(*pale)
+    pdf.rect(11.15, 11.15, largeur - 22.3, 30, style="F")
+
+    gauche = 22
+    if a.identite.logo:
+        # Un logo illisible ne doit pas empêcher de remettre l'attestation.
+        with suppress(Exception):
+            pdf.image(BytesIO(a.identite.logo), x=gauche, y=15, h=22, keep_aspect_ratio=True)
+    pdf.set_xy(largeur / 2, 17)
+    pdf.set_font("Liberation", "B", 15)
+    pdf.set_text_color(*couleur)
+    pdf.cell(largeur / 2 - gauche, 8, a.emetteur, align="R", new_x="LMARGIN", new_y="NEXT")
+    pdf.set_xy(largeur / 2, 26)
+    pdf.set_font("Liberation", "", 9.5)
+    pdf.set_text_color(*DOUX)
+    pdf.cell(
+        largeur / 2 - gauche, 5, f"Attestation n° {a.numero}", align="R",
+        new_x="LMARGIN", new_y="NEXT",
+    )  # fmt: skip
+
+    if a.exemple:
+        pdf.set_xy(gauche, 44)
+        pdf.set_font("Liberation", "B", 10)
+        pdf.set_text_color(176, 48, 32)
+        pdf.cell(
+            largeur - 2 * gauche, 6,
+            "EXEMPLE – aperçu de la présentation, sans valeur", align="C",
+        )  # fmt: skip
+
+    pdf.set_left_margin(gauche + 8)
+    pdf.set_right_margin(gauche + 8)
+    pdf.set_y(47)
+    pdf.ecrire("ATTESTATION DE PARTICIPATION", 22, gras=True, couleur=couleur, centre=True)
+    pdf.ecrire("Bénévolat – campagne de sensibilisation", 10.5, couleur=DOUX, centre=True)
     pdf.ln(3)
-    pdf.ecrire(a.benevole, 18, gras=True, centre=True)
-    pdf.ln(3)
+    pdf.ecrire(f"{a.emetteur} atteste que", 11.5, centre=True)
+    pdf.ecrire(a.benevole, 20, gras=True, couleur=ENCRE, centre=True)
+    # Un trait court sous le nom, à la couleur de la campagne.
+    y = pdf.get_y() + 1
+    pdf.set_draw_color(*couleur)
+    pdf.set_line_width(0.6)
+    pdf.line(largeur / 2 - 30, y, largeur / 2 + 30, y)
+    pdf.ln(3.5)
     lieu = f", à {a.commune}" if a.commune else ""
     quand = periode(a.debut, a.fin)
     pdf.ecrire(
         "a participé comme bénévole à la campagne de sensibilisation "
         f"« {a.campagne} » ({a.reference}){', ' + quand if quand else ''}{lieu}.",
-        12,
+        11.5,
         centre=True,
+        interligne=1.35,
     )
-    pdf.ln(10)
-    pdf.ecrire("Ce que la coordination de la campagne a consigné :", 11, gras=True)
+    if a.identite.slogan:
+        pdf.ecrire(f"« {a.identite.slogan} »", 10.5, gras=True, couleur=couleur, centre=True)
+
+    # Ce que la coordination a consigné, dans un encadré pâle.
+    lignes = lignes_participation(a.participation)
+    if lignes:
+        pdf.ln(3)
+        haut = pdf.get_y()
+        boite = 5 + 5.3 * (len(lignes) + 1)
+        pdf.set_fill_color(*pale)
+        pdf.rect(gauche + 30, haut, largeur - 2 * gauche - 60, boite, style="F", round_corners=True)
+        pdf.set_y(haut + 2.5)
+        pdf.set_left_margin(gauche + 36)
+        pdf.ecrire("Engagement consigné par la coordination de la campagne", 9.5, gras=True,
+                   couleur=couleur)  # fmt: skip
+        for ligne in lignes:
+            pdf.ecrire(f"•  {ligne}", 10, interligne=1.5)
+        pdf.set_left_margin(gauche + 8)
+        pdf.set_y(haut + boite)
+
+    # En bas : la signature à gauche, la vérification à droite.
+    bas = hauteur - 56
+    pdf.set_left_margin(gauche + 4)
+    pdf.set_y(bas)
+    fait = f"Fait à {a.commune}, le" if a.commune else "Fait le"
+    pdf.ecrire(f"{fait} {date_longue(a.emise_le)}.", 10.5)
     pdf.ln(1)
-    for ligne in lignes_participation(a.participation):
-        pdf.ecrire(f"–  {ligne}", 11)
-    pdf.ln(4)
-    pdf.ecrire(
+    pdf.ecrire(f"Pour {a.emetteur},", 10.5)
+    if a.signataire_fonction:
+        pdf.ecrire(a.signataire_fonction, 10.5, gras=True)
+    if a.signataire_nom:
+        pdf.ecrire(a.signataire_nom, 10.5)
+    pdf.ln(1)
+    pdf.ecrire("Signature et cachet :", 9, couleur=DOUX)
+
+    cote = 27
+    x_qr = largeur - gauche - 4 - cote
+    if a.verification:
+        pdf.image(BytesIO(qr_png(a.verification)), x=x_qr, y=bas, w=cote, h=cote)
+        texte = 62
+        pdf.set_xy(x_qr - texte - 3, bas + 6)
+        pdf.set_font("Liberation", "B", 8.5)
+        pdf.set_text_color(*couleur)
+        pdf.cell(texte, 4.5, "Attestation vérifiable", align="R", new_x="LEFT", new_y="NEXT")
+        pdf.set_font("Liberation", "", 7.5)
+        pdf.set_text_color(*DOUX)
+        pdf.multi_cell(
+            texte, 3.4,
+            f"Scannez le code, ou ouvrez l'adresse ci-dessous et tapez le numéro {a.numero}.",
+            align="R", new_x="LEFT", new_y="NEXT",
+        )  # fmt: skip
+        pdf.set_x(x_qr - texte - 3)
+        pdf.multi_cell(texte, 3.4, a.verification.rsplit("/", 1)[0], align="R")
+
+    pdf.set_left_margin(gauche + 4)
+    pdf.set_y(hauteur - 23)
+    mentions = [
         "Les présences et les heures sont déclarées par la coordination de la campagne. Cette "
-        "attestation reconnaît un engagement bénévole ; elle ne vaut ni contrat ni diplôme.",
-        9,
-        couleur=DOUX,
-    )
-    pdf.ln(14)
-    pdf.ecrire(f"Fait le {date_longue(a.emise_le)}.", 11)
-    pdf.ln(2)
-    pdf.ecrire(f"Pour {a.emetteur} (nom, signature et cachet) :", 11)
+        "attestation reconnaît un engagement bénévole ; elle ne vaut ni contrat ni diplôme."
+    ]
+    if a.relecteur:
+        mentions.append(f"Messages de la campagne relus et validés par : {a.relecteur}.")
+    pdf.ecrire(" ".join(mentions), 7.5, couleur=DOUX, centre=True, interligne=1.3)
+    pdf.set_margins(MARGE, MARGE, MARGE)
+
+
+def attestations_pdf(attestations: Sequence[Attestation], titre: str) -> bytes:
+    """Une ou plusieurs attestations, une page chacune (pour les imprimer en lot)."""
+    premiere = attestations[0]
+    pdf = Document(premiere.emetteur, "", paysage=True)
+    pdf.set_title(titre)
+    pdf.set_auto_page_break(False)
+    for a in attestations:
+        _page_attestation(pdf, a)
     return bytes(pdf.output())
+
+
+def attestation_pdf(a: Attestation) -> bytes:
+    return attestations_pdf([a], f"Attestation de participation {a.numero}")
 
 
 # --- Feuille de présence -----------------------------------------------------------------------

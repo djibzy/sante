@@ -185,7 +185,9 @@ onMounted(lire)
               <option value="">Je ne sais pas encore</option>
               <option v-for="c in etat.campagnes_ouvertes" :key="c.reference" :value="c.reference">{{ c.nom }}<template v-if="c.commune"> ({{ c.commune }})</template></option>
             </select>
-            <span v-if="campagneChoisie" class="aide">{{ periode(campagneChoisie.debut_le, campagneChoisie.fin_le) }}</span>
+            <MarqueCampagne v-if="campagneChoisie" class="campagne-choisie" :reference="campagneChoisie.reference" :nom="campagneChoisie.nom" :identite="campagneChoisie.identite" niveau="p" :taille="40">
+              <span class="aide">{{ periode(campagneChoisie.debut_le, campagneChoisie.fin_le) }}</span>
+            </MarqueCampagne>
           </div>
 
           <template v-if="benevole">
@@ -256,6 +258,7 @@ onMounted(lire)
 </template>
 
 <style scoped>
+.champ .campagne-choisie { margin-top: 8px; }
 .etroit { max-width: 720px; }
 h1 { font-size: 1.6rem; }
 .etat { display: flex; gap: 10px; align-items: center; justify-content: space-between; }

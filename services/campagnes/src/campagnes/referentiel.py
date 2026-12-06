@@ -651,6 +651,8 @@ LIBELLES_JOURNAL = {
     "affectation.reponse": "Réponse d'un bénévole à une mission",
     "annuaire.editeur": "Responsable de l'annuaire nommé",
     "attestation.emise": "Attestation de bénévolat émise",
+    "attestation.lot": "Attestations de la campagne émises en lot",
+    "campagne.identite": "Identité de la campagne réglée (logo, couleur, slogan, signataire)",
     "bilan.exporte": "Bilan exporté",
     "budget.cree": "Ligne de budget créée",
     "budget.modifie": "Ligne de budget modifiée",

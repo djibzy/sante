@@ -203,6 +203,7 @@ async def lire_ma_demande(
             {
                 "reference": c.reference,
                 "nom": c.nom,
+                "identite": vues.identite(c),
                 "commune": c.commune,
                 "debut_le": c.debut_le,
                 "fin_le": c.fin_le,

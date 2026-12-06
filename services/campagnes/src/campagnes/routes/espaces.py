@@ -75,7 +75,12 @@ async def espace_benevole(
     return {
         "profil": vues.profil_personnel(profil),
         "campagnes": [
-            {"reference": c.reference, "nom": c.nom, "ouverte": c.cycle not in FERMEES}
+            {
+                "reference": c.reference,
+                "nom": c.nom,
+                "ouverte": c.cycle not in FERMEES,
+                "identite": vues.identite(c),
+            }
             for c in campagnes.values()
         ],
         "missions": [
@@ -232,6 +237,7 @@ async def espace_digital(
             {
                 "reference": campagne.reference,
                 "nom": campagne.nom,
+                "identite": vues.identite(campagne),
                 "ouverte": ouverte,
                 "plans": plans,
                 "missions": [_mission_digitale(m) for m in propres.values()],
@@ -326,6 +332,7 @@ async def espace_partenaire(
                 "reference": campagne.reference,
                 "nom": campagne.nom,
                 "theme": campagne.theme,
+                "identite": vues.identite(campagne),
                 "libelle_cycle": vues.LIBELLES_CYCLE[vues.Cycle(campagne.cycle)],
                 "debut_le": campagne.debut_le,
                 "fin_le": campagne.fin_le,
