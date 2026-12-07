@@ -48,6 +48,8 @@ export interface Demande {
 }
 
 export interface Moi {
+  /** Mon compte : sert à reconnaître ma propre demande dans la file d'examen. */
+  compte_id: string
   nom: string
   role: Role | null
   libelle_role: string

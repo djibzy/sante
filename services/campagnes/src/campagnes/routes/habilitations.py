@@ -84,6 +84,9 @@ async def moi(
             select(DemandeAcces).where(DemandeAcces.compte_id == ctx.compte_id)
         )
     return {
+        # Pour reconnaître, dans la file d'examen, sa propre ancienne demande : personne n'en
+        # décide, mais son auteur peut la retirer.
+        "compte_id": ctx.compte_id,
         "nom": ctx.nom,
         "role": ctx.role,
         "libelle_role": LIBELLES_ROLE[ctx.role] if ctx.role else "",
