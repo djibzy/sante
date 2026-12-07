@@ -317,3 +317,29 @@ async def test_le_second_code_peut_etre_exige_de_la_coordination(
     assert moi["role"] == "benevole" and moi["second_facteur_manquant"] is False
     assert (await client.get(f"{API}/espace-benevole", headers=awa)).status_code == 200
     assert (await client.get(f"{API}/demande", headers=compte(62))).status_code == 200
+
+
+async def test_ma_demande_d_avant_mon_role_se_retire(client: AsyncClient) -> None:
+    """Une personne demande son espace, puis reçoit le rôle de propriétaire dans Comptes : sa
+    demande reste dans la file. Elle ne la décide pas elle-même ; elle la retire."""
+    await demander(client, compte(70, "Djibril"), type_="equipe", nom="Djibril")
+    devenu = jeton(["campagnes:proprietaire"], "Djibril", UUID(int=70), "+22376000070")
+    moi = await ok(await client.get(f"{API}/moi", headers=devenu))
+    assert moi["role"] == "proprietaire" and moi["compte_id"] == str(UUID(int=70))
+
+    file = await ok(
+        await client.get(f"{API}/admin/demandes", params={"statut": "en_attente"}, headers=devenu)
+    )
+    mienne = next(d for d in file["demandes"] if d["compte_id"] == moi["compte_id"])
+    decision = {"action": "refuser", "revision_attendue": mienne["revision"]}
+    refus = await client.post(
+        f"{API}/admin/demandes/{mienne['id']}/decision", json=decision, headers=devenu
+    )
+    assert refus.status_code == 403 and "propre demande" in refus.json()["detail"]
+
+    await ok(await client.post(f"{API}/demande/retrait", headers=devenu), 204)
+    file = await ok(
+        await client.get(f"{API}/admin/demandes", params={"statut": "en_attente"}, headers=devenu)
+    )
+    assert all(d["compte_id"] != moi["compte_id"] for d in file["demandes"])
+    assert file["en_attente"] == 0

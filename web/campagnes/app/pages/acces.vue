@@ -47,8 +47,10 @@ const campagneDuLot = ref('')
 const ROLE_PAR_TYPE: Record<Demande['type'], Habilitation['role']> = {
   benevole: 'benevole', partenaire: 'partenaire', equipe: 'responsable_benevoles',
 }
+/** Ma propre demande, envoyée avant de recevoir mon rôle : personne n'en décide, je la retire. */
+const mienne = (d: Demande) => !!moi.value && d.compte_id === moi.value.compte_id
 /** Les bénévoles en attente affichés : ceux qu'un lot peut accepter. */
-const acceptables = computed(() => (demandes.value ?? []).filter(d => d.statut === 'en_attente' && d.type === 'benevole' && !d.fiche_trouvee))
+const acceptables = computed(() => (demandes.value ?? []).filter(d => d.statut === 'en_attente' && d.type === 'benevole' && !d.fiche_trouvee && !mienne(d)))
 const lot = computed(() => acceptables.value.filter(d => choisies.value.includes(d.id)))
 const lotSansCampagne = computed(() => lot.value.some(d => !d.campagne))
 
@@ -161,6 +163,11 @@ const accepter = (d: Demande, habilitation: Habilitation, fiche: NouvelleFiche |
     },
   })
   return `${d.nom} : accès donné. Son espace s'ouvre à sa prochaine visite.`
+})
+
+const retirerLaMienne = () => ecrire(async () => {
+  await appeler('/api/v1/demande/retrait', { method: 'POST' })
+  return 'Votre ancienne demande est retirée.'
 })
 
 const accepterLeLot = () => ecrire(async () => {
@@ -308,7 +315,16 @@ watch([statut, filtreCampagne], charger)
                 Reçue le {{ formaterDateHeure(d.modifiee_le) }} · notice {{ d.accord.notice_version }} acceptée<template v-if="d.charte_version"> · charte {{ d.charte_version }} acceptée</template><template v-if="d.majorite_declaree"> · 18 ans ou plus</template><template v-if="d.tentative > 1"> · {{ d.tentative }}ᵉ envoi</template>
                 <template v-if="d.note_decision"> · note : « {{ d.note_decision }} »</template>
               </p>
-              <template v-if="d.statut === 'en_attente'">
+              <template v-if="d.statut === 'en_attente' && mienne(d)">
+                <p class="alerte alerte-info" role="note">
+                  C'est votre propre demande, envoyée avant que votre rôle ({{ moi?.libelle_role }}) vous soit donné.
+                  Personne ne décide de sa propre demande ; votre espace est déjà ouvert, elle n'a plus d'objet.
+                </p>
+                <div class="boutons">
+                  <button type="button" class="bouton bouton-petit" :disabled="envoi" @click="retirerLaMienne">Retirer ma demande</button>
+                </div>
+              </template>
+              <template v-else-if="d.statut === 'en_attente'">
                 <FormulaireHabilitation
                   v-if="ouverte === d.id" :identifiant="`d-${d.id}`" :initial="proposition(d)" :campagnes="campagnes"
                   :structures="structures" :nom="d.nom" :localite="d.localite" :demande="d" :editeur="!!moi?.editeur_annuaire"
