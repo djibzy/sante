@@ -633,6 +633,10 @@ export interface EngagementCampagne {
   participation: string[]
   avis_ouvert: boolean
   avis_donne: boolean
+  /** Campagne clôturée, archivée ou passé son dernier jour : l'attestation est mise en avant. */
+  terminee: boolean
+  /** Dernier jour pour télécharger l'attestation : ensuite, les missions sont effacées. */
+  conservation_jusqu_au: string | null
 }
 
 export interface Engagements {

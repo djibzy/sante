@@ -123,7 +123,7 @@ function envoyer() {
     <div class="grille-champs">
       <div class="champ">
         <label for="plan-jour">Jour de publication</label>
-        <input id="plan-jour" v-model="fiche.jour" type="date" required :min="debut ?? undefined" :max="fin ?? undefined">
+        <ChampDate id="plan-jour" v-model="fiche.jour" required :min="debut ?? undefined" :max="fin ?? undefined" />
       </div>
       <div class="champ">
         <label for="plan-statut">État</label>

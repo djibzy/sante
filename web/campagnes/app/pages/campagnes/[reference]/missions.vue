@@ -210,7 +210,7 @@ quandPret(async () => {
             </select>
           </div>
           <div class="champ"><label for="titre">Ce que fait le bénévole</label><input id="titre" v-model="fiche.titre" required minlength="2" maxlength="200" placeholder="Accueil des participants"></div>
-          <div class="champ"><label for="jour">Jour</label><input id="jour" v-model="fiche.jour" type="date"></div>
+          <div class="champ"><label for="jour">Jour</label><ChampDate id="jour" v-model="fiche.jour" /></div>
           <div class="champ"><label for="debut">Début</label><input id="debut" v-model="fiche.heure_debut" type="time"></div>
           <div class="champ"><label for="fin">Fin</label><input id="fin" v-model="fiche.heure_fin" type="time"></div>
           <div class="champ"><label for="referent">Référent sur place</label><input id="referent" v-model="fiche.referent" required minlength="2" maxlength="120"></div>
@@ -240,7 +240,7 @@ quandPret(async () => {
 
       <form class="filtres" role="search" @submit.prevent="lister()">
         <div class="champ"><label for="q">Bénévole ou mission</label><input id="q" v-model="filtre.q" type="search" maxlength="80"></div>
-        <div class="champ"><label for="filtre-jour">Jour des missions</label><input id="filtre-jour" v-model="filtre.jour" type="date"></div>
+        <div class="champ"><label for="filtre-jour">Jour des missions</label><ChampDate id="filtre-jour" v-model="filtre.jour" /></div>
         <div class="champ">
           <label for="filtre-statut">État des missions</label>
           <select id="filtre-statut" v-model="filtre.statut">

@@ -203,7 +203,7 @@ quandPret(() => Promise.all([chargerCampagne(), charger()]), PILOTAGE)
               <select id="suivi" v-model="soutien.statut"><option v-for="x in moyens.partenariats.statuts" :key="x.cle" :value="x.cle">{{ x.libelle }}</option></select>
             </div>
             <div class="champ large"><label for="prochaine">Prochaine action</label><input id="prochaine" v-model="soutien.prochaine_action" maxlength="200" placeholder="Rappeler le secrétaire général"></div>
-            <div class="champ"><label for="echeance">Pour le</label><input id="echeance" v-model="soutien.echeance" type="date"></div>
+            <div class="champ"><label for="echeance">Pour le</label><ChampDate id="echeance" v-model="soutien.echeance" /></div>
             <div class="champ large"><label for="contrepartie">Ce que la campagne lui doit</label><input id="contrepartie" v-model="soutien.contrepartie" maxlength="200" placeholder="Son logo sur les affiches, le rapport de fin de campagne"></div>
           </div>
           <label v-if="soutien.contrepartie" class="case"><input v-model="soutien.contrepartie_rendue" type="checkbox"><span>Cette contrepartie est rendue.</span></label>

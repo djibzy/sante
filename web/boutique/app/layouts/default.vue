@@ -2,6 +2,7 @@
 import type { Rayon } from '~/types/catalogue'
 
 const config = useRuntimeConfig()
+const { paiement, suivi } = await useRegles()
 const { data: rayons } = await useBoutiqueFetch<Rayon[]>('/api/v1/rayons')
 const tenues = computed(() => (rayons.value ?? []).filter(r => r.univers === 'tenues'))
 // Mini-app Telegram : la vente seulement, sans les liens de l'équipe ni des autres services.
@@ -9,6 +10,8 @@ const { actif: miniApp } = useMiniApp()
 // L'accueil dit déjà ses promesses sous le bandeau : pas de seconde bande en bas de page.
 const route = useRoute()
 const accueil = computed(() => route.path === '/')
+// Les promesses faites aux clients n'ont rien à faire dans l'espace de l'équipe ou d'un partenaire.
+const espaceDeTravail = computed(() => /^\/(gestion|atelier|partenaire)(\/|$)/.test(route.path))
 const whatsapp = computed(() => config.public.whatsapp ? `https://wa.me/${config.public.whatsapp}` : null)
 </script>
 
@@ -20,11 +23,11 @@ const whatsapp = computed(() => config.public.whatsapp ? `https://wa.me/${config
     <main>
       <slot />
     </main>
-    <section v-if="!accueil" class="reassurance" aria-label="Nos engagements">
+    <section v-if="!accueil && !espaceDeTravail" class="reassurance" aria-label="Nos engagements">
       <div class="conteneur reassurance-contenu">
         <div><strong>Brodé à Bamako</strong><span>Dans notre atelier, à votre nom.</span></div>
-        <div><strong>Paiement à la livraison</strong><span>Espèces, Orange Money ou Moov Money.</span></div>
-        <div><strong>Suivi étape par étape</strong><span>Par SMS et sur votre lien de suivi.</span></div>
+        <div><strong>Espèces ou mobile money</strong><span>{{ paiement }}</span></div>
+        <div><strong>Suivi étape par étape</strong><span>{{ suivi }}</span></div>
         <div><strong>Prix professionnel</strong><span>Pour les soignants et les structures.</span></div>
       </div>
     </section>

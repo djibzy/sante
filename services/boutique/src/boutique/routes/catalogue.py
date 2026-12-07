@@ -87,6 +87,8 @@ async def conditions_de_vente(request: Request) -> ConditionsVente:
     return ConditionsVente(
         acompte_pourcent=parametres.acompte_pourcent,
         validite_devis_jours=parametres.validite_devis_jours,
+        # « journal » : les SMS sont seulement écrits dans les journaux (pas de compte SMS).
+        sms_actifs=parametres.sms_fournisseur != "journal",
     )
 
 

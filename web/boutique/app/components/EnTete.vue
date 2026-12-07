@@ -17,6 +17,11 @@ const { data: metiers } = await useBoutiqueFetch<Metier[]>('/api/v1/metiers')
 const tenues = computed(() => (rayons.value ?? []).filter(r => r.univers === 'tenues'))
 const metiersActifs = computed(() => (metiers.value ?? []).filter(m => m.nombre_produits))
 const menuTenues = ref(false)
+// WhatsApp, premier réflexe au Mali : toujours à portée de pouce, sur chaque page (si le numéro est réglé).
+const config = useRuntimeConfig()
+const whatsapp = computed(() => config.public.whatsapp
+  ? `https://wa.me/${config.public.whatsapp}?text=${encodeURIComponent('Bonjour Bibou, j\'ai une question.')}`
+  : null)
 const tiroir = ref(false)
 
 watch(() => route.fullPath, () => {
@@ -47,7 +52,7 @@ const LIENS = [
   <div class="annonce">
     <div class="conteneur annonce-contenu">
       <span>Brodé à votre nom à Bamako</span>
-      <span class="secondaire">Paiement à la livraison</span>
+      <span class="secondaire">Orange Money, Moov Money ou espèces</span>
       <span class="secondaire">Devis pour les structures de santé</span>
     </div>
   </div>
@@ -69,6 +74,10 @@ const LIENS = [
           <span v-if="favoris" class="nombre-favoris">{{ favoris }}</span>
         </NuxtLink>
         <NuxtLink to="/mes-commandes" class="bouton bouton-discret lien-commandes"><span class="long">Mes commandes</span><span class="court">Commandes</span></NuxtLink>
+        <a v-if="whatsapp" :href="whatsapp" target="_blank" rel="noopener" class="bouton bouton-discret lien-whatsapp" aria-label="Nous écrire sur WhatsApp">
+          <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20l1.3-4A8 8 0 1 1 8 18.7z" /></svg>
+          <span class="long">WhatsApp</span>
+        </a>
         <NuxtLink to="/panier" class="bouton lien-panier">
           <svg class="icone-panier" width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 8h14l-1.2 12H6.2zM9 8V6a3 3 0 0 1 6 0v2" /></svg>
           <span class="texte-panier">Panier</span>
@@ -158,6 +167,8 @@ const LIENS = [
   background: var(--accent); color: var(--texte); font-size: 0.72rem; font-weight: 800; display: grid; place-items: center;
 }
 .lien-commandes .court { display: none; }
+.lien-whatsapp { gap: 6px; padding: 0 0.7em; color: #0b7a3e; white-space: nowrap; }
+.lien-whatsapp svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linejoin: round; max-width: none; }
 .lien-panier { padding: 0 0.9em 0 1.1em; }
 .compteur {
   min-width: 24px; height: 24px; padding: 0 6px; border-radius: 999px; display: inline-grid; place-items: center;
@@ -189,6 +200,8 @@ const LIENS = [
   .ligne-haute { gap: 6px; flex-wrap: wrap; min-height: 0; padding-top: 8px; padding-bottom: 10px; }
   .ligne-haute .recherche-entete { order: 10; flex: 1 0 100%; max-width: none; margin: 2px 0 0; }
   .lien-favoris, .lien-commandes { display: none; }
+  .lien-whatsapp { min-width: 46px; padding: 0; justify-content: center; }
+  .lien-whatsapp .long { display: none; }
   .lien-panier { position: relative; min-width: 46px; padding: 0; background: transparent; color: var(--texte); }
   .lien-panier:hover { background: var(--primaire-clair); }
   .icone-panier { display: block; }

@@ -37,6 +37,9 @@ class ConditionsVente(BaseModel):
 
     acompte_pourcent: int = Field(description="Acompte des articles faits à la demande ; 0 : aucun")
     validite_devis_jours: int
+    sms_actifs: bool = Field(
+        description="Les SMS partent-ils vraiment ? Sinon la boutique ne les promet pas"
+    )
 
 
 class Couleur(BaseModel):

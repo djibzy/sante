@@ -93,11 +93,11 @@ function envoyer() {
     <div class="grille-champs">
       <div class="champ">
         <label for="debut">Début</label>
-        <input id="debut" v-model="fiche.debut_le" type="date">
+        <ChampDate id="debut" v-model="fiche.debut_le" />
       </div>
       <div class="champ">
         <label for="fin">Fin</label>
-        <input id="fin" v-model="fiche.fin_le" type="date" :min="fiche.debut_le || undefined">
+        <ChampDate id="fin" v-model="fiche.fin_le" :min="fiche.debut_le || undefined" />
       </div>
       <div class="champ">
         <label for="region">Région</label>
@@ -174,7 +174,7 @@ function envoyer() {
     </label>
     <div class="champ fin-conservation">
       <label for="conservation">Fin de conservation des données nominatives</label>
-      <input id="conservation" v-model="fiche.conservation_jusqu_au" type="date" :min="fiche.fin_le || undefined">
+      <ChampDate id="conservation" v-model="fiche.conservation_jusqu_au" :min="fiche.fin_le || undefined" />
       <span class="aide">Vide : 30 jours après la fin de la campagne. Passé cette date, plus aucune mission ni relevé ne s'écrit.</span>
     </div>
     <div class="boutons">

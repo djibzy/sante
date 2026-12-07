@@ -131,7 +131,7 @@ quandPret(() => Promise.all([chargerCampagne(), charger()]), COORDINATION)
             <select id="nature" v-model="fiche.nature"><option v-for="n in NATURES" :key="n.cle" :value="n.cle">{{ n.libelle }}</option></select>
             <span class="aide">{{ NATURES.find(n => n.cle === fiche.nature)?.aide }}</span>
           </div>
-          <div class="champ"><label for="jour">Jour</label><input id="jour" v-model="fiche.jour" type="date"></div>
+          <div class="champ"><label for="jour">Jour</label><ChampDate id="jour" v-model="fiche.jour" /></div>
           <div class="champ"><label for="debut">Début</label><input id="debut" v-model="fiche.heure_debut" type="time"></div>
           <div class="champ"><label for="fin">Fin</label><input id="fin" v-model="fiche.heure_fin" type="time"></div>
           <div class="champ large"><label for="lieu">{{ fiche.nature === 'direct' ? 'Canal du direct' : 'Lieu' }}</label><input id="lieu" v-model="fiche.lieu" maxlength="200" :placeholder="fiche.nature === 'direct' ? 'Page Facebook de la campagne' : 'Lycée de Lafiabougou'"></div>

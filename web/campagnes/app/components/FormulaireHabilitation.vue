@@ -126,7 +126,7 @@ function envoyer() {
       </div>
       <div class="champ">
         <label :for="id('echeance')">Échéance de l'accès (facultatif)</label>
-        <input :id="id('echeance')" v-model="fiche.echeance" type="date" :min="aujourdHui()">
+        <ChampDate :id="id('echeance')" v-model="fiche.echeance" :min="aujourdHui()" />
       </div>
     </div>
 

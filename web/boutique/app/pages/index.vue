@@ -2,7 +2,7 @@
 import type { Metier, PageProduits, Rayon } from '~/types/catalogue'
 import type { Exploration } from '~/types/explorer'
 
-useSeoMeta({ title: 'Tenues médicales brodées à votre nom', description: 'Blouses, tuniques, pantalons et accessoires pour tous les métiers de la santé, fabriqués et brodés à Bamako. Paiement à la livraison.' })
+useSeoMeta({ title: 'Tenues médicales brodées à votre nom', description: 'Blouses, tuniques, pantalons et accessoires pour tous les métiers de la santé, fabriqués et brodés à Bamako. Espèces, Orange Money ou Moov Money.' })
 const { data: rayons } = await useBoutiqueFetch<Rayon[]>('/api/v1/rayons')
 const { data: metiers } = await useBoutiqueFetch<Metier[]>('/api/v1/metiers')
 const { data: nouveautes } = await useBoutiqueFetch<PageProduits>('/api/v1/produits', { query: { nouveau: true, tri: 'nouveautes', par_page: 4 } })
@@ -12,6 +12,7 @@ const familles = computed(() => (nuancier.value?.familles ?? []).filter(f => f.n
 const tenues = computed(() => (rayons.value ?? []).filter(r => r.univers === 'tenues'))
 const compteSupprime = useRoute().query.compte === 'supprime'
 const config = useRuntimeConfig()
+const { paiement, suivi } = await useRegles()
 // Photo d'accueil (NUXT_PUBLIC_PHOTO_ACCUEIL) : des soignants en tenue Bibou. Sans elle, l'équipe
 // est dessinée aux couleurs de la boutique.
 const photo = computed(() => String(config.public.photoAccueil ?? ''))
@@ -33,11 +34,11 @@ const TEINTES: Record<string, { forme: string, hex: string }> = {
 const metiersActifs = computed(() => (metiers.value ?? []).filter(m => m.nombre_produits)
   .map(m => ({ ...m, dessin: TEINTES[m.slug] ?? { forme: 'tunique', hex: '#1000d0' } })))
 
-const PROMESSES = [
+const PROMESSES = computed(() => [
   { titre: 'Cousu et brodé à Bamako', texte: 'Dans notre atelier, à votre nom et à votre fonction.', trace: 'M4 20L16 8M14 4l6 6M6 14l4 4' },
-  { titre: 'Vous payez à la livraison', texte: 'En espèces, par Orange Money ou Moov Money.', trace: 'M8 2h8a2 2 0 0 1 2 2v16a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2zM10 18h4' },
-  { titre: 'Suivi étape par étape', texte: 'Un SMS à chaque étape, de la coupe à la livraison.', trace: 'M3 7h11v9H3zM14 10h4l3 3v3h-7M7 20a2 2 0 1 0 0-4 2 2 0 0 0 0 4zM17 20a2 2 0 1 0 0-4 2 2 0 0 0 0 4z' },
-]
+  { titre: 'Espèces ou mobile money', texte: `${paiement.value} Orange Money, Moov Money ou espèces.`, trace: 'M8 2h8a2 2 0 0 1 2 2v16a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2zM10 18h4' },
+  { titre: 'Suivi étape par étape', texte: suivi.value, trace: 'M3 7h11v9H3zM14 10h4l3 3v3h-7M7 20a2 2 0 1 0 0-4 2 2 0 0 0 0 4zM17 20a2 2 0 1 0 0-4 2 2 0 0 0 0 4z' },
+])
 const AUTRES = [
   { titre: 'Kits de soins', texte: 'Hygiène, premiers secours, relais communautaires.', lien: '/rayons/kits', picto: 'kits' },
   { titre: 'Matériel médical', texte: 'Thermomètres, tensiomètres, et le pharmacien partenaire.', lien: '/rayons/materiel-medical', picto: 'materiel-medical' },

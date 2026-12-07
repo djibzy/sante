@@ -307,7 +307,8 @@ async def test_l_attestation_de_participation(client: AsyncClient, app: FastAPI)
     assert avant["campagnes"] == [
         {
             "reference": ref, "nom": "Parlons VIH", "attestable": False, "participation": [],
-            "avis_ouvert": False, "avis_donne": False,
+            "avis_ouvert": False, "avis_donne": False, "terminee": False,
+            "conservation_jusqu_au": "2027-01-30",
         }
     ]  # fmt: skip
 
@@ -374,6 +375,17 @@ async def test_l_attestation_de_participation(client: AsyncClient, app: FastAPI)
     assert (
         await client.get(f"{API}/campagnes/{ref}/attestations/{fiche['id']}", headers=binta)
     ).status_code == 403
+    # Campagne clôturée : l'écran met l'attestation en avant, avec son dernier jour.
+    vue = await ok(await client.get(f"{API}/campagnes/{ref}", headers=PROPRIETAIRE))
+    await ok(
+        await client.post(
+            f"{API}/campagnes/{ref}/cycle",
+            headers=PROPRIETAIRE,
+            json={"cycle": "cloturee", "revision_attendue": vue["revision"]},
+        )
+    )
+    finie = (await ok(await client.get(ENGAGEMENTS, headers=awa)))["campagnes"][0]
+    assert finie["terminee"] is True and finie["conservation_jusqu_au"] == "2027-01-30"
     # Une campagne que mon accès ne nomme pas : inconnue.
     autre = await campagne(client, nom="Autre campagne")
     ailleurs = f"{API}/espace-benevole/attestation/{autre['reference']}"
