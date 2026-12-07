@@ -547,6 +547,23 @@ class CategorieFichier(StrEnum):
     AUTRE = "autre"
 
 
+class RoleLogo(StrEnum):
+    """La place d'un logo sur l'attestation, en plus de celui de la campagne."""
+
+    PORTEUR = "porteur"  # la structure qui porte la campagne (« Une campagne … »)
+    THEME = "theme"  # le symbole du thème : le ruban rouge, par exemple
+    PARTENAIRE = "partenaire"  # une structure partenaire, après son accord écrit
+
+
+LIBELLES_ROLE_LOGO = {
+    RoleLogo.PORTEUR: "Structure qui porte la campagne",
+    RoleLogo.THEME: "Symbole du thème",
+    RoleLogo.PARTENAIRE: "Structure partenaire",
+}
+# Combien de logos de chaque sorte tiennent sur la page sans la charger.
+LOGOS_MAX = {RoleLogo.PORTEUR: 1, RoleLogo.THEME: 1, RoleLogo.PARTENAIRE: 4}
+
+
 LIBELLES_FICHIER = {
     CategorieFichier.SUPPORT: "Support à diffuser (visuel, audio, vidéo)",
     CategorieFichier.SCRIPT: "Script ou fiche d'animation",
@@ -653,6 +670,7 @@ LIBELLES_JOURNAL = {
     "attestation.emise": "Attestation de bénévolat émise",
     "attestation.lot": "Attestations de la campagne émises en lot",
     "campagne.identite": "Identité de la campagne réglée (logo, couleur, slogan, signataire)",
+    "campagne.logos": "Logos de l'attestation réglés (structure, thème, partenaires)",
     "bilan.exporte": "Bilan exporté",
     "budget.cree": "Ligne de budget créée",
     "budget.modifie": "Ligne de budget modifiée",

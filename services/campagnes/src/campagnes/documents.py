@@ -7,7 +7,6 @@ d'information de santé ; la feuille de présence est nominative et le dit.
 """
 
 from collections.abc import Sequence
-from contextlib import suppress
 from dataclasses import dataclass
 from datetime import date, time
 from io import BytesIO
@@ -15,6 +14,7 @@ from typing import Any
 
 import segno
 from fpdf import FPDF, FontFace
+from PIL import Image
 
 from socle import polices
 
@@ -111,12 +111,87 @@ class Document(FPDF):
 
 
 @dataclass(frozen=True)
+class Logo:
+    """Un logo de plus sur l'attestation, avec le nom de sa structure."""
+
+    nom: str
+    image: bytes
+
+
+@dataclass(frozen=True)
 class Identite:
-    """L'identité de la campagne sur ses documents."""
+    """L'identité de la campagne sur ses documents : son logo, et ceux de la structure qui la
+    porte, du thème et des partenaires."""
 
     couleur: tuple[int, int, int] = VERT
     slogan: str = ""
     logo: bytes | None = None
+    porteur: Logo | None = None
+    theme: bytes | None = None
+    partenaires: tuple[Logo, ...] = ()
+
+
+def preparer_logo(image: bytes) -> tuple[bytes, float, bool] | None:
+    """Le logo sans ses marges transparentes, sa largeur sur sa hauteur, et s'il est clair (un
+    logo blanc se pose sur une plaque sombre pour se voir sur le papier) ; rien s'il ne se lit
+    pas."""
+    try:
+        with Image.open(BytesIO(image)) as ouverte:
+            rgba = ouverte.convert("RGBA")
+        cadre = rgba.getchannel("A").getbbox()
+        if cadre is None:
+            return None
+        if cadre != (0, 0, *rgba.size):
+            rgba = rgba.crop(cadre)
+            sortie = BytesIO()
+            rgba.save(sortie, format="PNG")
+            image = sortie.getvalue()
+    except Exception:
+        return None
+    largeur, hauteur = rgba.size
+    return image, largeur / hauteur, est_clair(rgba)
+
+
+def est_clair(rgba: Image.Image) -> bool:
+    """Un logo presque blanc (moyenne de ses pixels visibles) : il disparaîtrait sur le papier."""
+    petite = rgba.convert("RGBA")
+    petite.thumbnail((64, 64))
+    octets = petite.tobytes()
+    pixels = [octets[i : i + 4] for i in range(0, len(octets), 4) if octets[i + 3] > 128]
+    if not pixels:
+        return False
+    lumiere = sum(0.2126 * p[0] + 0.7152 * p[1] + 0.0722 * p[2] for p in pixels) / len(pixels)
+    return lumiere > 215
+
+
+def poser_logo(
+    pdf: FPDF,
+    image: bytes,
+    x: float,
+    y: float,
+    hauteur: float,
+    largeur_max: float,
+    *,
+    droite: bool = False,
+) -> float:
+    """Pose un logo dans une case (hauteur fixe, largeur au plus `largeur_max`) et rend la
+    largeur prise ; 0 s'il ne se lit pas. Un logo clair se pose sur une plaque encre."""
+    prepare = preparer_logo(image)
+    if prepare is None:
+        return 0
+    image, rapport, clair = prepare
+    largeur = min(hauteur * rapport, largeur_max)
+    h = largeur / rapport
+    gauche = x + (largeur_max - largeur if droite else 0)
+    haut = y + (hauteur - h) / 2
+    if clair:
+        pdf.set_fill_color(20, 20, 20)
+        pdf.rect(gauche - 1.5, haut - 1.5, largeur + 3, h + 3, style="F", round_corners=True)
+    try:
+        pdf.image(BytesIO(image), x=gauche, y=haut, w=largeur, h=h)
+    except Exception:  # un logo illisible ne doit pas empêcher de remettre l'attestation
+        return 0
+    return largeur
 
 
 def couleur_rgb(valeur: str) -> tuple[int, int, int]:
@@ -206,15 +281,24 @@ def _page_attestation(pdf: Document, a: Attestation) -> None:
     pdf.rect(11.15, 11.15, largeur - 22.3, 30, style="F")
 
     gauche = 22
-    if a.identite.logo:
-        # Un logo illisible ne doit pas empêcher de remettre l'attestation.
-        with suppress(Exception):
-            pdf.image(BytesIO(a.identite.logo), x=gauche, y=15, h=22, keep_aspect_ratio=True)
-    pdf.set_xy(largeur / 2, 17)
-    pdf.set_font("Liberation", "B", 15)
-    pdf.set_text_color(*couleur)
-    pdf.cell(largeur / 2 - gauche, 8, a.emetteur, align="R", new_x="LMARGIN", new_y="NEXT")
-    pdf.set_xy(largeur / 2, 26)
+    # À gauche, le logo de la campagne puis le symbole du thème.
+    x_logo: float = gauche
+    for image in (a.identite.logo, a.identite.theme):
+        if image:
+            pris = poser_logo(pdf, image, x_logo, 15, 22, 70)
+            x_logo += pris + (6 if pris else 0)
+    # À droite, la structure qui porte la campagne : son logo, sinon son nom.
+    porteur = a.identite.porteur
+    pose = porteur is not None and poser_logo(
+        pdf, porteur.image, largeur / 2, 14, 13, largeur / 2 - gauche, droite=True
+    )
+    if not pose:
+        pdf.set_xy(largeur / 2, 17)
+        pdf.set_font("Liberation", "B", 15)
+        pdf.set_text_color(*couleur)
+        nom = porteur.nom if porteur and porteur.nom else a.emetteur
+        pdf.cell(largeur / 2 - gauche, 8, nom, align="R", new_x="LMARGIN", new_y="NEXT")
+    pdf.set_xy(largeur / 2, 29 if porteur else 26)
     pdf.set_font("Liberation", "", 9.5)
     pdf.set_text_color(*DOUX)
     pdf.cell(
@@ -307,6 +391,25 @@ def _page_attestation(pdf: Document, a: Attestation) -> None:
         )  # fmt: skip
         pdf.set_x(x_qr - texte - 3)
         pdf.multi_cell(texte, 3.4, a.verification.rsplit("/", 1)[0], align="R")
+
+    # Au milieu, les partenaires qui ont donné leur accord écrit : deux par ligne, deux lignes.
+    partenaires = a.identite.partenaires[:4]
+    if partenaires:
+        colonne, case, ecart = 106.0, 33.0, 4.0
+        pdf.set_xy(colonne, bas)
+        pdf.set_font("Liberation", "B", 8.5)
+        pdf.set_text_color(*DOUX)
+        pdf.cell(2 * case + ecart, 4.5, "En partenariat avec", align="C")
+        for rang, logo_ in enumerate(partenaires):
+            rangee, place = divmod(rang, 2)
+            seul = rang == len(partenaires) - 1 and place == 0
+            x = colonne + (case + ecart) / 2 * seul + place * (case + ecart)
+            y = bas + 7 + rangee * 14
+            if not poser_logo(pdf, logo_.image, x, y, 11, case) and logo_.nom:
+                pdf.set_xy(x, y + 3)
+                pdf.set_font("Liberation", "B", 8.5)
+                pdf.set_text_color(*ENCRE)
+                pdf.cell(case, 5, logo_.nom, align="C")
 
     pdf.set_left_margin(gauche + 4)
     pdf.set_y(hauteur - 23)

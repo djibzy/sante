@@ -34,6 +34,7 @@ quandPret(async () => {
           </div>
           <p>{{ c.theme }}<template v-if="c.theme"> · </template>{{ periode(c.debut_le, c.fin_le) }}<template v-if="c.commune"> · {{ c.commune }}</template></p>
           <p v-if="c.objectif_partenaire"><strong>Ce qui est attendu de vous :</strong> {{ c.objectif_partenaire }}</p>
+          <p><NuxtLink :to="`/kit/${c.reference}`">Kit de la campagne : cadres et bandeaux pour vos photos et vidéos</NuxtLink></p>
 
           <h3>Activités partagées</h3>
           <p v-if="!c.activites.length" class="aide">Aucune activité partagée pour le moment.</p>

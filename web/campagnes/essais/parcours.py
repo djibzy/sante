@@ -563,6 +563,21 @@ def main() -> int:
         expect(inconnu.get_by_text("Aucune attestation ne porte ce numéro")).to_be_visible()
         controle.tolere = ()
         inconnu.context.close()
+        # Le kit de la campagne : elle choisit le badge, adapte son texte et le télécharge.
+        awa.get_by_role("link", name=re.compile("Kit de la campagne")).first.click()
+        awa.wait_for_url(re.compile(r"/kit/"))
+        expect(awa.get_by_role("heading", name="Kit de la campagne")).to_be_visible()
+        expect(awa.locator(".modele img")).to_have_count(16)
+        awa.get_by_role("radio", name=re.compile("Badge rond")).click()
+        awa.get_by_label("Message", exact=True).fill("Je participe")
+        controle.verifier(awa, "kit de la campagne")
+        with awa.expect_download() as badge:
+            awa.get_by_role("button", name="Télécharger cette image (PNG)").click()
+        if badge.value.suggested_filename != f"{reference}_badge_couleur.png":
+            controle.erreurs.append("kit : nom du fichier inattendu")
+        if not Path(badge.value.path()).read_bytes().startswith(b"\x89PNG"):
+            controle.erreurs.append("kit : l'image téléchargée n'est pas un PNG")
+        controle.aller(awa, "/benevole", "retour à l'espace de la bénévole")
         awa.get_by_role("main").get_by_role("link", name="Signaler un problème").click()
         awa.wait_for_url(f"{ADRESSE}/benevole/signalement")
         awa.get_by_label("De quoi s'agit-il ?").select_option("materiel")
@@ -664,6 +679,22 @@ def main() -> int:
             proprio.get_by_role("button", name="Toutes les attestations (PDF)").click()
         if lot.value.suggested_filename != f"attestations-{reference}.pdf":
             controle.erreurs.append("attestations en lot : nom du fichier inattendu")
+
+        # Les logos de l'attestation : le symbole du thème, déposé puis choisi.
+        controle.aller(proprio, f"{base}/cadrage", "logos de l'attestation")
+        logos = proprio.locator("form.logos-form")
+        logos.get_by_text("Déposer une image de logo").click()
+        logos.get_by_label("Image (PNG, JPEG ou WebP)").set_input_files(
+            {"name": "Ruban rouge.png", "mimeType": "image/png", "buffer": IMAGE}
+        )
+        logos.get_by_label(re.compile("Ce fichier ne contient ni donnée personnelle")).check()
+        logos.get_by_role("button", name="Déposer cette image").click()
+        succes(proprio, "Image « Ruban rouge.png » déposée")
+        logos.get_by_role("button", name="Ajouter : symbole du thème").click()
+        logos.get_by_label("Image", exact=True).select_option(label="Ruban rouge.png")
+        controle.verifier(proprio, "logos de l'attestation")
+        logos.get_by_role("button", name="Enregistrer les logos").click()
+        succes(proprio, "Logos enregistrés")
 
         controle.aller(proprio, f"{base}/digital", "cibles")
         proprio.get_by_role("button", name="Fixer les cibles").click()
@@ -1015,9 +1046,10 @@ def main() -> int:
         proprio.get_by_label("Sujet").select_option("fichier")
         proprio.get_by_label("Campagne", exact=True).fill(reference.lower())
         proprio.get_by_role("button", name="Afficher", exact=True).click()
-        expect(lignes).to_have_count(1)
-        expect(lignes).to_contain_text("Fichier déposé")
-        expect(lignes).to_contain_text(reference)
+        # Deux dépôts : l'image du ruban (logos de l'attestation), puis l'affiche.
+        expect(lignes).to_have_count(2)
+        expect(lignes.first).to_contain_text("Fichier déposé")
+        expect(lignes.first).to_contain_text(reference)
         controle.verifier(proprio, "journal")
         controle.aller(awa, "/journal", "journal demandé par la bénévole")
         expect(awa.get_by_role("heading", name="Écran réservé")).to_be_visible()

@@ -130,6 +130,7 @@ quandPret(charger, ['benevole'])
           <div class="liste-cartes">
             <article v-for="c in engagements.campagnes" :key="c.reference" class="carte ligne">
               <header><MarqueCampagne :reference="c.reference" :nom="c.nom" :identite="identiteDe(c.reference)" niveau="h3" :taille="40" /></header>
+              <p class="kit"><NuxtLink :to="`/kit/${c.reference}`">Kit de la campagne : cadres et bandeaux pour vos photos et vidéos</NuxtLink></p>
               <template v-if="c.attestable">
                 <ul class="participation"><li v-for="ligne in c.participation" :key="ligne">{{ ligne }}</li></ul>
                 <div class="boutons">
@@ -183,6 +184,7 @@ h1 { font-size: 1.6rem; }
 h2 { font-size: 1.2rem; margin: 1.6rem 0 0.6rem; }
 .passee { background: var(--fond-doux); box-shadow: none; }
 .participation { margin: 0; padding-left: 1.2em; }
+.kit { margin: 4px 0 8px; font-weight: 600; }
 .avis { display: grid; gap: 4px; margin-top: 10px; padding-top: 12px; border-top: 1px solid var(--bordure); }
 .avis h4 { margin: 0; font-size: 1.02rem; }
 .signaler { margin: 14px 0 0; }

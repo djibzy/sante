@@ -893,3 +893,45 @@ export interface PublicationsDuJour {
   rien: number
   benevoles: BenevoleDuJour[]
 }
+
+/** Un logo de plus sur l'attestation : la structure porteuse, le symbole du thème ou un partenaire. */
+export type RoleLogo = 'porteur' | 'theme' | 'partenaire'
+
+export interface LogoAttestation {
+  fichier_id: string
+  /** Le nom du fichier ; vide s'il a été retiré (le logo ne s'imprime plus). */
+  fichier: string
+  role: RoleLogo
+  nom: string
+  /** Pour un partenaire : son accord écrit (courrier, date). Sans lui, pas de logo. */
+  accord: string
+  imprime: boolean
+}
+
+export interface LogosAttestation {
+  logos: LogoAttestation[]
+  roles: Record<RoleLogo, string>
+  maximum: Record<RoleLogo, number>
+  revision: number
+}
+
+export interface ModeleKit {
+  code: string
+  titre: string
+  usage: string
+  largeur: number
+  hauteur: number
+  /** Ce que dit chaque ligne de texte adaptable (« Rôle », « Thème »…). */
+  ligne1: string
+  ligne2: string
+  /** Le groupe où il se range : photos, vidéos, publications, autocollants. */
+  famille: string
+}
+
+export interface KitCampagne {
+  campagne: { reference: string; nom: string }
+  identite: IdentiteCampagne
+  mot_diese: string
+  modeles: ModeleKit[]
+  variantes: Record<string, string>
+}

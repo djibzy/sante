@@ -61,6 +61,8 @@ async function enregistrer(cadrage: Cadrage) {
       </FormulaireCadrage>
       <!-- L'identité se règle aussi une fois la campagne clôturée : les attestations se remettent après. -->
       <FormulaireIdentite v-if="campagne && campagne.cycle !== 'archivee'" id="identite" :campagne="campagne" @enregistree="c => campagne = c" />
+      <FormulaireLogos v-if="campagne && campagne.cycle !== 'archivee'" id="logos" :reference="campagne.reference" :revision="campagne.revision" @revision="r => { if (campagne) campagne.revision = r }" />
+      <p v-if="campagne" class="kit-lien"><NuxtLink :to="`/kit/${campagne.reference}`">Voir le kit de la campagne (cadres et bandeaux pour les photos et les vidéos)</NuxtLink></p>
     </AccesRole>
   </section>
 </template>
@@ -68,4 +70,5 @@ async function enregistrer(cadrage: Cadrage) {
 <style scoped>
 .etroit { max-width: 820px; }
 h2 { margin-top: 0; }
+.kit-lien { margin-top: 16px; font-weight: 600; }
 </style>

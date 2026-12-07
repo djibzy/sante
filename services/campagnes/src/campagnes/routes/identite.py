@@ -1,23 +1,41 @@
-"""L'identité d'une campagne (logo, couleur, slogan, signataire des attestations), les
-attestations de ses bénévoles en un seul PDF, et la vérification publique d'une attestation.
+"""L'identité d'une campagne (logo, couleur, slogan, signataire des attestations), les logos de
+plus de ses attestations (structure porteuse, thème, partenaires), son kit d'habillage pour les
+photos et les vidéos, les attestations de ses bénévoles en un seul PDF, et la vérification
+publique d'une attestation.
 
 Le logo se lit par l'API, comme tout fichier : par qui a un rôle sur la campagne, ou par qui
 demande à la rejoindre tant que son recrutement est ouvert. Jamais par une adresse publique.
 """
 
 import re
-from typing import Any
+from collections import Counter
+from typing import Annotated, Any
 
-from fastapi import APIRouter, Depends, Request, Response
+from fastapi import APIRouter, Depends, Query, Request, Response
 from fastapi.responses import FileResponse
-from sqlalchemy import select
+from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from starlette.concurrency import run_in_threadpool
 
-from campagnes import acces, documents, engagements, fichiers, horloge, identite
+from campagnes import acces, documents, engagements, fichiers, horloge, identite, kit, vues
 from campagnes.acces import Contexte
-from campagnes.models import Affectation, AttestationEmise, Campagne, Fichier, Profil
-from campagnes.referentiel import FERMEES
+from campagnes.models import (
+    Affectation,
+    AttestationEmise,
+    Campagne,
+    Fichier,
+    LogoAttestation,
+    Profil,
+)
+from campagnes.referentiel import (
+    COORDINATION,
+    FERMEES,
+    LIBELLES_ROLE_LOGO,
+    LOGOS_MAX,
+    Cycle,
+    Role,
+    RoleLogo,
+)
 from campagnes.routes import (
     COORDINATEUR,
     PILOTE,
@@ -27,11 +45,12 @@ from campagnes.routes import (
     parametres,
 )
 from campagnes.routes.campagnes import _detail
-from campagnes.schemas import IdentiteEntree
+from campagnes.schemas import IdentiteEntree, LogosEntree
 from socle.db import session_db
 from socle.limites import LimiteDebit, LimiteParCompte
 
 routeur = APIRouter(prefix="/api/v1", tags=["identité et attestations"])
+TOUS = acces.exiger(*Role)
 PDF = "application/pdf"
 LOT_MAX = 500
 EXEMPLE = {
@@ -103,6 +122,225 @@ async def lire_le_logo(
         cible,
         media_type=fichier.type_mime,
         headers={"Cache-Control": "private, max-age=3600", "X-Content-Type-Options": "nosniff"},
+    )
+
+
+@routeur.get(
+    "/campagnes/{reference}/logos-attestation", summary="Les logos de plus de l'attestation"
+)
+async def lire_les_logos(
+    reference: str,
+    ctx: Contexte = Depends(PILOTE),
+    session: AsyncSession = Depends(session_db),
+) -> dict[str, Any]:
+    campagne = await acces.campagne(session, ctx, reference)
+    return await _logos(session, campagne)
+
+
+async def _logos(session: AsyncSession, campagne: Campagne) -> dict[str, Any]:
+    return {
+        "logos": [
+            vues.logo_attestation(*paire) for paire in await identite.logos(session, campagne)
+        ],
+        "roles": {role.value: libelle for role, libelle in LIBELLES_ROLE_LOGO.items()},
+        "maximum": {role.value: nombre for role, nombre in LOGOS_MAX.items()},
+        "revision": campagne.revision,
+    }
+
+
+@routeur.put(
+    "/campagnes/{reference}/logos-attestation",
+    summary="Régler les logos de plus de l'attestation : structure porteuse, thème, partenaires",
+)
+async def regler_les_logos(
+    reference: str,
+    donnees: LogosEntree,
+    request: Request,
+    ctx: Contexte = Depends(PILOTE),
+    session: AsyncSession = Depends(session_db),
+) -> dict[str, Any]:
+    """La liste entière, dans l'ordre d'affichage. Un partenaire ne se note qu'avec son accord
+    écrit (règle du kit d'identité : aucun partenaire affiché avant son accord)."""
+    campagne = await acces.campagne(session, ctx, reference, verrou=True)
+    acces.verifier_revision(campagne, donnees.revision_attendue)
+    acces.evaluable(campagne)
+    comptes = Counter(logo.role for logo in donnees.logos)
+    for role, nombre in comptes.items():
+        if nombre > LOGOS_MAX[role]:
+            raise invalide(
+                f"{LIBELLES_ROLE_LOGO[role]} : {LOGOS_MAX[role]} logo(s) au plus sur l'attestation."
+            )
+    identifiants = {logo.fichier_id for logo in donnees.logos}
+    images = set(
+        await session.scalars(
+            select(Fichier.id).where(
+                Fichier.id.in_(identifiants),
+                Fichier.campagne_id == campagne.id,
+                Fichier.type_mime.startswith("image/"),
+            )
+        )
+    )
+    for logo in donnees.logos:
+        if logo.fichier_id not in images:
+            raise invalide(
+                "Chaque logo doit être une image déposée dans les fichiers de la campagne."
+            )
+        if logo.role == RoleLogo.PARTENAIRE and not logo.nom:
+            raise invalide("Donnez le nom de chaque structure partenaire.")
+        if logo.role == RoleLogo.PARTENAIRE and not logo.accord:
+            raise invalide(
+                f"Notez l'accord écrit de « {logo.nom} » (courrier, date) : aucun partenaire "
+                "n'apparaît sans son accord."
+            )
+    await session.execute(delete(LogoAttestation).where(LogoAttestation.campagne_id == campagne.id))
+    for position, logo in enumerate(donnees.logos):
+        session.add(
+            LogoAttestation(
+                campagne_id=campagne.id,
+                fichier_id=logo.fichier_id,
+                role=logo.role,
+                nom=logo.nom,
+                accord=logo.accord if logo.role == RoleLogo.PARTENAIRE else "",
+                position=position,
+            )
+        )
+    campagne.revision += 1
+    acces.tracer(
+        session, ctx, request, "campagne.logos", "campagne", campagne.reference,
+        {role.value: comptes.get(role, 0) for role in RoleLogo},
+    )  # fmt: skip
+    await session.commit()
+    return await _logos(session, campagne)
+
+
+# --- Le kit de la campagne ------------------------------------------------------------------
+
+
+def _kit_remis(ctx: Contexte, campagne: Campagne) -> bool:
+    """La coordination, toujours ; un bénévole, une fois la campagne lancée ; un partenaire, si
+    son espace est ouvert."""
+    if ctx.role in COORDINATION:
+        return True
+    if ctx.role == Role.BENEVOLE:
+        return campagne.cycle != Cycle.BROUILLON
+    return ctx.role == Role.PARTENAIRE and campagne.portail_partenaire
+
+
+async def _campagne_du_kit(session: AsyncSession, ctx: Contexte, reference: str) -> Campagne:
+    campagne = await acces.campagne(session, ctx, reference)
+    if not _kit_remis(ctx, campagne):
+        raise introuvable("Le kit de cette campagne n'est pas encore ouvert.")
+    return campagne
+
+
+async def _habillage(
+    session: AsyncSession,
+    campagne: Campagne,
+    request: Request,
+    ligne1: str = "",
+    ligne2: str = "",
+    variante: str = "couleur",
+) -> kit.Habillage:
+    doc = await identite.document(session, campagne, parametres(request))
+    return kit.Habillage(
+        nom=campagne.nom,
+        couleur=doc.couleur,
+        slogan=campagne.slogan,
+        logo=doc.logo,
+        theme=doc.theme,
+        porteur=doc.porteur,
+        ligne1=kit.propre(ligne1),
+        ligne2=kit.propre(ligne2),
+        variante=variante,
+    )
+
+
+@routeur.get("/campagnes/{reference}/kit", summary="Les modèles du kit de la campagne")
+async def le_kit(
+    reference: str,
+    ctx: Contexte = Depends(TOUS),
+    session: AsyncSession = Depends(session_db),
+) -> dict[str, Any]:
+    campagne = await _campagne_du_kit(session, ctx, reference)
+    return {
+        "campagne": {"reference": campagne.reference, "nom": campagne.nom},
+        "identite": vues.identite(campagne),
+        "mot_diese": kit.hashtag(campagne.nom),
+        "modeles": [
+            {
+                "code": m.code,
+                "titre": m.titre,
+                "usage": m.usage,
+                "largeur": m.taille[0],
+                "hauteur": m.taille[1],
+                "ligne1": m.ligne1,
+                "ligne2": m.ligne2,
+                "famille": m.famille,
+            }
+            for m in kit.MODELES.values()
+        ],  # fmt: skip
+        "variantes": kit.VARIANTES,
+    }
+
+
+Ligne = Annotated[str, Query(max_length=kit.LIGNE_MAX)]
+
+
+@routeur.get(
+    "/campagnes/{reference}/kit/{code}.png",
+    summary="Un modèle du kit, adapté (image PNG)",
+    dependencies=[Depends(LimiteParCompte("kit-modele", nombre=400, secondes=600))],
+)
+async def un_modele_du_kit(
+    reference: str,
+    code: str,
+    request: Request,
+    variante: str = "couleur",
+    ligne1: Ligne = "",
+    ligne2: Ligne = "",
+    ctx: Contexte = Depends(TOUS),
+    session: AsyncSession = Depends(session_db),
+) -> Response:
+    campagne = await _campagne_du_kit(session, ctx, reference)
+    if code not in kit.MODELES:
+        raise introuvable("Ce modèle n'existe pas.")
+    if variante not in kit.VARIANTES:
+        raise invalide("Variante inconnue : couleur, sombre ou clair.")
+    habillage = await _habillage(session, campagne, request, ligne1, ligne2, variante)
+    image = await run_in_threadpool(kit.png, code, habillage)
+    nom = f"{campagne.reference}_{code}_{variante}.png"
+    return Response(
+        image,
+        media_type="image/png",
+        headers={
+            "Content-Disposition": f'attachment; filename="{nom}"',
+            "Cache-Control": "private, no-store",
+            "X-Content-Type-Options": "nosniff",
+        },
+    )
+
+
+@routeur.get(
+    "/campagnes/{reference}/kit.zip",
+    summary="Tout le kit de la campagne, avec son mode d'emploi (ZIP)",
+    dependencies=[Depends(LimiteParCompte("kit-archive", nombre=6, secondes=600))],
+)
+async def tout_le_kit(
+    reference: str,
+    request: Request,
+    ctx: Contexte = Depends(TOUS),
+    session: AsyncSession = Depends(session_db),
+) -> Response:
+    campagne = await _campagne_du_kit(session, ctx, reference)
+    habillage = await _habillage(session, campagne, request)
+    contenu = await run_in_threadpool(kit.archive, habillage)
+    return Response(
+        contenu,
+        media_type="application/zip",
+        headers={
+            "Content-Disposition": f'attachment; filename="kit-{campagne.reference}.zip"',
+            "Cache-Control": "private, no-store",
+        },
     )
 
 
