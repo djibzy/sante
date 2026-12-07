@@ -1,13 +1,22 @@
 """Mise en forme des commandes pour le client et pour l'équipe."""
 
+from datetime import datetime
+
 from boutique import papeterie
 from boutique.commandes import acompte, remboursements
-from boutique.commandes.cycle import ANNULABLES_PAR_CLIENT, LIBELLES, PASSAGES, Statut
+from boutique.commandes.cycle import (
+    ANNULABLES_PAR_CLIENT,
+    EPREUVE_VALIDABLE,
+    LIBELLES,
+    PASSAGES,
+    Statut,
+)
 from boutique.commandes.schemas import (
     CommandeClient,
     CommandeGestion,
     CommandeResume,
     Confiee,
+    EpreuveVue,
     EvenementGestion,
     EvenementVue,
     LigneVue,
@@ -70,6 +79,7 @@ def vue_client(commande: Commande) -> CommandeClient:
         livreur_telephone=commande.livreur.telephone if commande.livreur else None,
         peut_annuler=statut in ANNULABLES_PAR_CLIENT,
         peut_accepter=statut == Statut.DEVIS_ENVOYE and not devis_expire(commande),
+        epreuve=_epreuve(commande, statut),
         historique=[
             EvenementVue(
                 statut=Statut(e.statut),
@@ -126,6 +136,19 @@ def _confiee(membre: MembreEquipe | None) -> Confiee | None:
         else LIBELLES_ROLE[RoleMembre(membre.role)]
     )
     return Confiee(id=membre.id, nom=membre.nom, libelle=libelle)
+
+
+def _epreuve(commande: Commande, statut: Statut) -> EpreuveVue | None:
+    if papeterie.empreinte(commande.lignes) is None:
+        return None
+    validee = papeterie.epreuve_validee(commande)
+    validation = commande.epreuve_validee if validee else None
+    return EpreuveVue(
+        validee=validee,
+        validee_le=datetime.fromisoformat(validation["le"]) if validation else None,
+        par=validation.get("par") if validation else None,
+        peut_valider=statut in EPREUVE_VALIDABLE and not validee,
+    )
 
 
 def vue_resume(

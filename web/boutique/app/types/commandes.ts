@@ -90,6 +90,14 @@ export interface Evenement {
   cree_le: string
 }
 
+/** Papeterie : l'épreuve (aperçu de ce qui sera imprimé) à valider avant l'impression. */
+export interface EpreuveVue {
+  validee: boolean
+  validee_le: string | null
+  par: string | null // « client » ou « equipe »
+  peut_valider: boolean
+}
+
 export interface Commande {
   reference: string
   statut: Statut
@@ -122,6 +130,7 @@ export interface Commande {
   livreur_telephone: string | null
   peut_annuler: boolean
   peut_accepter: boolean
+  epreuve?: EpreuveVue | null // vide : rien à imprimer
   historique: Evenement[]
 }
 

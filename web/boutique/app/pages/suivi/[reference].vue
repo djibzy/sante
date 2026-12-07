@@ -14,7 +14,8 @@ const { attendre } = useSession()
 const commande = ref<Commande | null>(null)
 const erreur = ref('')
 const chargement = ref(true)
-const action = ref<'annulation' | 'acceptation' | null>(null)
+const action = ref<'annulation' | 'acceptation' | 'epreuve' | null>(null)
+const relue = ref(false) // le client coche qu'il a relu l'épreuve
 const confirmerAnnulation = ref(false)
 const copie = ref(false)
 const { ajouter, reprise } = usePanier()
@@ -90,7 +91,21 @@ async function agir(nom: 'annulation' | 'acceptation') {
   }
 }
 
-async function telechargerDocument(nature: 'devis' | 'facture') {
+// Papeterie : le client valide l'épreuve qu'il a relue ; l'impression attend cette validation.
+async function validerEpreuve() {
+  action.value = 'epreuve'
+  erreur.value = ''
+  try {
+    commande.value = await appeler<Commande>(`${base.value}/epreuve/validation`, { method: 'POST', query: requete.value })
+    relue.value = false
+  } catch (e) {
+    erreur.value = messageErreur(e)
+  } finally {
+    action.value = null
+  }
+}
+
+async function telechargerDocument(nature: 'devis' | 'facture' | 'epreuve') {
   if (cle.value) window.location.href = url(`/api/v1/suivi/${reference}/${nature}.pdf?cle=${encodeURIComponent(cle.value)}`)
   else await telecharger(`/api/v1/mes-commandes/${reference}/${nature}.pdf`, `${nature}-${reference}.pdf`)
 }
@@ -164,6 +179,29 @@ onMounted(charger)
           </button>
         </div>
         <aside class="carte bloc">
+          <div v-if="commande.epreuve" class="epreuve">
+            <h2>Épreuve d'impression</h2>
+            <template v-if="commande.epreuve.validee">
+              <p class="alerte alerte-succes">
+                Épreuve validée<template v-if="commande.epreuve.validee_le"> le {{ formaterDate(commande.epreuve.validee_le) }}</template> :
+                l'imprimeur reprend exactement ce texte.
+              </p>
+              <button type="button" class="bouton bouton-secondaire bouton-large" @click="telechargerDocument('epreuve')">Revoir l'épreuve (PDF)</button>
+            </template>
+            <template v-else>
+              <p class="aide">
+                Relisez l'en-tête et les numéros tels qu'ils seront imprimés. Rien n'est imprimé avant votre validation.
+              </p>
+              <button type="button" class="bouton bouton-secondaire bouton-large" @click="telechargerDocument('epreuve')">Voir l'épreuve (PDF)</button>
+              <template v-if="commande.epreuve.peut_valider">
+                <label class="relue"><input v-model="relue" type="checkbox"> J'ai relu l'épreuve : le texte et les numéros sont justes.</label>
+                <button type="button" class="bouton bouton-large" :disabled="!relue || action !== null" @click="validerEpreuve">
+                  {{ action === 'epreuve' ? 'Validation…' : 'Valider l\'épreuve' }}
+                </button>
+                <p class="aide">Une erreur ? Écrivez-nous dans les messages ci-dessous : nous corrigeons et vous envoyons une nouvelle épreuve.</p>
+              </template>
+            </template>
+          </div>
           <template v-if="commande.devis_disponible">
             <h2>Devis</h2>
             <p v-if="commande.devis_valable_jusqu_au" class="aide">Valable jusqu'au {{ formaterDate(commande.devis_valable_jusqu_au) }}</p>
@@ -217,6 +255,10 @@ onMounted(charger)
 .promesse { font-weight: 650; }
 .livreur { padding: 10px 12px; border-radius: 10px; background: var(--primaire-clair); display: grid; gap: 2px; }
 .colonnes { display: grid; gap: 20px; }
+.epreuve { display: grid; gap: 10px; padding-bottom: 12px; border-bottom: 1px solid var(--bordure); }
+.epreuve .alerte { margin: 0; }
+.relue { display: flex; gap: 8px; align-items: flex-start; font-size: .95rem; }
+.relue input { margin-top: 3px; }
 .fil-suivi { margin-top: 20px; }
 @media (min-width: 900px) { .colonnes { grid-template-columns: minmax(0, 1fr) 360px; align-items: start; } }
 </style>

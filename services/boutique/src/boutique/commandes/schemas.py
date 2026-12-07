@@ -168,6 +168,15 @@ class EvenementVue(BaseModel):
     cree_le: datetime
 
 
+class EpreuveVue(BaseModel):
+    """Papeterie : l'épreuve de ce qui sera imprimé, et sa validation."""
+
+    validee: bool = Field(description="Validée pour les articles tels qu'ils sont maintenant")
+    validee_le: datetime | None = None
+    par: str | None = Field(None, description="« client » ou « equipe »")
+    peut_valider: bool = Field(description="Encore modifiable : la fabrication n'a pas commencé")
+
+
 class CommandeClient(BaseModel):
     """Ce que voit le client sur son lien de suivi."""
 
@@ -204,6 +213,7 @@ class CommandeClient(BaseModel):
     peut_annuler: bool
     peut_accepter: bool
     historique: list[EvenementVue]
+    epreuve: EpreuveVue | None = Field(None, description="Papeterie à l'en-tête : son épreuve")
 
 
 class CommandeCreee(BaseModel):
@@ -315,6 +325,12 @@ class VerificationOrdre(BaseModel):
         max_length=200,
         description="Comment il a été vérifié : tableau de l'Ordre, carte professionnelle vue…",
     )
+
+
+class ValidationEpreuve(BaseModel):
+    """Épreuve validée par le client hors du site (téléphone, WhatsApp, à la boutique)."""
+
+    note: str = Field(min_length=3, max_length=200, description="Comment le client l'a validée")
 
 
 class ChangementStatut(BaseModel):

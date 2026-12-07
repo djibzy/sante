@@ -8,9 +8,11 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response,
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from boutique import papeterie
 from boutique.atelier import delais
 from boutique.commandes import acces, acompte, operations
 from boutique.commandes.cycle import ANNULABLES_PAR_CLIENT, Statut
+from boutique.commandes.epreuve import reponse_epreuve
 from boutique.commandes.pdf import reponse_devis, reponse_facture
 from boutique.commandes.recommande import a_recommander
 from boutique.commandes.schemas import (
@@ -272,6 +274,8 @@ async def _accepter(
             status.HTTP_409_CONFLICT,
             f"Ce devis a expiré le {fin}. Demandez-nous de le renouveler.",
         )
+    if obstacle := papeterie.obstacle_a_l_impression(commande):
+        raise HTTPException(status.HTTP_409_CONFLICT, obstacle)
     acteur_id = acteur.id if acteur else None
     commande.date_promise = await operations.estimer_date(session, commande)
     await operations.appliquer_statut(
@@ -334,6 +338,54 @@ async def telecharger_devis(
 ) -> Response:
     commande = await acces.charger_pour_client(session, reference, cle)
     return reponse_devis(commande, _parametres(request))
+
+
+async def _valider_epreuve(
+    session: AsyncSession, commande: Commande, acteur: Principal | None, ip: str | None
+) -> CommandeClient:
+    acteur_id = acteur.id if acteur else None
+    await operations.valider_epreuve(session, commande, "client", acteur_id)
+    journaliser(
+        session,
+        JournalAudit,
+        action="epreuve.validee",
+        acteur_id=acteur_id,
+        objet_type="commande",
+        objet_id=commande.reference,
+        details={"par": "client"},
+        adresse_ip=ip,
+    )
+    await session.commit()
+    return vue_client(await acces.charger(session, commande.reference))
+
+
+@routeur.get(
+    "/suivi/{reference}/epreuve.pdf",
+    summary="Papeterie : l'épreuve de ce qui sera imprimé",
+    dependencies=[LIMITE_LECTURES],
+)
+async def telecharger_epreuve(
+    reference: str, cle: str | None = CLE, session: AsyncSession = Depends(session_db)
+) -> Response:
+    return reponse_epreuve(await acces.charger_pour_client(session, reference, cle))
+
+
+@routeur.post(
+    "/suivi/{reference}/epreuve/validation",
+    summary="Papeterie : valider l'épreuve (bon à tirer)",
+    dependencies=[LIMITE_DEMANDES],
+)
+async def valider_epreuve(
+    reference: str,
+    request: Request,
+    cle: str | None = CLE,
+    session: AsyncSession = Depends(session_db),
+) -> CommandeClient:
+    commande = await acces.charger_pour_client(session, reference, cle)
+    await acces.verrouiller(session, commande.id)
+    commande = await acces.charger_pour_client(session, reference, cle)
+    ip = request.client.host if request.client else None
+    return await _valider_epreuve(session, commande, None, ip)
 
 
 async def _mienne(session: AsyncSession, reference: str, principal: Principal) -> Commande:
@@ -410,6 +462,31 @@ async def telecharger_ma_facture(
     session: AsyncSession = Depends(session_db),
 ) -> Response:
     return reponse_facture(await _mienne(session, reference, principal), _parametres(request))
+
+
+@routeur.get("/mes-commandes/{reference}/epreuve.pdf", summary="L'épreuve d'une de mes commandes")
+async def telecharger_mon_epreuve(
+    reference: str,
+    principal: Principal = Depends(principal_requis),
+    session: AsyncSession = Depends(session_db),
+) -> Response:
+    return reponse_epreuve(await _mienne(session, reference, principal))
+
+
+@routeur.post(
+    "/mes-commandes/{reference}/epreuve/validation", summary="Valider l'épreuve d'une commande"
+)
+async def valider_mon_epreuve(
+    reference: str,
+    request: Request,
+    principal: Principal = Depends(principal_requis),
+    session: AsyncSession = Depends(session_db),
+) -> CommandeClient:
+    commande = await _mienne(session, reference, principal)
+    await acces.verrouiller(session, commande.id)
+    commande = await _mienne(session, reference, principal)
+    ip = request.client.host if request.client else None
+    return await _valider_epreuve(session, commande, principal, ip)
 
 
 @routeur.get("/mes-commandes/{reference}/devis.pdf", summary="Télécharger un de mes devis")

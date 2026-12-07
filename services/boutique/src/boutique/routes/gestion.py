@@ -13,6 +13,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from boutique import logos, papeterie
 from boutique.commandes import acces, acompte, factures, operations, remboursements
 from boutique.commandes.cycle import LIBELLES, ModeLivraison, Statut, passage_autorise
+from boutique.commandes.epreuve import reponse_epreuve
 from boutique.commandes.pdf import MOYENS, reponse_devis, reponse_facture
 from boutique.commandes.schemas import (
     ArretLivraison,
@@ -31,6 +32,7 @@ from boutique.commandes.schemas import (
     NouveauPaiement,
     NouveauRemboursement,
     PageCommandes,
+    ValidationEpreuve,
     VerificationOrdre,
     ZoneGestion,
 )
@@ -161,8 +163,8 @@ async def changer_statut(
         raise HTTPException(_409, "Un devis s'envoie avec ses prix et sa durée de validité")
     if not passage_autorise(depart, arrivee):
         raise HTTPException(_409, f"Passage impossible de « {depart.value} » à « {arrivee.value} »")
-    if arrivee == Statut.CONFIRMEE:
-        _refuser_si_ordre_a_verifier(commande, commande.lignes)
+    if arrivee == Statut.CONFIRMEE and (obstacle := papeterie.obstacle_a_l_impression(commande)):
+        raise HTTPException(_409, obstacle)
     if arrivee == Statut.EN_LIVRAISON and commande.mode_livraison != ModeLivraison.LIVRAISON:
         raise HTTPException(_409, "Cette commande est à retirer à la boutique")
     if donnees.livreur_id is not None:
@@ -240,6 +242,45 @@ async def verifier_ordre(
         details={"numero": verification["numero"], "source": verification["source"]},
     )
     await operations.apres_paiement(session, commande, principal.id)  # acompte déjà couvert ?
+    await session.commit()
+    return vue_gestion(await acces.charger(session, reference))
+
+
+@routeur.get("/commandes/{reference}/epreuve.pdf", summary="Papeterie : l'épreuve en PDF")
+async def epreuve_en_pdf(
+    reference: str,
+    _: Principal = Depends(voir),
+    session: AsyncSession = Depends(session_db),
+) -> Response:
+    return reponse_epreuve(await acces.charger(session, reference))
+
+
+@routeur.post(
+    "/commandes/{reference}/epreuve/validation",
+    summary="Papeterie : noter l'épreuve validée par le client hors du site",
+)
+async def valider_epreuve(
+    reference: str,
+    donnees: ValidationEpreuve,
+    principal: Principal = Depends(traiter),
+    session: AsyncSession = Depends(session_db),
+) -> CommandeGestion:
+    commande = await acces.charger(session, reference)
+    await acces.verrouiller(session, commande.id)
+    commande = await acces.charger(session, reference)
+    note = donnees.note.strip()
+    await operations.valider_epreuve(
+        session, commande, "equipe", principal.id, principal.nom or "", note
+    )
+    journaliser(
+        session,
+        JournalAudit,
+        action="epreuve.validee",
+        acteur_id=principal.id,
+        objet_type="commande",
+        objet_id=commande.reference,
+        details={"par": "equipe", "note": note},
+    )
     await session.commit()
     return vue_gestion(await acces.charger(session, reference))
 

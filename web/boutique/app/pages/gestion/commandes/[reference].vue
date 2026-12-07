@@ -210,6 +210,12 @@ async function verifierOrdre(numero: string) {
   await executer('/ordres-verifies', 'POST', { numero_ordre: numero, source: verification.source })
 }
 
+// Papeterie : l'épreuve validée par le client au téléphone, sur WhatsApp ou à la boutique.
+const validationEpreuve = reactive({ note: 'Validée par le client sur WhatsApp' })
+async function noterEpreuveValidee() {
+  await executer('/epreuve/validation', 'POST', { note: validationEpreuve.note })
+}
+
 async function encaisser() {
   const ok = await executer('/paiements', 'POST', {
     montant: encaissement.montant, moyen: encaissement.moyen, reference: encaissement.reference || null,
@@ -434,6 +440,28 @@ watch(verifie, async () => {
               <p v-for="v in commande.ordres_verifies" :key="v.saisi + v.le" class="aide">
                 N° {{ v.saisi }} vérifié par {{ v.nom || "l'équipe" }} le {{ formaterDate(v.le) }} ({{ v.source }})
               </p>
+            </div>
+            <div v-if="commande.epreuve" class="carte bloc epreuve">
+              <h2>Épreuve d'impression</h2>
+              <p v-if="commande.epreuve.validee" class="alerte alerte-succes">
+                Validée {{ commande.epreuve.par === 'client' ? 'par le client sur le site' : "par l'équipe pour le client" }}<template v-if="commande.epreuve.validee_le">
+                  le {{ formaterDate(commande.epreuve.validee_le) }}</template>. L'imprimeur reçoit ce bon à tirer.
+              </p>
+              <p v-else class="aide">
+                Le client doit valider l'épreuve (en-tête et numéros) avant l'impression. Toute correction en demande une nouvelle.
+              </p>
+              <button type="button" class="bouton bouton-secondaire" @click="telecharger(`${base}/epreuve.pdf`, `epreuve-${commande.reference}.pdf`)">
+                {{ commande.epreuve.validee ? 'Bon à tirer (PDF)' : 'Épreuve (PDF)' }}
+              </button>
+              <template v-if="!commande.epreuve.validee && commande.epreuve.peut_valider">
+                <div class="champ">
+                  <label for="note-epreuve">Validée par le client hors du site : comment</label>
+                  <input id="note-epreuve" v-model="validationEpreuve.note" maxlength="200">
+                </div>
+                <button type="button" class="bouton bouton-secondaire" :disabled="envoi || validationEpreuve.note.trim().length < 3" @click="noterEpreuveValidee">
+                  Noter l'épreuve validée
+                </button>
+              </template>
             </div>
             <AvisDeLEquipe v-if="peut('commandes.avis', 'commandes.voir')" class="carte bloc" :base="base" :peut-donner="peut('commandes.avis')" />
             <div v-if="!terminee && (membres.length || commande.confiee_a)" class="carte bloc">
