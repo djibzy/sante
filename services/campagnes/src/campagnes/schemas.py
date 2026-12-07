@@ -30,6 +30,7 @@ from campagnes.referentiel import (
     PosteBudget,
     Presence,
     Role,
+    RoleLogo,
     SourceObjectif,
     StatutAction,
     StatutActivite,
@@ -235,6 +236,20 @@ class IdentiteEntree(Entree):
     logo_id: UUID | None = None
     signataire_nom: Nom = ""
     signataire_fonction: Mot = ""
+    revision_attendue: Revision
+
+
+class LogoEntree(Entree):
+    """Un logo de plus sur l'attestation : une image des fichiers de la campagne."""
+
+    fichier_id: UUID
+    role: RoleLogo
+    nom: Nom = ""
+    accord: Court = ""  # pour un partenaire : son accord écrit (courrier, date)
+
+
+class LogosEntree(Entree):
+    logos: Annotated[list[LogoEntree], Field(max_length=6)]
     revision_attendue: Revision
 
 

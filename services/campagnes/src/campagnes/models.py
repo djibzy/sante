@@ -57,6 +57,7 @@ from campagnes.referentiel import (
     PosteBudget,
     Presence,
     Role,
+    RoleLogo,
     SourceObjectif,
     StatutAction,
     StatutActivite,
@@ -919,3 +920,27 @@ class AttestationEmise(IdMixin, Base):
     premiere_le: Mapped[date] = mapped_column(Date, nullable=False)
     emise_le: Mapped[date] = mapped_column(Date, nullable=False)
     emissions: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
+
+
+class LogoAttestation(IdMixin, Base):
+    """Un logo de plus sur les attestations de la campagne : la structure qui la porte, le
+    symbole du thème, ou un partenaire. Une image des fichiers de la campagne ; sans clé
+    étrangère vers elle : un fichier retiré fait simplement disparaître le logo de la page.
+
+    Un partenaire n'apparaît qu'une fois son accord écrit consigné (`accord`)."""
+
+    __tablename__ = "logos_attestation"
+    __table_args__ = (
+        CheckConstraint(_dans("role", RoleLogo), name="role_valide"),
+        Index("ix_logos_attestation_campagne", "campagne_id", "position"),
+    )
+
+    campagne_id: Mapped[UUID] = mapped_column(
+        ForeignKey("campagnes.id", ondelete="CASCADE"), nullable=False
+    )
+    fichier_id: Mapped[UUID] = mapped_column(Uuid, nullable=False)
+    role: Mapped[str] = mapped_column(String(12), nullable=False)
+    nom: Mapped[str] = mapped_column(String(NOM), nullable=False, default="")
+    # Pour un partenaire : son accord écrit pour paraître (référence du courrier, date…).
+    accord: Mapped[str] = mapped_column(String(TEXTE), nullable=False, default="")
+    position: Mapped[int] = mapped_column(Integer, nullable=False, default=0)

@@ -16,7 +16,8 @@ from starlette.concurrency import run_in_threadpool
 
 from campagnes import documents, fichiers, horloge
 from campagnes.config import ParametresCampagnes
-from campagnes.models import AttestationEmise, Campagne, Fichier, Profil
+from campagnes.models import AttestationEmise, Campagne, Fichier, LogoAttestation, Profil
+from campagnes.referentiel import RoleLogo
 from socle import uuid7
 
 # « AT-101-3F9A2C71 » : la campagne, puis huit signes tirés au hasard.
@@ -37,16 +38,62 @@ def _lire(chemin: Path) -> bytes | None:
     return chemin.read_bytes() if chemin.is_file() else None
 
 
+async def logos(
+    session: AsyncSession, campagne: Campagne
+) -> list[tuple[LogoAttestation, Fichier | None]]:
+    """Les logos de plus de l'attestation, dans leur ordre, chacun avec son image si elle est
+    toujours une image de cette campagne."""
+    lignes = list(
+        await session.scalars(
+            select(LogoAttestation)
+            .where(LogoAttestation.campagne_id == campagne.id)
+            .order_by(LogoAttestation.position, LogoAttestation.id)
+        )
+    )
+    images = {
+        f.id: f
+        for f in await session.scalars(
+            select(Fichier).where(
+                Fichier.id.in_([ligne.fichier_id for ligne in lignes]),
+                Fichier.campagne_id == campagne.id,
+                Fichier.type_mime.startswith("image/"),
+            )
+        )
+    }
+    return [(ligne, images.get(ligne.fichier_id)) for ligne in lignes]
+
+
+async def contenu_image(fichier: Fichier | None, parametres: ParametresCampagnes) -> bytes | None:
+    if fichier is None:
+        return None
+    cible = fichiers.chemin(fichiers.dossier(parametres), fichier)
+    return await run_in_threadpool(_lire, cible)
+
+
 async def document(
     session: AsyncSession, campagne: Campagne, parametres: ParametresCampagnes
 ) -> documents.Identite:
-    fichier = await logo(session, campagne)
-    contenu = None
-    if fichier is not None:
-        cible = fichiers.chemin(fichiers.dossier(parametres), fichier)
-        contenu = await run_in_threadpool(_lire, cible)
+    contenu = await contenu_image(await logo(session, campagne), parametres)
+    porteur: documents.Logo | None = None
+    theme: bytes | None = None
+    partenaires: list[documents.Logo] = []
+    for ligne, fichier in await logos(session, campagne):
+        image = await contenu_image(fichier, parametres)
+        if image is None:
+            continue
+        if ligne.role == RoleLogo.PORTEUR:
+            porteur = documents.Logo(ligne.nom, image)
+        elif ligne.role == RoleLogo.THEME:
+            theme = image
+        elif ligne.accord:  # un partenaire ne paraît qu'après son accord écrit
+            partenaires.append(documents.Logo(ligne.nom, image))
     return documents.Identite(
-        couleur=documents.couleur_rgb(campagne.couleur), slogan=campagne.slogan, logo=contenu
+        couleur=documents.couleur_rgb(campagne.couleur),
+        slogan=campagne.slogan,
+        logo=contenu,
+        porteur=porteur,
+        theme=theme,
+        partenaires=tuple(partenaires),
     )
 
 

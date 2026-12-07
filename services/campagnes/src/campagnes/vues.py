@@ -19,6 +19,7 @@ from campagnes.models import (
     Fichier,
     JournalAudit,
     LigneBudget,
+    LogoAttestation,
     Membre,
     ObjectifDigital,
     OffreDigitale,
@@ -76,6 +77,7 @@ from campagnes.referentiel import (
     PosteBudget,
     Presence,
     Role,
+    RoleLogo,
     StatutAction,
     StatutActivite,
     StatutContenu,
@@ -109,6 +111,17 @@ def identite(c: Campagne) -> dict[str, Any]:
     """Ce qui fait reconnaître la campagne à l'écran. Le logo se lit par
     /api/v1/campagnes/{reference}/logo, qui vérifie le rôle."""
     return {"slogan": c.slogan, "couleur": c.couleur, "logo": c.logo_id is not None}
+
+
+def logo_attestation(logo: LogoAttestation, fichier: Fichier | None) -> dict[str, Any]:
+    return {
+        "fichier_id": logo.fichier_id,
+        "fichier": fichier.nom if fichier else "",
+        "role": logo.role,
+        "nom": logo.nom,
+        "accord": logo.accord,
+        "imprime": fichier is not None and (logo.role != RoleLogo.PARTENAIRE or bool(logo.accord)),
+    }
 
 
 def campagne_resume(c: Campagne) -> dict[str, Any]:
