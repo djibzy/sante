@@ -32,6 +32,23 @@ générées dans `web/boutique/public/` et `web/charte/public/marque/`.
 | Vert Yasal Santé | `#38b070` (`#177a4a` pour un fond de bouton) | marque mère |
 | Rouge Yasal Santé | `#d02038` | marque mère |
 
+### Thème « Signature Bamako » (boutique Bibou)
+
+Le bleu et l'orange restent les couleurs de Bibou ; le thème les pose sur des tons de matière
+locale, définis dans `web/boutique/app/assets/css/bibou.css`.
+
+| Nom | Valeur | Emploi |
+| --- | --- | --- |
+| Coton | `#faf7f1` | fond des pages et de l'en-tête |
+| Sable | `#efe7da` | fonds doux, encarts |
+| Banco | `#1d1a17` | texte, bandeau d'annonce, pied de page |
+| Argile | `#6a5f55` | texte secondaire |
+| Or du Mali | `#c98a1b` | motif bogolan, détails ; jamais pour un petit texte sur fond clair |
+| Or clair | `#e8b95a` | liens et accents sur le pied de page foncé |
+
+Deux motifs : le « fil de couture » (ligne pointillée sous l'en-tête, rappel de la broderie) et
+une bordure bogolan en haut du pied de page.
+
 ## Règles
 
 - Le logo garde ses proportions et un espace libre autour de lui au moins égal à la hauteur de
@@ -39,7 +56,9 @@ générées dans `web/boutique/public/` et `web/charte/public/marque/`.
 - Pas d'ombre, de contour ni de déformation ; pas de logo bleu sur fond vert ou rouge.
 - Comme « from Meta » : le logo de Bibou paraît seul dans l'en-tête. La mention « par Yasal Santé »
   se met discrètement tout en bas du pied de page du site, sur les devis et sur les factures.
-- Les polices restent celles du système (aucun téléchargement de police : forfaits data coûteux).
+- Le texte reste en police du système (aucun téléchargement : forfaits data coûteux). Seule
+  exception : les titres de la boutique en Fraunces 600, un seul fichier de 35 Ko, latin, servi
+  par le site (`web/boutique/public/polices/`, licence OFL jointe), avec Georgia en secours.
 
 ## Icônes d'application de Yasal Campagnes
 

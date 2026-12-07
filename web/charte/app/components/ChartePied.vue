@@ -1,13 +1,14 @@
 <script setup lang="ts">
 // Pied de page commun : chaque produit se présente comme une marque de Yasal Santé.
-defineProps<{ nom: string }>()
+// « sombre » : le produit pose un fond foncé sur le pied de page ; le logo passe en blanc.
+defineProps<{ nom: string, sombre?: boolean }>()
 const annee = new Date().getFullYear()
 </script>
 
 <template>
   <footer class="pied">
     <div class="conteneur pied-contenu">
-      <img src="/marque/yasal-sante.png" alt="Yasal Santé" width="108" height="32" class="logo-mere">
+      <img :src="sombre ? '/marque/yasal-sante-blanc.png' : '/marque/yasal-sante.png'" alt="Yasal Santé" width="108" height="32" class="logo-mere">
       <div>
         <p><strong>{{ nom }}</strong>, une marque de Yasal Santé. Bamako, Mali.</p>
         <div class="aide">
