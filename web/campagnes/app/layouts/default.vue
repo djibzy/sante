@@ -42,11 +42,12 @@ async function sortir() {
           <NuxtLink v-else to="/connexion">Se connecter</NuxtLink>
         </nav>
       </div>
+      <div class="conteneur"><div class="fil-couture" aria-hidden="true" /></div>
     </header>
     <main>
       <slot />
     </main>
-    <ChartePied nom="Yasal Campagnes">
+    <ChartePied nom="Yasal Campagnes" sombre>
       <p>
         Aucune donnée de santé n'est demandée ni gardée, pour personne.
         <NuxtLink to="/confidentialite">Ce que l'outil garde sur vous</NuxtLink>.
@@ -58,12 +59,21 @@ async function sortir() {
 <style scoped>
 .page { min-height: 100vh; display: flex; flex-direction: column; }
 main { flex: 1; padding: 24px 0 8px; }
-.entete { border-bottom: 1px solid var(--bordure); background: var(--surface); position: sticky; top: 0; z-index: 10; }
+.entete { background: var(--coton); position: sticky; top: 0; z-index: 10; }
+.entete .fil-couture { opacity: 0.8; }
 .entete-contenu { display: flex; align-items: center; justify-content: space-between; gap: 6px 12px; min-height: 64px; flex-wrap: wrap; padding-block: 8px; }
 .marque { text-decoration: none; }
 .liens { display: flex; gap: 2px; flex-wrap: wrap; align-items: center; }
 .liens a, .sortie { padding: 8px 10px; border-radius: 8px; font: inherit; font-weight: 650; text-decoration: none; color: var(--texte); background: none; border: 0; cursor: pointer; }
-.liens a:hover, .liens a.router-link-active, .sortie:hover { background: var(--primaire-clair); color: var(--primaire-fonce); }
+.liens a:hover, .sortie:hover { background: var(--primaire-clair); color: var(--primaire-fonce); }
+.liens a.router-link-active { color: var(--primaire-fonce); text-decoration: underline dashed var(--or-du-mali) 2px; text-underline-offset: 8px; }
+/* Pied de page : banco, bordure bogolan, liens en or clair (8,6:1). */
+.page .pied {
+  --texte: var(--coton); --texte-doux: #cfc5b6; --bordure: #3a342e;
+  --primaire: var(--or-clair); --primaire-fonce: var(--or-clair); --primaire-clair: #2e2924;
+  padding-top: 22px; border-top: 0; background: var(--banco); color: var(--coton);
+}
+.page .pied::before { content: ''; display: block; height: 14px; max-width: 1088px; margin: 0 auto 2rem; background: var(--motif-bogolan) repeat-x left center; }
 .sortie { color: var(--texte-doux); font-weight: 500; }
 /* Sur un téléphone, l'en-tête et ses liens tiennent sur plusieurs lignes : il défile avec la
    page au lieu d'en occuper le haut en permanence. */
