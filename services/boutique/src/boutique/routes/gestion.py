@@ -10,7 +10,7 @@ from sqlalchemy import ColumnElement, func, or_, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from boutique import logos
+from boutique import logos, papeterie
 from boutique.commandes import acces, acompte, factures, operations, remboursements
 from boutique.commandes.cycle import LIBELLES, ModeLivraison, Statut, passage_autorise
 from boutique.commandes.pdf import MOYENS, reponse_devis, reponse_facture
@@ -31,6 +31,7 @@ from boutique.commandes.schemas import (
     NouveauPaiement,
     NouveauRemboursement,
     PageCommandes,
+    VerificationOrdre,
     ZoneGestion,
 )
 from boutique.commandes.tarifs import (
@@ -63,6 +64,7 @@ from boutique.models import (
     ZoneLivraison,
 )
 from boutique.notifications import boite, messages
+from boutique.papeterie import EnTete
 from boutique.promotions.service import montant as montant_promo
 from socle.audit import journaliser
 from socle.db import session_db
@@ -159,6 +161,8 @@ async def changer_statut(
         raise HTTPException(_409, "Un devis s'envoie avec ses prix et sa durée de validité")
     if not passage_autorise(depart, arrivee):
         raise HTTPException(_409, f"Passage impossible de « {depart.value} » à « {arrivee.value} »")
+    if arrivee == Statut.CONFIRMEE:
+        _refuser_si_ordre_a_verifier(commande, commande.lignes)
     if arrivee == Statut.EN_LIVRAISON and commande.mode_livraison != ModeLivraison.LIVRAISON:
         raise HTTPException(_409, "Cette commande est à retirer à la boutique")
     if donnees.livreur_id is not None:
@@ -186,6 +190,56 @@ async def changer_statut(
         objet_id=commande.reference,
         details={"de": depart.value, "vers": applique.value},
     )
+    await session.commit()
+    return vue_gestion(await acces.charger(session, reference))
+
+
+@routeur.post(
+    "/commandes/{reference}/ordres-verifies",
+    summary="Ordonnancier : noter le numéro d'inscription à l'Ordre comme vérifié",
+)
+async def verifier_ordre(
+    reference: str,
+    donnees: VerificationOrdre,
+    principal: Principal = Depends(traiter),
+    session: AsyncSession = Depends(session_db),
+) -> CommandeGestion:
+    commande = await acces.charger(session, reference)
+    await acces.verrouiller(session, commande.id)
+    commande = await acces.charger(session, reference)
+    numero = papeterie.numero_normalise(donnees.numero_ordre)
+    attendus = {
+        papeterie.numero_normalise(r["numero_ordre"])
+        for r in papeterie.a_verifier(commande.lignes, commande.ordres_verifies)
+    }
+    if numero not in attendus:
+        raise HTTPException(_409, "Ce numéro n'est pas à vérifier sur cette commande")
+    verification = {
+        "numero": numero or "",
+        "saisi": donnees.numero_ordre.strip(),
+        "source": donnees.source.strip(),
+        "par": str(principal.id),
+        "nom": principal.nom or "",
+        "le": datetime.now(UTC).isoformat(timespec="seconds"),
+    }
+    commande.ordres_verifies = [*commande.ordres_verifies, verification]
+    operations.evenement(
+        commande,
+        Statut(commande.statut),
+        principal.id,
+        f"Numéro d'Ordre {verification['saisi']} vérifié ({verification['source']})",
+        visible_client=False,
+    )
+    journaliser(
+        session,
+        JournalAudit,
+        action="commande.ordre_verifie",
+        acteur_id=principal.id,
+        objet_type="commande",
+        objet_id=commande.reference,
+        details={"numero": verification["numero"], "source": verification["source"]},
+    )
+    await operations.apres_paiement(session, commande, principal.id)  # acompte déjà couvert ?
     await session.commit()
     return vue_gestion(await acces.charger(session, reference))
 
@@ -335,7 +389,11 @@ def _ligne_devis(
     logos_du_client: set[str],
     prix_logos: dict[str, int | None],
     quantites: Counter[UUID],
+    deja: dict[UUID, LigneCommande] | None = None,
 ) -> LigneCommande:
+    """Ligne de commande d'après la ligne d'un devis ou d'une correction ; `deja` : les lignes
+    actuelles de la commande par produit, dont l'en-tête de papeterie est repris s'il n'est pas
+    redonné."""
     # Un logo ne passe d'une ligne à l'autre qu'au sein de la commande qui l'a reçu.
     if ligne.logo and ligne.logo not in logos_du_client:
         raise HTTPException(_422, f"Ligne {position + 1} : ce logo n'appartient pas à la commande")
@@ -364,6 +422,7 @@ def _ligne_devis(
         raise HTTPException(_422, f"{produit.nom} : {VARIANTE_REQUISE}")
     if ligne.variante_id is not None and (variante is None or not variante.est_active):
         raise HTTPException(_422, f"{produit.nom} : {VARIANTE_INDISPONIBLE}")
+    en_tete, numeros = _papeterie(ligne, produit, (deja or {}).get(produit.id))
     prix = ligne.prix_unitaire
     if prix is None:
         prix = prix_au_palier(produit, variante, professionnel, quantites[produit.id])[0] or 0
@@ -380,8 +439,37 @@ def _ligne_devis(
         personnalisation=ligne.personnalisation if produit.personnalisable else None,
         logo=logo if produit.personnalisable else None,
         emplacement_logo=emplacement if produit.personnalisable else None,
+        en_tete=en_tete,
+        numero_debut=numeros[0] if numeros else None,
+        numero_fin=numeros[1] if numeros else None,
         position=position,
     )
+
+
+def _papeterie(
+    ligne: LigneDevis, produit: Produit, ancienne: LigneCommande | None
+) -> tuple[dict[str, str | None] | None, tuple[int, int] | None]:
+    """En-tête et plage de numéros d'une ligne de papeterie : ceux donnés, sinon ceux que la
+    commande avait déjà pour ce produit."""
+    if produit.en_tete is None and not produit.feuillets_numerotes:
+        return None, None
+    en_tete = ligne.en_tete
+    if en_tete is None and ancienne is not None and ancienne.en_tete:
+        en_tete = EnTete.model_validate(ancienne.en_tete)
+    refus = papeterie.motif(produit.en_tete, en_tete)
+    if refus:
+        raise HTTPException(_422, f"{produit.nom} : {refus}")
+    debut = ligne.numero_debut or (ancienne.numero_debut if ancienne else None)
+    numeros = papeterie.plage(produit.feuillets_numerotes, ligne.quantite, debut)
+    if numeros and numeros[1] > papeterie.NUMERO_MAX:
+        raise HTTPException(_422, f"{produit.nom} : {papeterie.PLAGE_TROP_LONGUE}")
+    return papeterie.a_garder(produit.en_tete, en_tete), numeros
+
+
+def _refuser_si_ordre_a_verifier(commande: Commande, lignes: list[LigneCommande]) -> None:
+    restants = papeterie.a_verifier(lignes, commande.ordres_verifies)
+    if restants:
+        raise HTTPException(_409, papeterie.message_a_verifier(restants))
 
 
 @routeur.put("/commandes/{reference}/devis", summary="Établir ou corriger un devis, et l'envoyer")
@@ -399,11 +487,19 @@ async def emettre_devis(
         session, (ligne.produit_id for ligne in donnees.lignes if ligne.produit_id)
     )
     logos_du_client = {a.logo for a in commande.lignes if a.logo}
+    deja = {a.produit_id: a for a in commande.lignes if a.produit_id}
     prix_logos = await logos.prix(session)
     total = quantites((ligne.produit_id, ligne.quantite) for ligne in donnees.lignes)
     lignes = [
         _ligne_devis(
-            i, ligne, produits, commande.tarif_professionnel, logos_du_client, prix_logos, total
+            i,
+            ligne,
+            produits,
+            commande.tarif_professionnel,
+            logos_du_client,
+            prix_logos,
+            total,
+            deja,
         )
         for i, ligne in enumerate(donnees.lignes)
     ]
@@ -415,6 +511,9 @@ async def emettre_devis(
     )
     if donnees.remise > sous_total + frais:
         raise HTTPException(_422, "La remise dépasse le montant du devis")
+    # Le client peut accepter un devis envoyé en un clic : rien ne s'imprime au nom d'un
+    # prescripteur dont le numéro d'Ordre n'a pas été vérifié.
+    _refuser_si_ordre_a_verifier(commande, lignes)
     validite = donnees.validite_jours or _parametres(request).validite_devis_jours
     commande.lignes = lignes
     commande.sous_total = sous_total
@@ -479,11 +578,19 @@ async def modifier_articles(
     anciens = {(a.produit_id, a.variante_id): a.prix_unitaire for a in commande.lignes}
     demandees = [_prix_d_origine(ligne, anciens) for ligne in donnees.lignes]
     logos_du_client = {a.logo for a in commande.lignes if a.logo}
+    deja = {a.produit_id: a for a in commande.lignes if a.produit_id}
     prix_logos = await logos.prix(session)
     total = quantites((ligne.produit_id, ligne.quantite) for ligne in demandees)
     lignes = [
         _ligne_devis(
-            i, ligne, produits, commande.tarif_professionnel, logos_du_client, prix_logos, total
+            i,
+            ligne,
+            produits,
+            commande.tarif_professionnel,
+            logos_du_client,
+            prix_logos,
+            total,
+            deja,
         )
         for i, ligne in enumerate(demandees)
     ]

@@ -97,4 +97,6 @@ def vers_detail(produit: Produit, regle: ParametresBoutique | None = None) -> Pr
         paliers=[Palier.model_validate(p) for p in produit.paliers]
         if produit.vendable_en_ligne
         else [],
+        en_tete=produit.en_tete,
+        feuillets_numerotes=produit.feuillets_numerotes,
     )

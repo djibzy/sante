@@ -1,6 +1,19 @@
 export type Univers = 'tenues' | 'equipement' | 'campagnes' | 'papeterie'
 
 // Prix dégressif : remise sur le prix de la pièce à partir d'une quantité du produit.
+// Papeterie : ce qui s'imprime en haut des feuilles. Le prescripteur et son numéro d'inscription
+// à l'Ordre (vérifié par l'équipe avant l'impression) ne servent qu'aux ordonnanciers.
+export type TypeEnTete = 'structure' | 'prescripteur'
+export interface EnTete {
+  structure: string
+  adresse: string | null
+  telephone: string | null
+  email: string | null
+  prescripteur: string | null
+  qualification: string | null
+  numero_ordre: string | null
+}
+
 export interface Palier {
   a_partir_de: number
   remise_pourcent: number
@@ -87,6 +100,8 @@ export interface ProduitDetail extends ProduitResume {
   acompte_pourcent: number | null // fait à la demande : acompte non remboursable, en %
   acompte_toujours: boolean // sinon, seulement s'il est personnalisé
   paliers: Palier[]
+  en_tete: TypeEnTete | null // papeterie : en-tête à saisir
+  feuillets_numerotes: number | null // numéros imprimés par pièce (carnet de 50…)
   description: string
   manches: 'courtes' | 'longues' | null
   matiere: string

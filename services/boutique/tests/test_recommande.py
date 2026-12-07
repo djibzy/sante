@@ -49,6 +49,8 @@ async def test_les_articles_reviennent_au_panier(client: AsyncClient) -> None:
             "variante": m["libelle"],
             "rayon_slug": blouse["rayon_slug"],
             "prix_indicatif": 12_500,
+            "en_tete": None,
+            "numero_debut": None,
         },
         {
             "produit_id": kit["id"],
@@ -60,6 +62,8 @@ async def test_les_articles_reviennent_au_panier(client: AsyncClient) -> None:
             "variante": None,
             "rayon_slug": kit["rayon_slug"],
             "prix_indicatif": 7_500,
+            "en_tete": None,
+            "numero_debut": None,
         },
     ]
     assert resultat["ecartes"] == [

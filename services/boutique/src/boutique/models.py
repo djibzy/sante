@@ -36,6 +36,7 @@ from boutique.commandes.cycle import ModeLivraison, Moyen, Statut, valeurs_sql
 from boutique.equipe.etats import Metier, RoleMembre, SensAvis
 from boutique.messagerie.etats import Auteur, EtatProposition
 from boutique.metiers import GENRES, MANCHES, UNIVERS
+from boutique.papeterie import TypeEnTete
 from socle.audit import JournalAuditMixin
 from socle.db import CONVENTION_NOMMAGE, HorodatageMixin, IdMixin
 from socle.limites import LimiteDebitMixin
@@ -103,6 +104,13 @@ class Produit(IdMixin, HorodatageMixin, Base):
             name="avis_coherents",
         ),
         Index("ix_produits_metiers", "metiers", postgresql_using="gin"),
+        CheckConstraint(
+            f"en_tete IS NULL OR en_tete IN ({valeurs_sql(TypeEnTete)})", name="en_tete_valide"
+        ),
+        CheckConstraint(
+            "feuillets_numerotes IS NULL OR feuillets_numerotes BETWEEN 1 AND 10000",
+            name="feuillets_valides",
+        ),
     )
 
     slug: Mapped[str] = mapped_column(String(120), unique=True, nullable=False)
@@ -128,6 +136,10 @@ class Produit(IdMixin, HorodatageMixin, Base):
     paliers: Mapped[list[dict[str, int]]] = mapped_column(
         JSONB, nullable=False, default=list, server_default="[]"
     )
+    # Papeterie (boutique.papeterie) : en-tête à imprimer (« structure », « prescripteur »), et
+    # nombre de numéros par pièce pour un carnet numéroté (50 ordonnances, 50 bons…).
+    en_tete: Mapped[str | None] = mapped_column(String(20))
+    feuillets_numerotes: Mapped[int | None] = mapped_column()
     # Pour ranger et filtrer comme une boutique de tenues médicales : par métier, genre, manches.
     metiers: Mapped[list[str]] = mapped_column(
         ARRAY(String(30)), nullable=False, default=list, server_default="{}"
@@ -345,6 +357,12 @@ class Commande(IdMixin, HorodatageMixin, Base):
     )
     # Empreinte SHA-256 de la clé du lien de suivi ; la clé elle-même n'est jamais stockée.
     empreinte_cle_suivi: Mapped[str] = mapped_column(String(64), unique=True, nullable=False)
+    # Numéros d'inscription à l'Ordre vérifiés par l'équipe avant d'imprimer des ordonnanciers
+    # (boutique.papeterie) : [{"numero": "ML1234", "saisi": "ML 1234", "par": "…", "nom": "…",
+    # "le": "2026-12-07T…", "source": "Tableau de l'Ordre"}].
+    ordres_verifies: Mapped[list[dict[str, str]]] = mapped_column(
+        JSONB, nullable=False, default=list, server_default="[]"
+    )
     # Lien « payer pour un proche » : ne permet que de voir le montant dû et de payer en ligne.
     empreinte_cle_paiement: Mapped[str | None] = mapped_column(String(64), unique=True)
     livreur_id: Mapped[UUID | None] = mapped_column(ForeignKey("livreurs.id"), index=True)
@@ -412,6 +430,10 @@ class LigneCommande(IdMixin, Base):
     # Logo du client à broder ou imprimer (boutique.logos) : nom du fichier privé, emplacement.
     logo: Mapped[str | None] = mapped_column(String(60))
     emplacement_logo: Mapped[str | None] = mapped_column(String(20))
+    # Papeterie (boutique.papeterie) : en-tête imprimé, tel que saisi, et plage de numéros.
+    en_tete: Mapped[dict[str, str | None] | None] = mapped_column(JSONB)
+    numero_debut: Mapped[int | None] = mapped_column()
+    numero_fin: Mapped[int | None] = mapped_column()
     position: Mapped[int] = mapped_column(nullable=False, default=0, server_default="0")
 
     commande: Mapped[Commande] = relationship(back_populates="lignes", lazy="raise")

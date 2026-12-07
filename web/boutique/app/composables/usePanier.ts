@@ -1,3 +1,5 @@
+import type { EnTete } from '~/types/catalogue'
+
 /**
  * Panier gardé sur l'appareil (localStorage) : il survit aux coupures de réseau et aux
  * rechargements. Les prix affichés ici sont indicatifs ; le serveur recalcule tout.
@@ -10,6 +12,8 @@ export interface LignePanier {
   logo?: string | null // jeton du logo envoyé (l'image reste sur le serveur, privée)
   emplacement_logo?: string | null
   logo_vignette?: string | null // petite image du logo, pour le panier de cet appareil
+  en_tete?: EnTete | null // papeterie : en-tête à imprimer
+  numero_debut?: number | null // papeterie numérotée : premier numéro
   slug: string
   nom: string
   variante: string | null
@@ -89,7 +93,9 @@ export function usePanier() {
       && l.variante_id === ligne.variante_id
       && (l.personnalisation ?? '') === (ligne.personnalisation ?? '')
       && (l.logo ?? '') === (ligne.logo ?? '')
-      && (l.emplacement_logo ?? '') === (ligne.emplacement_logo ?? ''))
+      && (l.emplacement_logo ?? '') === (ligne.emplacement_logo ?? '')
+      && JSON.stringify(l.en_tete ?? null) === JSON.stringify(ligne.en_tete ?? null)
+      && (l.numero_debut ?? null) === (ligne.numero_debut ?? null))
     if (meme) meme.quantite = Math.min(meme.quantite + ligne.quantite, QUANTITE_MAX)
     else lignes.value.push({ ...ligne, quantite: Math.min(ligne.quantite, QUANTITE_MAX) })
     enregistrer()
@@ -122,6 +128,8 @@ export function usePanier() {
     personnalisation: l.personnalisation,
     logo: l.logo ?? null,
     emplacement_logo: l.logo ? l.emplacement_logo ?? null : null,
+    en_tete: l.en_tete ?? null,
+    numero_debut: l.numero_debut ?? null,
   })))
 
   return {

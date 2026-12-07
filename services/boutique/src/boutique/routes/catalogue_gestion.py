@@ -65,6 +65,8 @@ def _vue(produit: Produit) -> ProduitGestion:
         est_nouveau=produit.est_nouveau,
         prix_avant_promo=produit.prix_avant_promo,
         paliers=[Palier.model_validate(p) for p in produit.paliers],
+        en_tete=produit.en_tete,
+        feuillets_numerotes=produit.feuillets_numerotes,
         est_actif=produit.est_actif,
         variantes=[VarianteGestion.model_validate(v) for v in produit.variantes],
         images=[vue_image(i) for i in produit.images],

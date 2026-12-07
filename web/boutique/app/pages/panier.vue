@@ -11,6 +11,11 @@ const remarque = (index: number) => chiffrage.value?.lignes[index]?.motif ?? nul
 const montant = (index: number) => chiffrage.value?.lignes[index]?.montant
 const prixLogo = (index: number) => chiffrage.value?.lignes[index]?.prix_logo ?? null
 const remiseQuantite = (index: number) => chiffrage.value?.lignes[index]?.remise_quantite ?? 0
+// Papeterie numérotée : la plage calculée par le serveur.
+const numeros = (index: number) => {
+  const l = chiffrage.value?.lignes[index]
+  return l?.numero_debut ? [l.numero_debut, l.numero_fin ?? l.numero_debut] as const : null
+}
 const aLaDemande = (index: number) => !!chiffrage.value?.acompte && !!chiffrage.value.lignes[index]?.a_la_demande
 </script>
 
@@ -32,12 +37,13 @@ const aLaDemande = (index: number) => !!chiffrage.value?.acompte && !!chiffrage.
     </div>
     <div v-else class="colonnes">
       <ul class="lignes" aria-label="Articles du panier">
-        <li v-for="(ligne, index) in lignes" :key="`${ligne.produit_id}-${ligne.variante_id}-${ligne.personnalisation}-${ligne.logo}-${ligne.emplacement_logo}`" class="carte ligne">
+        <li v-for="(ligne, index) in lignes" :key="`${ligne.produit_id}-${ligne.variante_id}-${ligne.personnalisation}-${ligne.logo}-${ligne.emplacement_logo}-${ligne.en_tete?.structure}-${ligne.en_tete?.numero_ordre}-${ligne.numero_debut}`" class="carte ligne">
           <ChartePictogramme :type="ligne.rayon_slug" :taille="52" />
           <div class="infos">
             <NuxtLink :to="`/produits/${ligne.slug}`" class="nom">{{ ligne.nom }}</NuxtLink>
             <span v-if="ligne.variante" class="aide">{{ ligne.variante }}</span>
             <span v-if="ligne.personnalisation" class="aide">Texte : « {{ ligne.personnalisation }} »</span>
+            <EnTeteImprime :en-tete="ligne.en_tete" :debut="numeros(index)?.[0]" :fin="numeros(index)?.[1]" />
             <span v-if="ligne.logo" class="aide avec-logo">
               <img v-if="ligne.logo_vignette" :src="ligne.logo_vignette" alt="" width="28" height="28">
               Votre logo : {{ libelleEmplacement(ligne.emplacement_logo) }}

@@ -7,6 +7,7 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from boutique.commandes.cycle import ModeLivraison, ModePaiement, Moyen, Statut
 from boutique.logos import MOTIF_JETON, Emplacement
+from boutique.papeterie import NUMERO_MAX, EnTete
 
 _CLE = r"^[A-Za-z0-9_-]+$"
 
@@ -51,6 +52,10 @@ class LigneDemandee(BaseModel):
         None, pattern=MOTIF_JETON, description="Jeton du logo envoyé (POST /api/v1/logos)"
     )
     emplacement_logo: Emplacement | None = None
+    en_tete: EnTete | None = Field(None, description="Papeterie : en-tête à imprimer")
+    numero_debut: int | None = Field(
+        None, ge=1, le=NUMERO_MAX, description="Papeterie numérotée : premier numéro voulu"
+    )
 
 
 class Livraison(BaseModel):
@@ -84,6 +89,9 @@ class LigneChiffree(BaseModel):
     remise_quantite: int = Field(
         0, description="Remise du palier de quantité atteint, en %, comprise dans le prix"
     )
+    en_tete: EnTete | None = None
+    numero_debut: int | None = None
+    numero_fin: int | None = None
     commandable: bool
     motif: str | None
 
@@ -148,6 +156,9 @@ class LigneVue(BaseModel):
     personnalisation: str | None
     logo: str | None = Field(None, description="Logo du client à broder (lu par l'équipe)")
     emplacement_logo: str | None = None
+    en_tete: EnTete | None = Field(None, description="Papeterie : en-tête imprimé")
+    numero_debut: int | None = None
+    numero_fin: int | None = None
 
 
 class EvenementVue(BaseModel):
@@ -262,6 +273,18 @@ class Confiee(BaseModel):
     libelle: str = Field(description="« Atelier de couture », « Atelier Bibou »…")
 
 
+class OrdreAVerifier(BaseModel):
+    prescripteur: str
+    numero_ordre: str
+
+
+class OrdreVerifie(BaseModel):
+    saisi: str = Field(description="Le numéro tel que l'équipe l'a vérifié")
+    source: str
+    nom: str = Field(description="Qui l'a vérifié")
+    le: datetime
+
+
 class CommandeGestion(CommandeClient):
     """Vue complète pour l'équipe : notes internes, paiements, passages possibles."""
 
@@ -277,6 +300,21 @@ class CommandeGestion(CommandeClient):
     historique_complet: list[EvenementGestion]
     passages_possibles: list[Statut]
     confiee_a: Confiee | None = None
+    ordres_a_verifier: list[OrdreAVerifier] = Field(
+        [], description="Ordonnanciers : numéros d'Ordre à vérifier avant la fabrication"
+    )
+    ordres_verifies: list[OrdreVerifie] = []
+
+
+class VerificationOrdre(BaseModel):
+    """Numéro d'inscription à l'Ordre vérifié par l'équipe avant d'imprimer un ordonnancier."""
+
+    numero_ordre: str = Field(min_length=2, max_length=40)
+    source: str = Field(
+        min_length=3,
+        max_length=200,
+        description="Comment il a été vérifié : tableau de l'Ordre, carte professionnelle vue…",
+    )
 
 
 class ChangementStatut(BaseModel):
@@ -372,6 +410,8 @@ class LigneARecommander(BaseModel):
     variante: str | None
     rayon_slug: str
     prix_indicatif: int | None
+    en_tete: EnTete | None = Field(None, description="Papeterie : le même en-tête")
+    numero_debut: int | None = Field(None, description="Papeterie : à la suite de la dernière")
 
 
 class ARecommander(BaseModel):
@@ -407,6 +447,10 @@ class LigneDevis(BaseModel):
         None, pattern=MOTIF_JETON, description="Logo déjà envoyé par le client pour cette commande"
     )
     emplacement_logo: Emplacement | None = None
+    en_tete: EnTete | None = Field(
+        None, description="Papeterie ; vide : celui de la commande pour ce produit, s'il y en a un"
+    )
+    numero_debut: int | None = Field(None, ge=1, le=NUMERO_MAX)
 
 
 class ModificationArticles(BaseModel):

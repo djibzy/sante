@@ -21,6 +21,7 @@ from boutique.commandes import acces
 from boutique.commandes.cycle import FINIES, LIBELLES, Statut
 from boutique.config import ROLE_PARTENAIRE, ParametresBoutique
 from boutique.models import Commande, MembreEquipe, OrdreFabrication
+from boutique.papeterie import EnTete
 from boutique.routes import atelier
 from socle.db import session_db
 from socle.security import Principal, exiger_role
@@ -36,6 +37,11 @@ class LignePartenaire(BaseModel):
     quantite: int
     personnalisation: str | None
     logo: str | None  # emplacement (« dos »), image : …/lignes/{id}/logo
+    # Papeterie : ce qu'il faut imprimer. Les coordonnées de l'en-tête sont celles que le client
+    # veut voir imprimées, pas celles qui servent à le joindre.
+    en_tete: EnTete | None = None
+    numero_debut: int | None = None
+    numero_fin: int | None = None
 
 
 class CommandePartenaire(BaseModel):
@@ -105,6 +111,9 @@ async def mes_commandes(
                     quantite=ligne.quantite,
                     personnalisation=ligne.personnalisation,
                     logo=logos.libelle(ligne.emplacement_logo) if ligne.logo else None,
+                    en_tete=EnTete.model_validate(ligne.en_tete) if ligne.en_tete else None,
+                    numero_debut=ligne.numero_debut,
+                    numero_fin=ligne.numero_fin,
                 )
                 for ligne in c.lignes
             ],
