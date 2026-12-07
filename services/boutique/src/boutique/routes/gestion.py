@@ -1,6 +1,7 @@
 """Gestion des commandes par l'équipe (rôle boutique:admin) : file des commandes, statuts,
 encaissements, devis, zones de livraison."""
 
+from collections import Counter
 from datetime import UTC, datetime, timedelta
 from uuid import UUID
 
@@ -41,7 +42,8 @@ from boutique.commandes.tarifs import (
     charger_produits,
     frais_de_livraison,
     libelle,
-    prix_catalogue,
+    prix_au_palier,
+    quantites,
 )
 from boutique.commandes.vues import vue_gestion, vue_resume
 from boutique.config import ParametresBoutique
@@ -332,6 +334,7 @@ def _ligne_devis(
     professionnel: bool,
     logos_du_client: set[str],
     prix_logos: dict[str, int | None],
+    quantites: Counter[UUID],
 ) -> LigneCommande:
     # Un logo ne passe d'une ligne à l'autre qu'au sein de la commande qui l'a reçu.
     if ligne.logo and ligne.logo not in logos_du_client:
@@ -363,7 +366,7 @@ def _ligne_devis(
         raise HTTPException(_422, f"{produit.nom} : {VARIANTE_INDISPONIBLE}")
     prix = ligne.prix_unitaire
     if prix is None:
-        prix = prix_catalogue(produit, variante, professionnel) or 0
+        prix = prix_au_palier(produit, variante, professionnel, quantites[produit.id])[0] or 0
         if emplacement and produit.personnalisable:
             prix += prix_logos.get(emplacement) or 0  # supplément du logo, réglé par la gestion
     return LigneCommande(
@@ -397,8 +400,11 @@ async def emettre_devis(
     )
     logos_du_client = {a.logo for a in commande.lignes if a.logo}
     prix_logos = await logos.prix(session)
+    total = quantites((ligne.produit_id, ligne.quantite) for ligne in donnees.lignes)
     lignes = [
-        _ligne_devis(i, ligne, produits, commande.tarif_professionnel, logos_du_client, prix_logos)
+        _ligne_devis(
+            i, ligne, produits, commande.tarif_professionnel, logos_du_client, prix_logos, total
+        )
         for i, ligne in enumerate(donnees.lignes)
     ]
     sous_total = sum(ligne.montant for ligne in lignes)
@@ -474,8 +480,11 @@ async def modifier_articles(
     demandees = [_prix_d_origine(ligne, anciens) for ligne in donnees.lignes]
     logos_du_client = {a.logo for a in commande.lignes if a.logo}
     prix_logos = await logos.prix(session)
+    total = quantites((ligne.produit_id, ligne.quantite) for ligne in demandees)
     lignes = [
-        _ligne_devis(i, ligne, produits, commande.tarif_professionnel, logos_du_client, prix_logos)
+        _ligne_devis(
+            i, ligne, produits, commande.tarif_professionnel, logos_du_client, prix_logos, total
+        )
         for i, ligne in enumerate(demandees)
     ]
     sous_total = sum(ligne.montant for ligne in lignes)

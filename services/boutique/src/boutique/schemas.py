@@ -3,6 +3,8 @@ from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from boutique.paliers import Palier
+
 CategorieReglementaire = Literal["libre", "pharmaceutique"]
 MOTIF_SLUG = r"^[a-z0-9]+(-[a-z0-9]+)*$"
 
@@ -13,7 +15,7 @@ Metier = Literal[
 ]  # fmt: skip
 Genre = Literal["femme", "homme", "mixte"]
 Manches = Literal["courtes", "longues"]
-Univers = Literal["tenues", "equipement", "campagnes"]
+Univers = Literal["tenues", "equipement", "campagnes", "papeterie"]
 HEX = r"^#[0-9a-f]{6}$"
 
 
@@ -147,6 +149,7 @@ class ProduitDetail(ProduitResume):
     acompte_toujours: bool = Field(
         False, description="Toujours fait à la demande ; sinon, seulement s'il est personnalisé"
     )
+    paliers: list[Palier] = Field([], description="Prix dégressifs selon la quantité commandée")
 
 
 class PageProduits(BaseModel):
@@ -204,6 +207,7 @@ class CreationProduit(BaseModel):
     entretien: str = Field(default="", max_length=300)
     est_nouveau: bool = False
     prix_avant_promo: int | None = Field(default=None, ge=0, description="Prix barré")
+    paliers: list[Palier] = Field(default=[], description="Prix dégressifs selon la quantité")
     variantes: list[CreationVariante] = []
 
 
@@ -225,6 +229,7 @@ class ModificationProduit(BaseModel):
     entretien: str | None = Field(default=None, max_length=300)
     est_nouveau: bool | None = None
     prix_avant_promo: int | None = Field(default=None, ge=0)
+    paliers: list[Palier] | None = None
     est_actif: bool | None = None
 
 
@@ -267,6 +272,7 @@ class ProduitGestion(BaseModel):
     entretien: str
     est_nouveau: bool
     prix_avant_promo: int | None
+    paliers: list[Palier]
     est_actif: bool
     variantes: list[VarianteGestion]
     images: list[ImagePublique]

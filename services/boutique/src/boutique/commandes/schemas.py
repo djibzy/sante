@@ -81,6 +81,9 @@ class LigneChiffree(BaseModel):
     prix_logo: int | None = Field(
         None, description="Supplément du logo par pièce, compris dans le prix ; vide : à confirmer"
     )
+    remise_quantite: int = Field(
+        0, description="Remise du palier de quantité atteint, en %, comprise dans le prix"
+    )
     commandable: bool
     motif: str | None
 

@@ -16,12 +16,18 @@ const teintes: Record<string, [string, string]> = {
   'materiel-medical': ['#fde8eb', '#b0182e'],
   campagnes: ['#fff1dc', '#b86800'],
   entretien: ['#e4f4ec', '#177a4a'], // entretien du linge (service aux structures)
+  papeterie: ['#ecebfd', '#1000d0'],
 }
 // Anciens noms de rayons, gardés pour les liens déjà partagés.
 const alias: Record<string, string> = {
   'tenues-brodees': 'blouses-medicales',
   'textiles-imprimes': 'campagnes',
   'produits-medicaux': 'materiel-medical',
+  // Rayons de la papeterie professionnelle : un même carnet.
+  ordonnanciers: 'papeterie',
+  registres: 'papeterie',
+  'carnets-a-souches': 'papeterie',
+  'papier-en-tete': 'papeterie',
 }
 const forme = computed(() => alias[props.type] ?? props.type)
 const couleurs = computed(() => teintes[forme.value] ?? ['#f1f1f6', '#5b5a78'])
@@ -72,6 +78,10 @@ const couleurs = computed(() => teintes[forme.value] ?? ['#f1f1f6', '#5b5a78'])
       <rect x="15" y="11" width="34" height="42" rx="5" />
       <circle cx="32" cy="35" r="10" />
       <path d="M21 18h6M26 36c2-3 4-3 6 0s4 3 6 0" />
+    </g>
+    <g v-else-if="forme === 'papeterie'">
+      <rect x="18" y="12" width="30" height="40" rx="4" />
+      <path d="M14 20h8M14 30h8M14 40h8M26 24h14M26 32h14M26 40h8" />
     </g>
     <g v-else>
       <rect x="18" y="16" width="28" height="36" rx="5" />

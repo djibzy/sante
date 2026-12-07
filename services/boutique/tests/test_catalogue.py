@@ -11,7 +11,7 @@ async def test_rayons_dans_l_ordre_avec_leur_nombre_de_produits(client: AsyncCli
     assert sum(r["nombre_produits"] for r in rayons) == len(PRODUITS)
     blouses = next(r for r in rayons if r["slug"] == "blouses-medicales")
     assert (blouses["nombre_produits"], blouses["univers"]) == (5, "tenues")
-    assert {r["univers"] for r in rayons} == {"tenues", "equipement", "campagnes"}
+    assert {r["univers"] for r in rayons} == {"tenues", "equipement", "campagnes", "papeterie"}
 
 
 async def test_liste_paginee(client: AsyncClient) -> None:

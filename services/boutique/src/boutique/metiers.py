@@ -19,4 +19,5 @@ UNIVERS: dict[str, str] = {
     "tenues": "Tenues médicales",
     "equipement": "Kits et matériel",
     "campagnes": "Campagnes de sensibilisation",
+    "papeterie": "Papeterie professionnelle",
 }

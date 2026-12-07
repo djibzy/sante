@@ -23,6 +23,7 @@ from boutique import photos
 from boutique.config import ParametresBoutique
 from boutique.equipe.autorisations import Autorisation, exiger
 from boutique.models import ImageProduit, JournalAudit, Produit, Rayon, Variante
+from boutique.paliers import Palier
 from boutique.schemas import (
     ImagesProduit,
     ModificationVariante,
@@ -63,6 +64,7 @@ def _vue(produit: Produit) -> ProduitGestion:
         entretien=produit.entretien,
         est_nouveau=produit.est_nouveau,
         prix_avant_promo=produit.prix_avant_promo,
+        paliers=[Palier.model_validate(p) for p in produit.paliers],
         est_actif=produit.est_actif,
         variantes=[VarianteGestion.model_validate(v) for v in produit.variantes],
         images=[vue_image(i) for i in produit.images],

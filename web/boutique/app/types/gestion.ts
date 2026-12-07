@@ -1,3 +1,5 @@
+import type { Palier } from './catalogue'
+
 export interface VarianteGestion {
   id: string
   sku: string
@@ -33,6 +35,7 @@ export interface ProduitGestion {
   entretien: string
   est_nouveau: boolean
   prix_avant_promo: number | null
+  paliers: Palier[]
   est_actif: boolean
   variantes: VarianteGestion[]
   images: { url: string; texte_alternatif: string; couleur?: string | null }[]

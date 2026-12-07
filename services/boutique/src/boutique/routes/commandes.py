@@ -111,6 +111,7 @@ async def chiffrer(
                 logo=ligne.logo,
                 emplacement_logo=ligne.emplacement_logo,
                 prix_logo=ligne.prix_logo,
+                remise_quantite=ligne.remise_quantite,
                 commandable=ligne.commandable,
                 motif=ligne.motif,
             )

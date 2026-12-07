@@ -1,4 +1,10 @@
-export type Univers = 'tenues' | 'equipement' | 'campagnes'
+export type Univers = 'tenues' | 'equipement' | 'campagnes' | 'papeterie'
+
+// Prix dégressif : remise sur le prix de la pièce à partir d'une quantité du produit.
+export interface Palier {
+  a_partir_de: number
+  remise_pourcent: number
+}
 
 export interface Rayon {
   id: string
@@ -80,6 +86,7 @@ export interface Variante {
 export interface ProduitDetail extends ProduitResume {
   acompte_pourcent: number | null // fait à la demande : acompte non remboursable, en %
   acompte_toujours: boolean // sinon, seulement s'il est personnalisé
+  paliers: Palier[]
   description: string
   manches: 'courtes' | 'longues' | null
   matiere: string

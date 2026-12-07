@@ -30,7 +30,10 @@ const couleur = ref<string | null>(
   produit.value.couleurs.find(c => c.nom === demandee)?.nom ?? produit.value.couleurs[0]?.nom ?? null,
 )
 const taille = ref<string | null>(null)
-const variante = computed(() => produit.value?.variantes.find(v =>
+// Variantes sans couleur ni taille (papeterie : simple, dupliqué…) : choisies par leur nom.
+const formats = computed(() => produit.value && !produit.value.couleurs.length && !produit.value.tailles.length ? produit.value.variantes : [])
+const format = ref<string | null>(formats.value[0]?.id ?? null)
+const variante = computed(() => formats.value.length ? formats.value.find(v => v.id === format.value) : produit.value?.variantes.find(v =>
   (v.couleur ?? null) === (produit.value!.couleurs.length ? couleur.value : null)
   && (v.taille ?? null) === (produit.value!.tailles.length ? taille.value : null)))
 const teinte = computed(() => produit.value?.couleurs.find(c => c.nom === couleur.value)?.hex ?? null)
@@ -40,6 +43,10 @@ const remise = computed(() => {
   const avant = produit.value?.prix_avant_promo
   return avant && prix.value ? Math.round((1 - prix.value / avant) * 100) : null
 })
+// Prix dégressifs : le prix de la pièce à chaque palier de quantité (le serveur fait foi au panier).
+const paliers = computed(() => (produit.value?.paliers ?? []).map(p => ({
+  ...p, prix: prix.value === null ? null : prix.value - Math.round(prix.value * p.remise_pourcent / 100),
+})))
 const metiersDuProduit = computed(() => (metiers.value ?? []).filter(m => produit.value?.metiers.includes(m.slug)))
 const quantite = ref(1)
 const personnalisation = ref('')
@@ -122,7 +129,7 @@ function ajouterDepuisLaBarre() {
   }
   ajouterAuPanier()
 }
-const resumeChoix = computed(() => [couleur.value, taille.value].filter(Boolean).join(' · '))
+const resumeChoix = computed(() => formats.value.length ? variante.value?.libelle ?? '' : [couleur.value, taille.value].filter(Boolean).join(' · '))
 
 function ajouterAuPanier() {
   const p = produit.value!
@@ -278,6 +285,31 @@ useHead(() => {
             Prix professionnel : {{ formaterFcfa(produit.prix_pro) }}, pour les soignants et les structures vérifiés.
           </p>
 
+          <div v-if="paliers.length" class="paliers">
+            <p class="paliers-titre">Prix dégressifs, selon la quantité de cet article dans la commande</p>
+            <table>
+              <thead><tr><th scope="col">Quantité</th><th scope="col">Prix la pièce</th><th scope="col">Remise</th></tr></thead>
+              <tbody>
+                <tr v-for="p in paliers" :key="p.a_partir_de">
+                  <td>À partir de {{ p.a_partir_de }}</td>
+                  <td>{{ p.prix === null ? '–' : formaterFcfa(p.prix) }}</td>
+                  <td>−{{ p.remise_pourcent }} %</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+
+          <fieldset v-if="formats.length" class="choix">
+            <legend>Format</legend>
+            <div class="formats">
+              <label v-for="f in formats" :key="f.id" class="format" :class="{ actif: format === f.id }">
+                <input v-model="format" type="radio" name="format" :value="f.id" class="visuellement-cache">
+                <span>{{ f.libelle }}</span>
+                <small v-if="f.prix !== null">{{ formaterFcfa(f.prix) }}</small>
+              </label>
+            </div>
+          </fieldset>
+
           <fieldset v-if="produit.couleurs.length > 1 || (produit.couleurs.length && produit.tailles.length === 0)" class="choix">
             <legend>Couleur : <strong>{{ couleur }}</strong></legend>
             <div class="couleurs">
@@ -431,7 +463,19 @@ useHead(() => {
 }
 .taille.actif { border-color: var(--primaire); background: var(--primaire-clair); color: var(--primaire-fonce); }
 .taille.indisponible { opacity: 0.4; text-decoration: line-through; cursor: not-allowed; }
-.couleur:focus-within, .taille:focus-within { outline: 3px solid var(--accent); outline-offset: 2px; }
+.couleur:focus-within, .taille:focus-within, .format:focus-within { outline: 3px solid var(--accent); outline-offset: 2px; }
+.formats { display: grid; gap: 8px; }
+.format {
+  min-height: 48px; padding: 8px 14px; display: flex; justify-content: space-between; align-items: center; gap: 12px;
+  font-weight: 650; border: 1.5px solid var(--bordure); border-radius: 10px; background: var(--surface); cursor: pointer;
+}
+.format small { color: var(--texte-doux); font-weight: 500; white-space: nowrap; }
+.format.actif { border-color: var(--primaire); background: var(--primaire-clair); color: var(--primaire-fonce); }
+.paliers { margin: 12px 0 4px; }
+.paliers-titre { margin: 0 0 6px; font-weight: 650; font-size: 0.95rem; }
+.paliers table { width: 100%; border-collapse: collapse; font-size: 0.95rem; }
+.paliers th, .paliers td { padding: 6px 8px; text-align: left; border-bottom: 1px solid var(--bordure); }
+.paliers th { font-size: 0.85rem; color: var(--texte-doux); font-weight: 600; }
 .achat { display: flex; align-items: flex-end; gap: 12px; margin: 16px 0 12px; }
 .achat .champ { margin: 0; }
 .quantite input { width: 92px; }

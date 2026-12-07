@@ -10,6 +10,7 @@ onMounted(() => { monte.value = true })
 const remarque = (index: number) => chiffrage.value?.lignes[index]?.motif ?? null
 const montant = (index: number) => chiffrage.value?.lignes[index]?.montant
 const prixLogo = (index: number) => chiffrage.value?.lignes[index]?.prix_logo ?? null
+const remiseQuantite = (index: number) => chiffrage.value?.lignes[index]?.remise_quantite ?? 0
 const aLaDemande = (index: number) => !!chiffrage.value?.acompte && !!chiffrage.value.lignes[index]?.a_la_demande
 </script>
 
@@ -42,6 +43,7 @@ const aLaDemande = (index: number) => !!chiffrage.value?.acompte && !!chiffrage.
               Votre logo : {{ libelleEmplacement(ligne.emplacement_logo) }}
               ({{ prixLogo(index) !== null ? `+ ${formaterFcfa(prixLogo(index)!)} par pièce` : 'prix confirmé à l\'appel' }})
             </span>
+            <span v-if="remiseQuantite(index)" class="aide">Prix dégressif : −{{ remiseQuantite(index) }} % sur la quantité</span>
             <span v-if="aLaDemande(index)" class="aide">Fait à la demande : compte dans l'acompte</span>
             <span v-if="remarque(index)" class="alerte alerte-erreur remarque">{{ remarque(index) }}</span>
           </div>
