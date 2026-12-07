@@ -115,6 +115,7 @@ const LIENS = [
         </div>
       </div>
     </nav>
+    <div class="conteneur"><div class="fil-couture" aria-hidden="true" /></div>
   </header>
 
   <div v-if="tiroir" class="voile" @click="tiroir = false" />
@@ -142,7 +143,11 @@ const LIENS = [
 </template>
 
 <style scoped>
-.annonce { background: var(--primaire-fonce); color: #fff; font-size: 0.85rem; }
+/* Bandeau d'annonce couleur banco, séparé par des points d'or : la signature de la maison. */
+.annonce { background: var(--banco); color: var(--coton); font-size: 0.85rem; }
+@media (min-width: 721px) {
+  .annonce-contenu span + span::before { content: '·'; color: var(--or-clair); margin-right: 36px; }
+}
 .annonce-contenu { display: flex; justify-content: center; gap: 36px; padding-top: 7px; padding-bottom: 7px; }
 @media (max-width: 720px) {
   .annonce-contenu { gap: 0; }
@@ -150,7 +155,8 @@ const LIENS = [
   .annonce .secondaire:first-of-type { display: inline; }
   .annonce .secondaire:first-of-type::before { content: '\00a0·\00a0'; }
 }
-.entete { background: var(--surface); border-bottom: 1px solid var(--bordure); position: sticky; top: 0; z-index: 20; }
+.entete { background: var(--coton); position: sticky; top: 0; z-index: 20; }
+.entete .fil-couture { opacity: 0.75; }
 .ligne-haute { display: flex; align-items: center; gap: 12px; min-height: 66px; }
 .burger { display: none; flex-shrink: 0; padding: 8px; border: 0; background: transparent; color: var(--texte); cursor: pointer; }
 .burger svg { width: 24px; max-width: none; }
@@ -180,7 +186,9 @@ const LIENS = [
   display: inline-flex; align-items: center; gap: 6px; padding: 8px 12px; border: 0; border-radius: 8px;
   background: transparent; font: inherit; font-weight: 650; color: var(--texte); text-decoration: none; white-space: nowrap; cursor: pointer;
 }
-.entree:hover, .entree[aria-expanded='true'], .entree.router-link-active { background: var(--primaire-clair); color: var(--primaire-fonce); }
+.entree:hover, .entree[aria-expanded='true'] { background: var(--primaire-clair); color: var(--primaire-fonce); }
+/* Rubrique ouverte : soulignée d'un point de couture orange, comme une broderie. */
+.entree.router-link-active { color: var(--primaire); text-decoration: underline dashed var(--accent) 2px; text-underline-offset: 8px; }
 .mega {
   position: absolute; top: 100%; left: 16px; right: 16px; z-index: 30; display: grid; gap: 24px;
   grid-template-columns: repeat(3, minmax(0, 1fr)); padding: 22px 26px; background: var(--surface);

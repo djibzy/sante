@@ -31,7 +31,7 @@ const whatsapp = computed(() => config.public.whatsapp ? `https://wa.me/${config
         <div><strong>Prix professionnel</strong><span>Pour les soignants et les structures.</span></div>
       </div>
     </section>
-    <ChartePied :nom="config.public.nomMarque">
+    <ChartePied :nom="config.public.nomMarque" sombre>
       <div class="colonnes-pied">
         <nav aria-label="Tenues médicales">
           <p class="titre-pied">Tenues médicales</p>
@@ -51,7 +51,7 @@ const whatsapp = computed(() => config.public.whatsapp ? `https://wa.me/${config
           <p class="titre-pied">Nous joindre</p>
           <p>{{ config.public.adresse || 'Bamako, Mali' }}</p>
           <p v-if="config.public.horaires">{{ config.public.horaires }}</p>
-          <a v-if="whatsapp" :href="whatsapp" target="_blank" rel="noopener">WhatsApp</a>
+          <a v-if="whatsapp" :href="whatsapp" target="_blank" rel="noopener" class="bouton bouton-sourire whatsapp-pied">Écrire sur WhatsApp</a>
           <template v-if="!miniApp">
             <NuxtLink to="/gestion">Espace de l'équipe</NuxtLink>
             <InstallerApplication />
@@ -74,6 +74,19 @@ const whatsapp = computed(() => config.public.whatsapp ? `https://wa.me/${config
 </template>
 
 <style scoped>
+/* Pied de page couleur banco, ouvert par la bordure du bogolan (thème Signature Bamako).
+   Plus précis que la règle du composant ChartePied : ne dépend pas de l'ordre des styles. */
+.page .pied {
+  --texte: var(--coton); --texte-doux: #cfc5b6; --bordure: #3a342e;
+  --primaire: var(--or-clair); --primaire-fonce: var(--or-clair); --primaire-clair: #2e2924;
+  padding-top: 22px; border-top: 0; background: var(--banco); color: var(--coton);
+}
+.page .pied::before {
+  content: ''; display: block; height: 14px; max-width: 1088px; margin: 0 auto 2rem;
+  background: var(--motif-bogolan) repeat-x left center;
+}
+.colonnes-pied .whatsapp-pied { justify-self: start; min-height: 42px; margin-top: 6px; color: var(--banco); text-decoration: none; }
+.colonnes-pied .whatsapp-pied:hover { color: var(--banco); text-decoration: none; }
 .reassurance { margin-top: 3rem; background: var(--primaire); color: #fff; }
 .reassurance-contenu { display: grid; gap: 16px; padding-top: 22px; padding-bottom: 22px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr)); }
 .reassurance-contenu div { display: grid; gap: 2px; }
