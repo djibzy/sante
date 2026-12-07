@@ -103,7 +103,13 @@ async def test_articles_faits_a_la_demande(app: FastAPI, client: AsyncClient) ->
     assert (await statut(client, sans["reference"], "confirmee"))["statut"] == "confirmee"
 
     conditions = await client.get("/api/v1/conditions-de-vente")
-    assert conditions.json() == {"acompte_pourcent": 50, "validite_devis_jours": 30}
+    assert conditions.json() == {
+        "acompte_pourcent": 50, "validite_devis_jours": 30, "sms_actifs": False
+    }  # fmt: skip
+    # Avec un compte SMS, la boutique peut promettre un SMS à chaque étape.
+    app.state.parametres.sms_fournisseur = "orange"
+    assert (await client.get("/api/v1/conditions-de-vente")).json()["sms_actifs"] is True
+    app.state.parametres.sms_fournisseur = "journal"
 
     # Réglage de la boutique : la broderie ne demande d'acompte que si elle est personnalisée.
     app.state.parametres.acompte_postes = ["impression"]

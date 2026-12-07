@@ -72,11 +72,11 @@ quandPret(() => lister(), PROPRIETAIRE)
           </div>
           <div class="champ">
             <label for="du">Du</label>
-            <input id="du" v-model="filtres.du" type="date">
+            <ChampDate id="du" v-model="filtres.du" />
           </div>
           <div class="champ">
             <label for="au">Au</label>
-            <input id="au" v-model="filtres.au" type="date">
+            <ChampDate id="au" v-model="filtres.au" />
           </div>
         </div>
         <div class="boutons">

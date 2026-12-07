@@ -139,7 +139,7 @@ quandPret(() => Promise.all([chargerCampagne(), charger()]), COORDINATION)
             <select id="phase" v-model="fiche.phase"><option v-for="p in plan.phases" :key="p.cle" :value="p.cle">{{ p.libelle }}</option></select>
           </div>
           <div class="champ"><label for="responsable">Responsable</label><input id="responsable" v-model="fiche.responsable" maxlength="120"></div>
-          <div class="champ"><label for="echeance">Échéance</label><input id="echeance" v-model="fiche.echeance" type="date"></div>
+          <div class="champ"><label for="echeance">Échéance</label><ChampDate id="echeance" v-model="fiche.echeance" /></div>
           <div class="champ">
             <label for="statut">État</label>
             <select id="statut" v-model="fiche.statut"><option v-for="s in plan.statuts" :key="s.cle" :value="s.cle">{{ s.libelle }}</option></select>

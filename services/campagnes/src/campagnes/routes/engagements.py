@@ -68,7 +68,9 @@ async def _attestation(
 
 @routeur.get("/espace-benevole/engagements", summary="Mes attestations et mon avis, par campagne")
 async def mes_engagements(
-    ctx: Contexte = Depends(BENEVOLE), session: AsyncSession = Depends(session_db)
+    request: Request,
+    ctx: Contexte = Depends(BENEVOLE),
+    session: AsyncSession = Depends(session_db),
 ) -> dict[str, Any]:
     profil = await fiche_benevole(session, ctx)
     campagnes = []
@@ -83,6 +85,10 @@ async def mes_engagements(
                 "participation": documents.lignes_participation(participation),
                 "avis_ouvert": ouvert,
                 "avis_donne": ouvert and await engagements.a_repondu(session, ctx, campagne),
+                # Campagne finie : l'attestation est mise en avant, avec le dernier jour pour la
+                # télécharger (après, les missions qui la fondent sont effacées).
+                "terminee": engagements.terminee(campagne),
+                "conservation_jusqu_au": acces.fin_de_conservation(campagne, parametres(request)),
             }
         )
     return {

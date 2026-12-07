@@ -15,6 +15,10 @@ const message = ref('')
 const envoi = ref(false)
 const decline = ref<string | null>(null)
 
+// Campagnes finies dont l'attestation attend d'être téléchargée : rappelées en tête de page.
+const aTelecharger = computed(() => (engagements.value?.campagnes ?? []).filter(c => c.terminee && c.attestable))
+const jusquAu = (c: EngagementCampagne) => (c.conservation_jusqu_au ? jourLong(c.conservation_jusqu_au) : null)
+
 const aVenir = computed(() => (espace.value?.missions ?? []).filter(m => m.statut !== 'annulee' && m.statut !== 'realisee'))
 const passees = computed(() => (espace.value?.missions ?? []).filter(m => m.statut === 'annulee' || m.statut === 'realisee'))
 
@@ -92,6 +96,14 @@ quandPret(charger, ['benevole'])
           <NuxtLink to="/benevole/digital">Voir les missions digitales</NuxtLink>
         </p>
 
+        <div v-for="c in aTelecharger" :key="`fin-${c.reference}`" class="alerte alerte-succes attestation-prete" role="status">
+          <p>
+            <strong>Merci pour « {{ c.nom }} » : votre attestation est prête.</strong>
+            <template v-if="jusquAu(c)"> Téléchargez-la avant le {{ jusquAu(c) }}, gardez-la dans votre téléphone ou envoyez-la-vous sur WhatsApp.</template>
+          </p>
+          <button type="button" class="bouton" @click="attestation(c)">Télécharger mon attestation (PDF)</button>
+        </div>
+
         <h2>Mes missions à venir</h2>
         <p v-if="!aVenir.length" class="aide">Aucune mission à venir. Votre référent vous en confiera ici : formation, séance de terrain, direct.</p>
         <div class="liste-cartes">
@@ -136,7 +148,10 @@ quandPret(charger, ['benevole'])
                 <div class="boutons">
                   <button type="button" class="bouton bouton-secondaire" @click="attestation(c)">Télécharger mon attestation (PDF)</button>
                 </div>
-                <p class="aide">Téléchargez-la avant la fin de la conservation : vos missions sont effacées quelques semaines après la campagne.</p>
+                <p class="aide">
+                  <template v-if="jusquAu(c)">Téléchargez-la au plus tard le <strong>{{ jusquAu(c) }}</strong> : ensuite, vos missions sont effacées et elle ne peut plus être refaite.</template>
+                  <template v-else>Téléchargez-la avant la fin de la conservation : vos missions sont effacées quelques semaines après la campagne.</template>
+                </p>
               </template>
               <p v-else class="aide">Votre attestation de participation se téléchargera ici après une première mission tenue ou une première publication déclarée.</p>
 
@@ -180,6 +195,8 @@ quandPret(charger, ['benevole'])
 </template>
 
 <style scoped>
+.attestation-prete { display: grid; gap: 10px; justify-items: start; margin-bottom: 18px; }
+.attestation-prete p { margin: 0; }
 h1 { font-size: 1.6rem; }
 h2 { font-size: 1.2rem; margin: 1.6rem 0 0.6rem; }
 .passee { background: var(--fond-doux); box-shadow: none; }

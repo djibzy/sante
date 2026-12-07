@@ -163,11 +163,11 @@ quandPret(() => Promise.all([chargerCampagne(), charger()]), PILOTAGE)
           </div>
           <div class="champ">
             <label for="prevu">Jour prévu de publication</label>
-            <input id="prevu" v-model="fiche.prevu_le" type="date">
+            <ChampDate id="prevu" v-model="fiche.prevu_le" />
           </div>
           <div v-if="fiche.statut === 'publie'" class="champ">
             <label for="publie">Jour de diffusion</label>
-            <input id="publie" v-model="fiche.publie_le" type="date" :max="aujourdHui()">
+            <ChampDate id="publie" v-model="fiche.publie_le" :max="aujourdHui()" />
             <span class="aide">Vide : aujourd'hui.</span>
           </div>
           <div class="champ large">

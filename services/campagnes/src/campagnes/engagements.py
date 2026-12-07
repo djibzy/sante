@@ -26,6 +26,7 @@ from campagnes.models import (
     ReleveDigital,
 )
 from campagnes.referentiel import (
+    FERMEES,
     LIBELLES_AVIS,
     NOTES_AVIS,
     Cycle,
@@ -91,6 +92,13 @@ async def participation(
         "publications": publications,
         "attestable": bool(publications or any(p["missions"] for p in parts.values())),
     }
+
+
+def terminee(campagne: Campagne) -> bool:
+    """La campagne est-elle finie (clôturée, archivée, ou passé son dernier jour) ?"""
+    if campagne.cycle in FERMEES:
+        return True
+    return bool(campagne.fin_le and horloge.aujourd_hui() > campagne.fin_le)
 
 
 def avis_ouvert(campagne: Campagne) -> bool:

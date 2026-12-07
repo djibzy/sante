@@ -336,7 +336,7 @@ useHead(() => {
           </div>
           <ul class="garanties">
             <li>{{ delai }}</li>
-            <li>Paiement à la livraison, en espèces ou par transfert Orange Money ou Moov Money.</li>
+            <li>{{ produit.acompte_pourcent && produit.acompte_toujours ? `Acompte de ${produit.acompte_pourcent} % à la confirmation, le reste à la livraison` : 'Paiement à la livraison' }}, en espèces ou par transfert Orange Money ou Moov Money.</li>
             <li>Pour une équipe : <NuxtLink to="/services#structures">demandez un devis</NuxtLink> au prix professionnel.</li>
           </ul>
         </template>
