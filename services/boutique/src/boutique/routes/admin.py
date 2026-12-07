@@ -8,8 +8,10 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import contains_eager, selectinload
 
+from boutique import paliers
 from boutique.equipe.autorisations import Autorisation, exiger
 from boutique.models import CATEGORIE_LIBRE, JournalAudit, PosteAtelier, Produit, Rayon, Variante
+from boutique.paliers import Palier
 from boutique.schemas import (
     CreationProduit,
     CreationRayon,
@@ -67,6 +69,14 @@ def _verifier_promo(prix: int | None, avant_promo: int | None) -> None:
             status.HTTP_422_UNPROCESSABLE_CONTENT,
             "Le prix barré doit être supérieur au prix de vente",
         )
+
+
+def _verifier_paliers(liste: list[Palier]) -> list[dict[str, int]]:
+    """Paliers de prix vérifiés, tels qu'ils sont gardés en base (boutique.paliers)."""
+    motif = paliers.verifier(liste)
+    if motif:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, motif)
+    return [p.model_dump() for p in liste]
 
 
 async def _verifier_poste(session: AsyncSession, code: str | None) -> None:
@@ -147,7 +157,11 @@ async def creer_produit(
     await _verifier_poste(session, donnees.poste_atelier)
     _verifier_promo(donnees.prix_public, donnees.prix_avant_promo)
 
-    produit = Produit(**donnees.model_dump(exclude={"rayon_slug", "variantes"}), rayon_id=rayon.id)
+    produit = Produit(
+        **donnees.model_dump(exclude={"rayon_slug", "variantes", "paliers"}),
+        paliers=_verifier_paliers(donnees.paliers),
+        rayon_id=rayon.id,
+    )
     produit.variantes = [Variante(**v.model_dump()) for v in donnees.variantes]
     session.add(produit)
     await _valider(session, "Ce slug de produit ou une de ces références est déjà utilisé")
@@ -172,6 +186,8 @@ async def modifier_produit(
 ) -> ProduitDetail:
     produit = await _charger_produit(session, produit_id)
     changements = donnees.model_dump(exclude_unset=True)
+    if "paliers" in changements:
+        changements["paliers"] = _verifier_paliers(donnees.paliers or [])
     if "poste_atelier" in changements:
         await _verifier_poste(session, changements["poste_atelier"])
     if {"prix_public", "prix_avant_promo"} & changements.keys():

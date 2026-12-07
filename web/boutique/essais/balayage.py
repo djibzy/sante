@@ -35,6 +35,8 @@ PUBLIQUES = [
     "/produits/tunique-col-v?couleur=Bordeaux",
     "/produits/baskets-soignant",
     "/produits/gants-steriles",
+    "/univers/papeterie",
+    "/produits/ordonnancier-a5",
     "/panier",
     "/commande",
     "/devis",

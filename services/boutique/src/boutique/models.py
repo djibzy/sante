@@ -122,6 +122,12 @@ class Produit(IdMixin, HorodatageMixin, Base):
     # un article vendu tel quel, suivi en stock.
     poste_atelier: Mapped[str | None] = mapped_column(ForeignKey("postes_atelier.code"))
     seuil_alerte: Mapped[int] = mapped_column(nullable=False, default=0, server_default="0")
+    # Prix dégressifs (papeterie surtout) : [{"a_partir_de": 10, "remise_pourcent": 8}, …],
+    # seuils et remises croissants (boutique.paliers). La remise s'applique au prix de la pièce,
+    # selon la quantité de ce produit dans la commande, toutes variantes confondues.
+    paliers: Mapped[list[dict[str, int]]] = mapped_column(
+        JSONB, nullable=False, default=list, server_default="[]"
+    )
     # Pour ranger et filtrer comme une boutique de tenues médicales : par métier, genre, manches.
     metiers: Mapped[list[str]] = mapped_column(
         ARRAY(String(30)), nullable=False, default=list, server_default="{}"

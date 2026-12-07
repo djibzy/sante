@@ -23,6 +23,7 @@ const vide = () => ({
   personnalisable: false, prix_public: null as number | null, prix_pro: null as number | null, prix_avant_promo: null as number | null,
   delai_jours: 7, poste_atelier: '' as string, seuil_alerte: 0, metiers: [] as string[], genre: '' as string, manches: '' as string,
   collection: '', matiere: '', entretien: '', est_nouveau: false, est_actif: true,
+  paliers: [] as { a_partir_de: number | null; remise_pourcent: number | null }[],
 })
 const fiche = reactive(vide())
 const nouvelleCouleur = reactive({ couleur: '', hex: '#1f4fa8', tailles: 'XS, S, M, L, XL, XXL', prix: null as number | null })
@@ -52,6 +53,7 @@ function remplir(p: ProduitGestion) {
   produit.value = p
   Object.assign(fiche, {
     ...p, poste_atelier: p.poste_atelier ?? '', genre: p.genre ?? '', manches: p.manches ?? '', collection: p.collection ?? '',
+    paliers: p.paliers.map(x => ({ ...x })),
   })
   photos.value = p.images.map(i => ({ ...i, couleur: i.couleur ?? null }))
 }
@@ -65,6 +67,10 @@ function corps() {
     poste_atelier: fiche.poste_atelier || null, seuil_alerte: fiche.seuil_alerte, metiers: fiche.metiers,
     genre: fiche.genre || null, manches: fiche.manches || null, collection: fiche.collection.trim() || null,
     matiere: fiche.matiere, entretien: fiche.entretien, est_nouveau: fiche.est_nouveau,
+    // Lignes à moitié remplies ignorées ; le serveur vérifie l'ordre et les bornes.
+    paliers: fiche.categorie_reglementaire === 'pharmaceutique' ? [] : fiche.paliers
+      .filter(x => x.a_partir_de && x.remise_pourcent)
+      .sort((a, b) => a.a_partir_de! - b.a_partir_de!),
   }
   return nouveau.value
     ? { ...commun, slug: fiche.slug, rayon_slug: fiche.rayon_slug, categorie_reglementaire: fiche.categorie_reglementaire }
@@ -203,6 +209,21 @@ watch(verifie, async () => {
             </div>
             <div class="champ"><label for="seuil">Seuil d'alerte du stock</label><input id="seuil" v-model.number="fiche.seuil_alerte" type="number" min="0"></div>
           </div>
+
+          <h3>Prix dégressifs</h3>
+          <p class="aide">Une remise sur le prix de la pièce, à partir d'une quantité de ce produit dans la commande, toutes variantes confondues. Elle vaut aussi pour le prix professionnel ; le logo n'est pas remisé. Au plus 5 paliers, remise de 50 % au plus.</p>
+          <table v-if="fiche.paliers.length" class="variantes">
+            <thead><tr><th scope="col">À partir de (quantité)</th><th scope="col">Remise (%)</th><th scope="col">Prix public la pièce</th><th /></tr></thead>
+            <tbody>
+              <tr v-for="(palier, i) in fiche.paliers" :key="i">
+                <td><input v-model.number="palier.a_partir_de" type="number" min="2" :aria-label="`Quantité du palier ${i + 1}`"></td>
+                <td><input v-model.number="palier.remise_pourcent" type="number" min="1" max="50" :aria-label="`Remise du palier ${i + 1}`"></td>
+                <td>{{ fiche.prix_public && palier.remise_pourcent ? formaterFcfa(fiche.prix_public - Math.round(fiche.prix_public * palier.remise_pourcent / 100)) : '–' }}</td>
+                <td><button type="button" class="bouton bouton-secondaire" @click="fiche.paliers.splice(i, 1)">Retirer</button></td>
+              </tr>
+            </tbody>
+          </table>
+          <button v-if="fiche.paliers.length < 5" type="button" class="bouton bouton-secondaire ajout-palier" @click="fiche.paliers.push({ a_partir_de: null, remise_pourcent: null })">Ajouter un palier</button>
         </template>
 
         <h3>Pour qui</h3>
@@ -307,7 +328,7 @@ watch(verifie, async () => {
 .grille .champ { min-width: 0; }
 .cases { border: 0; padding: 0; margin: 4px 0 12px; display: flex; flex-wrap: wrap; gap: 10px 18px; }
 .cases input { width: 18px; height: 18px; accent-color: var(--primaire); vertical-align: -3px; }
-.bloc > .bouton { justify-self: start; }
+.bloc > .bouton, .ajout-palier { justify-self: start; }
 .variantes { width: 100%; border-collapse: collapse; margin-bottom: 12px; }
 .variantes th, .variantes td { padding: 8px; text-align: left; border-bottom: 1px solid var(--bordure); }
 .variantes thead th { font-size: 0.85rem; color: var(--texte-doux); }

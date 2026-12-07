@@ -2,6 +2,7 @@
 
 from boutique.config import ParametresBoutique
 from boutique.models import ImageProduit, Produit
+from boutique.paliers import Palier
 from boutique.schemas import Couleur, ImagePublique, ProduitDetail, ProduitResume, VariantePublique
 
 ORDRE_TAILLES = ["XXS", "XS", "S", "M", "L", "XL", "XXL", "XXXL", "4XL"]
@@ -93,4 +94,7 @@ def vers_detail(produit: Produit, regle: ParametresBoutique | None = None) -> Pr
         images=[vue_image(i) for i in produit.images],
         acompte_pourcent=regle.acompte_pourcent if regle and concerne else None,
         acompte_toujours=concerne and toujours,
+        paliers=[Palier.model_validate(p) for p in produit.paliers]
+        if produit.vendable_en_ligne
+        else [],
     )

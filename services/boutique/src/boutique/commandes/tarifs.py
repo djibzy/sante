@@ -4,6 +4,7 @@ Le navigateur n'envoie que des identifiants et des quantités : aucun prix venan
 n'est jamais repris, sauf ceux qu'un membre de l'équipe fixe dans un devis.
 """
 
+from collections import Counter
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import UTC, date, datetime
@@ -13,7 +14,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
-from boutique import logos
+from boutique import logos, paliers
 from boutique.commandes.cycle import ModeLivraison
 from boutique.logos import Emplacement
 from boutique.models import Produit, Variante, ZoneLivraison
@@ -50,6 +51,7 @@ class LigneTarifee:
     logo: str | None = None
     emplacement_logo: str | None = None
     prix_logo: int | None = None  # supplément du logo, par pièce, compris dans prix_unitaire
+    remise_quantite: int = 0  # remise du palier atteint, en %, comprise dans prix_unitaire
 
     @property
     def commandable(self) -> bool:
@@ -80,6 +82,26 @@ def prix_catalogue(produit: Produit, variante: Variante | None, professionnel: b
     return produit.prix_public
 
 
+def prix_au_palier(
+    produit: Produit, variante: Variante | None, professionnel: bool, quantite_produit: int
+) -> tuple[int | None, int]:
+    """Prix catalogue de la pièce, remise du palier de quantité comprise, et cette remise (%)."""
+    prix = prix_catalogue(produit, variante, professionnel)
+    if prix is None:
+        return None, 0
+    pourcent = paliers.remise(produit.paliers, quantite_produit)
+    return paliers.appliquer(prix, pourcent), pourcent
+
+
+def quantites(lignes: Iterable[tuple[UUID | None, int]]) -> Counter[UUID]:
+    """Quantité de chaque produit dans toute la commande, toutes variantes confondues."""
+    total: Counter[UUID] = Counter()
+    for produit_id, quantite in lignes:
+        if produit_id is not None:
+            total[produit_id] += quantite
+    return total
+
+
 async def charger_produits(session: AsyncSession, ids: Iterable[UUID]) -> dict[UUID, Produit]:
     requete = (
         select(Produit).options(selectinload(Produit.variantes)).where(Produit.id.in_(set(ids)))
@@ -92,7 +114,10 @@ def tarifer_ligne(
     produit: Produit | None,
     professionnel: bool,
     prix_logos: Mapping[str, int | None] | None = None,
+    quantite_produit: int | None = None,
 ) -> LigneTarifee:
+    """Tarife une ligne ; quantite_produit est la quantité du produit dans toute la commande
+    (paliers de prix), la quantité de la ligne à défaut."""
     if produit is None or not produit.est_actif:
         return LigneTarifee(
             produit_id=demande.produit_id,
@@ -118,7 +143,9 @@ def tarifer_ligne(
     personnalisation = (demande.personnalisation or "").strip() or None
     logo = demande.logo if produit.personnalisable else None
     emplacement = (demande.emplacement_logo or Emplacement.POITRINE) if logo else None
-    prix = prix_catalogue(produit, variante, professionnel)
+    prix, remise = prix_au_palier(
+        produit, variante, professionnel, quantite_produit or demande.quantite
+    )
     # Le logo s'ajoute au prix de la pièce quand la gestion en a fixé le prix ; sinon il est
     # confirmé au téléphone.
     prix_logo = (prix_logos or {}).get(emplacement) if emplacement and prix is not None else None
@@ -137,6 +164,7 @@ def tarifer_ligne(
         logo=logo,
         emplacement_logo=emplacement,
         prix_logo=prix_logo,
+        remise_quantite=remise,
     )
 
 
@@ -145,8 +173,10 @@ async def tarifer(
 ) -> list[LigneTarifee]:
     produits = await charger_produits(session, (d.produit_id for d in demandes))
     prix_logos = await logos.prix(session) if any(d.logo for d in demandes) else None
+    total = quantites((d.produit_id, d.quantite) for d in demandes)
     return [
-        tarifer_ligne(d, produits.get(d.produit_id), professionnel, prix_logos) for d in demandes
+        tarifer_ligne(d, produits.get(d.produit_id), professionnel, prix_logos, total[d.produit_id])
+        for d in demandes
     ]
 
 

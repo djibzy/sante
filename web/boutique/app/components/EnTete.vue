@@ -43,6 +43,7 @@ const LIENS = [
   { nom: 'Promotions', lien: '/promotions' },
   { nom: 'Kits et matériel', lien: '/univers/equipement' },
   { nom: 'Campagnes', lien: '/rayons/campagnes' },
+  { nom: 'Papeterie', lien: '/univers/papeterie' },
   { nom: 'Broderie', lien: '/broderie' },
   { nom: 'Structures et devis', lien: '/services#structures' },
 ]

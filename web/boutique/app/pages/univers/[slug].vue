@@ -7,6 +7,7 @@ const TITRES: Record<string, { titre: string; description: string }> = {
   tenues: { titre: 'Tenues médicales', description: 'Blouses, tuniques, pantalons, tenues de bloc, chaussures et accessoires.' },
   equipement: { titre: 'Kits et matériel', description: "Kits composés article par article et matériel de mesure. Les articles du domaine pharmaceutique passent par notre pharmacien partenaire." },
   campagnes: { titre: 'Campagnes de sensibilisation', description: 'T-shirts, casquettes, affiches et boîtes à images, conçus avec notre studio.' },
+  papeterie: { titre: 'Papeterie professionnelle', description: "Ordonnanciers, registres, carnets à souches et papier à en-tête, imprimés à votre en-tête par notre imprimeur partenaire. Prix dégressifs selon la quantité." },
 }
 const infos = computed(() => TITRES[slug.value])
 if (!infos.value) {

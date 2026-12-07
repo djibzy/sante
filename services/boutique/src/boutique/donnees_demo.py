@@ -46,6 +46,11 @@ WAX_ORANGE = ("Wax orange", "#e07b1f")
 POLYCOTON = "Polycoton 65 % polyester, 35 % coton, 210 g/m²"
 STRETCH = "Polyester, viscose et élasthanne, extensible dans les quatre sens"
 LAVAGE = "Lavage à 60 °C, séchage rapide, repassage doux"
+EN_TETE = (
+    "Imprimé par notre imprimeur partenaire à Bamako. Votre en-tête (nom de la structure, "
+    "adresse, téléphone, logo) et la numérotation sont confirmés avec vous, sur une épreuve, "
+    "avant toute impression. Prix dégressifs selon la quantité."
+)
 
 RAYONS: list[dict[str, Any]] = [
     {
@@ -122,6 +127,36 @@ RAYONS: list[dict[str, Any]] = [
         "description": "T-shirts, casquettes, affiches et boîtes à images pour vos "
         "campagnes, conçus avec notre studio.",
     },
+    {
+        "slug": "ordonnanciers",
+        "nom": "Ordonnanciers",
+        "univers": "papeterie",
+        "position": 11,
+        "description": "Carnets d'ordonnances à l'en-tête du prescripteur, simples ou "
+        "dupliqués, numérotés.",
+    },
+    {
+        "slug": "registres",
+        "nom": "Registres",
+        "univers": "papeterie",
+        "position": 12,
+        "description": "Registres vierges à l'en-tête de votre structure : consultations, "
+        "caisse, stock.",
+    },
+    {
+        "slug": "carnets-a-souches",
+        "nom": "Carnets à souches",
+        "univers": "papeterie",
+        "position": 13,
+        "description": "Bons de commande, reçus, bons de livraison : autocopiants et numérotés.",
+    },
+    {
+        "slug": "papier-en-tete",
+        "nom": "En-têtes et cartes",
+        "univers": "papeterie",
+        "position": 14,
+        "description": "Papier à en-tête, enveloppes et cartes de visite à vos couleurs.",
+    },
 ]
 
 
@@ -149,6 +184,8 @@ def _produit(
         "entretien": "",
         "est_nouveau": False,
         "prix_avant_promo": None,
+        "formats": (),  # variantes nommées (papeterie) : (code, libellé, prix ou None)
+        "paliers": [],
         **autres,
     }
 
@@ -291,9 +328,44 @@ PRODUITS: list[dict[str, Any]] = [
     _produit("boite-a-images", "Boîte à images pour causeries", "campagnes",
              "L'outil des relais pour animer les causeries, en images et en langues locales.",
              12_000, 10_000, delai=14),
+    # Papeterie professionnelle : prix d'essai, à fixer avec l'imprimeur partenaire.
+    _produit("ordonnancier-a5", "Ordonnancier A5 à votre en-tête", "ordonnanciers",
+             "Carnet de 50 ordonnances numérotées, à l'en-tête du prescripteur.", 2_500, 2_200,
+             delai=7, formats=(("SIMPLE", "50 feuillets, simple", None),
+                               ("DUPLI", "50 feuillets, dupliqué autocopiant", 4_000)),
+             paliers=[{"a_partir_de": 10, "remise_pourcent": 8},
+                      {"a_partir_de": 50, "remise_pourcent": 15}],
+             description=EN_TETE),
+    _produit("registre-de-consultations", "Registre de consultations", "registres",
+             "Registre relié de 200 pages, colonnes imprimées, à l'en-tête de la structure.",
+             6_000, 5_500, delai=10, paliers=[{"a_partir_de": 5, "remise_pourcent": 5},
+                                               {"a_partir_de": 20, "remise_pourcent": 10}],
+             description=EN_TETE),
+    _produit("registre-de-caisse", "Registre de caisse", "registres",
+             "Registre de 100 pages : recettes, dépenses, solde du jour.", 4_500, 4_000,
+             delai=10, paliers=[{"a_partir_de": 5, "remise_pourcent": 5}], description=EN_TETE),
+    _produit("carnet-bons-de-commande", "Carnet de bons de commande", "carnets-a-souches",
+             "50 bons A5 numérotés, en duplicata ou triplicata autocopiant.", 3_000, 2_700,
+             delai=7, formats=(("DUPLI", "50 bons, duplicata", None),
+                               ("TRIPLI", "50 bons, triplicata", 4_200)),
+             paliers=[{"a_partir_de": 10, "remise_pourcent": 8},
+                      {"a_partir_de": 50, "remise_pourcent": 15}],
+             description=EN_TETE),
+    _produit("carnet-de-recus", "Carnet de reçus", "carnets-a-souches",
+             "50 reçus A6 numérotés, avec souche, en duplicata autocopiant.", 2_000, 1_800,
+             delai=7, paliers=[{"a_partir_de": 10, "remise_pourcent": 8},
+                               {"a_partir_de": 50, "remise_pourcent": 15}],
+             description=EN_TETE),
+    _produit("papier-a-en-tete", "Papier à en-tête A4", "papier-en-tete",
+             "Ramette de 500 feuilles A4 80 g à votre en-tête, en couleurs.", 25_000, 22_000,
+             delai=7, paliers=[{"a_partir_de": 5, "remise_pourcent": 10}], description=EN_TETE),
+    _produit("cartes-de-visite", "Cartes de visite", "papier-en-tete",
+             "Boîte de 100 cartes, recto verso, 350 g.", 7_500, 6_500, delai=5,
+             paliers=[{"a_partir_de": 5, "remise_pourcent": 10}], description=EN_TETE),
 ]  # fmt: skip
 
 TEXTILES = {"blouses-medicales", "tuniques", "tenues-de-bloc", "gilets-polos"}
+PAPETERIE = {"ordonnanciers", "registres", "carnets-a-souches", "papier-en-tete"}
 POSTES_PRODUITS = {"badge-porte-nom": "impression"}
 
 
@@ -301,7 +373,7 @@ def poste(donnees: dict[str, Any]) -> str | None:
     """Brodé à l'atelier, imprimé, assemblé en kit ; sinon vendu tel quel, suivi en stock."""
     if donnees["slug"] in POSTES_PRODUITS:
         return POSTES_PRODUITS[donnees["slug"]]
-    if donnees["rayon"] == "campagnes":
+    if donnees["rayon"] in {"campagnes", *PAPETERIE}:
         return "impression"
     if donnees["rayon"] == "kits":
         return "assemblage"
@@ -318,6 +390,11 @@ def _code(texte: str) -> str:
 def variantes(d: dict[str, Any]) -> list[Variante]:
     """Une variante par couleur et par taille ; le code garde l'ancien format pour les
     produits d'une seule couleur."""
+    if d["formats"]:
+        return [
+            Variante(sku=f"{d['slug']}-{code}".upper(), libelle=libelle, prix=prix, position=i)
+            for i, (code, libelle, prix) in enumerate(d["formats"])
+        ]
     tailles = d["tailles"] or (None,)
     couleurs = d["couleurs"] or ((None, None),)
     mot = "Pointure" if d["rayon"] == "chaussures" else "Taille"
@@ -423,6 +500,7 @@ async def charger(database_url: str | None = None) -> tuple[int, int]:
                 matiere=d["matiere"],
                 entretien=d["entretien"],
                 est_nouveau=d["est_nouveau"],
+                paliers=d["paliers"],
             )
             produit.variantes = variantes(d)
             session.add(produit)
