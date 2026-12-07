@@ -924,6 +924,8 @@ export interface ModeleKit {
   /** Ce que dit chaque ligne de texte adaptable (« Rôle », « Thème »…). */
   ligne1: string
   ligne2: string
+  /** Le groupe où il se range : photos, vidéos, publications, autocollants. */
+  famille: string
 }
 
 export interface KitCampagne {

@@ -165,6 +165,7 @@ async def test_le_kit_de_la_campagne(app: FastAPI, client: AsyncClient) -> None:
     modeles = await ok(await client.get(f"{API}/campagnes/{ref}/kit", headers=awa))
     assert modeles["mot_diese"] == "#RelaisRouge"
     assert {m["code"] for m in modeles["modeles"]} == set(kit.MODELES)
+    assert len(kit.MODELES) >= 16 and all(m["famille"] for m in modeles["modeles"])
 
     image = await client.get(
         f"{API}/campagnes/{ref}/kit/bandeau-story.png",

@@ -275,6 +275,7 @@ async def le_kit(
                 "hauteur": m.taille[1],
                 "ligne1": m.ligne1,
                 "ligne2": m.ligne2,
+                "famille": m.famille,
             }
             for m in kit.MODELES.values()
         ],  # fmt: skip
@@ -288,7 +289,7 @@ Ligne = Annotated[str, Query(max_length=kit.LIGNE_MAX)]
 @routeur.get(
     "/campagnes/{reference}/kit/{code}.png",
     summary="Un modèle du kit, adapté (image PNG)",
-    dependencies=[Depends(LimiteParCompte("kit-modele", nombre=120, secondes=600))],
+    dependencies=[Depends(LimiteParCompte("kit-modele", nombre=400, secondes=600))],
 )
 async def un_modele_du_kit(
     reference: str,

@@ -20,6 +20,16 @@ const apercu = ref('')
 const erreur = ref('')
 const chargement = ref(false)
 
+// Les modèles rangés par groupe, dans l'ordre où le service les donne.
+const familles = computed(() => {
+  const groupes: { nom: string; modeles: ModeleKit[] }[] = []
+  for (const m of kit.value?.modeles ?? []) {
+    const groupe = groupes.find(g => g.nom === m.famille)
+    if (groupe) groupe.modeles.push(m)
+    else groupes.push({ nom: m.famille, modeles: [m] })
+  }
+  return groupes
+})
 const modele = computed<ModeleKit | undefined>(() => kit.value?.modeles.find(m => m.code === choisi.value))
 const vertical = computed(() => !!modele.value && modele.value.hauteur > modele.value.largeur)
 
@@ -45,8 +55,12 @@ async function chargerVignettes() {
   if (!kit.value) return
   const anciennes = vignettes.value
   try {
+    // Quatre à la fois : les vignettes arrivent vite sans charger le serveur d'un coup.
     const nouvelles: Record<string, string> = {}
-    for (const m of kit.value.modeles) nouvelles[m.code] = await image(m.code, false)
+    const file = [...kit.value.modeles]
+    await Promise.all(Array.from({ length: 4 }, async () => {
+      for (let m = file.shift(); m; m = file.shift()) nouvelles[m.code] = await image(m.code, false)
+    }))
     vignettes.value = nouvelles
     Object.values(anciennes).forEach(liberer)
   } catch (e) {
@@ -134,15 +148,21 @@ async function toutLeKit() {
       <div v-if="erreur" class="alerte alerte-erreur" role="alert">{{ erreur }}</div>
 
       <template v-if="kit">
-        <div class="modeles" role="radiogroup" aria-label="Modèle">
-          <button
-            v-for="m in kit.modeles" :key="m.code" type="button" class="modele" role="radio"
-            :aria-checked="m.code === choisi" @click="choisir(m.code)"
-          >
-            <span class="vignette damier"><img v-if="vignettes[m.code]" :src="vignettes[m.code]" alt=""></span>
-            <strong>{{ m.titre }}</strong>
-            <span class="aide">{{ m.usage }} · {{ m.largeur }} × {{ m.hauteur }}</span>
-          </button>
+        <p class="aide">{{ kit.modeles.length }} modèles, chacun en {{ Object.keys(kit.variantes).length }} variantes.</p>
+        <div role="radiogroup" aria-label="Modèle">
+          <template v-for="g in familles" :key="g.nom">
+            <h3 class="famille">{{ g.nom }}</h3>
+            <div class="modeles">
+              <button
+                v-for="m in g.modeles" :key="m.code" type="button" class="modele" role="radio"
+                :aria-checked="m.code === choisi" @click="choisir(m.code)"
+              >
+                <span class="vignette damier"><img v-if="vignettes[m.code]" :src="vignettes[m.code]" alt=""></span>
+                <strong>{{ m.titre }}</strong>
+                <span class="aide">{{ m.usage }} · {{ m.largeur }} × {{ m.hauteur }}</span>
+              </button>
+            </div>
+          </template>
         </div>
 
         <div v-if="modele" class="atelier">
@@ -179,14 +199,15 @@ async function toutLeKit() {
 
 <style scoped>
 .titre { margin: 16px 0 4px; }
-.modeles { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; margin: 16px 0; }
+.famille { margin: 18px 0 0; font-size: 1.05rem; }
+.modeles { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; margin: 8px 0 0; }
 .modele { display: flex; flex-direction: column; gap: 4px; padding: 8px; text-align: left; font: inherit; color: inherit; background: var(--fond, #fff); border: 1.5px solid var(--bordure); border-radius: 10px; cursor: pointer; }
 .modele[aria-checked='true'] { border-color: var(--texte); background: var(--fond-doux); }
 .vignette { display: flex; align-items: center; justify-content: center; height: 150px; border-radius: 6px; overflow: hidden; }
 .vignette img { max-width: 100%; max-height: 100%; }
 /* Un damier gris : on voit ce qui est transparent, comme dans un logiciel d'image. */
 .damier { background-color: #9aa3ab; background-image: linear-gradient(45deg, #b8bfc5 25%, transparent 25%, transparent 75%, #b8bfc5 75%), linear-gradient(45deg, #b8bfc5 25%, transparent 25%, transparent 75%, #b8bfc5 75%); background-size: 24px 24px; background-position: 0 0, 12px 12px; }
-.atelier { display: grid; grid-template-columns: minmax(0, 1fr) minmax(260px, 340px); gap: 16px; align-items: start; }
+.atelier { margin-top: 20px; display: grid; grid-template-columns: minmax(0, 1fr) minmax(260px, 340px); gap: 16px; align-items: start; }
 .grand { display: flex; align-items: center; justify-content: center; min-height: 240px; border-radius: 10px; overflow: hidden; }
 .grand img { width: 100%; height: auto; }
 .grand.vertical img { width: auto; max-height: 70vh; }

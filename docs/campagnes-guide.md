@@ -235,13 +235,15 @@ mieux, et un logo blanc est posé tout seul sur une plaque sombre. Un partenaire
 qu'avec son accord écrit (courrier, date) : aucun partenaire n'est affiché sans lui.
 
 **Le kit de la campagne.** La page **/kit/CA-…**, ouverte depuis le cadrage, l'espace des
-bénévoles (une fois la campagne lancée) et l'espace partenaire, propose six modèles d'habillage
-pour les photos et les vidéos : cadre story (Reels, TikTok), cadre carré, bandeau de vidéo
-verticale (rôle et thème), bandeau de vidéo horizontale (prénom et rôle), carton de fin et badge.
+bénévoles (une fois la campagne lancée) et l'espace partenaire, propose seize modèles, rangés en
+quatre groupes : cadres pour les photos (story, story à écharpe, filtre Snapchat, carré,
+horizontal, photo de profil), habillage des vidéos (carton d'ouverture, bandeaux vertical et
+horizontal, titre de chapitre, carton de fin), publications prêtes à partager (message en grand,
+chiffre clé, couverture de page Facebook) et autocollants (badge rond, autocollant message).
 Chacun existe à la couleur de la campagne, sur fond sombre ou sur fond clair, reprend le logo,
 le symbole du thème et la structure porteuse, et ses deux lignes de texte s'adaptent avant le
 téléchargement (PNG transparent, à superposer dans CapCut, TikTok, Reels ou WhatsApp). « Tout le
-kit (ZIP) » donne tous les modèles dans les trois variantes, avec un mode d'emploi. Les images
+kit (ZIP) » donne tous les modèles dans les trois variantes (48 images), avec un mode d'emploi. Les images
 sont dessinées à la demande : rien n'est gardé, et une nouvelle couleur ou un nouveau logo
 change le kit aussitôt.
 
