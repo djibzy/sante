@@ -24,7 +24,9 @@ campagnes, puis orientation médicale) sur un socle commun. Références :
   `web/campagnes/` celle de Campagnes (port 3002 ; son `package-lock.json` reprend celui de
   `web/prestations/` : installer avec `npm ci`)
 - `infra/` : Docker Compose, Caddy, `installer.sh` (installe, met à jour ou vérifie tout d'une
-  commande ; site d'essai sans nom de domaine : `docs/site-essai.md`), `essais/repetition.py`
+  commande ; site d'essai sans nom de domaine : `docs/site-essai.md` ; second code exigé et
+  accès SSH par clé avec retour arrière automatique : `docs/securiser-serveur.md`,
+  `infra/securiser-ssh.sh`), `essais/repetition.py`
   (les trois sites derrière Caddy ; la tâche « déploiement » de l'intégration continue rejoue
   l'installation complète) ; `docs/` : décisions d'architecture, marque (`docs/marque.md`)
 
