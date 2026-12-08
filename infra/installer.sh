@@ -19,8 +19,12 @@
 #   sudo bash infra/installer.sh --sans-second-code "76 12 34 56"  téléphone perdu : retire le second code du compte
 #   sudo bash infra/installer.sh --remise-a-zero      efface TOUTES les données et les secrets (site d'essai seulement)
 #   sudo bash infra/installer.sh --telegram           installe le bot Telegram (demande le code de BotFather, sans l'afficher)
+#   sudo bash infra/installer.sh --exiger-second-code  l'équipe des trois produits doit entrer avec le second code
+#   sudo bash infra/installer.sh --securiser-ssh      SSH par clé seulement, root fermé, fail2ban, pare-feu,
+#                                                      avec retour arrière automatique (docs/securiser-serveur.md)
 #
-# Autres options : --demo (catalogue de démonstration de Bibou), --essai ou --production (forcer
+# Autres options : --ne-plus-exiger-second-code (revenir au mot de passe seul), --utilisateur nom
+# (avec --securiser-ssh), --confirmer-ssh, --annuler-ssh, --etat-ssh ; --demo (catalogue de démonstration de Bibou), --essai ou --production (forcer
 # la marque « site d'essai »), --domaine auto (l'adresse de la machine a changé : recalculer
 # l'adresse d'essai), --sans-memoire-d-appoint (ne pas créer de fichier d'échange).
 #
@@ -40,6 +44,7 @@ IMAGES="comptes boutique prestations campagnes web-boutique web-prestations web-
 ROLES_EQUIPE="boutique:admin prestations:admin campagnes:proprietaire"
 
 domaine="" email="" telephone="" action="installer" demo="" marque="" memoire_d_appoint="oui" telegram=""
+utilisateur=""
 while [ $# -gt 0 ]; do
   case "$1" in
     --domaine) domaine="${2:?--domaine attend un nom}"; shift 2 ;;
@@ -49,6 +54,13 @@ while [ $# -gt 0 ]; do
     --sans-second-code) telephone="${2:?--sans-second-code attend un numéro de téléphone}"; action="sans-second-code"; shift 2 ;;
     --etat) action="etat"; shift ;;
     --telegram) telegram="oui"; shift ;;
+    --exiger-second-code) action="exiger-second-code"; shift ;;
+    --ne-plus-exiger-second-code) action="ne-plus-exiger-second-code"; shift ;;
+    --securiser-ssh) action="ssh-securiser"; shift ;;
+    --utilisateur) utilisateur="${2:?--utilisateur attend un nom de compte}"; shift 2 ;;
+    --confirmer-ssh) action="ssh-confirmer"; shift ;;
+    --annuler-ssh) action="ssh-annuler"; shift ;;
+    --etat-ssh) action="ssh-etat"; shift ;;
     --remise-a-zero) action="remise-a-zero"; shift ;;
     --demo) demo="oui"; shift ;;
     --essai) marque="true"; shift ;;
@@ -62,6 +74,11 @@ done
 dire() { printf '\n\033[1m%s\033[0m\n' "$*"; }
 note() { printf '  %s\n' "$*"; }
 arreter() { printf '\n\033[1;31mArrêt : %s\033[0m\n' "$*" >&2; exit 1; }
+
+# L'accès SSH au serveur : rien à voir avec les services, tout est dans securiser-ssh.sh.
+case "$action" in
+  ssh-*) exec bash "$ici/securiser-ssh.sh" "${action#ssh-}" "$utilisateur" ;;
+esac
 
 # La valeur d'un réglage simple du fichier .env (pas celle d'une clé sur plusieurs lignes).
 reglage() {
@@ -162,9 +179,47 @@ if [ "$action" != "installer" ]; then
   [ -f .env ] || arreter "rien n'est installé ici (pas de fichier infra/.env). Lancez d'abord l'installation."
 fi
 
+# Le second code de connexion exigé de l'équipe (docs/securite.md). Sans danger de se fermer
+# dehors : un compte refusé faute de second code garde « Mon compte » pour l'activer sur place.
+REGLAGES_SECOND_CODE="CAMPAGNES_SECOND_FACTEUR_EXIGE BOUTIQUE_SECOND_FACTEUR_EXIGE PRESTATIONS_SECOND_FACTEUR_EXIGE"
+etat_second_code() {
+  local nom manque=""
+  for nom in $REGLAGES_SECOND_CODE; do
+    [ "$(reglage "$nom")" = "true" ] || manque="$manque ${nom%%_*}"
+  done
+  if [ -z "$manque" ]; then
+    note "✓ second code de connexion exigé de l'équipe (Campagnes, Bibou, Prestations)"
+  else
+    note "⚠ second code pas encore exigé :$(printf '%s' "$manque" | tr '[:upper:]' '[:lower:]')"
+    note "  une fois le vôtre activé (Mon compte) : sudo bash infra/installer.sh --exiger-second-code"
+  fi
+}
+
+if [ "$action" = "exiger-second-code" ] || [ "$action" = "ne-plus-exiger-second-code" ]; then
+  valeur="true"; [ "$action" = "exiger-second-code" ] || valeur="false"
+  [ -w .env ] || arreter "infra/.env n'est modifiable que par l'administrateur de la machine : relancez la commande avec sudo."
+  for nom in $REGLAGES_SECOND_CODE; do regler "$nom" "$valeur"; done
+  dire "Second code de connexion : $( [ "$valeur" = true ] && echo "exigé" || echo "plus exigé") (Campagnes, Bibou, Prestations)"
+  # Seuls les trois services relisent leurs réglages ; rien n'est reconstruit.
+  compose up --detach campagnes boutique prestations > /dev/null \
+    || arreter "réglage écrit dans infra/.env, mais les services n'ont pas redémarré : sudo bash infra/installer.sh"
+  if [ "$valeur" = "true" ]; then
+    note "Le propriétaire, la direction et le responsable des bénévoles (Campagnes), la gestion et"
+    note "l'atelier (Bibou), la gestion et les agents (Prestations) entrent désormais avec le code de"
+    note "leur application d'authentification. Qui ne l'a pas encore voit un écran pour l'activer :"
+    note "personne n'est enfermé dehors. Téléphone perdu : --sans-second-code \"numéro\"."
+    note "Revenir en arrière : sudo bash infra/installer.sh --ne-plus-exiger-second-code"
+  fi
+  exit 0
+fi
+
 if [ "$action" = "etat" ]; then
   dire "État des sites ($domaine)"
   compose ps --format 'table {{.Service}}\t{{.Status}}' || true
+  echo
+  etat_second_code
+  [ "$(id -u)" = "0" ] && [ "$(uname -s)" = "Linux" ] && command -v sshd > /dev/null 2>&1 \
+    && { bash "$ici/securiser-ssh.sh" etat || true; }
   echo
   verifier 0 || arreter "au moins un site ne répond pas. Journaux : cd infra && docker compose logs --tail 50 <service>"
   exit 0
@@ -434,6 +489,8 @@ cat << FIN
   1. Créez votre compte sur https://campagnes.$domaine/inscription (mot de passe de 12 caractères au moins).
   2. Donnez-lui les rôles de l'équipe :   sudo bash infra/installer.sh --equipe "votre numéro"
   3. Déconnectez-vous, reconnectez-vous, puis suivez docs/campagnes-guide.md.
+  4. Activez votre second code (Mon compte), puis :   sudo bash infra/installer.sh --exiger-second-code
+  5. Fermez SSH aux mots de passe :   sudo bash infra/installer.sh --securiser-ssh   (docs/securiser-serveur.md)
 
   Bot Telegram :         sudo bash infra/installer.sh --telegram   (docs/telegram.md)
   Vérifier plus tard :   sudo bash infra/installer.sh --etat

@@ -102,6 +102,21 @@ calcule sur le téléphone.
 | Clé au repos | La clé partagée doit être relue pour vérifier un code : elle ne se hache pas. Elle est chiffrée dans la base de Comptes (AES-256-GCM, nonce tiré à chaque écriture, identifiant du compte lié au chiffrement : recopiée sur un autre compte, elle ne se déchiffre pas) avec `COMPTES_SECOND_FACTEUR_CLE`, 32 octets tirés au hasard par `infra/installer.sh` dans `infra/.env` (ajoutée une fois à une installation plus ancienne, sans toucher aux autres secrets). Une copie de la base seule ne donne plus les clés. La migration 0005 chiffre les clés existantes : personne n'a à refaire son second code. Obligatoire en production ; hors production, une clé de développement connue de tous |
 | Limites connues | La clé de chiffrement vit sur le même serveur que la base : elle protège une copie de la base (sauvegarde, export, accès en lecture à PostgreSQL), pas un serveur entièrement compromis. Elle ne se change pas encore : perdue ou changée, plus aucun second code ne se vérifie (retrait compte par compte avec `--sans-second-code`) ; elle se garde avec la copie de `infra/.env`. Pas de codes de récupération : le retrait passe par l'exploitant. Le verrou d'inactivité et l'exigence du second code s'appuient sur l'interface et sur le jeton ; un jeton d'accès volé reste valable 15 minutes |
 
+## Accès SSH au serveur (décembre 2026)
+
+`sudo bash infra/installer.sh --securiser-ssh --utilisateur nom` (`infra/securiser-ssh.sh`,
+pas à pas pour le fondateur : `docs/securiser-serveur.md`, partie B).
+
+| Point | Règle |
+| --- | --- |
+| Entrer | Par clé seulement (`PasswordAuthentication no`, `KbdInteractiveAuthentication no`, `AuthenticationMethods publickey`), jamais en root (`PermitRootLogin no`), 3 essais par connexion, 30 s pour s'identifier. Fichier `/etc/ssh/sshd_config.d/00-sante-securite.conf` : lu avant `50-cloud-init.conf` (qui rouvre souvent les mots de passe), la première valeur lue l'emporte ; vérifié avec `sshd -t` puis `sshd -T` avant de recharger |
+| Compte d'administration | Créé si besoin, dans le groupe `sudo`, avec les clés déjà posées pour root ; refus de continuer sans au moins une clé valide ; mot de passe demandé pour `sudo` seulement |
+| Ne pas s'enfermer dehors | Un retour arrière (`/usr/local/sbin/sante-ssh-retour`) est armé par une minuterie systemd **avant** tout changement : sans `--confirmer-ssh` dans les 10 minutes, depuis une nouvelle connexion SSH du compte d'administration (vérifié : `SSH_CONNECTION` et `SUDO_USER`), les règles sont retirées et le pare-feu remis dans son état d'avant. `--annuler-ssh` le fait tout de suite. Les connexions ouvertes ne sont jamais coupées (rechargement, pas redémarrage) |
+| fail2ban | Prison `sshd` (journal systemd) : 5 échecs en 10 minutes, 1 heure de bannissement |
+| Pare-feu (ufw) | Entrées fermées sauf SSH (`limit` : 6 connexions en 30 s par adresse), 80/tcp, 443/tcp et 443/udp. Docker publie lui-même ses ports (80 et 443 de Caddy seulement) |
+| Mises à jour | `unattended-upgrades` : correctifs de sécurité d'Ubuntu chaque jour |
+| Vérifié | Sur Ubuntu 24.04 (OpenSSH 9.6) avec un `50-cloud-init.conf` qui permet les mots de passe : entrée par clé acceptée, mot de passe et root refusés ; confirmation refusée hors SSH ou en root ; annulation qui rend l'état d'avant ; arrêt sans changement quand le compte n'a pas de clé |
+
 ## Bot Telegram (décembre 2026)
 
 - Le jeton du bot donne la main sur le bot : il n'est que dans `infra/.env` (écrit par
@@ -133,10 +148,10 @@ calcule sur le téléphone.
    comptable ; déclarer le traitement des données clients à l'APDP (loi n° 2013-015).
 3. **Comptes de l'équipe** : 12 caractères exigés à chaque nouveau mot de passe (fait) ;
    second facteur : fait, sans SMS (code d'une application d'authentification, voir « Second
-   code de connexion » ci-dessous). Reste à l'activer sur chaque compte de l'équipe, puis à
-   l'exiger dans Campagnes, Bibou et les prestations (`CAMPAGNES_SECOND_FACTEUR_EXIGE`,
-   `BOUTIQUE_SECOND_FACTEUR_EXIGE`, `PRESTATIONS_SECOND_FACTEUR_EXIGE` à `true`, chacun une
-   fois l'équipe concernée équipée).
+   code de connexion » ci-dessous). Reste au fondateur : activer le sien, puis
+   `sudo bash infra/installer.sh --exiger-second-code` (les trois réglages
+   `…_SECOND_FACTEUR_EXIGE` à `true` d'un coup ; un membre de l'équipe qui n'a pas encore le sien
+   l'active sur place). Pas à pas : `docs/securiser-serveur.md`, partie A.
 4. **Politique de sécurité du contenu (CSP)** : en place pour les scripts (nonce par
    réponse, plugin Nitro `web/charte/server/plugins/securite-contenu.ts`, commun aux
    interfaces) ; les styles restent permis en
