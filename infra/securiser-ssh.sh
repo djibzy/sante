@@ -21,6 +21,7 @@ set -euo pipefail
 CONF=/etc/ssh/sshd_config.d/00-sante-securite.conf
 JAIL=/etc/fail2ban/jail.d/sante-sshd.local
 RETOUR=/usr/local/sbin/sante-ssh-retour
+ARME=/run/sante-ssh-arme  # l'heure où le changement a été fait (secondes depuis 1970)
 UNITE=sante-ssh-retour
 DELAI="${SANTE_SSH_DELAI:-10min}"
 
@@ -39,6 +40,23 @@ port_ssh() {
   local port
   port="$(sshd -T 2> /dev/null | awk '$1 == "port" { print $2; exit }')"
   printf '%s' "${port:-22}"
+}
+
+# La connexion SSH d'où vient cette commande : le premier processus sshd parmi ses ancêtres (le
+# processus de la connexion elle-même, pas le serveur qui écoute). Lu dans /proc et non dans
+# SSH_CONNECTION, que sudo efface. Affiche depuis combien de secondes il tourne.
+age_connexion_ssh() {
+  local pid=$$ nom
+  while [ "${pid:-0}" -gt 1 ]; do
+    nom="$(ps -o comm= -p "$pid" 2> /dev/null | tr -d '[:space:]')"
+    case "$nom" in
+      sshd | sshd-session)
+        ps -o etimes= -p "$pid" | tr -d '[:space:]'
+        return 0 ;;
+    esac
+    pid="$(ps -o ppid= -p "$pid" 2> /dev/null | tr -d '[:space:]')"
+  done
+  return 1
 }
 
 recharger_ssh() {
@@ -77,6 +95,7 @@ if [ "$action" = "annuler" ]; then
   [ -x "$RETOUR" ] || arreter "aucun réglage à annuler (pas de $RETOUR)."
   "$RETOUR"
   systemctl stop "$UNITE.timer" 2> /dev/null || true
+  rm -f "$ARME"
   note "Accès SSH remis comme avant. fail2ban et les mises à jour automatiques restent en place."
   exit 0
 fi
@@ -86,10 +105,16 @@ if [ "$action" = "confirmer" ]; then
     || arreter "aucun retour arrière n'attend (déjà confirmé, ou délai dépassé : relancez --securiser-ssh)."
   # La preuve que la nouvelle façon d'entrer marche : cette commande arrive par une connexion SSH
   # ouverte après le changement, avec le compte d'administration (pas root).
-  [ -n "${SSH_CONNECTION:-}" ] || arreter "lancez cette commande depuis une NOUVELLE connexion SSH (pas depuis la console de l'hébergeur)."
+  # SSH_CONNECTION ne sert pas : sudo l'efface. On remonte aux processus de la connexion.
+  age="$(age_connexion_ssh)" \
+    || arreter "lancez cette commande depuis une NOUVELLE connexion SSH (pas depuis la console de l'hébergeur)."
+  if [ -r "$ARME" ] && [ $(( $(date +%s) - age )) -lt "$(cat "$ARME")" ]; then
+    arreter "cette fenêtre était ouverte avant le changement : elle ne prouve rien. Ouvrez une NOUVELLE connexion (ssh ${SUDO_USER:-votre-compte}@…) et lancez la commande depuis celle-là."
+  fi
   [ -n "${SUDO_USER:-}" ] && [ "$SUDO_USER" != "root" ] \
     || arreter "connectez-vous avec votre compte d'administration (pas root), puis : sudo bash infra/installer.sh --confirmer-ssh"
   systemctl stop "$UNITE.timer" 2> /dev/null || true
+  rm -f "$ARME"
   dire "Confirmé : la connexion par clé de $SUDO_USER marche, les nouvelles règles restent."
   note "Vous pouvez fermer l'ancienne fenêtre. Gardez votre clé privée en lieu sûr (et une copie)."
   exit 0
@@ -179,6 +204,7 @@ systemd-run --quiet --unit="$UNITE" --on-active="$DELAI" --timer-property=Accura
   || arreter "impossible d'armer le retour arrière automatique : rien n'a changé."
 
 dire "Règles de SSH"
+date +%s > "$ARME"
 cat > "$CONF" << FIN
 # Écrit par infra/securiser-ssh.sh (docs/securiser-serveur.md). Lu avant les autres fichiers
 # de ce dossier : pour SSH, la première valeur lue l'emporte.
