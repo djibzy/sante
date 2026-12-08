@@ -18,9 +18,9 @@ const tenues = computed(() => (rayons.value ?? []).filter(r => r.univers === 'te
 const metiersActifs = computed(() => (metiers.value ?? []).filter(m => m.nombre_produits))
 const menuTenues = ref(false)
 // WhatsApp, premier réflexe au Mali : toujours à portée de pouce, sur chaque page (si le numéro est réglé).
-const config = useRuntimeConfig()
-const whatsapp = computed(() => config.public.whatsapp
-  ? `https://wa.me/${config.public.whatsapp}?text=${encodeURIComponent('Bonjour Bibou, j\'ai une question.')}`
+const { numero: numeroWhatsapp } = await useWhatsapp()
+const whatsapp = computed(() => numeroWhatsapp.value
+  ? `https://wa.me/${numeroWhatsapp.value}?text=${encodeURIComponent('Bonjour Bibou, j\'ai une question.')}`
   : null)
 const tiroir = ref(false)
 

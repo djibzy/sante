@@ -1,0 +1,79 @@
+"""Réglages de la boutique, réservés au propriétaire : le numéro WhatsApp affiché partout
+(en-tête, accueil, pied de page, fiches) ; le prix des logos se règle dans ``routes.logos``.
+
+Tant que le propriétaire n'a rien réglé, l'interface garde le numéro de sa configuration
+(``NUXT_PUBLIC_WHATSAPP``) : ce réglage ne fait que le remplacer.
+"""
+
+from fastapi import APIRouter, Depends, HTTPException, status
+from pydantic import BaseModel, Field
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from boutique.equipe.autorisations import exiger_proprietaire
+from boutique.models import JournalAudit, ReglageBoutique
+from socle.audit import journaliser
+from socle.db import session_db
+from socle.security import Principal
+from socle.telephones import NumeroInvalide, normaliser_telephone
+
+routeur = APIRouter(prefix="/api/v1", tags=["réglages"])
+WHATSAPP = "whatsapp"
+
+
+class Reglages(BaseModel):
+    whatsapp: str | None = Field(
+        description="Numéro WhatsApp, chiffres seuls avec l'indicatif (22376000000) ; vide : "
+        "celui de la configuration"
+    )
+
+
+class NouveauxReglages(BaseModel):
+    whatsapp: str | None = Field(
+        None,
+        max_length=30,
+        description="« 76 00 00 00 » ou « +223 76 00 00 00 » ; vide : "
+        "revenir au numéro de la configuration",
+    )
+
+
+async def _lire(session: AsyncSession) -> Reglages:
+    reglage = await session.get(ReglageBoutique, WHATSAPP)
+    e164 = reglage.valeur if reglage else None
+    return Reglages(whatsapp=e164.removeprefix("+") if e164 else None)
+
+
+@routeur.get("/reglages", summary="Réglages publics de la boutique (numéro WhatsApp)")
+async def lire(session: AsyncSession = Depends(session_db)) -> Reglages:
+    return await _lire(session)
+
+
+@routeur.put("/admin/reglages", summary="Changer le numéro WhatsApp (propriétaire)")
+async def regler(
+    donnees: NouveauxReglages,
+    principal: Principal = Depends(exiger_proprietaire),
+    session: AsyncSession = Depends(session_db),
+) -> Reglages:
+    brut = (donnees.whatsapp or "").strip()
+    try:
+        numero = normaliser_telephone(brut) if brut else None
+    except NumeroInvalide as exc:
+        raise HTTPException(
+            status.HTTP_422_UNPROCESSABLE_CONTENT,
+            "Numéro WhatsApp invalide : écrivez-le comme « 76 00 00 00 » ou avec l'indicatif",
+        ) from exc
+    reglage = await session.get(ReglageBoutique, WHATSAPP, with_for_update=True)
+    avant = reglage.valeur if reglage else None
+    if reglage is None:
+        session.add(ReglageBoutique(cle=WHATSAPP, valeur=numero))
+    else:
+        reglage.valeur = numero
+    journaliser(
+        session,
+        JournalAudit,
+        action="reglages.whatsapp",
+        acteur_id=principal.id,
+        objet_type="boutique",
+        details={"avant": avant, "apres": numero},
+    )
+    await session.commit()
+    return await _lire(session)

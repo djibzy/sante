@@ -4,6 +4,7 @@ import type { ProduitGestion, RayonGestion } from '~/types/gestion'
 useSeoMeta({ title: 'Catalogue', robots: 'noindex' })
 const { appeler } = useApiBoutique()
 const { verifie, autorise } = useEquipe()
+const { estProprietaire } = useDroits()
 const produits = ref<ProduitGestion[]>([])
 const rayons = ref<RayonGestion[]>([])
 const recherche = ref('')
@@ -68,7 +69,9 @@ watch([verifie, rayon], charger)
         </tbody>
       </table>
       <p v-else-if="verifie" class="aide">Aucun produit.</p>
-      <PrixDesLogos v-if="verifie && autorise" />
+      <p v-if="verifie && autorise && estProprietaire" class="aide">
+        Le prix du logo du client se règle dans <NuxtLink to="/gestion/reglages">Réglages</NuxtLink>.
+      </p>
     </AccesEquipe>
   </section>
 </template>

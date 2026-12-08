@@ -127,6 +127,7 @@ class Moi(BaseModel):
     nom: str
     poste: str | None = Field(description="Vide : tous les droits")
     autorisations: list[Autorisation]
+    proprietaire: bool = Field(description="Règle le numéro WhatsApp et le prix des logos")
 
 
 class Confier(BaseModel):
@@ -162,11 +163,24 @@ def _droits_du_poste(poste: PosteEquipe | None) -> frozenset[Autorisation]:
     return droits.TOUTES if poste is None else frozenset(droits.valeurs(poste.autorisations))
 
 
+PROPRIETAIRE = "proprietaire"  # sans poste : les réglages de la boutique en plus
+
+
 def _droits_donnes(role: RoleMembre, actif: bool, poste: PosteEquipe | None) -> frozenset[str]:
-    """Ce que la personne pourra faire en gestion : rien pour l'atelier et les partenaires."""
+    """Ce que la personne pourra faire en gestion : rien pour l'atelier et les partenaires.
+    Sans poste, elle est propriétaire : seul un propriétaire en fait un autre."""
     if not actif or role != RoleMembre.GESTION:
         return frozenset()
+    if poste is None:
+        return droits.TOUTES | {PROPRIETAIRE}
     return _droits_du_poste(poste)
+
+
+async def _mes_droits(session: AsyncSession, principal: Principal) -> frozenset[str]:
+    mes_droits: frozenset[str] = await droits.droits_de(session, principal)
+    if await droits.est_proprietaire(session, principal):
+        mes_droits |= {PROPRIETAIRE}
+    return mes_droits
 
 
 async def _poste(session: AsyncSession, poste_id: UUID | None) -> PosteEquipe | None:
@@ -235,7 +249,7 @@ async def ajouter(
     principal: Principal = Depends(membres),
     session: AsyncSession = Depends(session_db),
 ) -> MembreVue:
-    mes_droits = await droits.droits_de(session, principal)
+    mes_droits = await _mes_droits(session, principal)
     poste = await _poste(session, donnees.poste_id if donnees.role == RoleMembre.GESTION else None)
     if not _droits_donnes(donnees.role, True, poste) <= mes_droits:
         raise HTTPException(status.HTTP_403_FORBIDDEN, TROP_DE_DROITS)
@@ -313,7 +327,7 @@ async def modifier(
             "Vous ne pouvez pas retirer vos propres droits : demandez à une autre personne de "
             "la gestion",
         )
-    mes_droits = await droits.droits_de(session, principal)
+    mes_droits = await _mes_droits(session, principal)
     ancien = RoleMembre(membre.role)
     if not _droits_donnes(ancien, membre.est_actif, membre.poste) <= mes_droits:
         raise HTTPException(status.HTTP_403_FORBIDDEN, PLUS_DE_DROITS)
@@ -401,7 +415,12 @@ async def moi(
     )
     mes_droits = await droits.droits_de(session, principal)
     poste = membre.poste.nom if membre and membre.poste and mes_droits != droits.TOUTES else None
-    return Moi(nom=principal.nom, poste=poste, autorisations=droits.valeurs(mes_droits))
+    return Moi(
+        nom=principal.nom,
+        poste=poste,
+        autorisations=droits.valeurs(mes_droits),
+        proprietaire=await droits.est_proprietaire(session, principal),
+    )
 
 
 async def _vue_postes(session: AsyncSession, principal: Principal) -> Postes:
