@@ -5,7 +5,7 @@ import type { EnTete, Metier, PageProduits, ProduitDetail } from '~/types/catalo
 import type { LogoChoisi } from '~/utils/logos'
 
 const route = useRoute()
-const config = useRuntimeConfig()
+const { numero: numeroWhatsapp } = await useWhatsapp()
 const { data: produit, error: erreurProduit } = await useBoutiqueFetch<ProduitDetail>(
   () => `/api/v1/produits/${String(route.params.slug)}`,
 )
@@ -208,7 +208,7 @@ const lienWhatsapp = computed(() => {
   const choix = variante.value ? ` (${variante.value.libelle})` : ''
   const objet = p.vendable_en_ligne ? "j'ai une question sur" : 'je souhaite obtenir'
   const texte = `Bonjour, ${objet} : ${p.nom}${choix}. Référence : ${variante.value?.sku ?? p.slug}.`
-  return `https://wa.me/${config.public.whatsapp}?text=${encodeURIComponent(texte)}`
+  return `https://wa.me/${numeroWhatsapp.value}?text=${encodeURIComponent(texte)}`
 })
 // Fait à la demande : acompte non remboursable, demandé après la confirmation par téléphone.
 const acompte = computed(() => {

@@ -12,6 +12,7 @@ useSeoMeta({
 
 const route = useRoute()
 const config = useRuntimeConfig()
+const { numero: numeroWhatsapp } = await useWhatsapp()
 const { data: page } = await useBoutiqueFetch<PageProduits>('/api/v1/produits', { query: { univers: 'tenues', par_page: 60 } })
 
 const MAX_COULEURS = 4
@@ -164,7 +165,7 @@ const messageProjet = computed(() => {
   const besoins = SERVICES.filter(s => voulus.value.includes(s.id)).map(s => `- ${s.texte}`).join('\n')
   return `Bonjour, nous sommes ${nom.value.trim() || 'une structure de santé'}. Nos couleurs : ${couleurs}. Nous voudrions :\n${besoins}\nNotre rendu : ${lienPartage.value}`
 })
-const whatsapp = computed(() => `https://wa.me/${config.public.whatsapp}?text=${encodeURIComponent(messageProjet.value)}`)
+const whatsapp = computed(() => `https://wa.me/${numeroWhatsapp.value}?text=${encodeURIComponent(messageProjet.value)}`)
 const copie = ref(false)
 async function copier() {
   try {

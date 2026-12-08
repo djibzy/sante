@@ -12,12 +12,13 @@ const familles = computed(() => (nuancier.value?.familles ?? []).filter(f => f.n
 const tenues = computed(() => (rayons.value ?? []).filter(r => r.univers === 'tenues'))
 const compteSupprime = useRoute().query.compte === 'supprime'
 const config = useRuntimeConfig()
+const { numero: numeroWhatsapp } = await useWhatsapp()
 const { paiement, suivi } = await useRegles()
 // Photo d'accueil (NUXT_PUBLIC_PHOTO_ACCUEIL) : des soignants en tenue Bibou. Sans elle, l'équipe
 // est dessinée aux couleurs de la boutique.
 const photo = computed(() => String(config.public.photoAccueil ?? ''))
-const whatsapp = computed(() => config.public.whatsapp
-  ? `https://wa.me/${config.public.whatsapp}?text=${encodeURIComponent('Bonjour Bibou, j\'ai une question sur une tenue.')}`
+const whatsapp = computed(() => numeroWhatsapp.value
+  ? `https://wa.me/${numeroWhatsapp.value}?text=${encodeURIComponent('Bonjour Bibou, j\'ai une question sur une tenue.')}`
   : null)
 
 // Chaque métier a sa tenue dessinée, dans la couleur que l'on voit le plus dans ce service.

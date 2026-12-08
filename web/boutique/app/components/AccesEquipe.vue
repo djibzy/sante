@@ -7,11 +7,11 @@ const route = useRoute()
 const secondCodeExige = useSecondCodeExige()
 const { verifie, autorise, utilisateur, estGestionnaire } = useEquipe(props.roles)
 
-const { peut, charger } = useDroits()
+const { peut, estProprietaire, charger } = useDroits()
 watch(verifie, (pret) => { if (pret && estGestionnaire.value) void charger() }, { immediate: true })
 
 // Chaque lien n'apparaît qu'avec l'autorisation qu'il demande (l'API la vérifie aussi).
-type Lien = { nom: string, lien: string, droits?: Autorisation[] }
+type Lien = { nom: string, lien: string, droits?: Autorisation[], proprietaire?: boolean }
 const TOUS_LES_GROUPES: { nom: string, liens: Lien[] }[] = [
   { nom: 'Aujourd\'hui', liens: [{ nom: 'Ce qui attend', lien: '/gestion/tableau-de-bord', droits: ['chiffres'] }] },
   {
@@ -34,11 +34,14 @@ const TOUS_LES_GROUPES: { nom: string, liens: Lien[] }[] = [
   },
   {
     nom: 'Équipe',
-    liens: [{ nom: 'Équipe et postes', lien: '/gestion/equipe', droits: ['equipe.membres', 'equipe.postes'] }],
+    liens: [
+      { nom: 'Équipe et postes', lien: '/gestion/equipe', droits: ['equipe.membres', 'equipe.postes'] },
+      { nom: 'Réglages', lien: '/gestion/reglages', proprietaire: true },
+    ],
   },
 ]
 const GROUPES = computed(() => TOUS_LES_GROUPES
-  .map(g => ({ ...g, liens: g.liens.filter(l => !l.droits || peut(...l.droits)) }))
+  .map(g => ({ ...g, liens: g.liens.filter(l => (l.proprietaire ? estProprietaire.value : !l.droits || peut(...l.droits))) }))
   .filter(g => g.liens.length))
 // La partie ouverte : celle dont un lien mène à la page (le catalogue garde ses sous-pages).
 const groupe = computed(() => {

@@ -2,6 +2,7 @@
 import type { Rayon } from '~/types/catalogue'
 
 const config = useRuntimeConfig()
+const { numero: numeroWhatsapp } = await useWhatsapp()
 const { paiement, suivi } = await useRegles()
 const { data: rayons } = await useBoutiqueFetch<Rayon[]>('/api/v1/rayons')
 const tenues = computed(() => (rayons.value ?? []).filter(r => r.univers === 'tenues'))
@@ -12,7 +13,7 @@ const route = useRoute()
 const accueil = computed(() => route.path === '/')
 // Les promesses faites aux clients n'ont rien à faire dans l'espace de l'équipe ou d'un partenaire.
 const espaceDeTravail = computed(() => /^\/(gestion|atelier|partenaire)(\/|$)/.test(route.path))
-const whatsapp = computed(() => config.public.whatsapp ? `https://wa.me/${config.public.whatsapp}` : null)
+const whatsapp = computed(() => numeroWhatsapp.value ? `https://wa.me/${numeroWhatsapp.value}` : null)
 </script>
 
 <template>

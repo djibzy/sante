@@ -44,7 +44,7 @@ export default defineNuxtConfig({
       // Photo du bandeau d'accueil (adresse d'une image, ex. /photos/accueil.jpg dans public/) :
       // des soignants en tenue Bibou. Vide : l'équipe est dessinée aux couleurs de la boutique.
       photoAccueil: '',
-      whatsapp: '', // numéro de commande, format international sans « + » (ex. 22376000000)
+      whatsapp: '', // numéro par défaut, sans « + » (ex. 22376000000) ; le propriétaire le change dans Gestion > Réglages
       // Où et quand retirer une commande : pied de page, choix du retrait, suivi d'une commande prête.
       adresse: '', // ex. « Hamdallaye ACI 2000, rue 440, porte 12, Bamako »
       horaires: '', // ex. « Du lundi au samedi, de 9 h à 18 h »

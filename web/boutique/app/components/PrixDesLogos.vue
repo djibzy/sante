@@ -60,7 +60,7 @@ async function enregistrer() {
 </template>
 
 <style scoped>
-.prix-logos { padding: 18px; margin-top: 24px; display: grid; gap: 10px; }
+.prix-logos { padding: 18px; margin-top: 24px; max-width: 640px; display: grid; gap: 10px; }
 .prix-logos h2 { margin: 0; font-size: 1.1rem; }
 .prix-logos .aide { margin: 0; }
 .grille { display: grid; gap: 12px; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); }

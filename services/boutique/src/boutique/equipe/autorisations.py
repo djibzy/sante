@@ -119,3 +119,32 @@ def valeurs(autorisations: list[str] | frozenset[Autorisation]) -> list[Autorisa
     """Les autorisations connues, dans l'ordre de l'écran."""
     connues = {str(a) for a in autorisations}
     return [a for a in Autorisation if a.value in connues]
+
+
+async def est_proprietaire(session: AsyncSession, principal: Principal) -> bool:
+    """Le propriétaire : une personne de la gestion qu'aucun poste ne limite (celle qui a
+    ouvert la boutique, ou qu'on a ajoutée à la gestion sans poste). Les réglages de la
+    boutique (numéro WhatsApp, prix des logos) n'appartiennent qu'à lui : aucun poste ne les
+    donne, même avec toutes les cases cochées."""
+    from boutique.models import MembreEquipe
+
+    if not principal.a_role(ROLE_ADMIN_BOUTIQUE):
+        return False
+    membre = await session.scalar(
+        select(MembreEquipe).where(MembreEquipe.compte_id == principal.id)
+    )
+    if membre is None:
+        return True
+    return membre.role == RoleMembre.GESTION and membre.est_actif and membre.poste_id is None
+
+
+REFUS_PROPRIETAIRE = "Seul le propriétaire de la boutique peut changer ce réglage"
+
+
+async def exiger_proprietaire(
+    principal: Principal = Depends(_gestion), session: AsyncSession = Depends(session_db)
+) -> Principal:
+    """Dépendance : la personne est le propriétaire de la boutique."""
+    if not await est_proprietaire(session, principal):
+        raise HTTPException(status.HTTP_403_FORBIDDEN, REFUS_PROPRIETAIRE)
+    return principal

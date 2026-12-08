@@ -1,11 +1,11 @@
 <script setup lang="ts">
 useSeoMeta({ title: 'Guide des tailles', description: 'Mesures en centimètres pour choisir la taille de sa blouse, de sa tunique, de son pantalon et de ses chaussures.' })
-const config = useRuntimeConfig()
+const { numero: numeroWhatsapp } = await useWhatsapp()
 // Mêmes mesures que le calcul de la taille conseillée (utils/tailles.ts).
 const fourchette = ([de, a]: [number, number]) => `${de} à ${a}`
 const HAUTS = MESURES_HAUTS.map(m => [m.taille, fourchette(m.poitrine), fourchette(m.tour), fourchette(m.hanches)])
 const LONGUEURS = POINTURES.map(([pointure, cm]) => [pointure, cm.toFixed(1).replace('.', ',')])
-const whatsapp = computed(() => `https://wa.me/${config.public.whatsapp}?text=${encodeURIComponent('Bonjour, voici mes mesures pour choisir ma taille : ')}`)
+const whatsapp = computed(() => `https://wa.me/${numeroWhatsapp.value}?text=${encodeURIComponent('Bonjour, voici mes mesures pour choisir ma taille : ')}`)
 </script>
 
 <template>
