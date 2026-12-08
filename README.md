@@ -203,5 +203,5 @@ boutique depuis 3 puis 7 jours (`BOUTIQUE_RELANCES_RETRAIT_JOURS`).
 - [x] Nouvelle interface de Bibou sur téléphone : barre d'onglets en bas (accueil, rayons, favoris, commandes, panier), recherche toujours visible, accueil refait (équipe en tenue ou photo `NUXT_PUBLIC_PHOTO_ACCUEIL`, achat par métier, broderie, structures, WhatsApp), deux articles par rangée, aperçu du texte brodé sur la tenue et barre d'achat fixe sur la fiche produit, commande sans distraction
 - [x] Papeterie professionnelle (ordonnanciers, registres, carnets à souches, en-têtes), imprimée par l'imprimeur partenaire ; prix dégressifs par paliers de quantité, réglés par la gestion produit par produit
 - [x] Papeterie : en-tête et numérotation saisis à la commande (gardés sur l'appareil, repris par « commander à nouveau », la numérotation à la suite) ; numéro d'inscription à l'Ordre d'un ordonnancier vérifié par l'équipe avant toute fabrication ; l'imprimeur partenaire voit l'en-tête et la plage de numéros
-- [ ] Papeterie : épreuve à valider par le client avant impression
+- [x] Papeterie : épreuve à valider par le client avant impression
 - [ ] Pharmacien partenaire (janvier 2027)

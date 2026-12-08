@@ -9,16 +9,17 @@ from pathlib import Path
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Request, status
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, Response
 from pydantic import BaseModel
 from sqlalchemy import Select, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
-from boutique import logos
+from boutique import logos, papeterie
 from boutique.atelier.schemas import ChangementEtat, OrdreVue
 from boutique.commandes import acces
 from boutique.commandes.cycle import FINIES, LIBELLES, Statut
+from boutique.commandes.epreuve import reponse_epreuve
 from boutique.config import ROLE_PARTENAIRE, ParametresBoutique
 from boutique.models import Commande, MembreEquipe, OrdreFabrication
 from boutique.papeterie import EnTete
@@ -51,6 +52,9 @@ class CommandePartenaire(BaseModel):
     date_promise: date | None
     lignes: list[LignePartenaire]
     ordres: list[OrdreVue]
+    bon_a_tirer: bool = (
+        False  # papeterie : épreuve validée, à imprimer telle quelle (…/epreuve.pdf)
+    )
 
 
 async def _membre(session: AsyncSession, principal: Principal) -> MembreEquipe:
@@ -104,6 +108,7 @@ async def mes_commandes(
             client=c.etablissement or c.nom_client,
             statut_libelle=LIBELLES[Statut(c.statut)],
             date_promise=c.date_promise,
+            bon_a_tirer=papeterie.empreinte(c.lignes) is not None and papeterie.epreuve_validee(c),
             lignes=[
                 LignePartenaire(
                     id=ligne.id,
@@ -121,6 +126,21 @@ async def mes_commandes(
         )
         for c in commandes
     ]
+
+
+@routeur.get(
+    "/commandes/{reference}/epreuve.pdf",
+    summary="Papeterie : le bon à tirer validé par le client",
+)
+async def bon_a_tirer(
+    reference: str,
+    principal: Principal = Depends(partenaire),
+    session: AsyncSession = Depends(session_db),
+) -> Response:
+    commande = await _commande(session, await _membre(session, principal), reference)
+    if not papeterie.epreuve_validee(commande):
+        raise HTTPException(status.HTTP_409_CONFLICT, "L'épreuve n'est pas encore validée")
+    return reponse_epreuve(commande)
 
 
 @routeur.get(

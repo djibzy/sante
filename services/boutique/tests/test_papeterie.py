@@ -125,6 +125,14 @@ async def test_ordonnancier_imprime_apres_verification_de_l_ordre(
     assert "Numéro d'Ordre ml 1234 vérifié" in vue["historique_complet"][-1]["note"]
     assert (await client.post(verifier, json=bon, headers=ADMIN)).status_code == 409  # déjà fait
 
+    # L'épreuve aussi doit être validée avant l'impression.
+    sans_epreuve = await client.post(statut, json={"statut": "confirmee"}, headers=ADMIN)
+    assert sans_epreuve.status_code == 409
+    assert sans_epreuve.json()["detail"].startswith("L'épreuve n'est pas encore validée")
+    valider = f"/api/v1/suivi/{reference}/epreuve/validation"
+    validee = await client.post(valider, params={"cle": creee["cle_suivi"]})
+    assert validee.status_code == 200, validee.text
+
     confirmee = await client.post(statut, json={"statut": "confirmee"}, headers=ADMIN)
     assert confirmee.status_code == 200, confirmee.text
     assert confirmee.json()["statut"] == "confirmee"  # sans acompte dans les essais
@@ -247,6 +255,9 @@ async def test_l_acompte_paye_attend_aussi_la_verification(
         creee = await commander(client, [ligne_registre])
         reference = creee["commande"]["reference"]
         statut = f"/api/v1/admin/commandes/{reference}/statut"
+        epreuve = f"/api/v1/admin/commandes/{reference}/epreuve/validation"
+        par_telephone = {"note": "Validée au téléphone"}
+        assert (await client.post(epreuve, json=par_telephone, headers=ADMIN)).status_code == 200
         attente = await client.post(statut, json={"statut": "confirmee"}, headers=ADMIN)
         assert attente.json()["statut"] == "acompte_attendu"
 
@@ -273,6 +284,9 @@ async def test_l_acompte_paye_attend_aussi_la_verification(
             json={"numero_ordre": "ML-1234", "source": "Tableau de l'Ordre"},
             headers=ADMIN,
         )
-        assert verifie.json()["statut"] == "confirmee"  # l'impression démarre
+        # Les ordonnanciers ajoutés changent ce qui sera imprimé : l'épreuve est à revalider.
+        assert verifie.json()["statut"] == "acompte_attendu"
+        revalidee = await client.post(epreuve, json=par_telephone, headers=ADMIN)
+        assert revalidee.json()["statut"] == "confirmee"  # l'impression démarre
     finally:
         app.state.parametres.acompte_pourcent = 0

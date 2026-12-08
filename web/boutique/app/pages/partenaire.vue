@@ -9,7 +9,7 @@ const ROLES = ['boutique:partenaire']
 const ACTIONS: Record<EtatOrdre, string> = {
   en_cours: 'Commencer', controle: 'Au contrôle', termine: 'Terminé', a_faire: 'Remettre à faire', annule: '',
 }
-const { appeler } = useApiBoutique()
+const { appeler, telecharger } = useApiBoutique()
 const { verifie, autorise } = useEquipe(ROLES)
 const commandes = ref<CommandePartenaire[]>([])
 const charge = ref(false)
@@ -71,6 +71,13 @@ watch(verifie, charger)
             </div>
           </li>
         </ul>
+        <button
+          v-if="c.bon_a_tirer" type="button" class="bouton bouton-secondaire"
+          @click="telecharger(`/api/v1/partenaire/commandes/${c.reference}/epreuve.pdf`, `bon-a-tirer-${c.reference}.pdf`)"
+        >
+          Bon à tirer validé par le client (PDF)
+        </button>
+        <p v-else-if="c.lignes.some(l => l.en_tete)" class="aide">Épreuve pas encore validée par le client : n'imprimez pas encore.</p>
         <div v-for="o in c.ordres" :key="o.id" class="ordre">
           <span>{{ o.quantite }} × {{ o.libelle }} : <strong>{{ o.etat_libelle }}</strong></span>
           <div class="actions">

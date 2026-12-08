@@ -132,6 +132,7 @@ async def anonymiser(session: AsyncSession, commandes: list[UUID]) -> list[str]:
             note_client="",
             client_id=None,
             ordres_verifies=[],
+            epreuve_validee=None,
         )
     )
     await session.execute(

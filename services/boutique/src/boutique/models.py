@@ -363,6 +363,10 @@ class Commande(IdMixin, HorodatageMixin, Base):
     ordres_verifies: Mapped[list[dict[str, str]]] = mapped_column(
         JSONB, nullable=False, default=list, server_default="[]"
     )
+    # Épreuve de la papeterie validée (boutique.papeterie) : {"empreinte": …, "le": …,
+    # "par": "client" | "equipe", "nom": …, "note": …}. Elle ne vaut que pour les lignes dont
+    # elle porte l'empreinte.
+    epreuve_validee: Mapped[dict[str, str] | None] = mapped_column(JSONB)
     # Lien « payer pour un proche » : ne permet que de voir le montant dû et de payer en ligne.
     empreinte_cle_paiement: Mapped[str | None] = mapped_column(String(64), unique=True)
     livreur_id: Mapped[UUID | None] = mapped_column(ForeignKey("livreurs.id"), index=True)

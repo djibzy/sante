@@ -59,6 +59,10 @@ ANNULABLES_PAR_CLIENT = frozenset(
 )
 # Plus rien ne se passera : livrée, annulée ou devis refusé.
 FINIES = frozenset({Statut.LIVREE, Statut.ANNULEE, Statut.DEVIS_REFUSE})
+# Papeterie : avant la fabrication, l'épreuve se valide encore ; ensuite, elle est figée.
+EPREUVE_VALIDABLE = frozenset(
+    {Statut.DEVIS_DEMANDE, Statut.DEVIS_ENVOYE, Statut.EN_ATTENTE, Statut.ACOMPTE_ATTENDU}
+)
 # Demandes pas encore traitées par l'équipe : limitées par numéro de téléphone.
 EN_ATTENTE_DE_L_EQUIPE = frozenset({Statut.DEVIS_DEMANDE, Statut.EN_ATTENTE})
 

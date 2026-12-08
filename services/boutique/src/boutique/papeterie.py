@@ -15,6 +15,8 @@ L'en-tête est une coordonnée professionnelle, jamais une donnée de santé : a
 prévu pour un patient. Il est effacé avec le reste quand la commande est anonymisée.
 """
 
+import hashlib
+import json
 import re
 from collections.abc import Iterable
 from enum import StrEnum
@@ -127,3 +129,53 @@ def a_verifier(
 def message_a_verifier(restants: list[dict[str, str]]) -> str:
     noms = ", ".join(f"{r['prescripteur']} (n° {r['numero_ordre']})" for r in restants)
     return f"Vérifiez d'abord le numéro d'inscription à l'Ordre : {noms}"
+
+
+# Épreuve : ce qui sera imprimé, montré au client avant l'impression. Sa validation porte sur
+# une empreinte des lignes de papeterie (article, quantité, en-tête, numéros) : si l'une change
+# après coup, l'épreuve est à valider de nouveau.
+
+
+def lignes_imprimees(lignes: Iterable[Any]) -> list[Any]:
+    """Lignes de papeterie d'une commande : celles qui portent un en-tête ou des numéros."""
+    return [ligne for ligne in lignes if ligne.en_tete or ligne.numero_debut]
+
+
+def empreinte(lignes: Iterable[Any]) -> str | None:
+    """Empreinte de ce qui sera imprimé ; None s'il n'y a rien à imprimer à l'en-tête."""
+    imprimees = lignes_imprimees(lignes)
+    if not imprimees:
+        return None
+    contenu = [
+        {
+            "produit": str(ligne.produit_id),
+            "variante": str(ligne.variante_id),
+            "libelle": ligne.libelle,
+            "quantite": ligne.quantite,
+            "en_tete": ligne.en_tete,
+            "numeros": [ligne.numero_debut, ligne.numero_fin],
+        }
+        for ligne in sorted(imprimees, key=lambda li: li.position)
+    ]
+    texte = json.dumps(contenu, ensure_ascii=False, sort_keys=True)
+    return hashlib.sha256(texte.encode()).hexdigest()
+
+
+def epreuve_validee(commande: Any) -> bool:
+    """Rien à imprimer, ou l'épreuve validée est bien celle des lignes actuelles."""
+    attendue = empreinte(commande.lignes)
+    validation = commande.epreuve_validee or {}
+    return attendue is None or validation.get("empreinte") == attendue
+
+
+EPREUVE_A_VALIDER = "L'épreuve n'est pas encore validée : rien ne s'imprime avant son accord"
+
+
+def obstacle_a_l_impression(commande: Any) -> str | None:
+    """Pourquoi la papeterie de cette commande ne peut pas encore partir à l'impression."""
+    restants = a_verifier(commande.lignes, commande.ordres_verifies)
+    if restants:
+        return message_a_verifier(restants)
+    if not epreuve_validee(commande):
+        return EPREUVE_A_VALIDER
+    return None

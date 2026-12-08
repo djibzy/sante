@@ -15,7 +15,13 @@ from boutique import logos, papeterie
 from boutique.atelier import delais, fabrication, stock
 from boutique.atelier.etats import EtatOrdre
 from boutique.commandes import acces, acompte, factures
-from boutique.commandes.cycle import EN_ATTENTE_DE_L_EQUIPE, ModeLivraison, ModePaiement, Statut
+from boutique.commandes.cycle import (
+    EN_ATTENTE_DE_L_EQUIPE,
+    EPREUVE_VALIDABLE,
+    ModeLivraison,
+    ModePaiement,
+    Statut,
+)
 from boutique.commandes.schemas import Coordonnees, LigneDemandee, Livraison
 from boutique.commandes.tarifs import (
     Demande,
@@ -43,6 +49,8 @@ from socle.security import Principal
 from socle.telephones import NumeroInvalide, normaliser_telephone
 
 _422 = status.HTTP_422_UNPROCESSABLE_CONTENT
+_409 = status.HTTP_409_CONFLICT
+_404 = status.HTTP_404_NOT_FOUND
 
 
 @dataclass
@@ -198,9 +206,9 @@ async def apres_paiement(session: AsyncSession, commande: Commande, acteur_id: U
     Renvoie vrai quand la commande vient d'être confirmée (le SMS de confirmation part)."""
     if commande.statut != Statut.ACOMPTE_ATTENDU or acompte.restant(commande) > 0:
         return False
-    # Ordonnancier : l'impression attend aussi la vérification du numéro d'Ordre ; elle démarre
-    # quand l'équipe l'a faite (routes.gestion.verifier_ordre).
-    if papeterie.a_verifier(commande.lignes, commande.ordres_verifies):
+    # Papeterie : l'impression attend aussi la vérification du numéro d'Ordre et l'épreuve
+    # validée ; elle démarre quand la dernière des deux est faite.
+    if papeterie.obstacle_a_l_impression(commande):
         return False
     await appliquer_statut(
         session, commande, Statut.CONFIRMEE, acteur_id, "Acompte reçu : fabrication lancée"
@@ -382,3 +390,32 @@ async def creer(
     )
     await session.commit()
     return Nouvelle(await acces.charger(session, reference), cle, creee=True)
+
+
+async def valider_epreuve(
+    session: AsyncSession,
+    commande: Commande,
+    par: str,
+    acteur_id: UUID | None,
+    nom: str = "",
+    note: str = "",
+) -> None:
+    """Valide l'épreuve des lignes actuelles (par « client » ou « equipe ») ; l'impression
+    démarre si plus rien ne l'attend (acompte payé, numéro d'Ordre vérifié)."""
+    attendue = papeterie.empreinte(commande.lignes)
+    if attendue is None:
+        raise HTTPException(_404, "Cette commande n'a pas d'article imprimé à votre en-tête")
+    if Statut(commande.statut) not in EPREUVE_VALIDABLE:
+        raise HTTPException(_409, "L'impression est lancée : l'épreuve ne se valide plus ici")
+    if papeterie.epreuve_validee(commande):
+        raise HTTPException(_409, "L'épreuve est déjà validée")
+    commande.epreuve_validee = {
+        "empreinte": attendue,
+        "le": datetime.now(UTC).isoformat(timespec="seconds"),
+        "par": par,
+        "nom": nom,
+        "note": note,
+    }
+    texte = "Épreuve validée par le client" if par == "client" else f"Épreuve validée ({note})"
+    evenement(commande, Statut(commande.statut), acteur_id, texte)
+    await apres_paiement(session, commande, acteur_id)

@@ -96,5 +96,6 @@ export interface CommandePartenaire {
   statut_libelle: string
   date_promise: string | null
   lignes: LignePartenaire[]
+  bon_a_tirer?: boolean // épreuve validée : le PDF à imprimer est disponible
   ordres: import('~/types/atelier').Ordre[]
 }
