@@ -100,6 +100,10 @@ sudo bash /root/sante/infra/installer.sh --confirmer-ssh
 
 « Confirmé » : c'est fini, vous pouvez fermer l'ancienne fenêtre.
 
+La commande vérifie elle-même qu'elle arrive par une connexion SSH ouverte **après** le
+changement (elle remonte aux processus de la connexion : rien à ajouter devant `sudo`). Lancée
+depuis l'ancienne fenêtre, ou depuis la console de l'hébergeur, elle refuse et le dit.
+
 **Si la nouvelle connexion échoue** : ne paniquez pas. Dans la première fenêtre, toujours ouverte :
 `sudo bash infra/installer.sh --annuler-ssh` remet tout comme avant. Ou attendez simplement
 10 minutes : le retour est automatique.
