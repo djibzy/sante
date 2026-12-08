@@ -13,9 +13,10 @@ from prestations.etats import (
     StatutContrat,
     StatutDemande,
 )
-from prestations.linge import TYPES_STRUCTURE, Article, Service, TypeStructure, libelle
+from prestations.linge import SERVICES, TYPES_STRUCTURE, Article, Service, TypeStructure, libelle
 from prestations.models import Collecte, Contrat, Demande, LigneCollecte, Partenaire
 from prestations.schemas import (
+    BesoinsStudio,
     CollecteVue,
     ContratResume,
     ContratVue,
@@ -23,6 +24,7 @@ from prestations.schemas import (
     LigneVue,
     PartenaireResume,
 )
+from prestations.studio import est_du_studio
 
 
 def partenaire_resume(partenaire: Partenaire) -> PartenaireResume:
@@ -79,6 +81,8 @@ def demande_vue(demande: Demande, contrat_reference: str | None = None) -> Deman
         id=demande.id,
         reference=demande.reference,
         service=Service(demande.service),
+        libelle_service=SERVICES[Service(demande.service)],
+        du_studio=est_du_studio(Service(demande.service)),
         statut=StatutDemande(demande.statut),
         libelle_statut=LIBELLES_DEMANDE[StatutDemande(demande.statut)],
         structure=demande.structure,
@@ -88,6 +92,9 @@ def demande_vue(demande: Demande, contrat_reference: str | None = None) -> Deman
         telephone=demande.telephone,
         quartier=demande.quartier,
         volumes=dict(demande.volumes),
+        besoins=BesoinsStudio.model_validate(demande.besoins)
+        if demande.besoins is not None
+        else None,
         pieces_par_semaine=sum(demande.volumes.values()),
         collectes_par_semaine=demande.collectes_par_semaine,
         message=demande.message,

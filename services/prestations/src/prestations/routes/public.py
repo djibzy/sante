@@ -11,7 +11,15 @@ from prestations import acces, calendrier, notifications
 from prestations.linge import ARTICLES, FAMILLES, SERVICES, TYPES_STRUCTURE
 from prestations.models import Demande, JournalAudit
 from prestations.routes import adresse_ip, parametres
-from prestations.schemas import ArticleOffre, Choix, DemandeRecue, NouvelleDemande, Offre
+from prestations.schemas import (
+    ArticleOffre,
+    Choix,
+    DemandeRecue,
+    NouvelleDemande,
+    Offre,
+    ServiceStudio,
+)
+from prestations.studio import AUCUN_PATIENT, CANAUX, FORMES, STUDIO, est_du_studio
 from socle.audit import journaliser
 from socle.db import session_db
 from socle.limites import LimiteDebit
@@ -19,6 +27,7 @@ from socle.limites import LimiteDebit
 routeur = APIRouter(prefix="/api/v1", tags=["page publique"])
 LIMITE_DEMANDES = Depends(LimiteDebit("demandes", nombre=10, secondes=600))
 MERCI = "Merci ! Nous vous rappelons pour convenir d'une visite."
+MERCI_STUDIO = "Merci ! Nous vous rappelons pour parler de votre projet."
 # Même structure, même numéro, dans la demi-heure : la même demande envoyée deux fois.
 DOUBLON = timedelta(minutes=30)
 
@@ -39,6 +48,19 @@ async def offre() -> Offre:
             for code, fiche in ARTICLES.items()
         ],
         types_structure=[Choix(code=code, libelle=nom) for code, nom in TYPES_STRUCTURE.items()],
+        studio=[
+            ServiceStudio(
+                code=code,
+                libelle=SERVICES[code],
+                forme=fiche.forme,
+                libelle_forme=FORMES[fiche.forme],
+                accroche=fiche.accroche,
+                inclus=list(fiche.inclus),
+            )
+            for code, fiche in STUDIO.items()
+        ],
+        canaux=[Choix(code=code, libelle=nom) for code, nom in CANAUX.items()],
+        aucun_patient=AUCUN_PATIENT,
     )
 
 
@@ -55,6 +77,7 @@ async def demander(
     session: AsyncSession = Depends(session_db),
 ) -> DemandeRecue:
     regle = parametres(request)
+    merci = MERCI_STUDIO if est_du_studio(donnees.service) else MERCI
     telephone = acces.telephone(donnees.telephone)
     structure = " ".join(donnees.structure.split())
     maintenant = calendrier.maintenant()
@@ -70,7 +93,7 @@ async def demander(
     )
     if doublon is not None:
         response.status_code = status.HTTP_200_OK
-        return DemandeRecue(reference=doublon.reference, message=MERCI)
+        return DemandeRecue(reference=doublon.reference, message=merci)
     recentes = await session.scalar(
         select(func.count(Demande.id)).where(
             Demande.telephone == telephone, Demande.cree_le > maintenant - timedelta(hours=24)
@@ -90,6 +113,7 @@ async def demander(
         quartier=donnees.quartier.strip(),
         volumes={article.value: n for article, n in donnees.volumes.items() if n},
         collectes_par_semaine=donnees.collectes_par_semaine,
+        besoins=donnees.besoins.model_dump(mode="json") if donnees.besoins else None,
         message=donnees.message.strip(),
     )
     session.add(demande)
@@ -115,4 +139,4 @@ async def demander(
             session, "demande", demande.id, numero, notifications.demande_pour_l_equipe(demande)
         )
     await session.commit()
-    return DemandeRecue(reference=demande.reference, message=MERCI)
+    return DemandeRecue(reference=demande.reference, message=merci)

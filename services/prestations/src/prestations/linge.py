@@ -7,12 +7,22 @@ from enum import StrEnum
 
 
 class Service(StrEnum):
-    """Services aux structures. L'entretien du linge ouvre la liste ; les suivants s'y ajoutent."""
+    """Services aux structures : l'entretien du linge, puis ceux du studio (prestations.studio)."""
 
     ENTRETIEN_LINGE = "entretien_linge"
+    GESTION_PAGES = "gestion_pages"
+    CREATION_CONTENUS = "creation_contenus"
+    SITE_WEB = "site_web"
+    IDENTITE_VISUELLE = "identite_visuelle"
 
 
-SERVICES: dict[Service, str] = {Service.ENTRETIEN_LINGE: "Entretien du linge"}
+SERVICES: dict[Service, str] = {
+    Service.ENTRETIEN_LINGE: "Entretien du linge",
+    Service.GESTION_PAGES: "Gestion des pages et réseaux",
+    Service.CREATION_CONTENUS: "Création de contenus",
+    Service.SITE_WEB: "Site web",
+    Service.IDENTITE_VISUELLE: "Identité visuelle",
+}
 
 
 class Famille(StrEnum):

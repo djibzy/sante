@@ -10,9 +10,11 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from prestations import acces, calendrier, messagerie
 from prestations.etats import StatutContrat, StatutDemande
+from prestations.linge import Service
 from prestations.models import Contrat, Demande, JournalAudit
 from prestations.routes import GESTION, adresse_ip
 from prestations.schemas import ContratVue, ModificationContrat, NouveauContrat, verifier_contrat
+from prestations.studio import est_du_studio
 from prestations.vues import contrat_vue
 from socle.audit import journaliser
 from socle.db import session_db
@@ -82,6 +84,12 @@ async def creer(
             raise HTTPException(status.HTTP_404_NOT_FOUND, "Demande introuvable")
         if demande.contrat_id is not None:
             raise HTTPException(status.HTTP_409_CONFLICT, "Cette demande a déjà son contrat")
+        if est_du_studio(Service(demande.service)):
+            raise HTTPException(
+                status.HTTP_409_CONFLICT,
+                "Le contrat d'un service du studio ne se signe pas encore ici : notez l'accord "
+                "dans la demande.",
+            )
     valeurs = donnees.model_dump(exclude={"demande_id"})
     valeurs["telephone"] = acces.telephone(donnees.telephone)
     valeurs["tarifs"] = {article.value: prix for article, prix in donnees.tarifs.items()}

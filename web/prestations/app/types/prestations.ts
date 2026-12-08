@@ -11,10 +11,29 @@ export interface ArticleOffre {
   note: string
 }
 
+export interface ServiceStudio {
+  code: string
+  libelle: string
+  forme: 'mensuel' | 'projet'
+  libelle_forme: string
+  accroche: string
+  inclus: string[]
+}
+
 export interface Offre {
   services: Choix[]
   articles: ArticleOffre[]
   types_structure: Choix[]
+  studio: ServiceStudio[]
+  canaux: Choix[]
+  aucun_patient: string
+}
+
+/** Studio : ce que la structure dit de son besoin. */
+export interface BesoinsStudio {
+  canaux: string[]
+  publications_par_mois: number | null
+  echeance: string
 }
 
 export type StatutDemande = 'nouvelle' | 'en_discussion' | 'signee' | 'sans_suite'
@@ -23,6 +42,8 @@ export interface Demande {
   id: string
   reference: string
   service: string
+  libelle_service: string
+  du_studio: boolean
   statut: StatutDemande
   libelle_statut: string
   structure: string
@@ -32,6 +53,7 @@ export interface Demande {
   telephone: string
   quartier: string
   volumes: Record<string, number>
+  besoins: BesoinsStudio | null
   pieces_par_semaine: number
   collectes_par_semaine: number | null
   message: string
