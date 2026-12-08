@@ -596,3 +596,35 @@ async def test_publications_du_jour(client: AsyncClient) -> None:
         f"{API}/campagnes/{autre['reference']}/publications-du-jour", headers=mariam
     )
     assert loin.status_code in (403, 404)
+
+
+async def test_le_compte_rendu_du_releve(app: FastAPI, client: AsyncClient) -> None:
+    ca, contenu = await _decor(client)
+    awa, _ = await benevole(client, 10, [ca["reference"]])
+    plan_ = await plan(client, ca["reference"], [offre(contenu)])
+    await ok(await _choisir(client, awa, plan_, 0), 201)
+    (mission,) = await _missions(client, awa)
+
+    assert (
+        await _declarer(client, awa, _releve(mission, compte_rendu="x" * 201))
+    ).status_code == 422
+    sans = await ok(await _declarer(client, awa, _releve(mission)))
+    assert sans["compte_rendu"] == ""
+    mots = "Beaucoup de questions sur le lieu du stand ; deux partages dans un groupe du quartier."
+    releve = await ok(
+        await _declarer(
+            client,
+            awa,
+            _releve(mission, 1, observe_le=f"{JOUR}T11:00:00Z", compte_rendu=f"  {mots}  "),
+        )
+    )
+    assert releve["compte_rendu"] == mots
+    # Le bénévole le relit dans son espace, la direction le lit à la relecture.
+    assert (await _missions(client, awa))[0]["releve"]["compte_rendu"] == mots
+    url = f"{API}/campagnes/{ca['reference']}/digital/releves?statut=soumis"
+    (a_relire,) = (await ok(await client.get(url, headers=PROPRIETAIRE)))["releves"]
+    assert a_relire["compte_rendu"] == mots
+    # Le journal dit qu'un relevé a été déclaré, jamais ce qu'il raconte.
+    async with app.state.sessions() as session:
+        details = (await session.execute(text("SELECT details::text FROM journal_audit"))).scalars()
+        assert all("questions" not in d for d in details)

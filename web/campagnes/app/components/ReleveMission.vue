@@ -12,7 +12,7 @@ const erreur = ref('')
 const message = ref('')
 const envoi = ref(false)
 const copie = ref(false)
-const saisie = reactive({ heure: '', observe: '', lien: '', mesures: {} as Record<string, Comptage> })
+const saisie = reactive({ heure: '', observe: '', lien: '', compteRendu: '', mesures: {} as Record<string, Comptage> })
 
 const releve = computed(() => props.mission.releve)
 const jourVenu = computed(() => props.mission.jour <= aujourdHui())
@@ -26,6 +26,7 @@ function ouvrir() {
     heure: r ? new Date(r.publie_le).toISOString().slice(11, 16) : '',
     observe: maintenantLocal(),
     lien: r?.lien_publication ?? '',
+    compteRendu: r?.compte_rendu ?? '',
     mesures: Object.fromEntries(props.mission.mesures.map(m => [m.cle, r?.mesures[m.cle] ?? null])),
   })
   saisit.value = true
@@ -53,6 +54,7 @@ async function declarer() {
         observe_le: instant(saisie.observe),
         lien_publication: props.mission.lien_possible ? saisie.lien.trim() : '',
         mesures: Object.fromEntries(Object.entries(saisie.mesures).filter(([, valeur]) => valeur !== null)),
+        compte_rendu: saisie.compteRendu.trim(),
         revision_attendue: releve.value?.revision ?? 0,
       },
     })
@@ -101,6 +103,7 @@ async function declarer() {
           <dt>{{ m.libelle }}</dt><dd>{{ lireComptage(releve.mesures[m.cle]) }}</dd>
         </div>
       </dl>
+      <p v-if="releve.compte_rendu" class="compte-rendu">{{ releve.compte_rendu }}</p>
       <p class="aide">
         Compteurs observés le {{ formaterDateHeure(releve.observe_le) }}.
         <template v-if="releve.statut === 'rejete'">Non retenu : {{ releve.libelle_motif.toLowerCase() }}. Vous pouvez le corriger.</template>
@@ -135,6 +138,11 @@ async function declarer() {
         <div class="grille-champs">
           <ChampComptage v-for="m in mission.mesures" :key="m.cle" v-model="saisie.mesures[m.cle]" :identifiant="id(m.cle)" :libelle="m.libelle" />
         </div>
+        <div class="champ">
+          <label :for="id('compte-rendu')">Mon compte rendu (facultatif)</label>
+          <textarea :id="id('compte-rendu')" v-model="saisie.compteRendu" rows="2" maxlength="200" :aria-describedby="id('compte-rendu-aide')" />
+          <span :id="id('compte-rendu-aide')" class="aide">Quelques mots sur votre publication : questions reçues, ce qui a marché, une difficulté. {{ saisie.compteRendu.length }}/200. Jamais un nom, jamais une information sur la santé de quelqu'un.</span>
+        </div>
         <div class="boutons">
           <button type="submit" class="bouton" :disabled="envoi">Envoyer mon relevé</button>
           <button type="button" class="bouton bouton-discret" @click="saisit = false">Fermer</button>
@@ -146,6 +154,7 @@ async function declarer() {
 
 <style scoped>
 blockquote { margin: 4px 0; padding: 8px 12px; border-left: 3px solid var(--primaire); background: var(--fond-doux); border-radius: 0 8px 8px 0; user-select: all; }
+.compte-rendu { margin: 4px 0; font-style: italic; overflow-wrap: anywhere; }
 .releve { border-top: 1px dashed var(--bordure); margin-top: 8px; padding-top: 12px; }
 .definitions { grid-template-columns: repeat(auto-fit, minmax(min(100%, 150px), 1fr)); margin: 4px 0; }
 .annulee { background: var(--fond-doux); box-shadow: none; }

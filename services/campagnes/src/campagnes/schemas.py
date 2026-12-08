@@ -405,6 +405,9 @@ class ReleveEntree(Entree):
     observe_le: datetime
     lien_publication: Lien = ""
     mesures: dict[Annotated[str, StringConstraints(max_length=20)], Comptage] = Field(max_length=12)
+    compte_rendu: Court = Field(
+        "", description="Quelques mots sur la publication ; ni nom, ni information de santé"
+    )
     revision_attendue: Revision = Field(description="0 pour un premier relevé")
 
 
