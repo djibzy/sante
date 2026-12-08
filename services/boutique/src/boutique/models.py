@@ -126,6 +126,11 @@ class Produit(IdMixin, HorodatageMixin, Base):
     prix_pro: Mapped[int | None] = mapped_column()  # prix professionnel, si différent
     delai_jours: Mapped[int] = mapped_column(nullable=False, default=7, server_default="7")
     est_actif: Mapped[bool] = mapped_column(nullable=False, default=True, server_default=true())
+    # Produit d'essai : vu par le seul propriétaire en mode aperçu, toujours inactif (donc
+    # invisible du public, jamais commandable ni envoyé à l'atelier ou à l'imprimeur).
+    est_essai: Mapped[bool] = mapped_column(
+        nullable=False, default=False, server_default=false(), index=True
+    )
     # Poste de l'atelier qui fabrique l'article (broderie, impression, assemblage) ; vide pour
     # un article vendu tel quel, suivi en stock.
     poste_atelier: Mapped[str | None] = mapped_column(ForeignKey("postes_atelier.code"))

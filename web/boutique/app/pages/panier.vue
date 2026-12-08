@@ -77,6 +77,10 @@ const aLaDemande = (index: number) => !!chiffrage.value?.acompte && !!chiffrage.
           Commander
         </NuxtLink>
         <p v-if="chiffrage && !chiffrage.commandable" class="aide">Retirez ou corrigez les articles signalés pour commander.</p>
+        <p v-if="chiffrage?.essai" class="alerte alerte-info">
+          Panier d'essai (mode aperçu) : vous pouvez aller jusqu'au bout de la commande, elle sera
+          simulée. Rien n'est enregistré ni envoyé.
+        </p>
         <NuxtLink to="/devis" class="bouton bouton-secondaire bouton-large">Devis pour une structure</NuxtLink>
       </aside>
     </div>

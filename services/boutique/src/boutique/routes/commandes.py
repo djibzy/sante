@@ -9,6 +9,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from boutique import papeterie
+from boutique.apercu import apercu_actif
 from boutique.atelier import delais
 from boutique.commandes import acces, acompte, operations
 from boutique.commandes.cycle import ANNULABLES_PAR_CLIENT, Statut
@@ -75,10 +76,11 @@ async def chiffrer(
     demande: DemandeChiffrage,
     request: Request,
     principal: Principal | None = Depends(principal_optionnel),
+    apercu: bool = Depends(apercu_actif),
     session: AsyncSession = Depends(session_db),
 ) -> Chiffrage:
     professionnel = principal is not None and principal.a_role(ROLE_PRO)
-    lignes = await tarifer(session, operations.demandes(demande.lignes), professionnel)
+    lignes = await tarifer(session, operations.demandes(demande.lignes), professionnel, apercu)
     zone = None
     if demande.livraison.zone_id is not None:
         zone = await session.get(ZoneLivraison, demande.livraison.zone_id)
@@ -119,6 +121,7 @@ async def chiffrer(
                 numero_fin=ligne.numero_fin,
                 commandable=ligne.commandable,
                 motif=ligne.motif,
+                essai=ligne.essai,
             )
             for ligne in lignes
         ],
@@ -136,6 +139,7 @@ async def chiffrer(
             jours_de_transport(demande.livraison.mode, zone),
         ),
         commandable=all(ligne.commandable for ligne in lignes),
+        essai=any(ligne.essai for ligne in lignes),
     )
 
 

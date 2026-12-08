@@ -1,5 +1,6 @@
 """Réglages de la boutique, réservés au propriétaire : le numéro WhatsApp affiché partout
-(en-tête, accueil, pied de page, fiches) ; le prix des logos se règle dans ``routes.logos``.
+(en-tête, accueil, pied de page, fiches), et le catalogue d'essai du mode aperçu
+(``boutique.apercu``) ; le prix des logos se règle dans ``routes.logos``.
 
 Tant que le propriétaire n'a rien réglé, l'interface garde le numéro de sa configuration
 (``NUXT_PUBLIC_WHATSAPP``) : ce réglage ne fait que le remplacer.
@@ -9,6 +10,7 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from pydantic import BaseModel, Field
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from boutique import catalogue_essai
 from boutique.equipe.autorisations import exiger_proprietaire
 from boutique.models import JournalAudit, ReglageBoutique
 from socle.audit import journaliser
@@ -77,3 +79,61 @@ async def regler(
     )
     await session.commit()
     return await _lire(session)
+
+
+class CatalogueEssai(BaseModel):
+    nombre_produits: int = Field(description="Produits d'essai, vus en mode aperçu seulement")
+    disponibles: int = Field(description="Produits du catalogue d'essai livré avec la boutique")
+    rayons_absents: list[str] = Field(
+        [], description="Rayons manquants dans la boutique : leurs produits n'ont pas été ajoutés"
+    )
+
+
+@routeur.get("/admin/essai", summary="Catalogue d'essai : nombre de produits (propriétaire)")
+async def lire_essai(
+    _: Principal = Depends(exiger_proprietaire), session: AsyncSession = Depends(session_db)
+) -> CatalogueEssai:
+    return CatalogueEssai(
+        nombre_produits=await catalogue_essai.nombre(session),
+        disponibles=len(catalogue_essai.PRODUITS),
+    )
+
+
+@routeur.post("/admin/essai", summary="Charger le catalogue d'essai (propriétaire)")
+async def charger_essai(
+    principal: Principal = Depends(exiger_proprietaire),
+    session: AsyncSession = Depends(session_db),
+) -> CatalogueEssai:
+    ajoutes, absents = await catalogue_essai.charger(session)
+    journaliser(
+        session,
+        JournalAudit,
+        action="essai.charge",
+        acteur_id=principal.id,
+        objet_type="boutique",
+        details={"ajoutes": ajoutes, "rayons_absents": absents},
+    )
+    await session.commit()
+    return CatalogueEssai(
+        nombre_produits=await catalogue_essai.nombre(session),
+        disponibles=len(catalogue_essai.PRODUITS),
+        rayons_absents=absents,
+    )
+
+
+@routeur.delete("/admin/essai", summary="Effacer tous les produits d'essai (propriétaire)")
+async def effacer_essai(
+    principal: Principal = Depends(exiger_proprietaire),
+    session: AsyncSession = Depends(session_db),
+) -> CatalogueEssai:
+    retires = await catalogue_essai.effacer(session)
+    journaliser(
+        session,
+        JournalAudit,
+        action="essai.efface",
+        acteur_id=principal.id,
+        objet_type="boutique",
+        details={"retires": retires},
+    )
+    await session.commit()
+    return CatalogueEssai(nombre_produits=0, disponibles=len(catalogue_essai.PRODUITS))

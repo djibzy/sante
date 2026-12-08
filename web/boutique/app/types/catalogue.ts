@@ -91,6 +91,7 @@ export interface ProduitResume {
   fabrique_sur_commande: boolean
   note_moyenne: number | null
   nombre_avis: number
+  est_essai?: boolean // produit d'essai, vu en mode aperçu par le propriétaire seul
 }
 
 export interface Variante {

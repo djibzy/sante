@@ -34,6 +34,7 @@ export interface LigneChiffree {
   numero_fin?: number | null
   commandable: boolean
   motif: string | null
+  essai?: boolean // produit d'essai (mode aperçu du propriétaire)
 }
 
 export interface Chiffrage {
@@ -48,6 +49,7 @@ export interface Chiffrage {
   acompte: number // à régler une fois la commande confirmée, non remboursable
   date_estimee: string
   commandable: boolean
+  essai?: boolean // panier d'essai : la commande est simulée, rien n'est envoyé
 }
 
 /** Le même numéro dans les autres commandes, pour l'équipe qui appelle le client. */

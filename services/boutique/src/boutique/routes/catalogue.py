@@ -13,6 +13,7 @@ from sqlalchemy import and_, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import contains_eager, selectinload
 
+from boutique.apercu import apercu_actif, produit_visible
 from boutique.catalogue_pdf import catalogue_pdf
 from boutique.metiers import GENRES, METIERS
 from boutique.models import Produit, Rayon, Variante
@@ -47,8 +48,10 @@ def _sans_accents(colonne: Any) -> Any:
 
 
 @routeur.get("/rayons", summary="Rayons de la boutique")
-async def rayons(session: AsyncSession = Depends(session_db)) -> list[RayonPublic]:
-    nombre = func.count(Produit.id).filter(Produit.est_actif)
+async def rayons(
+    apercu: bool = Depends(apercu_actif), session: AsyncSession = Depends(session_db)
+) -> list[RayonPublic]:
+    nombre = func.count(Produit.id).filter(produit_visible(apercu))
     requete = (
         select(Rayon, nombre)
         .outerjoin(Produit, Produit.rayon_id == Rayon.id)
@@ -70,9 +73,11 @@ async def rayons(session: AsyncSession = Depends(session_db)) -> list[RayonPubli
 
 
 @routeur.get("/metiers", summary="Métiers de la santé, avec leur nombre de produits")
-async def metiers(session: AsyncSession = Depends(session_db)) -> list[MetierPublic]:
+async def metiers(
+    apercu: bool = Depends(apercu_actif), session: AsyncSession = Depends(session_db)
+) -> list[MetierPublic]:
     listes = await session.scalars(
-        select(Produit.metiers).join(Produit.rayon).where(Produit.est_actif, Rayon.est_actif)
+        select(Produit.metiers).join(Produit.rayon).where(produit_visible(apercu), Rayon.est_actif)
     )
     compte = Counter(metier for liste in listes for metier in liste)
     return [
@@ -92,8 +97,10 @@ async def conditions_de_vente(request: Request) -> ConditionsVente:
     )
 
 
-def _filtres_de_base(rayon: str | None, q: str | None, univers: str | None = None) -> list[Any]:
-    filtres: list[Any] = [Produit.est_actif, Rayon.est_actif]
+def _filtres_de_base(
+    rayon: str | None, q: str | None, univers: str | None = None, apercu: bool = False
+) -> list[Any]:
+    filtres: list[Any] = [produit_visible(apercu), Rayon.est_actif]
     if rayon:
         filtres.append(Rayon.slug == rayon)
     if univers:
@@ -172,9 +179,10 @@ async def produits(
     tri: Tri = "pertinence",
     page: int = Query(default=1, ge=1),
     par_page: int = Query(default=24, ge=1, le=60),
+    apercu: bool = Depends(apercu_actif),
     session: AsyncSession = Depends(session_db),
 ) -> PageProduits:
-    base = _filtres_de_base(rayon, q, univers)
+    base = _filtres_de_base(rayon, q, univers, apercu)
     filtres = list(base)
     if metier:
         filtres.append(Produit.metiers.contains([metier]))
@@ -242,7 +250,10 @@ async def catalogue_imprimable(session: AsyncSession = Depends(session_db)) -> R
 
 @routeur.get("/produits/{slug}", summary="Fiche produit")
 async def produit(
-    slug: str, request: Request, session: AsyncSession = Depends(session_db)
+    slug: str,
+    request: Request,
+    apercu: bool = Depends(apercu_actif),
+    session: AsyncSession = Depends(session_db),
 ) -> ProduitDetail:
     requete = (
         select(Produit)
@@ -252,7 +263,7 @@ async def produit(
             selectinload(Produit.images),
             selectinload(Produit.variantes),
         )
-        .where(Produit.slug == slug, Produit.est_actif, Rayon.est_actif)
+        .where(Produit.slug == slug, produit_visible(apercu), Rayon.est_actif)
     )
     trouve = (await session.execute(requete)).scalar_one_or_none()
     if trouve is None:

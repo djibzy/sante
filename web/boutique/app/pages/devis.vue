@@ -6,6 +6,8 @@ const { chiffrage, zones, enCours } = useChiffrage()
 const { envoyer, envoi, erreur, gardee, annulerEnvoiGarde } = useEnvoiCommande('/api/v1/devis')
 const { enLigne } = useHorsLigne()
 const monte = ref(false)
+// Mode aperçu : un panier de produits d'essai ne part jamais (l'API le refuserait).
+const simulee = ref(false)
 const formulaire = reactive({ etablissement: '', nom: '', telephone: '', email: '', note: '' })
 
 onMounted(() => {
@@ -15,6 +17,10 @@ onMounted(() => {
 })
 
 function valider() {
+  if (chiffrage.value?.essai) {
+    simulee.value = true
+    return
+  }
   void envoyer({
     etablissement: formulaire.etablissement,
     client: { nom: formulaire.nom, telephone: formulaire.telephone },
@@ -71,12 +77,19 @@ function valider() {
         <p class="aide">Le devis final tient compte des quantités et du prix professionnel.</p>
         <p v-if="!enLigne" class="aide">Hors ligne : l'estimation s'affichera avec le réseau.</p>
         <div v-if="erreur" class="alerte alerte-erreur" role="alert">{{ erreur }}</div>
+        <div v-if="simulee" class="alerte alerte-succes" role="status">
+          <p>
+            Demande de devis d'essai réussie : tout a fonctionné jusqu'au bout. Rien n'a été enregistré, ni
+            envoyé à l'atelier ou à l'imprimeur, et votre panier est gardé.
+          </p>
+          <NuxtLink to="/panier">Retour au panier</NuxtLink>
+        </div>
         <div v-if="gardee" class="alerte alerte-info" role="status">
           <p>Demande gardée sur ce téléphone : elle partira toute seule dès le retour du réseau.</p>
           <button type="button" class="bouton bouton-discret" @click="annulerEnvoiGarde">Annuler l'envoi</button>
         </div>
         <button v-else type="submit" class="bouton bouton-large" :disabled="envoi || (enLigne && !chiffrage?.commandable)">
-          {{ envoi ? 'Envoi…' : enLigne ? 'Envoyer la demande de devis' : 'Envoyer dès le retour du réseau' }}
+          {{ envoi ? 'Envoi…' : chiffrage?.essai ? 'Simuler la demande (essai)' : enLigne ? 'Envoyer la demande de devis' : 'Envoyer dès le retour du réseau' }}
         </button>
       </aside>
     </form>

@@ -21,6 +21,7 @@ from boutique.models import Produit, Variante, ZoneLivraison
 
 PHARMACIEN = "délivré par notre pharmacien partenaire, il ne peut pas être commandé en ligne"
 INDISPONIBLE = "ce produit n'est plus disponible"
+ESSAI = "produit d'essai du mode aperçu, il ne peut pas être commandé"
 VARIANTE_REQUISE = "choisissez une taille ou une variante"
 VARIANTE_INDISPONIBLE = "cette variante n'est plus disponible"
 
@@ -57,6 +58,7 @@ class LigneTarifee:
     en_tete: dict[str, str | None] | None = None
     numero_debut: int | None = None
     numero_fin: int | None = None
+    essai: bool = False  # produit d'essai, chiffré en mode aperçu seulement
 
     @property
     def commandable(self) -> bool:
@@ -120,10 +122,13 @@ def tarifer_ligne(
     professionnel: bool,
     prix_logos: Mapping[str, int | None] | None = None,
     quantite_produit: int | None = None,
+    apercu: bool = False,
 ) -> LigneTarifee:
     """Tarife une ligne ; quantite_produit est la quantité du produit dans toute la commande
-    (paliers de prix), la quantité de la ligne à défaut."""
-    if produit is None or not produit.est_actif:
+    (paliers de prix), la quantité de la ligne à défaut. En mode aperçu (propriétaire), un
+    produit d'essai est chiffré comme un autre ; hors aperçu, il n'est jamais commandable."""
+    essai = produit is not None and produit.est_essai
+    if produit is None or not (produit.est_actif or (apercu and essai)):
         return LigneTarifee(
             produit_id=demande.produit_id,
             variante_id=demande.variante_id,
@@ -134,7 +139,7 @@ def tarifer_ligne(
             prix_unitaire=None,
             personnalisation=None,
             delai_jours=0,
-            motif=INDISPONIBLE,
+            motif=ESSAI if essai else INDISPONIBLE,
         )
     actives = [v for v in produit.variantes if v.est_active]
     variante = next((v for v in produit.variantes if v.id == demande.variante_id), None)
@@ -179,17 +184,20 @@ def tarifer_ligne(
         en_tete=en_tete,
         numero_debut=numeros[0] if numeros else None,
         numero_fin=numeros[1] if numeros else None,
+        essai=essai,
     )
 
 
 async def tarifer(
-    session: AsyncSession, demandes: Sequence[Demande], professionnel: bool
+    session: AsyncSession, demandes: Sequence[Demande], professionnel: bool, apercu: bool = False
 ) -> list[LigneTarifee]:
     produits = await charger_produits(session, (d.produit_id for d in demandes))
     prix_logos = await logos.prix(session) if any(d.logo for d in demandes) else None
     total = quantites((d.produit_id, d.quantite) for d in demandes)
     return [
-        tarifer_ligne(d, produits.get(d.produit_id), professionnel, prix_logos, total[d.produit_id])
+        tarifer_ligne(
+            d, produits.get(d.produit_id), professionnel, prix_logos, total[d.produit_id], apercu
+        )
         for d in demandes
     ]
 

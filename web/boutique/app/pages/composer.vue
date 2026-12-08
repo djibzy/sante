@@ -24,6 +24,7 @@ const BLANC = '#f1f0f6' // article sans couleur indiquée
 const route = useRoute()
 const router = useRouter()
 const { appeler } = useApiBoutique()
+const { requete: apercu } = useApercu()
 const { ajouter } = usePanier()
 // Toutes les tenues tiennent dans une page (une soixantaine d'articles au plus pour l'instant).
 const { data: page } = await useBoutiqueFetch<PageProduits>('/api/v1/produits', { query: { univers: 'tenues', par_page: 60 } })
@@ -121,7 +122,7 @@ async function ajouterTenue() {
   }
   envoi.value = true
   try {
-    const fiches = await Promise.all(pieces.map(({ choisi }) => appeler<ProduitDetail>(`/api/v1/produits/${choisi.produit.slug}`)))
+    const fiches = await Promise.all(pieces.map(({ choisi }) => appeler<ProduitDetail>(`/api/v1/produits/${choisi.produit.slug}`, { query: apercu.value })))
     const lignes = pieces.map(({ r, choisi }, i) => {
       const fiche = fiches[i]!
       const variante = fiche.variantes.find(v =>

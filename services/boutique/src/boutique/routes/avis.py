@@ -8,6 +8,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response,
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from boutique.apercu import apercu_actif, produit_visible
 from boutique.avis import service
 from boutique.avis.schemas import (
     AvisClient,
@@ -54,9 +55,12 @@ async def avis_du_produit(
     slug: str,
     page: int = Query(1, ge=1, le=1000),
     par_page: int = Query(10, ge=1, le=50),
+    apercu: bool = Depends(apercu_actif),
     session: AsyncSession = Depends(session_db),
 ) -> PageAvis:
-    produit = await session.scalar(select(Produit).where(Produit.slug == slug, Produit.est_actif))
+    produit = await session.scalar(
+        select(Produit).where(Produit.slug == slug, produit_visible(apercu))
+    )
     if produit is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Produit introuvable")
     return await service.page_publique(session, produit, page, par_page)

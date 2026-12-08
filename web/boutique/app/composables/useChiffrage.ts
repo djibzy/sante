@@ -4,6 +4,7 @@ import type { Chiffrage, Zone } from '~/types/commandes'
 export function useChiffrage() {
   const { demande, livraison, codePromo } = usePanier()
   const { appeler } = useApiBoutique()
+  const { requete } = useApercu()
   const chiffrage = ref<Chiffrage | null>(null)
   const zones = ref<Zone[]>([])
   const enCours = ref(false)
@@ -19,6 +20,7 @@ export function useChiffrage() {
     try {
       chiffrage.value = await appeler<Chiffrage>('/api/v1/panier/chiffrage', {
         method: 'POST',
+        query: requete.value, // mode aperçu : produits d'essai chiffrés (propriétaire seulement)
         body: {
           lignes: demande.value,
           livraison: { mode: livraison.value.mode, zone_id: livraison.value.zone_id },

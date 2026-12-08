@@ -135,6 +135,9 @@ class ProduitResume(BaseModel):
     fabrique_sur_commande: bool = Field(description="Fabriqué ou brodé à l'atelier")
     note_moyenne: float | None = Field(None, description="Moyenne des avis publiés, sur 5")
     nombre_avis: int = 0
+    est_essai: bool = Field(
+        False, description="Produit d'essai, vu par le seul propriétaire en mode aperçu"
+    )
 
 
 class ProduitDetail(ProduitResume):
@@ -283,6 +286,7 @@ class ProduitGestion(BaseModel):
     en_tete: TypeEnTete | None
     feuillets_numerotes: int | None
     est_actif: bool
+    est_essai: bool = False
     variantes: list[VarianteGestion]
     images: list[ImagePublique]
 

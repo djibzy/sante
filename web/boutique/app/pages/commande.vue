@@ -24,6 +24,8 @@ const peutEnvoyer = computed(() => (enLigne.value
 const monte = ref(false)
 const client = reactive({ nom: '', telephone: '' })
 const note = ref('')
+// Mode aperçu : un panier de produits d'essai ne part jamais (l'API le refuserait).
+const simulee = ref(false)
 
 onMounted(() => {
   monte.value = true
@@ -32,6 +34,10 @@ onMounted(() => {
 })
 
 function valider() {
+  if (chiffrage.value?.essai) {
+    simulee.value = true
+    return
+  }
   void envoyer({
     client: { ...client },
     livraison: { ...livraison.value },
@@ -94,6 +100,13 @@ function valider() {
           <p class="aide">Hors ligne : le total exact, l'acompte éventuel et la date vous sont confirmés par SMS à l'envoi.</p>
         </dl>
         <div v-if="erreur" class="alerte alerte-erreur" role="alert">{{ erreur }}</div>
+        <div v-if="simulee" class="alerte alerte-succes" role="status">
+          <p>
+            Commande d'essai réussie : tout a fonctionné jusqu'au bout. Rien n'a été enregistré, ni
+            envoyé à l'atelier ou à l'imprimeur, et votre panier est gardé.
+          </p>
+          <NuxtLink to="/panier">Retour au panier</NuxtLink>
+        </div>
         <div v-if="gardee" class="alerte alerte-info" role="status">
           <p>
             Commande gardée sur ce téléphone : elle partira toute seule dès le retour du réseau,
@@ -110,7 +123,7 @@ function valider() {
             </span>
           </label>
           <button type="submit" class="bouton bouton-large" :disabled="envoi || !peutEnvoyer">
-            {{ envoi ? 'Envoi…' : enLigne ? 'Confirmer la commande' : 'Commander dès le retour du réseau' }}
+            {{ envoi ? 'Envoi…' : chiffrage?.essai ? 'Simuler la commande (essai)' : enLigne ? 'Confirmer la commande' : 'Commander dès le retour du réseau' }}
           </button>
         </template>
       </aside>

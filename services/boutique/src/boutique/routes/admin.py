@@ -29,6 +29,10 @@ from socle.security import Principal
 routeur = APIRouter(prefix="/api/v1/admin", tags=["administration"])
 administrateur = exiger(Autorisation.CATALOGUE)
 _PRIX_REQUIS = "Un produit vendu en ligne doit avoir un prix public"
+_ESSAI_JAMAIS_PUBLIC = (
+    "Un produit d'essai reste visible par vous seul, en mode aperçu : créez le vrai produit "
+    "pour le mettre en vente"
+)
 
 
 async def _vue_rayon(session: AsyncSession, rayon: Rayon) -> RayonPublic:
@@ -195,6 +199,8 @@ async def modifier_produit(
             changements.get("prix_public", produit.prix_public),
             changements.get("prix_avant_promo", produit.prix_avant_promo),
         )
+    if produit.est_essai and changements.get("est_actif"):
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, _ESSAI_JAMAIS_PUBLIC)
     for champ, valeur in changements.items():
         setattr(produit, champ, valeur)
     if produit.categorie_reglementaire == CATEGORIE_LIBRE and produit.prix_public is None:

@@ -62,6 +62,7 @@ def vers_resume(produit: Produit) -> ProduitResume:
         if produit.nombre_avis
         else None,
         nombre_avis=produit.nombre_avis,
+        est_essai=produit.est_essai,
     )
 
 

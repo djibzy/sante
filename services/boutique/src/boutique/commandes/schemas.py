@@ -94,6 +94,7 @@ class LigneChiffree(BaseModel):
     numero_fin: int | None = None
     commandable: bool
     motif: str | None
+    essai: bool = Field(False, description="Produit d'essai (mode aperçu du propriétaire)")
 
 
 class Chiffrage(BaseModel):
@@ -108,6 +109,11 @@ class Chiffrage(BaseModel):
     acompte: int = Field(description="À régler une fois la commande confirmée (non remboursable)")
     date_estimee: date
     commandable: bool
+    essai: bool = Field(
+        False,
+        description="Panier d'essai (mode aperçu) : l'interface simule la commande, le "
+        "serveur la refuserait",
+    )
 
 
 class Coordonnees(BaseModel):
