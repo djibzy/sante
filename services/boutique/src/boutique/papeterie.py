@@ -19,6 +19,7 @@ import hashlib
 import json
 import re
 from collections.abc import Iterable
+from datetime import datetime
 from enum import StrEnum
 from typing import Any
 
@@ -179,3 +180,56 @@ def obstacle_a_l_impression(commande: Any) -> str | None:
     if not epreuve_validee(commande):
         return EPREUVE_A_VALIDER
     return None
+
+
+# --- En-têtes gardés sur le compte -------------------------------------------------------------
+# Bibou ne garde pas de fiche client à part : les en-têtes d'un compte se retrouvent dans ses
+# commandes. Effacer le compte (anonymisation) efface donc aussi ses en-têtes.
+
+EN_TETES_GARDES = 10
+
+
+class EnTeteGarde(BaseModel):
+    """Un en-tête déjà commandé avec ce compte, à reprendre sur une nouvelle commande."""
+
+    en_tete: EnTete
+    utilise_le: datetime
+    prochains_numeros: dict[str, int] = Field(
+        default_factory=dict,
+        description="Par produit (identifiant) : le numéro qui suit la dernière numérotation",
+    )
+
+
+def _cle_en_tete(en_tete: dict[str, Any]) -> tuple[str, ...]:
+    """Deux saisies du même en-tête se confondent : casse, espaces et numéro d'Ordre normalisés."""
+    champs = ("structure", "adresse", "telephone", "email", "prescripteur", "qualification")
+    valeurs = tuple((_propre(str(en_tete.get(c) or "")) or "").casefold() for c in champs)
+    return (*valeurs, numero_normalise(en_tete.get("numero_ordre")) or "")
+
+
+def en_tetes_gardes(
+    lignes: Iterable[tuple[dict[str, Any] | None, Any, int | None, datetime]],
+) -> list[EnTeteGarde]:
+    """Les en-têtes d'un compte, du plus récent au plus ancien, sans doublon.
+
+    `lignes` : (en-tête, produit, dernier numéro, date de la commande), les plus récentes d'abord.
+    Le texte gardé est celui de la commande la plus récente ; le prochain numéro suit le plus
+    grand numéro déjà commandé pour ce produit avec cet en-tête."""
+    gardes: dict[tuple[str, ...], EnTeteGarde] = {}
+    for en_tete, produit_id, numero_fin, le in lignes:
+        if not en_tete or not en_tete.get("structure"):
+            continue
+        cle = _cle_en_tete(en_tete)
+        garde = gardes.get(cle)
+        if garde is None:
+            if len(gardes) >= EN_TETES_GARDES:
+                continue
+            garde = EnTeteGarde(en_tete=EnTete.model_validate(en_tete), utilise_le=le)
+            gardes[cle] = garde
+        if produit_id is not None and numero_fin is not None:
+            cle_produit = str(produit_id)
+            suivant = min(numero_fin + 1, NUMERO_MAX)
+            garde.prochains_numeros[cle_produit] = max(
+                garde.prochains_numeros.get(cle_produit, 0), suivant
+            )
+    return list(gardes.values())

@@ -14,6 +14,13 @@ export interface EnTete {
   numero_ordre: string | null
 }
 
+/** Un en-tête déjà commandé avec le compte, à reprendre ; prochain numéro par produit. */
+export interface EnTeteGarde {
+  en_tete: EnTete
+  utilise_le: string
+  prochains_numeros: Record<string, number>
+}
+
 export interface Palier {
   a_partir_de: number
   remise_pourcent: number
