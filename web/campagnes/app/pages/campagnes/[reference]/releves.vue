@@ -101,6 +101,7 @@ watch(() => route.query.statut, () => lister())
           <dl class="definitions">
             <div v-for="(valeur, cle) in r.mesures" :key="cle"><dt>{{ libelleMesure(String(cle)) }}</dt><dd>{{ lireComptage(valeur) }}</dd></div>
           </dl>
+          <p v-if="r.compte_rendu" class="compte-rendu"><strong>Compte rendu du bénévole :</strong> {{ r.compte_rendu }}</p>
           <p v-if="r.lien_publication"><a :href="r.lien_publication" target="_blank" rel="noopener noreferrer">Ouvrir la publication</a></p>
           <p v-else class="aide">Pas de lien pour ce format : la mesure reste une déclaration.</p>
           <p v-if="r.statut !== 'relu' && r.approuve" class="aide">
@@ -131,6 +132,7 @@ watch(() => route.query.statut, () => lister())
 <style scoped>
 h2 { margin-top: 0; }
 .motif { margin: 0; min-width: 200px; }
+.compte-rendu { overflow-wrap: anywhere; }
 .suite { justify-content: center; margin-top: 14px; }
 .definitions { grid-template-columns: repeat(auto-fit, minmax(min(100%, 150px), 1fr)); margin: 4px 0; }
 </style>
