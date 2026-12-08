@@ -51,7 +51,8 @@ self.addEventListener('fetch', (evenement) => {
     if (ici && !PAGES_PRIVEES.test(url.pathname)) evenement.respondWith(page(evenement, url))
   } else if (ici && GARDES_A_L_INSTALLATION.has(url.pathname)) {
     evenement.respondWith(fichier(requete))
-  } else if (API_PUBLIQUE.test(url.pathname)) {
+  } else if (API_PUBLIQUE.test(url.pathname) && !url.searchParams.has('apercu')) {
+    // Le mode aperçu du propriétaire n'est jamais gardé sur l'appareil.
     // Même adresse que le site en production ; autre port en développement.
     evenement.respondWith(donnees(evenement, url))
   } else if (ici && url.pathname.startsWith('/medias/')) {

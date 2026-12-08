@@ -39,6 +39,7 @@ export interface ProduitGestion {
   en_tete: TypeEnTete | null
   feuillets_numerotes: number | null
   est_actif: boolean
+  est_essai?: boolean
   variantes: VarianteGestion[]
   images: { url: string; texte_alternatif: string; couleur?: string | null }[]
 }

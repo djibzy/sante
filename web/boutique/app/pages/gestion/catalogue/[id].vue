@@ -267,7 +267,8 @@ watch(verifie, async () => {
         <div class="cases">
           <label><input v-model="fiche.personnalisable" type="checkbox"> Personnalisable (broderie du nom)</label>
           <label><input v-model="fiche.est_nouveau" type="checkbox"> Nouveauté</label>
-          <label v-if="!nouveau"><input v-model="fiche.est_actif" type="checkbox"> En ligne</label>
+          <span v-if="produit?.est_essai" class="aide">Produit d'essai : visible par vous seul, en mode aperçu.</span>
+          <label v-else-if="!nouveau"><input v-model="fiche.est_actif" type="checkbox"> En ligne</label>
         </div>
         <button type="submit" class="bouton" :disabled="envoi">{{ nouveau ? 'Créer le produit' : 'Enregistrer' }}</button>
       </form>

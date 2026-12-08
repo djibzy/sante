@@ -19,6 +19,7 @@ const whatsapp = computed(() => numeroWhatsapp.value ? `https://wa.me/${numeroWh
 <template>
   <div class="page">
     <CharteBandeauEssai />
+    <BandeauApercu />
     <EnTete />
     <BandeauHorsLigne />
     <main>

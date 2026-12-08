@@ -29,6 +29,7 @@ const delai = computed(() => {
       />
       <ChartePictogramme v-else :type="produit.rayon_slug" :taille="96" :teinte="produit.couleurs[0]?.hex" />
       <span class="badges">
+        <span v-if="produit.est_essai" class="badge badge-essai" title="Visible par vous seul, en mode aperçu">Essai</span>
         <span v-if="produit.est_nouveau" class="badge">Nouveau</span>
         <span v-if="remise" class="badge badge-promo">−{{ remise }} %</span>
       </span>
@@ -64,6 +65,7 @@ const delai = computed(() => {
 .badges { position: absolute; top: 10px; left: 10px; display: flex; gap: 6px; }
 .badge { padding: 3px 9px; border-radius: 999px; background: var(--primaire); color: #fff; font-size: 0.76rem; font-weight: 750; }
 .badge-promo { background: var(--accent); color: var(--texte); }
+.badge-essai { background: #5b2a86; color: #fff; }
 .texte { padding: 10px 2px 0; display: grid; gap: 4px; }
 h3 { font-size: 1rem; font-weight: 650; margin: 0; line-height: 1.3; }
 @media (max-width: 560px) { h3 { font-size: 0.93rem; } }

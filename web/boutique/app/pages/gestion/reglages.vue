@@ -1,7 +1,7 @@
 <script setup lang="ts">
-// Réglages du propriétaire : le numéro WhatsApp affiché partout dans la boutique et le prix du
-// logo du client. L'API refuse ces changements à toute autre personne, même avec un poste
-// qui a toutes les autorisations.
+// Réglages du propriétaire : le numéro WhatsApp affiché partout dans la boutique, le prix du
+// logo du client, et le catalogue d'essai du mode aperçu. L'API refuse ces changements à toute
+// autre personne, même avec un poste qui a toutes les autorisations.
 useSeoMeta({ title: 'Réglages', robots: 'noindex' })
 const config = useRuntimeConfig()
 const { appeler } = useApiBoutique()
@@ -64,6 +64,7 @@ async function enregistrer(valeur: string) {
           <button type="submit" class="bouton bouton-secondaire" :disabled="envoi">Enregistrer le numéro</button>
         </form>
         <PrixDesLogos />
+        <CatalogueEssai />
       </template>
     </AccesEquipe>
   </section>

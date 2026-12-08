@@ -61,7 +61,8 @@ watch([verifie, rayon], charger)
             </td>
             <td>{{ p.variantes.filter(v => v.est_active).length }}</td>
             <td>
-              <span v-if="!p.est_actif" class="pastille pastille-danger">Retiré</span>
+              <span v-if="p.est_essai" class="pastille">Essai (aperçu)</span>
+              <span v-else-if="!p.est_actif" class="pastille pastille-danger">Retiré</span>
               <span v-else-if="p.est_nouveau" class="pastille">Nouveau</span>
               <span v-else class="pastille pastille-succes">En ligne</span>
             </td>

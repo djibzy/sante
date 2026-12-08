@@ -318,6 +318,7 @@ useHead(() => {
         />
         <ChartePictogramme v-else :type="produit.rayon_slug" :taille="150" :teinte="teinte" />
         <span class="badges">
+          <span v-if="produit.est_essai" class="badge badge-essai" title="Visible par vous seul, en mode aperçu">Essai</span>
           <span v-if="produit.est_nouveau" class="badge">Nouveau</span>
           <span v-if="remise" class="badge badge-promo">−{{ remise }} %</span>
         </span>
@@ -529,6 +530,7 @@ useHead(() => {
 .vignettes img { width: 48px; height: 60px; object-fit: cover; }
 .badge { padding: 4px 10px; border-radius: 999px; background: var(--primaire); color: #fff; font-size: 0.82rem; font-weight: 750; }
 .badge-promo { background: var(--accent); color: var(--texte); }
+.badge-essai { background: #5b2a86; color: #fff; }
 .collection { margin: 0; color: var(--primaire); font-weight: 700; font-size: 0.92rem; }
 .infos h1 { margin: 4px 0 8px; }
 .note-resume { display: inline-flex; align-items: center; gap: 8px; color: var(--texte); font-weight: 600; text-decoration: none; margin-bottom: 6px; }
