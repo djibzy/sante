@@ -1,7 +1,53 @@
 /*
  * Écrans de l'équipe des prestations : formulaires de terrain (gros boutons, au pouce),
- * tableaux et onglets. Les couleurs viennent de la charte commune (Yasal Santé).
+ * tableaux et onglets. Le vert et le rouge viennent de la charte commune (Yasal Santé), posés
+ * sur la base chaude du thème « Signature Bamako » (docs/marque.md).
  */
+@font-face {
+  /* Fraunces 600, latin seulement (35 Ko, licence SIL OFL : /polices/Fraunces-OFL.txt).
+     Servie par le site des prestations : aucune ressource externe. */
+  font-family: 'Fraunces';
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+  src: url('/polices/fraunces-600-latin.woff2') format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+2000-206F, U+20AC, U+2122, U+2212;
+}
+
+:root {
+  --coton: #faf7f1;
+  --sable: #efe7da;
+  --banco: #1d1a17;
+  --argile: #6a5f55;
+  --or-du-mali: #c98a1b;
+  --or-clair: #e8b95a;    /* or lisible sur banco (8,6:1) */
+  --fond: var(--coton);
+  --fond-doux: #f4eee4;
+  --surface: #ffffff;
+  --texte: var(--banco);
+  --texte-doux: var(--argile);   /* 5,9:1 sur le coton */
+  --bordure: #e3dacb;
+  --ombre: 0 1px 2px rgba(29, 26, 23, 0.05), 0 8px 24px rgba(29, 26, 23, 0.06);
+  --rayon: 18px;
+  --police-titres: 'Fraunces', Georgia, 'Times New Roman', serif;
+  --duree: 220ms;
+  /* Chevrons et points du bogolan, en or du Mali. */
+  --motif-bogolan: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='28' height='14'%3E%3Cpath d='M2 11 9 3l7 8' fill='none' stroke='%23c98a1b' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3Ccircle cx='22' cy='7' r='2' fill='%23c98a1b'/%3E%3C/svg%3E");
+}
+
+/* Titres et grands chiffres en Fraunces ; le texte reste dans les polices du système. */
+h1, h2, h3, .chiffre { font-family: var(--police-titres); font-weight: 600; letter-spacing: -0.01em; }
+
+/* Le geste se sent : un bouton s'enfonce un instant sous le doigt. */
+.bouton { transition: background-color var(--duree), transform var(--duree); }
+.bouton:active { transform: scale(0.97); }
+
+/* Le motif du fil : une ligne de points (sous l'en-tête), en or du Mali par défaut. */
+.fil-couture {
+  height: 2px;
+  background: repeating-linear-gradient(90deg, var(--fil, var(--or-du-mali)) 0 7px, transparent 7px 13px);
+  border-radius: 2px;
+}
 .entete-page { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 12px; }
 .entete-page h1 { margin: 0; font-size: 1.6rem; }
 

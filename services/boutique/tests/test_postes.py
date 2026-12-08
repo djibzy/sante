@@ -59,9 +59,10 @@ async def test_un_poste_ne_permet_que_ce_qui_est_coche(
         "nom": "Awa",
         "poste": "Vendeuse",
         "autorisations": ["commandes.voir", "commandes.avis"],
+        "proprietaire": False,
     }
     tout = (await client.get("/api/v1/admin/moi", headers=GERANT)).json()
-    assert tout["poste"] is None and len(tout["autorisations"]) == 11
+    assert tout["poste"] is None and len(tout["autorisations"]) == 11 and tout["proprietaire"]
 
     creee = await commander(client, [await ligne(client, "blouse-medicale-brodee", "M")])
     reference = creee["commande"]["reference"]

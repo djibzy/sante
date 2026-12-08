@@ -181,11 +181,14 @@ prévu ce jour-là dans **Contenus** (avec son lien) est mis sur chaque offre, s
 contenu pour toutes les offres » le choisit d'un coup. Le bénévole, dans **Missions digitales**,
 voit d'abord les publications d'aujourd'hui et de demain (les jours suivants sur un bouton),
 prend une publication, copie le texte, publie sur son propre compte, puis déclare ses compteurs
-(heure de publication, lien public, vues, réactions…). Une publication d'un jour passé ne se
+(heure de publication, lien public, vues, réactions…) et, s'il le veut, **son compte rendu** :
+quelques mots (200 caractères) sur ce qui a marché ou une difficulté, jamais un nom ni une
+information de santé. Une publication d'un jour passé ne se
 prend plus : son relevé ne pourrait plus être daté. Avec le bot Telegram, les bénévoles qui
 n'ont encore rien pris reçoivent à 8 h « les publications du jour sont prêtes ». Dans
-**Relevés**, vous ouvrez le lien, puis « Confirmer ce relevé » ou « Ne pas retenir » avec un
-motif.
+**Relevés**, vous lisez le compte rendu, ouvrez le lien, puis « Confirmer ce relevé » ou « Ne
+pas retenir » avec un motif. Le compte rendu n'entre ni dans les totaux, ni dans le journal, ni
+dans l'export ; il s'efface avec le relevé.
 
 Trois règles que l'outil applique seul :
 

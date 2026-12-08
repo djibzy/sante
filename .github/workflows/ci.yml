@@ -226,6 +226,34 @@ jobs:
         run: |
           sudo bash infra/installer.sh --code-de-secours "70 00 00 10" | grep "Code de secours" > /dev/null
           sudo bash infra/installer.sh --etat
+      - name: Second code exigé de l'équipe des trois produits, puis retiré
+        run: |
+          sudo bash infra/installer.sh --exiger-second-code
+          for produit in CAMPAGNES BOUTIQUE PRESTATIONS; do
+            sudo grep -qx "${produit}_SECOND_FACTEUR_EXIGE=true" infra/.env
+          done
+          appel() { curl --silent --insecure --resolve "$1.essai.localhost:443:127.0.0.1" "${@:2}"; }
+          jeton="$(appel comptes -X POST https://comptes.essai.localhost/api/v1/auth/connexion \
+            -H 'Content-Type: application/json' \
+            -d '{"telephone": "70 00 00 10", "mot_de_passe": "campagnes-equipe-2026"}' \
+            | python3 -c 'import json, sys; print(json.load(sys.stdin)["jeton_acces"])')"
+          # Session ouverte avec le mot de passe seul : chaque écran d'équipe est refusé avec le
+          # code que l'interface reconnaît (elle propose alors d'activer le second code).
+          attendre() {  # $1 produit, $2 chemin, $3 texte attendu : les services redémarrent
+            for _ in $(seq 1 60); do
+              appel "$1" -H "Authorization: Bearer $jeton" "https://$1.essai.localhost$2" \
+                | grep -q "$3" && return 0
+              sleep 2
+            done
+            echo "$1$2 : « $3 » attendu" >&2; return 1
+          }
+          attendre campagnes /api/v1/campagnes second_facteur_exige
+          attendre boutique /api/v1/admin/commandes second_facteur_exige
+          attendre prestations /api/v1/admin/demandes second_facteur_exige
+          # « Mon compte » reste ouvert pour l'activer : personne n'est enfermé dehors.
+          attendre campagnes /api/v1/moi '"second_facteur_manquant":true'
+          sudo bash infra/installer.sh --ne-plus-exiger-second-code
+          attendre campagnes /api/v1/moi '"second_facteur_manquant":false'
       - name: Remise à zéro du site d'essai, puis nouveau départ
         run: |
           secret() { sudo grep -A1 "^$1=" infra/.env; }  # -A1 : la clé est sur plusieurs lignes

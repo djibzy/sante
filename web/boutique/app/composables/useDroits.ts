@@ -28,5 +28,8 @@ export function useDroits() {
   const peut = (...autorisations: Autorisation[]) =>
     !moi.value || autorisations.some(a => moi.value!.autorisations.includes(a))
 
-  return { moi, peut, charger }
+  /** Les réglages du propriétaire restent cachés tant que l'API ne l'a pas confirmé. */
+  const estProprietaire = computed(() => moi.value?.proprietaire ?? false)
+
+  return { moi, peut, estProprietaire, charger }
 }

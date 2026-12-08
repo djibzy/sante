@@ -68,6 +68,9 @@ change pas.
    campagne, faire entrer la direction, les bénévoles et les partenaires. Ces rôles-là se donnent
    dans l'outil, pas sur la machine.
 
+Ensuite, sécurisez : second code exigé de l'équipe, et SSH fermé aux mots de passe, sans
+risque de vous enfermer dehors : [securiser-serveur.md](securiser-serveur.md).
+
 ## 4. Quoi essayer
 
 Le plus utile est ce qu'aucun contrôle automatique ne peut faire à votre place : de vraies

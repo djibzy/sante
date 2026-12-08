@@ -32,11 +32,12 @@ générées dans `web/boutique/public/` et `web/charte/public/marque/`.
 | Vert Yasal Santé | `#38b070` (`#177a4a` pour un fond de bouton) | marque mère |
 | Rouge Yasal Santé | `#d02038` | marque mère |
 
-### Thème « Signature Bamako » (Bibou, Campagnes)
+### Thème « Signature Bamako » (Bibou, Campagnes, Prestations)
 
 Le bleu et l'orange restent les couleurs de Bibou, le vert et le rouge celles de Yasal Campagnes ;
 le thème les pose sur des tons de matière locale, définis dans `web/boutique/app/assets/css/bibou.css`
-et `web/campagnes/app/assets/css/campagnes.css`. Dans Campagnes, chaque campagne garde sa propre
+`web/campagnes/app/assets/css/campagnes.css` et `web/prestations/app/assets/css/prestations.css`
+(le site des prestations garde le vert et le rouge de Yasal Santé). Dans Campagnes, chaque campagne garde sa propre
 couleur et son logo (le Relais Rouge reste rouge).
 
 | Nom | Valeur | Emploi |
@@ -59,7 +60,7 @@ une bordure bogolan en haut du pied de page.
 - Comme « from Meta » : le logo de Bibou paraît seul dans l'en-tête. La mention « par Yasal Santé »
   se met discrètement tout en bas du pied de page du site, sur les devis et sur les factures.
 - Le texte reste en police du système (aucun téléchargement : forfaits data coûteux). Seule
-  exception : les titres de Bibou et de Campagnes en Fraunces 600, un seul fichier de 35 Ko,
+  exception : les titres de Bibou, de Campagnes et des prestations en Fraunces 600, un seul fichier de 35 Ko,
   latin, servi par chaque site (`public/polices/`, licence OFL jointe), avec Georgia en secours.
 
 ## Icônes d'application de Yasal Campagnes

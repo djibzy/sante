@@ -1,7 +1,7 @@
 <script setup lang="ts">
 useSeoMeta({ title: 'Mentions légales', robots: 'noindex' })
-const config = useRuntimeConfig()
-const whatsapp = computed(() => (config.public.whatsapp ? `+${config.public.whatsapp}` : null))
+const { numero: numeroWhatsapp } = await useWhatsapp()
+const whatsapp = computed(() => (numeroWhatsapp.value ? `+${numeroWhatsapp.value}` : null))
 </script>
 
 <template>

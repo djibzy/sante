@@ -45,6 +45,8 @@ export interface Moi {
   nom: string
   poste: string | null
   autorisations: Autorisation[]
+  /** Propriétaire de la boutique : règle le numéro WhatsApp et le prix des logos. */
+  proprietaire: boolean
 }
 
 export type SensAvis = 'favorable' | 'a_revoir' | 'defavorable'

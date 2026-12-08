@@ -291,6 +291,19 @@ class PrixLogo(Base):
     )
 
 
+class ReglageBoutique(Base):
+    """Réglage de la boutique changé par le propriétaire depuis la gestion (numéro WhatsApp…).
+    Absent ou vide : l'interface garde la valeur de sa configuration."""
+
+    __tablename__ = "reglages_boutique"
+
+    cle: Mapped[str] = mapped_column(String(40), primary_key=True)
+    valeur: Mapped[str | None] = mapped_column(String(200))
+    modifie_le: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), onupdate=func.now(), nullable=False
+    )
+
+
 class Commande(IdMixin, HorodatageMixin, Base):
     """Commande d'un client, ou devis demandé par une structure qui devient commande s'il est
     accepté. Le numéro (référence BB-1001) est attribué par la base."""

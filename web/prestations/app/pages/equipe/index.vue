@@ -73,7 +73,7 @@ h1 { font-size: 1.6rem; }
 .tuile { padding: 16px; display: grid; gap: 4px; text-decoration: none; color: var(--texte); }
 .tuile:hover { border-color: var(--primaire); }
 .tuile.alerte { border-color: var(--danger); background: var(--danger-clair); margin: 0; }
-.chiffre { font-size: 2rem; font-weight: 800; line-height: 1; color: var(--primaire); }
+.chiffre { font-size: 2rem; line-height: 1; color: var(--primaire); }
 .tuile.alerte .chiffre { color: var(--danger); }
 .mois { padding: 18px; }
 .mois h2 { margin: 0 0 10px; font-size: 1.15rem; }

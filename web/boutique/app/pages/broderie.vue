@@ -1,7 +1,7 @@
 <script setup lang="ts">
 useSeoMeta({ title: 'Broderie et personnalisation', description: 'Votre nom, votre fonction ou le logo de votre structure, brodés à Bamako sur vos blouses, tuniques et calots.' })
-const config = useRuntimeConfig()
-const whatsapp = computed(() => `https://wa.me/${config.public.whatsapp}?text=${encodeURIComponent('Bonjour, je voudrais faire broder le logo de ma structure.')}`)
+const { numero: numeroWhatsapp } = await useWhatsapp()
+const whatsapp = computed(() => `https://wa.me/${numeroWhatsapp.value}?text=${encodeURIComponent('Bonjour, je voudrais faire broder le logo de ma structure.')}`)
 </script>
 
 <template>
