@@ -14,6 +14,7 @@ const equipe = computed(() => aLeRole(GESTION) || aLeRole(TERRAIN))
         </NuxtLink>
         <nav class="liens" aria-label="Navigation principale">
           <NuxtLink to="/entretien-du-linge">Entretien du linge</NuxtLink>
+          <NuxtLink to="/studio">Studio</NuxtLink>
           <a :href="`${config.public.siteBoutique}/commande-equipe`">Tenues</a>
           <NuxtLink v-if="equipe" to="/equipe">Équipe</NuxtLink>
           <NuxtLink v-else-if="!utilisateur" to="/connexion" class="discret">Espace équipe</NuxtLink>
@@ -26,7 +27,7 @@ const equipe = computed(() => aLeRole(GESTION) || aLeRole(TERRAIN))
     </main>
     <ChartePied nom="Yasal Santé – services aux structures" sombre>
       <p>
-        Entretien du linge avec des blanchisseries partenaires.
+        Entretien du linge avec des blanchisseries partenaires, studio de communication.
         Tenues brodées et identité de votre structure avec
         <a :href="config.public.siteBoutique">Bibou, notre boutique</a>.
       </p>

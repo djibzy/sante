@@ -15,6 +15,7 @@ from prestations.etats import (
     TypePartenaire,
 )
 from prestations.linge import Article, Service, TypeStructure
+from prestations.studio import Canal, Forme, est_du_studio
 
 Quantite = Annotated[int, Field(ge=0, le=100_000)]
 Prix = Annotated[int, Field(ge=0, le=1_000_000)]
@@ -40,13 +41,43 @@ class Choix(BaseModel):
     libelle: str
 
 
+class ServiceStudio(BaseModel):
+    code: Service
+    libelle: str
+    forme: Forme
+    libelle_forme: str
+    accroche: str
+    inclus: list[str]
+
+
 class Offre(BaseModel):
     services: list[Choix]
     articles: list[ArticleOffre]
     types_structure: list[Choix]
+    studio: list[ServiceStudio] = Field(default_factory=list)
+    canaux: list[Choix] = Field(default_factory=list)
+    aucun_patient: str = ""
 
 
 # --- Demandes ---------------------------------------------------------------------------------
+
+
+class BesoinsStudio(BaseModel):
+    """Ce que la structure dit de son besoin au studio ; le reste se précise au rappel."""
+
+    canaux: list[Canal] = Field(default_factory=list, max_length=len(Canal))
+    publications_par_mois: int | None = Field(None, ge=1, le=60)
+    echeance: str = Field("", max_length=120, description="« Avant la journée de dépistage »")
+
+    @field_validator("canaux")
+    @classmethod
+    def _sans_doublon(cls, canaux: list[Canal]) -> list[Canal]:
+        return list(dict.fromkeys(canaux))
+
+    @field_validator("echeance")
+    @classmethod
+    def _propre(cls, echeance: str) -> str:
+        return " ".join(echeance.split())
 
 
 class NouvelleDemande(BaseModel):
@@ -58,7 +89,19 @@ class NouvelleDemande(BaseModel):
     quartier: str = Field(min_length=2, max_length=160, description="Quartier et ville")
     volumes: Volumes = Field(default_factory=dict, description="Pièces par semaine, estimées")
     collectes_par_semaine: int | None = Field(None, ge=1, le=7)
+    besoins: BesoinsStudio | None = Field(None, description="Services du studio seulement")
     message: str = Field("", max_length=1000)
+
+    @model_validator(mode="after")
+    def _selon_le_service(self) -> Self:
+        if est_du_studio(self.service):
+            if self.volumes or self.collectes_par_semaine is not None:
+                raise ValueError("Pas de linge à compter pour un service du studio")
+            if self.besoins is None:
+                self.besoins = BesoinsStudio()
+        elif self.besoins is not None:
+            raise ValueError("Ces besoins concernent seulement les services du studio")
+        return self
 
 
 class DemandeRecue(BaseModel):
@@ -70,6 +113,8 @@ class DemandeVue(BaseModel):
     id: UUID
     reference: str
     service: Service
+    libelle_service: str
+    du_studio: bool
     statut: StatutDemande
     libelle_statut: str
     structure: str
@@ -79,6 +124,7 @@ class DemandeVue(BaseModel):
     telephone: str
     quartier: str
     volumes: dict[str, int]
+    besoins: BesoinsStudio | None
     pieces_par_semaine: int
     collectes_par_semaine: int | None
     message: str

@@ -28,7 +28,7 @@ async def demander(client: AsyncClient, **autres: Any) -> Any:
 
 async def test_l_offre_publique(client: AsyncClient) -> None:
     offre = (await client.get("/api/v1/offre")).json()
-    assert offre["services"] == [{"code": "entretien_linge", "libelle": "Entretien du linge"}]
+    assert offre["services"][0] == {"code": "entretien_linge", "libelle": "Entretien du linge"}
     codes = [a["code"] for a in offre["articles"]]
     assert codes[:5] == ["blouse", "tunique", "pantalon", "casaque", "drap"]
     champ = next(a for a in offre["articles"] if a["code"] == "champ")

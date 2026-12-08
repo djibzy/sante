@@ -7,6 +7,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from prestations import acces
 from prestations.etats import StatutDemande
+from prestations.linge import Service
 from prestations.models import Contrat, Demande, JournalAudit
 from prestations.routes import GESTION, adresse_ip
 from prestations.schemas import DemandeVue, ModificationDemande, PageDemandes
@@ -21,6 +22,7 @@ routeur = APIRouter(prefix="/api/v1/admin/demandes", tags=["gestion des demandes
 @routeur.get("", summary="Demandes des structures, les plus récentes d'abord")
 async def lister(
     statut: list[StatutDemande] | None = Query(None),
+    service: list[Service] | None = Query(None),
     q: str | None = Query(None, max_length=100, description="Structure, contact, téléphone"),
     _: Principal = Depends(GESTION),
     session: AsyncSession = Depends(session_db),
@@ -28,6 +30,8 @@ async def lister(
     filtres: list[ColumnElement[bool]] = []
     if statut:
         filtres.append(Demande.statut.in_(statut))
+    if service:
+        filtres.append(Demande.service.in_(service))
     if q and q.strip():
         texte = q.strip()
         chiffres = "".join(c for c in texte if c.isdigit())

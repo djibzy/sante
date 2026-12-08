@@ -2,7 +2,7 @@
 const config = useRuntimeConfig()
 useSeoMeta({
   title: 'Services aux structures de santé',
-  description: 'Entretien du linge, tenues de l\'équipe, identité de votre structure : Yasal Santé prend en charge ce qui éloigne vos équipes des soins.',
+  description: 'Entretien du linge, studio de communication, tenues de l\'équipe, identité de votre structure : Yasal Santé prend en charge ce qui éloigne vos équipes des soins.',
 })
 const boutique = config.public.siteBoutique
 const SERVICES = [
@@ -11,6 +11,13 @@ const SERVICES = [
     texte: 'Tenues, draps, alèses, serviettes : collectés chez vous, lavés par une blanchisserie partenaire, rendus propres et comptés pièce par pièce.',
     lien: '/entretien-du-linge',
     action: 'Découvrir le service',
+    nouveau: false,
+  },
+  {
+    titre: 'Studio de communication',
+    texte: 'Vos pages et réseaux tenus à jour, des affiches et vidéos de prévention, un site et une identité à vous.',
+    lien: '/studio',
+    action: 'Découvrir le studio',
     nouveau: true,
   },
   {

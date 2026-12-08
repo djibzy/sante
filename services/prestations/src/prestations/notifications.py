@@ -12,6 +12,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from prestations import calendrier
 from prestations.linge import SERVICES, Article, Service, nommer
 from prestations.models import Collecte, Contrat, Demande, LigneCollecte, Notification
+from prestations.studio import est_du_studio
 from socle.sms import gsm
 from socle.telephones import afficher_telephone
 
@@ -60,13 +61,19 @@ def demande_recue(nom: str, demande: Demande) -> str:
     return (
         f"{nom} : demande {demande.reference} bien reçue "
         f"({SERVICES[Service(demande.service)].lower()}). "
-        "Nous vous rappelons pour convenir d'une visite."
+        + (
+            "Nous vous rappelons pour parler de votre projet."
+            if est_du_studio(Service(demande.service))
+            else "Nous vous rappelons pour convenir d'une visite."
+        )
     )
 
 
 def demande_pour_l_equipe(demande: Demande) -> str:
     volume = sum(demande.volumes.values())
     par_semaine = f", {volume} pièces/semaine" if volume else ""
+    if est_du_studio(Service(demande.service)):
+        par_semaine = f", studio : {SERVICES[Service(demande.service)].lower()}"
     return (
         f"Nouvelle demande {demande.reference} : {demande.structure[:50]} "
         f"({demande.quartier[:30]}), {demande.contact[:40]}, "

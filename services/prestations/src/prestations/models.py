@@ -6,6 +6,7 @@ FCFA, en entiers ; téléphones en E.164.
 
 from datetime import UTC, date, datetime
 from decimal import Decimal
+from typing import Any
 from uuid import UUID
 
 from sqlalchemy import (
@@ -201,6 +202,8 @@ class Demande(IdMixin, HorodatageMixin, Base):
         JSONB, nullable=False, default=dict, server_default=text("'{}'::jsonb")
     )
     collectes_par_semaine: Mapped[int | None] = mapped_column()
+    # Services du studio : canaux, publications par mois, échéance (schemas.BesoinsStudio).
+    besoins: Mapped[dict[str, Any] | None] = mapped_column(JSONB)
     message: Mapped[str] = mapped_column(Text, nullable=False, default="", server_default="")
     notes_equipe: Mapped[str] = mapped_column(Text, nullable=False, default="", server_default="")
     contrat_id: Mapped[UUID | None] = mapped_column(ForeignKey("contrats.id"), index=True)
