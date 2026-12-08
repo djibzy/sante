@@ -64,6 +64,7 @@ watch(verifie, charger)
           <li v-for="l in c.lignes" :key="l.id">
             <p class="quoi"><span class="quantite">{{ l.quantite }} ×</span> {{ l.libelle }}</p>
             <p v-if="l.personnalisation" class="texte-a-broder">« {{ l.personnalisation }} »</p>
+            <EnTeteImprime :en-tete="l.en_tete" :debut="l.numero_debut" :fin="l.numero_fin" />
             <div v-if="l.logo" class="logo-a-broder">
               <ImageDuFil :chemin="`/api/v1/partenaire/commandes/${c.reference}/lignes/${l.id}/logo`" :description="`Logo du client, ${l.logo}`" class="image-logo" />
               <span>Logo du client : <strong>{{ l.logo }}</strong></span>

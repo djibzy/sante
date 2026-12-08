@@ -4,6 +4,7 @@ from uuid import UUID
 from pydantic import BaseModel, ConfigDict, Field
 
 from boutique.paliers import Palier
+from boutique.papeterie import TypeEnTete
 
 CategorieReglementaire = Literal["libre", "pharmaceutique"]
 MOTIF_SLUG = r"^[a-z0-9]+(-[a-z0-9]+)*$"
@@ -150,6 +151,8 @@ class ProduitDetail(ProduitResume):
         False, description="Toujours fait à la demande ; sinon, seulement s'il est personnalisé"
     )
     paliers: list[Palier] = Field([], description="Prix dégressifs selon la quantité commandée")
+    en_tete: TypeEnTete | None = Field(None, description="Papeterie : en-tête à saisir")
+    feuillets_numerotes: int | None = Field(None, description="Numéros imprimés par pièce")
 
 
 class PageProduits(BaseModel):
@@ -208,6 +211,8 @@ class CreationProduit(BaseModel):
     est_nouveau: bool = False
     prix_avant_promo: int | None = Field(default=None, ge=0, description="Prix barré")
     paliers: list[Palier] = Field(default=[], description="Prix dégressifs selon la quantité")
+    en_tete: TypeEnTete | None = Field(None, description="Papeterie : en-tête à saisir")
+    feuillets_numerotes: int | None = Field(None, ge=1, le=10_000)
     variantes: list[CreationVariante] = []
 
 
@@ -230,6 +235,8 @@ class ModificationProduit(BaseModel):
     est_nouveau: bool | None = None
     prix_avant_promo: int | None = Field(default=None, ge=0)
     paliers: list[Palier] | None = None
+    en_tete: TypeEnTete | None = None
+    feuillets_numerotes: int | None = Field(None, ge=1, le=10_000)
     est_actif: bool | None = None
 
 
@@ -273,6 +280,8 @@ class ProduitGestion(BaseModel):
     est_nouveau: bool
     prix_avant_promo: int | None
     paliers: list[Palier]
+    en_tete: TypeEnTete | None
+    feuillets_numerotes: int | None
     est_actif: bool
     variantes: list[VarianteGestion]
     images: list[ImagePublique]

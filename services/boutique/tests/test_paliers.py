@@ -13,13 +13,23 @@ from .aides import fiche
 from .conftest import jeton
 
 ADMIN = jeton(["boutique:admin"], nom="Équipe Bibou")
+CABINET = {
+    "structure": "Clinique Pasteur",
+    "prescripteur": "Dr Oumar Sangaré",
+    "numero_ordre": "ML-77",
+}
 
 
 async def _ordonnanciers(client: AsyncClient, simples: int, dupliques: int) -> dict[str, Any]:
     produit = await fiche(client, "ordonnancier-a5")
     variantes = {v["sku"]: v["id"] for v in produit["variantes"]}
     lignes = [
-        {"produit_id": produit["id"], "variante_id": variantes[sku], "quantite": n}
+        {
+            "produit_id": produit["id"],
+            "variante_id": variantes[sku],
+            "quantite": n,
+            "en_tete": CABINET,
+        }
         for sku, n in (("ORDONNANCIER-A5-SIMPLE", simples), ("ORDONNANCIER-A5-DUPLI", dupliques))
         if n
     ]
@@ -110,6 +120,11 @@ async def test_devis_au_prix_du_palier(client: AsyncClient) -> None:
     )
     assert demande.status_code == 201, demande.text
     reference = demande.json()["commande"]["reference"]
+    await client.post(
+        f"/api/v1/admin/commandes/{reference}/ordres-verifies",
+        json={"numero_ordre": "ML-77", "source": "Tableau de l'Ordre"},
+        headers=ADMIN,
+    )
     emission = await client.put(
         f"/api/v1/admin/commandes/{reference}/devis", json=corps, headers=ADMIN
     )

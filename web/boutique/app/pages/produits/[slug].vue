@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { PageAvis } from '~/types/avis'
 import { formaterNote } from '~/types/avis'
-import type { Metier, PageProduits, ProduitDetail } from '~/types/catalogue'
+import type { EnTete, Metier, PageProduits, ProduitDetail } from '~/types/catalogue'
 import type { LogoChoisi } from '~/utils/logos'
 
 const route = useRoute()
@@ -88,12 +88,43 @@ function taillesRetenues(): Record<string, string> {
     return {}
   }
 }
+// Papeterie : l'en-tête à imprimer, gardé sur l'appareil pour la commande suivante, et le
+// premier numéro d'un carnet numéroté (le serveur calcule la plage).
+const CLE_EN_TETE = 'bibou-en-tete'
+const enTete = reactive<EnTete>({ structure: '', adresse: null, telephone: null, email: null, prescripteur: null, qualification: null, numero_ordre: null })
+const premierNumero = ref<number | null>(null)
+const plage = computed(() => {
+  const feuillets = produit.value?.feuillets_numerotes
+  if (!feuillets) return null
+  const debut = Math.max(1, Math.round(premierNumero.value || 1))
+  return [debut, debut + Math.max(1, Math.round(quantite.value) || 1) * feuillets - 1] as const
+})
+function enTetePropre(): EnTete {
+  const propre = (v: string | null) => (v ?? '').trim().replace(/\s+/g, ' ') || null
+  return {
+    structure: propre(enTete.structure) ?? '', adresse: propre(enTete.adresse), telephone: propre(enTete.telephone),
+    email: propre(enTete.email), prescripteur: propre(enTete.prescripteur), qualification: propre(enTete.qualification),
+    numero_ordre: propre(enTete.numero_ordre),
+  }
+}
+function motifEnTete(): string | null {
+  const p = produit.value!
+  if (!p.en_tete) return null
+  const e = enTetePropre()
+  if (e.structure.length < 2) return 'Indiquez le nom de la structure à imprimer.'
+  if (p.en_tete === 'prescripteur' && (!e.prescripteur || !e.numero_ordre)) return "Indiquez le prescripteur et son numéro d'inscription à l'Ordre."
+  return null
+}
 function retenirTaille(rayon: string, choisie: string) {
   try {
     localStorage.setItem(CLE_TAILLES, JSON.stringify({ ...taillesRetenues(), [rayon]: choisie }))
   } catch { /* navigation privée : rien de grave */ }
 }
 onMounted(() => {
+  try {
+    const garde = JSON.parse(localStorage.getItem(CLE_EN_TETE) ?? 'null') as Partial<EnTete> | null
+    if (garde && produit.value?.en_tete) Object.assign(enTete, garde)
+  } catch { /* rien de gardé */ }
   const retenue = taillesRetenues()[produit.value!.rayon_slug]
   if (retenue && !taille.value && produit.value!.tailles.includes(retenue) && tailleDisponible(retenue)) {
     taille.value = retenue
@@ -137,6 +168,14 @@ function ajouterAuPanier() {
     erreur.value = p.tailles.length ? 'Choisissez votre taille.' : 'Choisissez une couleur.'
     return
   }
+  const manque = motifEnTete()
+  if (manque) {
+    erreur.value = manque
+    return
+  }
+  if (p.en_tete) {
+    try { localStorage.setItem(CLE_EN_TETE, JSON.stringify(enTetePropre())) } catch { /* navigation privée */ }
+  }
   ajouter({
     produit_id: p.id,
     variante_id: variante.value?.id ?? null,
@@ -150,11 +189,13 @@ function ajouterAuPanier() {
     variante: variante.value?.libelle ?? null,
     rayon_slug: p.rayon_slug,
     prix_indicatif: prix.value,
+    en_tete: p.en_tete ? enTetePropre() : null,
+    numero_debut: plage.value ? plage.value[0] : null,
   })
   if (taille.value) retenirTaille(p.rayon_slug, taille.value)
   ajoute.value = true
 }
-watch([couleur, taille, quantite, personnalisation, logo], () => {
+watch([couleur, taille, quantite, personnalisation, logo, enTete, premierNumero], () => {
   ajoute.value = false
   erreur.value = ''
 })
@@ -345,6 +386,13 @@ useHead(() => {
             <span class="aide">Nom et fonction, affichés sur la tenue dessinée. Nous vérifions l'orthographe avec vous avant de broder. <NuxtLink to="/broderie">En savoir plus</NuxtLink></span>
           </div>
           <ChoixLogo v-if="produit.personnalisable" v-model="logo" :dessin="dessinVisible" />
+
+          <SaisieEnTete v-if="produit.en_tete" v-model="enTete" :type="produit.en_tete" />
+          <div v-if="plage" class="champ">
+            <label for="premier-numero">Premier numéro</label>
+            <input id="premier-numero" v-model.number="premierNumero" type="number" min="1" max="9999999" placeholder="1" inputmode="numeric">
+            <span class="aide">{{ produit.feuillets_numerotes }} numéros par carnet : vos feuilles seront numérotées du {{ plage[0].toLocaleString('fr-FR') }} au {{ plage[1].toLocaleString('fr-FR') }}. Pour continuer une série, indiquez le numéro qui suit le dernier utilisé.</span>
+          </div>
 
           <div class="achat">
             <div class="champ quantite">

@@ -19,6 +19,7 @@ defineProps<{ commande: Commande, base?: string }>()
             {{ ligne.libelle }}
             <span v-if="ligne.personnalisation" class="aide">Texte : « {{ ligne.personnalisation }} »</span>
             <span v-if="ligne.logo" class="aide">Logo : {{ libelleEmplacement(ligne.emplacement_logo) }}</span>
+            <EnTeteImprime :en-tete="ligne.en_tete" :debut="ligne.numero_debut" :fin="ligne.numero_fin" />
             <ImageDuFil v-if="ligne.logo && base" :chemin="`${base}/lignes/${ligne.id}/logo`" :description="`Logo du client, ${libelleEmplacement(ligne.emplacement_logo)}`" class="logo-client" />
             <span class="aide">{{ formaterFcfa(ligne.prix_unitaire) }} l'unité</span>
           </td>

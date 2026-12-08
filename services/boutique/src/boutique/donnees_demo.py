@@ -186,6 +186,8 @@ def _produit(
         "prix_avant_promo": None,
         "formats": (),  # variantes nommées (papeterie) : (code, libellé, prix ou None)
         "paliers": [],
+        "en_tete": None,  # papeterie : « structure » ou « prescripteur »
+        "feuillets": None,  # papeterie numérotée : numéros par pièce
         **autres,
     }
 
@@ -335,33 +337,36 @@ PRODUITS: list[dict[str, Any]] = [
                                ("DUPLI", "50 feuillets, dupliqué autocopiant", 4_000)),
              paliers=[{"a_partir_de": 10, "remise_pourcent": 8},
                       {"a_partir_de": 50, "remise_pourcent": 15}],
-             description=EN_TETE),
+             en_tete="prescripteur", feuillets=50, description=EN_TETE),
     _produit("registre-de-consultations", "Registre de consultations", "registres",
              "Registre relié de 200 pages, colonnes imprimées, à l'en-tête de la structure.",
              6_000, 5_500, delai=10, paliers=[{"a_partir_de": 5, "remise_pourcent": 5},
                                                {"a_partir_de": 20, "remise_pourcent": 10}],
-             description=EN_TETE),
+             en_tete="structure", description=EN_TETE),
     _produit("registre-de-caisse", "Registre de caisse", "registres",
              "Registre de 100 pages : recettes, dépenses, solde du jour.", 4_500, 4_000,
-             delai=10, paliers=[{"a_partir_de": 5, "remise_pourcent": 5}], description=EN_TETE),
+             delai=10, paliers=[{"a_partir_de": 5, "remise_pourcent": 5}], en_tete="structure",
+             description=EN_TETE),
     _produit("carnet-bons-de-commande", "Carnet de bons de commande", "carnets-a-souches",
              "50 bons A5 numérotés, en duplicata ou triplicata autocopiant.", 3_000, 2_700,
              delai=7, formats=(("DUPLI", "50 bons, duplicata", None),
                                ("TRIPLI", "50 bons, triplicata", 4_200)),
              paliers=[{"a_partir_de": 10, "remise_pourcent": 8},
                       {"a_partir_de": 50, "remise_pourcent": 15}],
-             description=EN_TETE),
+             en_tete="structure", feuillets=50, description=EN_TETE),
     _produit("carnet-de-recus", "Carnet de reçus", "carnets-a-souches",
              "50 reçus A6 numérotés, avec souche, en duplicata autocopiant.", 2_000, 1_800,
              delai=7, paliers=[{"a_partir_de": 10, "remise_pourcent": 8},
                                {"a_partir_de": 50, "remise_pourcent": 15}],
-             description=EN_TETE),
+             en_tete="structure", feuillets=50, description=EN_TETE),
     _produit("papier-a-en-tete", "Papier à en-tête A4", "papier-en-tete",
              "Ramette de 500 feuilles A4 80 g à votre en-tête, en couleurs.", 25_000, 22_000,
-             delai=7, paliers=[{"a_partir_de": 5, "remise_pourcent": 10}], description=EN_TETE),
+             delai=7, paliers=[{"a_partir_de": 5, "remise_pourcent": 10}], en_tete="structure",
+             description=EN_TETE),
     _produit("cartes-de-visite", "Cartes de visite", "papier-en-tete",
              "Boîte de 100 cartes, recto verso, 350 g.", 7_500, 6_500, delai=5,
-             paliers=[{"a_partir_de": 5, "remise_pourcent": 10}], description=EN_TETE),
+             paliers=[{"a_partir_de": 5, "remise_pourcent": 10}], en_tete="structure",
+             description=EN_TETE),
 ]  # fmt: skip
 
 TEXTILES = {"blouses-medicales", "tuniques", "tenues-de-bloc", "gilets-polos"}
@@ -501,10 +506,21 @@ async def charger(database_url: str | None = None) -> tuple[int, int]:
                 entretien=d["entretien"],
                 est_nouveau=d["est_nouveau"],
                 paliers=d["paliers"],
+                en_tete=d["en_tete"],
+                feuillets_numerotes=d["feuillets"],
             )
             produit.variantes = variantes(d)
             session.add(produit)
             produits_crees += 1
+
+        # Papeterie de démonstration créée avant l'en-tête et la numérotation.
+        papiers = await session.scalars(
+            select(Produit).where(Produit.slug.in_([d["slug"] for d in PRODUITS if d["en_tete"]]))
+        )
+        for produit in papiers:
+            d = next(d for d in PRODUITS if d["slug"] == produit.slug)
+            if produit.en_tete is None:
+                produit.en_tete, produit.feuillets_numerotes = d["en_tete"], d["feuillets"]
 
         # Produits de démonstration créés avant l'atelier : on leur attribue leur poste.
         sans_poste = await session.scalars(select(Produit).where(Produit.poste_atelier.is_(None)))

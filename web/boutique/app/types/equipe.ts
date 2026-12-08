@@ -85,6 +85,9 @@ export interface LignePartenaire {
   quantite: number
   personnalisation: string | null
   logo: string | null // emplacement du logo (« dos »)
+  en_tete?: import('~/types/catalogue').EnTete | null // papeterie : ce qui s'imprime en haut des feuilles
+  numero_debut?: number | null
+  numero_fin?: number | null
 }
 
 export interface CommandePartenaire {

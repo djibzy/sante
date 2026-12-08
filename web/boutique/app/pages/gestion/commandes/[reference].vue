@@ -203,6 +203,13 @@ async function avancer(statut: Statut) {
   if (ok) etape.note = ''
 }
 
+// Ordonnanciers : le numéro d'inscription à l'Ordre se vérifie (tableau de l'Ordre, carte vue)
+// avant la confirmation ; sans cela, le serveur refuse de lancer l'impression.
+const verification = reactive({ source: "Tableau de l'Ordre des médecins" })
+async function verifierOrdre(numero: string) {
+  await executer('/ordres-verifies', 'POST', { numero_ordre: numero, source: verification.source })
+}
+
 async function encaisser() {
   const ok = await executer('/paiements', 'POST', {
     montant: encaissement.montant, moyen: encaissement.moyen, reference: encaissement.reference || null,
@@ -411,6 +418,23 @@ watch(verifie, async () => {
           </div>
 
           <aside class="lateral">
+            <div v-if="commande.ordres_a_verifier?.length || commande.ordres_verifies?.length" class="carte bloc ordres">
+              <h2>Numéro d'Ordre</h2>
+              <template v-if="commande.ordres_a_verifier?.length">
+                <p class="aide">Ordonnancier : vérifiez que le prescripteur est inscrit avant de confirmer. Rien ne s'imprime avant.</p>
+                <div class="champ">
+                  <label for="source-verification">Vérifié comment</label>
+                  <input id="source-verification" v-model="verification.source" maxlength="200">
+                </div>
+                <div v-for="o in commande.ordres_a_verifier" :key="o.numero_ordre" class="a-verifier">
+                  <span><strong>{{ o.prescripteur }}</strong>, n° {{ o.numero_ordre }}</span>
+                  <button type="button" class="bouton bouton-secondaire" :disabled="envoi || verification.source.trim().length < 3" @click="verifierOrdre(o.numero_ordre)">Numéro vérifié</button>
+                </div>
+              </template>
+              <p v-for="v in commande.ordres_verifies" :key="v.saisi + v.le" class="aide">
+                N° {{ v.saisi }} vérifié par {{ v.nom || "l'équipe" }} le {{ formaterDate(v.le) }} ({{ v.source }})
+              </p>
+            </div>
             <AvisDeLEquipe v-if="peut('commandes.avis', 'commandes.voir')" class="carte bloc" :base="base" :peut-donner="peut('commandes.avis')" />
             <div v-if="!terminee && (membres.length || commande.confiee_a)" class="carte bloc">
               <h2>Confiée à</h2>
@@ -532,6 +556,7 @@ watch(verifie, async () => {
 </template>
 
 <style scoped>
+.ordres .a-verifier { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; justify-content: space-between; padding: 8px 0; border-top: 1px solid var(--bordure); }
 .fiche-gestion { padding-top: 20px; }
 .retour { display: inline-block; margin-bottom: 12px; }
 .titre { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }

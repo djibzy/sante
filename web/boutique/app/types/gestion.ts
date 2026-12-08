@@ -1,4 +1,4 @@
-import type { Palier } from './catalogue'
+import type { Palier, TypeEnTete } from './catalogue'
 
 export interface VarianteGestion {
   id: string
@@ -36,6 +36,8 @@ export interface ProduitGestion {
   est_nouveau: boolean
   prix_avant_promo: number | null
   paliers: Palier[]
+  en_tete: TypeEnTete | null
+  feuillets_numerotes: number | null
   est_actif: boolean
   variantes: VarianteGestion[]
   images: { url: string; texte_alternatif: string; couleur?: string | null }[]

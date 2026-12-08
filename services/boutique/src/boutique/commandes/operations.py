@@ -11,7 +11,7 @@ from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from boutique import logos
+from boutique import logos, papeterie
 from boutique.atelier import delais, fabrication, stock
 from boutique.atelier.etats import EtatOrdre
 from boutique.commandes import acces, acompte, factures
@@ -81,6 +81,8 @@ def demandes(lignes: Sequence[LigneDemandee]) -> list[Demande]:
             ligne.personnalisation,
             ligne.logo,
             ligne.emplacement_logo,
+            ligne.en_tete,
+            ligne.numero_debut,
         )
         for ligne in lignes
     ]
@@ -195,6 +197,10 @@ async def apres_paiement(session: AsyncSession, commande: Commande, acteur_id: U
     """Un paiement vient d'être enregistré : si l'acompte est couvert, la fabrication démarre.
     Renvoie vrai quand la commande vient d'être confirmée (le SMS de confirmation part)."""
     if commande.statut != Statut.ACOMPTE_ATTENDU or acompte.restant(commande) > 0:
+        return False
+    # Ordonnancier : l'impression attend aussi la vérification du numéro d'Ordre ; elle démarre
+    # quand l'équipe l'a faite (routes.gestion.verifier_ordre).
+    if papeterie.a_verifier(commande.lignes, commande.ordres_verifies):
         return False
     await appliquer_statut(
         session, commande, Statut.CONFIRMEE, acteur_id, "Acompte reçu : fabrication lancée"
@@ -339,6 +345,9 @@ async def creer(
             personnalisation=ligne.personnalisation,
             logo=ligne.logo,
             emplacement_logo=ligne.emplacement_logo,
+            en_tete=ligne.en_tete,
+            numero_debut=ligne.numero_debut,
+            numero_fin=ligne.numero_fin,
             position=position,
         )
         for position, ligne in enumerate(tarifees)

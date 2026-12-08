@@ -12,6 +12,7 @@ from sqlalchemy.orm import selectinload
 from boutique.commandes.schemas import ARecommander, LigneARecommander
 from boutique.commandes.tarifs import prix_catalogue
 from boutique.models import Commande, Produit
+from boutique.papeterie import EnTete
 
 
 async def a_recommander(
@@ -52,6 +53,13 @@ async def a_recommander(
                 variante=variante.libelle if variante else None,
                 rayon_slug=produit.rayon.slug,
                 prix_indicatif=prix_catalogue(produit, variante, professionnel),
+                # Papeterie : le même en-tête, et la numérotation reprend où elle s'était arrêtée.
+                en_tete=EnTete.model_validate(ligne.en_tete)
+                if ligne.en_tete and produit.en_tete
+                else None,
+                numero_debut=ligne.numero_fin + 1
+                if ligne.numero_fin and produit.feuillets_numerotes
+                else None,
             )
         )
     return ARecommander(lignes=lignes, ecartes=ecartes)

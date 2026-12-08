@@ -14,7 +14,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
-from boutique import logos, paliers
+from boutique import logos, paliers, papeterie
 from boutique.commandes.cycle import ModeLivraison
 from boutique.logos import Emplacement
 from boutique.models import Produit, Variante, ZoneLivraison
@@ -33,6 +33,8 @@ class Demande:
     personnalisation: str | None = None
     logo: str | None = None  # jeton du logo envoyé (boutique.logos)
     emplacement_logo: str | None = None
+    en_tete: papeterie.EnTete | None = None  # papeterie : ce qui s'imprime en haut des feuilles
+    numero_debut: int | None = None  # papeterie numérotée : premier numéro voulu
 
 
 @dataclass(frozen=True)
@@ -52,6 +54,9 @@ class LigneTarifee:
     emplacement_logo: str | None = None
     prix_logo: int | None = None  # supplément du logo, par pièce, compris dans prix_unitaire
     remise_quantite: int = 0  # remise du palier atteint, en %, comprise dans prix_unitaire
+    en_tete: dict[str, str | None] | None = None
+    numero_debut: int | None = None
+    numero_fin: int | None = None
 
     @property
     def commandable(self) -> bool:
@@ -140,6 +145,12 @@ def tarifer_ligne(
         motif = VARIANTE_REQUISE
     elif demande.variante_id is not None and (variante is None or not variante.est_active):
         motif = VARIANTE_INDISPONIBLE
+    else:
+        motif = papeterie.motif(produit.en_tete, demande.en_tete)
+    en_tete = papeterie.a_garder(produit.en_tete, demande.en_tete)
+    numeros = papeterie.plage(produit.feuillets_numerotes, demande.quantite, demande.numero_debut)
+    if numeros and numeros[1] > papeterie.NUMERO_MAX:
+        motif = motif or papeterie.PLAGE_TROP_LONGUE
     personnalisation = (demande.personnalisation or "").strip() or None
     logo = demande.logo if produit.personnalisable else None
     emplacement = (demande.emplacement_logo or Emplacement.POITRINE) if logo else None
@@ -165,6 +176,9 @@ def tarifer_ligne(
         emplacement_logo=emplacement,
         prix_logo=prix_logo,
         remise_quantite=remise,
+        en_tete=en_tete,
+        numero_debut=numeros[0] if numeros else None,
+        numero_fin=numeros[1] if numeros else None,
     )
 
 

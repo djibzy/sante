@@ -24,6 +24,7 @@ const vide = () => ({
   delai_jours: 7, poste_atelier: '' as string, seuil_alerte: 0, metiers: [] as string[], genre: '' as string, manches: '' as string,
   collection: '', matiere: '', entretien: '', est_nouveau: false, est_actif: true,
   paliers: [] as { a_partir_de: number | null; remise_pourcent: number | null }[],
+  en_tete: '' as '' | 'structure' | 'prescripteur', feuillets_numerotes: null as number | null,
 })
 const fiche = reactive(vide())
 const nouvelleCouleur = reactive({ couleur: '', hex: '#1f4fa8', tailles: 'XS, S, M, L, XL, XXL', prix: null as number | null })
@@ -53,7 +54,7 @@ function remplir(p: ProduitGestion) {
   produit.value = p
   Object.assign(fiche, {
     ...p, poste_atelier: p.poste_atelier ?? '', genre: p.genre ?? '', manches: p.manches ?? '', collection: p.collection ?? '',
-    paliers: p.paliers.map(x => ({ ...x })),
+    paliers: p.paliers.map(x => ({ ...x })), en_tete: p.en_tete ?? '',
   })
   photos.value = p.images.map(i => ({ ...i, couleur: i.couleur ?? null }))
 }
@@ -71,6 +72,7 @@ function corps() {
     paliers: fiche.categorie_reglementaire === 'pharmaceutique' ? [] : fiche.paliers
       .filter(x => x.a_partir_de && x.remise_pourcent)
       .sort((a, b) => a.a_partir_de! - b.a_partir_de!),
+    en_tete: fiche.en_tete || null, feuillets_numerotes: fiche.feuillets_numerotes || null,
   }
   return nouveau.value
     ? { ...commun, slug: fiche.slug, rayon_slug: fiche.rayon_slug, categorie_reglementaire: fiche.categorie_reglementaire }
@@ -224,6 +226,22 @@ watch(verifie, async () => {
             </tbody>
           </table>
           <button v-if="fiche.paliers.length < 5" type="button" class="bouton bouton-secondaire ajout-palier" @click="fiche.paliers.push({ a_partir_de: null, remise_pourcent: null })">Ajouter un palier</button>
+          <h3>Papeterie</h3>
+          <div class="grille">
+            <div class="champ">
+              <label for="en-tete">En-tête à saisir par le client</label>
+              <select id="en-tete" v-model="fiche.en_tete">
+                <option value="">Aucun</option>
+                <option value="structure">Structure (nom, adresse, téléphone)</option>
+                <option value="prescripteur">Prescripteur, numéro d'Ordre vérifié (ordonnancier)</option>
+              </select>
+            </div>
+            <div class="champ">
+              <label for="feuillets">Numéros par pièce</label>
+              <input id="feuillets" v-model.number="fiche.feuillets_numerotes" type="number" min="1" max="10000">
+              <span class="aide">Vide : pas de numérotation. 50 pour un carnet de 50 bons numérotés.</span>
+            </div>
+          </div>
         </template>
 
         <h3>Pour qui</h3>

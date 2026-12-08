@@ -1,5 +1,6 @@
 """Mise en forme des commandes pour le client et pour l'équipe."""
 
+from boutique import papeterie
 from boutique.commandes import acompte, remboursements
 from boutique.commandes.cycle import ANNULABLES_PAR_CLIENT, LIBELLES, PASSAGES, Statut
 from boutique.commandes.schemas import (
@@ -10,6 +11,8 @@ from boutique.commandes.schemas import (
     EvenementGestion,
     EvenementVue,
     LigneVue,
+    OrdreAVerifier,
+    OrdreVerifie,
     PaiementVue,
     RemboursementVue,
 )
@@ -106,6 +109,11 @@ def vue_gestion(commande: Commande) -> CommandeGestion:
         ],
         passages_possibles=[s for s in Statut if s in PASSAGES[Statut(commande.statut)]],
         confiee_a=_confiee(commande.confiee_a),
+        ordres_a_verifier=[
+            OrdreAVerifier(**r)
+            for r in papeterie.a_verifier(commande.lignes, commande.ordres_verifies)
+        ],
+        ordres_verifies=[OrdreVerifie.model_validate(v) for v in commande.ordres_verifies],
     )
 
 

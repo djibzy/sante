@@ -1,4 +1,5 @@
 import type { LignePanier } from '~/composables/usePanier'
+import type { EnTete } from '~/types/catalogue'
 
 export type Statut =
   | 'devis_demande' | 'devis_envoye' | 'devis_refuse' | 'en_attente' | 'acompte_attendu'
@@ -28,6 +29,9 @@ export interface LigneChiffree {
   emplacement_logo?: string | null
   prix_logo?: number | null // supplément du logo par pièce, compris dans le prix ; vide : à confirmer
   remise_quantite?: number // remise du palier de quantité atteint, en %, comprise dans le prix
+  en_tete?: EnTete | null // papeterie : en-tête imprimé
+  numero_debut?: number | null
+  numero_fin?: number | null
   commandable: boolean
   motif: string | null
 }
@@ -74,6 +78,9 @@ export interface LigneCommande {
   personnalisation: string | null
   logo?: string | null // logo du client (image lue par l'équipe seulement)
   emplacement_logo?: string | null
+  en_tete?: EnTete | null // papeterie : en-tête imprimé
+  numero_debut?: number | null
+  numero_fin?: number | null
 }
 
 export interface Evenement {
@@ -181,6 +188,9 @@ export interface CommandeGestion extends Commande {
   historique_complet: (Evenement & { visible_client: boolean })[]
   passages_possibles: Statut[]
   confiee_a?: { id: string, nom: string, libelle: string } | null // partenaire ou membre de l'équipe
+  // Ordonnanciers : numéros d'inscription à l'Ordre à vérifier avant la fabrication, et ceux vérifiés.
+  ordres_a_verifier?: { prescripteur: string, numero_ordre: string }[]
+  ordres_verifies?: { saisi: string, source: string, nom: string, le: string }[]
 }
 
 /** Couleur de pastille : ce qui attend l'équipe, ce qui avance, ce qui est terminé. */
