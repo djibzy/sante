@@ -1,11 +1,7 @@
 <script setup lang="ts">
-import type { Rayon } from '~/types/catalogue'
-
 const config = useRuntimeConfig()
 const { numero: numeroWhatsapp } = await useWhatsapp()
 const { paiement, suivi } = await useRegles()
-const { data: rayons } = await useBoutiqueFetch<Rayon[]>('/api/v1/rayons')
-const tenues = computed(() => (rayons.value ?? []).filter(r => r.univers === 'tenues'))
 // Mini-app Telegram : la vente seulement, sans les liens de l'équipe ni des autres services.
 const { actif: miniApp } = useMiniApp()
 // L'accueil dit déjà ses promesses sous le bandeau : pas de seconde bande en bas de page.
@@ -35,29 +31,33 @@ const whatsapp = computed(() => numeroWhatsapp.value ? `https://wa.me/${numeroWh
     </section>
     <ChartePied :nom="config.public.nomMarque" sombre>
       <div class="colonnes-pied">
-        <nav aria-label="Tenues médicales">
-          <p class="titre-pied">Tenues médicales</p>
-          <NuxtLink v-for="r in tenues" :key="r.slug" :to="`/rayons/${r.slug}`">{{ r.nom }}</NuxtLink>
+        <nav aria-label="La boutique">
+          <p class="titre-pied">La boutique</p>
+          <NuxtLink to="/tenues-medicales">Tenues médicales</NuxtLink>
+          <NuxtLink to="/univers/equipement">Kits et matériel</NuxtLink>
+          <NuxtLink to="/univers/papeterie">Papeterie</NuxtLink>
+          <NuxtLink to="/promotions">Promotions</NuxtLink>
         </nav>
-        <nav aria-label="Services">
-          <p class="titre-pied">Services</p>
+        <nav aria-label="Aide">
+          <p class="titre-pied">Aide</p>
+          <NuxtLink to="/mes-commandes">Suivre ma commande</NuxtLink>
           <NuxtLink to="/guide-des-tailles">Guide des tailles</NuxtLink>
           <a :href="`${config.public.apiBoutique}/api/v1/catalogue.pdf`" target="_blank" rel="noopener">Télécharger le catalogue (PDF)</a>
-          <NuxtLink to="/broderie">Broderie et personnalisation</NuxtLink>
-          <NuxtLink to="/services#structures">Devis pour les structures</NuxtLink>
-          <NuxtLink v-if="!miniApp" to="/services">Nos autres services</NuxtLink>
-          <NuxtLink to="/mes-commandes">Suivre ma commande</NuxtLink>
           <NuxtLink to="/hors-ligne">Catalogue hors ligne</NuxtLink>
+        </nav>
+        <nav aria-label="Pour les structures">
+          <p class="titre-pied">Pour les structures</p>
+          <NuxtLink to="/commande-equipe">Habiller toute l'équipe</NuxtLink>
+          <NuxtLink to="/services#structures">Demander un devis</NuxtLink>
+          <NuxtLink to="/broderie">Broderie et logo</NuxtLink>
+          <NuxtLink v-if="!miniApp" to="/services">Tous nos services</NuxtLink>
         </nav>
         <div>
           <p class="titre-pied">Nous joindre</p>
           <p>{{ config.public.adresse || 'Bamako, Mali' }}</p>
           <p v-if="config.public.horaires">{{ config.public.horaires }}</p>
           <a v-if="whatsapp" :href="whatsapp" target="_blank" rel="noopener" class="bouton bouton-sourire whatsapp-pied">Écrire sur WhatsApp</a>
-          <template v-if="!miniApp">
-            <NuxtLink to="/gestion">Espace de l'équipe</NuxtLink>
-            <InstallerApplication />
-          </template>
+          <InstallerApplication v-if="!miniApp" />
         </div>
       </div>
       <p>
@@ -68,6 +68,7 @@ const whatsapp = computed(() => numeroWhatsapp.value ? `https://wa.me/${numeroWh
         <NuxtLink to="/conditions">Conditions de vente</NuxtLink>
         <NuxtLink to="/confidentialite">Confidentialité</NuxtLink>
         <NuxtLink to="/mentions-legales">Mentions légales</NuxtLink>
+        <NuxtLink v-if="!miniApp" to="/gestion">Espace de l'équipe</NuxtLink>
       </nav>
       <p class="signature-pied">par <strong>Yasal Santé</strong></p>
     </ChartePied>

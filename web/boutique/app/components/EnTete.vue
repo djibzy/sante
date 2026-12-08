@@ -1,9 +1,11 @@
 <script setup lang="ts">
 import type { Metier, Rayon } from '~/types/catalogue'
 
-// En-tête de boutique spécialisée : bandeau d'annonce, recherche, menu « Tenues médicales »
-// (par type, par métier) et menu mobile.
+// En-tête de la boutique : bandeau d'annonce, recherche, « Mon espace », WhatsApp, panier, puis
+// six entrées de menu dont trois s'ouvrent en sous-menu (tenues, kits et matériel, structures).
+// Le tiroir du téléphone reprend le même rangement.
 const route = useRoute()
+const config = useRuntimeConfig()
 const { nombre } = usePanier()
 const { nombre: favoris } = useFavoris()
 // Un compte de l'équipe retrouve son espace depuis la boutique ; un client ne le voit pas.
@@ -15,38 +17,56 @@ const espaceEquipe = computed(() => aLeRole('boutique:admin')
 const { data: rayons } = await useBoutiqueFetch<Rayon[]>('/api/v1/rayons')
 const { data: metiers } = await useBoutiqueFetch<Metier[]>('/api/v1/metiers')
 const tenues = computed(() => (rayons.value ?? []).filter(r => r.univers === 'tenues'))
+// Kits, matériel médical et articles de campagne : tout ce qui n'est ni tenue ni papeterie.
+const materiel = computed(() => (rayons.value ?? []).filter(r => r.univers === 'equipement' || r.univers === 'campagnes'))
 const metiersActifs = computed(() => (metiers.value ?? []).filter(m => m.nombre_produits))
-const menuTenues = ref(false)
 // WhatsApp, premier réflexe au Mali : toujours à portée de pouce, sur chaque page (si le numéro est réglé).
 const { numero: numeroWhatsapp } = await useWhatsapp()
 const whatsapp = computed(() => numeroWhatsapp.value
   ? `https://wa.me/${numeroWhatsapp.value}?text=${encodeURIComponent('Bonjour Bibou, j\'ai une question.')}`
   : null)
+
+type Lien = { nom: string, lien: string, externe?: boolean }
+const STRUCTURES: Lien[] = [
+  { nom: 'Habiller toute l\'équipe', lien: '/commande-equipe' },
+  { nom: 'Demander un devis', lien: '/services#structures' },
+  { nom: 'Votre structure à vos couleurs', lien: '/a-vos-couleurs' },
+  { nom: 'Entretien du linge', lien: `${config.public.sitePrestations}/entretien-du-linge`, externe: true },
+]
+const IDEES: Lien[] = [
+  { nom: 'Nouveautés', lien: '/nouveautes' },
+  { nom: 'Par couleur', lien: '/explorer' },
+  { nom: 'Composer ma tenue', lien: '/composer' },
+  { nom: 'La collection wax', lien: '/collection/Wax' },
+  { nom: 'Guide des tailles', lien: '/guide-des-tailles' },
+]
+
+// Un seul sous-menu ouvert à la fois : « tenues », « materiel », « structures » ou « espace ».
+const ouvert = ref<string | null>(null)
 const tiroir = ref(false)
+// La souris ouvre un sous-menu en passant dessus : le clic qui suit ne doit pas le refermer.
+let parSurvol = false
+function survoler(nom: string | null) {
+  parSurvol = nom !== null && ouvert.value !== nom
+  ouvert.value = nom
+}
+function basculer(nom: string) {
+  ouvert.value = ouvert.value === nom && !parSurvol ? null : nom
+  parSurvol = false
+}
 
 watch(() => route.fullPath, () => {
-  menuTenues.value = false
+  ouvert.value = null
   tiroir.value = false
 })
 function fermer(e: KeyboardEvent) {
   if (e.key === 'Escape') {
-    menuTenues.value = false
+    ouvert.value = null
     tiroir.value = false
   }
 }
 onMounted(() => window.addEventListener('keydown', fermer))
 onBeforeUnmount(() => window.removeEventListener('keydown', fermer))
-
-const LIENS = [
-  { nom: 'Nouveautés', lien: '/nouveautes' },
-  { nom: 'Par couleur', lien: '/explorer' },
-  { nom: 'Promotions', lien: '/promotions' },
-  { nom: 'Kits et matériel', lien: '/univers/equipement' },
-  { nom: 'Campagnes', lien: '/rayons/campagnes' },
-  { nom: 'Papeterie', lien: '/univers/papeterie' },
-  { nom: 'Broderie', lien: '/broderie' },
-  { nom: 'Structures et devis', lien: '/services#structures' },
-]
 </script>
 
 <template>
@@ -67,14 +87,21 @@ const LIENS = [
       </NuxtLink>
       <FormulaireRecherche class="recherche-entete" />
       <nav aria-label="Mon espace" class="mon-espace">
-        <ClientOnly>
-          <NuxtLink v-if="espaceEquipe" :to="espaceEquipe.lien" class="bouton bouton-secondaire lien-equipe">{{ espaceEquipe.nom }}</NuxtLink>
-        </ClientOnly>
-        <NuxtLink to="/favoris" class="bouton bouton-discret lien-favoris" :aria-label="`Favoris (${favoris})`">
-          <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20s-7-4.4-9.2-8.6C1.3 8.4 3 5 6.4 5c2 0 3.4 1.2 4 2.3.6-1.1 2-2.3 4-2.3C17.9 5 20 8 18.6 11.4 16.9 15.6 12 20 12 20z" /></svg>
-          <span v-if="favoris" class="nombre-favoris">{{ favoris }}</span>
-        </NuxtLink>
-        <NuxtLink to="/mes-commandes" class="bouton bouton-discret lien-commandes"><span class="long">Mes commandes</span><span class="court">Commandes</span></NuxtLink>
+        <div class="espace" @mouseleave="ouvert === 'espace' && (ouvert = null)">
+          <button type="button" class="bouton bouton-discret bouton-espace" :aria-expanded="ouvert === 'espace'" @click="basculer('espace')">
+            Mon espace
+            <ClientOnly><span v-if="favoris" class="nombre-favoris">{{ favoris }}<span class="visuellement-cache"> favoris</span></span></ClientOnly>
+            <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M2 4l4 4 4-4" stroke="currentColor" stroke-width="1.8" fill="none" /></svg>
+          </button>
+          <div v-if="ouvert === 'espace'" class="deroulant-espace">
+            <ClientOnly>
+              <NuxtLink v-if="espaceEquipe" :to="espaceEquipe.lien" class="lien-equipe">{{ espaceEquipe.nom }}</NuxtLink>
+            </ClientOnly>
+            <NuxtLink to="/mes-commandes">Mes commandes</NuxtLink>
+            <NuxtLink to="/favoris">Mes favoris</NuxtLink>
+            <NuxtLink to="/mon-compte">Mon compte</NuxtLink>
+          </div>
+        </div>
         <a v-if="whatsapp" :href="whatsapp" target="_blank" rel="noopener" class="bouton bouton-discret lien-whatsapp" aria-label="Nous écrire sur WhatsApp">
           <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20l1.3-4A8 8 0 1 1 8 18.7z" /></svg>
           <span class="long">WhatsApp</span>
@@ -88,14 +115,45 @@ const LIENS = [
       </nav>
     </div>
 
-    <nav class="conteneur menu" aria-label="Rayons" @mouseleave="menuTenues = false">
-      <button type="button" class="entree" :aria-expanded="menuTenues" @click="menuTenues = !menuTenues" @mouseenter="menuTenues = true">
+    <nav class="conteneur menu" aria-label="Rayons" @mouseleave="ouvert !== 'espace' && (ouvert = null)">
+      <button type="button" class="entree" :aria-expanded="ouvert === 'tenues'" @click="basculer('tenues')" @mouseenter="survoler('tenues')">
         Tenues médicales
         <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M2 4l4 4 4-4" stroke="currentColor" stroke-width="1.8" fill="none" /></svg>
       </button>
-      <NuxtLink v-for="l in LIENS" :key="l.lien" :to="l.lien" class="entree">{{ l.nom }}</NuxtLink>
+      <div class="groupe">
+        <button type="button" class="entree" :aria-expanded="ouvert === 'materiel'" @click="basculer('materiel')" @mouseenter="survoler('materiel')">
+          Kits et matériel
+          <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M2 4l4 4 4-4" stroke="currentColor" stroke-width="1.8" fill="none" /></svg>
+        </button>
+        <div v-if="ouvert === 'materiel'" class="deroulant">
+          <div>
+            <p class="titre-colonne">Kits et matériel</p>
+            <NuxtLink v-for="r in materiel" :key="r.slug" :to="`/rayons/${r.slug}`">{{ r.nom }}</NuxtLink>
+            <NuxtLink to="/univers/equipement" class="tout">Tout le matériel</NuxtLink>
+          </div>
+        </div>
+      </div>
+      <NuxtLink to="/univers/papeterie" class="entree" @mouseenter="survoler(null)">Papeterie</NuxtLink>
+      <NuxtLink to="/broderie" class="entree" @mouseenter="survoler(null)">Broderie</NuxtLink>
+      <div class="groupe">
+        <button type="button" class="entree" :aria-expanded="ouvert === 'structures'" @click="basculer('structures')" @mouseenter="survoler('structures')">
+          Structures
+          <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M2 4l4 4 4-4" stroke="currentColor" stroke-width="1.8" fill="none" /></svg>
+        </button>
+        <div v-if="ouvert === 'structures'" class="deroulant">
+          <div>
+            <p class="titre-colonne">Cliniques, CSCom, pharmacies</p>
+            <template v-for="l in STRUCTURES" :key="l.lien">
+              <a v-if="l.externe" :href="l.lien">{{ l.nom }}</a>
+              <NuxtLink v-else :to="l.lien">{{ l.nom }}</NuxtLink>
+            </template>
+            <NuxtLink to="/services" class="tout">Tous nos services</NuxtLink>
+          </div>
+        </div>
+      </div>
+      <NuxtLink to="/promotions" class="entree" @mouseenter="survoler(null)">Promotions</NuxtLink>
 
-      <div v-if="menuTenues" class="mega">
+      <div v-if="ouvert === 'tenues'" class="mega">
         <div>
           <p class="titre-colonne">Par type</p>
           <NuxtLink v-for="r in tenues" :key="r.slug" :to="`/rayons/${r.slug}`">{{ r.nom }}</NuxtLink>
@@ -106,13 +164,8 @@ const LIENS = [
           <NuxtLink v-for="m in metiersActifs" :key="m.slug" :to="`/metiers/${m.slug}`">{{ m.nom }}</NuxtLink>
         </div>
         <div>
-          <p class="titre-colonne">À découvrir</p>
-          <NuxtLink to="/explorer">Explorer par couleur</NuxtLink>
-          <NuxtLink to="/composer">Composer ma tenue</NuxtLink>
-          <NuxtLink to="/nouveautes">Nouveautés</NuxtLink>
-          <NuxtLink to="/collection/Wax">La collection wax</NuxtLink>
-          <NuxtLink to="/guide-des-tailles">Guide des tailles</NuxtLink>
-          <NuxtLink to="/broderie">Faire broder sa tenue</NuxtLink>
+          <p class="titre-colonne">Trouver son style</p>
+          <NuxtLink v-for="l in IDEES" :key="l.lien" :to="l.lien">{{ l.nom }}</NuxtLink>
         </div>
       </div>
     </nav>
@@ -126,19 +179,33 @@ const LIENS = [
       <button type="button" class="bouton bouton-discret" @click="tiroir = false">Fermer</button>
     </div>
     <FormulaireRecherche />
+    <p class="titre-tiroir">Acheter</p>
     <details open>
       <summary>Tenues médicales</summary>
       <NuxtLink v-for="r in tenues" :key="r.slug" :to="`/rayons/${r.slug}`">{{ r.nom }}</NuxtLink>
+      <p class="sous-titre-tiroir">Par métier</p>
+      <NuxtLink v-for="m in metiersActifs" :key="m.slug" :to="`/metiers/${m.slug}`">{{ m.nom }}</NuxtLink>
+      <NuxtLink to="/tenues-medicales" class="tout">Toutes les tenues</NuxtLink>
     </details>
     <details>
-      <summary>Par métier</summary>
-      <NuxtLink v-for="m in metiersActifs" :key="m.slug" :to="`/metiers/${m.slug}`">{{ m.nom }}</NuxtLink>
+      <summary>Kits et matériel</summary>
+      <NuxtLink v-for="r in materiel" :key="r.slug" :to="`/rayons/${r.slug}`">{{ r.nom }}</NuxtLink>
     </details>
-    <NuxtLink v-for="l in LIENS" :key="l.lien" :to="l.lien" class="lien-tiroir">{{ l.nom }}</NuxtLink>
-    <NuxtLink to="/composer" class="lien-tiroir">Composer ma tenue</NuxtLink>
+    <NuxtLink to="/univers/papeterie" class="lien-tiroir">Papeterie</NuxtLink>
+    <NuxtLink to="/broderie" class="lien-tiroir">Broderie</NuxtLink>
+    <NuxtLink to="/promotions" class="lien-tiroir">Promotions</NuxtLink>
+    <p class="titre-tiroir">Pour les structures</p>
+    <details>
+      <summary>Structures</summary>
+      <template v-for="l in STRUCTURES" :key="l.lien">
+        <a v-if="l.externe" :href="l.lien">{{ l.nom }}</a>
+        <NuxtLink v-else :to="l.lien">{{ l.nom }}</NuxtLink>
+      </template>
+      <NuxtLink to="/services" class="tout">Tous nos services</NuxtLink>
+    </details>
+    <p class="titre-tiroir">Aide et compte</p>
     <NuxtLink to="/guide-des-tailles" class="lien-tiroir">Guide des tailles</NuxtLink>
-    <NuxtLink to="/favoris" class="lien-tiroir">Mes favoris</NuxtLink>
-    <NuxtLink to="/mes-commandes" class="lien-tiroir">Mes commandes</NuxtLink>
+    <NuxtLink to="/mon-compte" class="lien-tiroir">Mon compte</NuxtLink>
     <NuxtLink v-if="espaceEquipe" :to="espaceEquipe.lien" class="lien-tiroir">Espace de l'équipe : {{ espaceEquipe.nom.toLowerCase() }}</NuxtLink>
   </aside>
 </template>
@@ -166,14 +233,19 @@ const LIENS = [
 /* Plus précis que la règle propre au composant enfant : ne dépend pas de l'ordre des styles. */
 .ligne-haute .recherche-entete { flex: 1; max-width: 460px; margin: 0 auto; }
 .mon-espace { display: flex; align-items: center; gap: 4px; margin-left: auto; }
-.lien-commandes, .lien-equipe { white-space: nowrap; }
-.lien-favoris { position: relative; padding: 0 0.6em; }
-.lien-favoris svg { fill: none; stroke: currentColor; stroke-width: 1.8; max-width: none; }
+.espace { position: relative; }
+.bouton-espace { gap: 6px; white-space: nowrap; }
+.deroulant-espace {
+  position: absolute; top: 100%; right: 0; z-index: 30; min-width: 210px; display: grid; padding: 8px;
+  background: var(--surface); border: 1px solid var(--bordure); border-radius: var(--rayon); box-shadow: var(--ombre);
+}
+.deroulant-espace a { padding: 9px 12px; border-radius: 10px; color: var(--texte); text-decoration: none; font-weight: 600; }
+.deroulant-espace a:hover { background: var(--primaire-clair); color: var(--primaire-fonce); }
+.deroulant-espace .lien-equipe { color: var(--primaire); border-bottom: 1px solid var(--bordure); border-radius: 10px 10px 0 0; }
 .nombre-favoris {
-  position: absolute; top: 4px; right: 0; min-width: 18px; height: 18px; border-radius: 999px; padding: 0 4px;
+  min-width: 18px; height: 18px; border-radius: 999px; padding: 0 4px;
   background: var(--accent); color: var(--texte); font-size: 0.72rem; font-weight: 800; display: grid; place-items: center;
 }
-.lien-commandes .court { display: none; }
 .lien-whatsapp { gap: 6px; padding: 0 0.7em; color: #0b7a3e; white-space: nowrap; }
 .lien-whatsapp svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linejoin: round; max-width: none; }
 .lien-panier { padding: 0 0.9em 0 1.1em; }
@@ -182,7 +254,7 @@ const LIENS = [
   background: var(--accent); color: var(--texte); font-size: 0.82rem; font-weight: 800;
 }
 .compteur.vide { background: rgba(255, 255, 255, 0.25); color: #fff; }
-.menu { display: flex; gap: 2px; position: relative; padding-bottom: 6px; overflow-x: auto; }
+.menu { display: flex; flex-wrap: wrap; gap: 2px; position: relative; padding-bottom: 6px; }
 .entree {
   display: inline-flex; align-items: center; gap: 6px; padding: 8px 12px; border: 0; border-radius: 8px;
   background: transparent; font: inherit; font-weight: 650; color: var(--texte); text-decoration: none; white-space: nowrap; cursor: pointer;
@@ -200,6 +272,17 @@ const LIENS = [
 .mega a:hover { color: var(--primaire); }
 .titre-colonne { margin: 0 0 6px; font-weight: 800; color: var(--primaire-fonce); }
 .mega .tout { font-weight: 700; color: var(--primaire); }
+/* Sous-menu d'une seule colonne, posé sous son entrée. */
+.groupe { position: relative; }
+.deroulant {
+  position: absolute; top: 100%; left: 0; z-index: 30; min-width: 270px; display: grid; gap: 4px; padding: 18px 22px;
+  background: var(--surface); border: 1px solid var(--bordure); border-radius: 0 0 var(--rayon) var(--rayon); box-shadow: var(--ombre);
+}
+.deroulant div { display: grid; gap: 4px; }
+.deroulant a { color: var(--texte); text-decoration: none; padding: 4px 0; white-space: nowrap; }
+.deroulant a:hover { color: var(--primaire); }
+.deroulant .tout { font-weight: 700; color: var(--primaire); }
+.deroulant .titre-colonne { white-space: nowrap; }
 .icone-panier { display: none; fill: none; stroke: currentColor; stroke-width: 2; stroke-linejoin: round; }
 /* Téléphone : favoris et commandes passent dans la barre d'onglets du bas ; la recherche prend
    toute la largeur sous le logo, toujours visible. */
@@ -208,7 +291,7 @@ const LIENS = [
   .menu { display: none; }
   .ligne-haute { gap: 6px; flex-wrap: wrap; min-height: 0; padding-top: 8px; padding-bottom: 10px; }
   .ligne-haute .recherche-entete { order: 10; flex: 1 0 100%; max-width: none; margin: 2px 0 0; }
-  .lien-favoris, .lien-commandes { display: none; }
+  .espace { display: none; }
   .lien-whatsapp { min-width: 46px; padding: 0; justify-content: center; }
   .lien-whatsapp .long { display: none; }
   .lien-panier { position: relative; min-width: 46px; padding: 0; background: transparent; color: var(--texte); }
@@ -219,7 +302,6 @@ const LIENS = [
   .lien-panier .compteur.vide { display: none; }
 }
 @media (max-width: 440px) {
-  .lien-equipe { display: none; }
   .logo { height: 34px; }
   .burger { padding: 6px 4px; }
 }
@@ -232,5 +314,8 @@ const LIENS = [
 .tiroir details { border-bottom: 1px solid var(--bordure); padding: 6px 0; }
 .tiroir summary { font-weight: 750; padding: 8px 0; cursor: pointer; }
 .tiroir details a { display: block; padding: 8px 12px; color: var(--texte); text-decoration: none; }
+.tiroir details .tout { font-weight: 700; color: var(--primaire); }
+.titre-tiroir { margin: 10px 0 0; font-size: 0.8rem; font-weight: 800; color: var(--texte-doux); text-transform: none; }
+.sous-titre-tiroir { margin: 8px 12px 0; font-weight: 750; color: var(--texte-doux); }
 .lien-tiroir { padding: 10px 0; font-weight: 650; color: var(--texte); text-decoration: none; border-bottom: 1px solid var(--bordure); }
 </style>
