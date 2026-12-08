@@ -32,7 +32,7 @@ from boutique.commandes.vues import devis_expire, vue_client, vue_resume
 from boutique.config import ROLE_PRO, ParametresBoutique
 from boutique.messagerie import operations as fil
 from boutique.messagerie.etats import Auteur
-from boutique.models import Commande, JournalAudit, ZoneLivraison
+from boutique.models import Commande, JournalAudit, LigneCommande, ZoneLivraison
 from boutique.promotions import service as promotions
 from socle.audit import journaliser
 from socle.db import session_db
@@ -390,6 +390,33 @@ async def valider_epreuve(
 
 async def _mienne(session: AsyncSession, reference: str, principal: Principal) -> Commande:
     return await acces.charger_pour_compte(session, reference, principal.id)
+
+
+@routeur.get("/mes-en-tetes", summary="Papeterie : les en-têtes déjà commandés avec mon compte")
+async def mes_en_tetes(
+    principal: Principal = Depends(principal_requis),
+    session: AsyncSession = Depends(session_db),
+) -> list[papeterie.EnTeteGarde]:
+    """À reprendre sur une nouvelle commande, avec le numéro qui suit la dernière numérotation.
+    Une commande annulée ou un devis refusé n'ont rien imprimé : ils ne comptent pas."""
+    requete = (
+        select(
+            LigneCommande.en_tete,
+            LigneCommande.produit_id,
+            LigneCommande.numero_fin,
+            Commande.cree_le,
+        )
+        .join(Commande, LigneCommande.commande_id == Commande.id)
+        .where(
+            Commande.client_id == principal.id,
+            LigneCommande.en_tete.is_not(None),
+            Commande.statut.not_in([Statut.ANNULEE, Statut.DEVIS_REFUSE]),
+        )
+        .order_by(Commande.cree_le.desc(), LigneCommande.position)
+        .limit(500)
+    )
+    lignes = await session.execute(requete)
+    return papeterie.en_tetes_gardes((e, p, n, le) for e, p, n, le in lignes)
 
 
 @routeur.get("/mes-commandes", summary="Mes commandes et devis")

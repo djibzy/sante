@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import type { EnTete, TypeEnTete } from '~/types/catalogue'
 
-// Papeterie : l'en-tête à imprimer, saisi sur la fiche. Il est gardé sur cet appareil pour la
+// Papeterie : l'en-tête à imprimer, saisi sur la fiche. Il est gardé sur cet appareil (et, avec un
+// compte, retrouvé dans les commandes passées : « Vos en-têtes déjà commandés ») pour la
 // prochaine commande. Pour un ordonnancier, le prescripteur et son numéro d'inscription à l'Ordre
 // sont exigés : l'équipe vérifie ce numéro avant toute impression.
 const props = defineProps<{ type: TypeEnTete }>()

@@ -204,4 +204,5 @@ boutique depuis 3 puis 7 jours (`BOUTIQUE_RELANCES_RETRAIT_JOURS`).
 - [x] Papeterie professionnelle (ordonnanciers, registres, carnets à souches, en-têtes), imprimée par l'imprimeur partenaire ; prix dégressifs par paliers de quantité, réglés par la gestion produit par produit
 - [x] Papeterie : en-tête et numérotation saisis à la commande (gardés sur l'appareil, repris par « commander à nouveau », la numérotation à la suite) ; numéro d'inscription à l'Ordre d'un ordonnancier vérifié par l'équipe avant toute fabrication ; l'imprimeur partenaire voit l'en-tête et la plage de numéros
 - [x] Papeterie : épreuve à valider par le client avant impression
+- [x] Papeterie : en-têtes retrouvés sur le compte du client (« Vos en-têtes déjà commandés »), avec le numéro qui suit la dernière série
 - [ ] Pharmacien partenaire (janvier 2027)

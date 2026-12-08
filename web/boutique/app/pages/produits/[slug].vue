@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { PageAvis } from '~/types/avis'
 import { formaterNote } from '~/types/avis'
-import type { EnTete, Metier, PageProduits, ProduitDetail } from '~/types/catalogue'
+import type { EnTete, EnTeteGarde, Metier, PageProduits, ProduitDetail } from '~/types/catalogue'
 import type { LogoChoisi } from '~/utils/logos'
 
 const route = useRoute()
@@ -107,6 +107,34 @@ function enTetePropre(): EnTete {
     numero_ordre: propre(enTete.numero_ordre),
   }
 }
+// Avec un compte : les en-têtes déjà commandés, à reprendre d'un geste, avec le numéro qui suit
+// la dernière série de ce carnet.
+const { utilisateur, attendre } = useSession()
+const { appeler } = useApiBoutique()
+const enTetesGardes = ref<EnTeteGarde[]>([])
+const memeTexte = (a: string | null, b: string | null) => (a ?? '').trim().toLocaleLowerCase('fr') === (b ?? '').trim().toLocaleLowerCase('fr')
+function reprendreEnTete(garde: EnTeteGarde) {
+  Object.assign(enTete, garde.en_tete)
+  const suivant = garde.prochains_numeros[produit.value!.id]
+  if (suivant) premierNumero.value = suivant
+}
+const enTeteRepris = (garde: EnTeteGarde) => memeTexte(garde.en_tete.structure, enTete.structure)
+  && memeTexte(garde.en_tete.prescripteur, enTete.prescripteur)
+async function chargerEnTetesGardes() {
+  if (!produit.value?.en_tete) return
+  await attendre()
+  if (!utilisateur.value) return
+  try {
+    enTetesGardes.value = await appeler<EnTeteGarde[]>('/api/v1/mes-en-tetes')
+  } catch {
+    return // la saisie reste possible à la main
+  }
+  // L'en-tête gardé sur l'appareil est déjà là : on propose seulement le numéro qui suit.
+  const deja = enTetesGardes.value.find(enTeteRepris)
+  if (deja && premierNumero.value === null) premierNumero.value = deja.prochains_numeros[produit.value.id] ?? null
+  else if (!deja && !enTete.structure && enTetesGardes.value[0]) reprendreEnTete(enTetesGardes.value[0])
+}
+
 function motifEnTete(): string | null {
   const p = produit.value!
   if (!p.en_tete) return null
@@ -125,6 +153,7 @@ onMounted(() => {
     const garde = JSON.parse(localStorage.getItem(CLE_EN_TETE) ?? 'null') as Partial<EnTete> | null
     if (garde && produit.value?.en_tete) Object.assign(enTete, garde)
   } catch { /* rien de gardé */ }
+  chargerEnTetesGardes()
   const retenue = taillesRetenues()[produit.value!.rayon_slug]
   if (retenue && !taille.value && produit.value!.tailles.includes(retenue) && tailleDisponible(retenue)) {
     taille.value = retenue
@@ -387,6 +416,17 @@ useHead(() => {
           </div>
           <ChoixLogo v-if="produit.personnalisable" v-model="logo" :dessin="dessinVisible" />
 
+          <div v-if="produit.en_tete && enTetesGardes.length" class="en-tetes-gardes">
+            <p class="etiquette">Vos en-têtes déjà commandés</p>
+            <div class="choix-en-tetes">
+              <button
+                v-for="(g, i) in enTetesGardes" :key="i" type="button" class="bouton bouton-secondaire"
+                :aria-pressed="enTeteRepris(g)" @click="reprendreEnTete(g)"
+              >
+                {{ g.en_tete.structure }}<template v-if="produit.en_tete === 'prescripteur' && g.en_tete.prescripteur">, {{ g.en_tete.prescripteur }}</template>
+              </button>
+            </div>
+          </div>
           <SaisieEnTete v-if="produit.en_tete" v-model="enTete" :type="produit.en_tete" />
           <div v-if="plage" class="champ">
             <label for="premier-numero">Premier numéro</label>
@@ -567,4 +607,9 @@ useHead(() => {
   .barre-achat .bouton { flex: 1; min-height: 50px; font-size: 1.05rem; }
 }
 @media print { .barre-achat, .espace-barre { display: none !important; } }
+.en-tetes-gardes { display: grid; gap: 6px; margin-top: 12px; }
+.en-tetes-gardes .etiquette { margin: 0; font-weight: 650; }
+.choix-en-tetes { display: flex; flex-wrap: wrap; gap: 8px; }
+.choix-en-tetes .bouton { min-height: 40px; font-size: 0.95rem; }
+.choix-en-tetes .bouton[aria-pressed='true'] { background: var(--primaire-clair); border-color: var(--primaire); }
 </style>
