@@ -7,6 +7,8 @@ const { data: regles } = await useBoutiqueFetch<{ acompte_pourcent: number, vali
 )
 const taux = computed(() => (regles.value ? `de ${regles.value.acompte_pourcent} % de leur prix` : 'dont le montant figure dans le panier'))
 const avecAcompte = computed(() => !regles.value || regles.value.acompte_pourcent > 0)
+// Échanges et livraison offerte : réglés par le propriétaire dans la gestion.
+const { echangeJours, livraisonOfferteDes } = await useReglagesBoutique()
 </script>
 
 <template>
@@ -59,6 +61,9 @@ const avecAcompte = computed(() => !regles.value || regles.value.acompte_pourcen
       La date indiquée à la commande dépend de la charge de l'atelier et de la zone ; nous la
       confirmons par téléphone et vous prévenons par SMS à chaque étape importante. En cas d'absence à la
       livraison, nous convenons ensemble d'un nouveau passage ou d'un retrait à la boutique.
+      Le retrait à la boutique est gratuit.<template v-if="livraisonOfferteDes">
+        La livraison est offerte quand les articles atteignent
+        {{ formaterFcfa(livraisonOfferteDes) }}, après le code promo éventuel.</template>
     </p>
 
     <h2 id="acompte">6. Articles faits à la demande et acompte</h2>
@@ -87,10 +92,19 @@ const avecAcompte = computed(() => !regles.value || regles.value.acompte_pourcen
 
     <h2>7. Échanges, retours et défauts</h2>
     <p>
-      [Proposition à valider] Un article non personnalisé, non porté et dans son emballage peut
-      être échangé, ou donner lieu à un avoir, dans les 7 jours suivant sa remise. Un article
-      défectueux, ou différent de la commande, est remplacé ou remboursé : prévenez-nous dès que
-      possible, par WhatsApp, avec une photo.
+      <template v-if="echangeJours">
+        Un article non personnalisé, non porté et dans son emballage peut être échangé, ou donner
+        lieu à un avoir, dans les {{ echangeJours }} jours suivant sa remise.
+      </template>
+      <template v-else-if="echangeJours === 0">
+        Les articles ne sont ni échangés ni repris, sauf défaut ou erreur de notre part.
+      </template>
+      <template v-else>
+        Pour échanger un article non personnalisé, non porté et dans son emballage, écrivez-nous
+        sur WhatsApp : nous étudions chaque demande.
+      </template>
+      Un article défectueux, ou différent de la commande, est remplacé ou remboursé :
+      prévenez-nous dès que possible, par WhatsApp, avec une photo.
     </p>
 
     <h2>8. Avis</h2>

@@ -20,22 +20,21 @@ PRIX = {"poitrine": 1_500, "dos": 3_000, "manche": 1_000}
 
 async def test_le_proprietaire_change_le_numero_whatsapp(app: FastAPI, client: AsyncClient) -> None:
     # Rien de réglé : l'interface garde le numéro de sa configuration.
-    assert (await client.get("/api/v1/reglages")).json() == {"whatsapp": None}
+    assert (await client.get("/api/v1/reglages")).json()["whatsapp"] is None
 
     regle = await client.put(REGLAGES, json={"whatsapp": "76 12 34 56"}, headers=GERANT)
     assert regle.status_code == 200, regle.text
-    assert regle.json() == {"whatsapp": "22376123456"}
-    assert (await client.get("/api/v1/reglages")).json() == {"whatsapp": "22376123456"}
+    assert regle.json()["whatsapp"] == "22376123456"
+    assert (await client.get("/api/v1/reglages")).json()["whatsapp"] == "22376123456"
 
     autre = await client.put(REGLAGES, json={"whatsapp": "+33 6 12 34 56 78"}, headers=GERANT)
-    assert autre.json() == {"whatsapp": "33612345678"}
+    assert autre.json()["whatsapp"] == "33612345678"
     faux = await client.put(REGLAGES, json={"whatsapp": "12"}, headers=GERANT)
     assert faux.status_code == 422 and "WhatsApp" in faux.json()["detail"]
 
     # Vide : retour au numéro de la configuration.
-    assert (await client.put(REGLAGES, json={"whatsapp": ""}, headers=GERANT)).json() == {
-        "whatsapp": None
-    }
+    vide = await client.put(REGLAGES, json={"whatsapp": ""}, headers=GERANT)
+    assert vide.json()["whatsapp"] is None
     assert (await client.put(REGLAGES, json={"whatsapp": "1"}, headers=jeton())).status_code == 403
     async with app.state.sessions() as session:
         actions = list(await session.scalars(select(JournalAudit.action)))
@@ -53,6 +52,7 @@ async def test_un_poste_ne_donne_pas_les_reglages_du_proprietaire(
     )
     for adresse, corps in (
         (REGLAGES, {"whatsapp": "76 00 00 01"}),
+        (f"{REGLAGES}/vente", {"livraison_offerte_des": 1000, "echange_jours": 7}),
         ("/api/v1/admin/logos/prix", PRIX),
     ):
         refus = await client.put(adresse, json=corps, headers=entetes)

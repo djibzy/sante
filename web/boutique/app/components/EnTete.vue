@@ -22,6 +22,7 @@ const materiel = computed(() => (rayons.value ?? []).filter(r => r.univers === '
 const metiersActifs = computed(() => (metiers.value ?? []).filter(m => m.nombre_produits))
 // WhatsApp, premier réflexe au Mali : toujours à portée de pouce, sur chaque page (si le numéro est réglé).
 const { numero: numeroWhatsapp } = await useWhatsapp()
+const { livraisonOfferteDes } = await useReglagesBoutique()
 const whatsapp = computed(() => numeroWhatsapp.value
   ? `https://wa.me/${numeroWhatsapp.value}?text=${encodeURIComponent('Bonjour Bibou, j\'ai une question.')}`
   : null)
@@ -74,7 +75,9 @@ onBeforeUnmount(() => window.removeEventListener('keydown', fermer))
     <div class="conteneur annonce-contenu">
       <span>Brodé à votre nom à Bamako</span>
       <span class="secondaire">Orange Money, Moov Money ou espèces</span>
-      <span class="secondaire">Devis pour les structures de santé</span>
+      <!-- Trois messages au plus : la livraison offerte, quand elle est réglée, prend la place du devis. -->
+      <span v-if="livraisonOfferteDes" class="secondaire">Livraison offerte dès {{ formaterFcfa(livraisonOfferteDes) }}</span>
+      <span v-else class="secondaire">Devis pour les structures de santé</span>
     </div>
   </div>
   <header class="entete">

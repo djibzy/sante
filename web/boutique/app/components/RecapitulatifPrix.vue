@@ -7,11 +7,18 @@ const { livraison } = usePanier()
 
 <template>
   <div v-if="chiffrage" class="recap" :class="{ attente: enCours }" aria-live="polite">
+    <p v-if="livraison.mode === 'livraison' && chiffrage.livraison_offerte" class="offerte">
+      Livraison offerte pour ce panier.
+    </p>
+    <div v-else-if="livraison.mode === 'livraison' && chiffrage.manque_livraison_offerte && chiffrage.livraison_offerte_des" class="vers-offerte">
+      <p>Plus que <strong>{{ formaterFcfa(chiffrage.manque_livraison_offerte) }}</strong> d'articles pour la livraison offerte.</p>
+      <span class="jauge" aria-hidden="true"><span :style="{ width: `${Math.min(100, Math.round(100 * (1 - chiffrage.manque_livraison_offerte / chiffrage.livraison_offerte_des)))}%` }" /></span>
+    </div>
     <dl class="montants">
       <div><dt>Articles</dt><dd>{{ formaterFcfa(chiffrage.sous_total) }}</dd></div>
       <div>
         <dt>Livraison</dt>
-        <dd>{{ chiffrage.frais_livraison ? formaterFcfa(chiffrage.frais_livraison) : 'Gratuit' }}</dd>
+        <dd>{{ chiffrage.frais_livraison ? formaterFcfa(chiffrage.frais_livraison) : chiffrage.livraison_offerte ? 'Offerte' : 'Gratuit' }}</dd>
       </div>
       <div v-if="chiffrage.remise" class="remise">
         <dt>Réduction {{ chiffrage.code_promo }}</dt><dd>− {{ formaterFcfa(chiffrage.remise) }}</dd>
@@ -47,4 +54,9 @@ const { livraison } = usePanier()
 .recap .acompte dt { color: var(--texte); font-weight: 650; }
 .recap .acompte small { display: block; color: var(--texte-doux); font-weight: 400; }
 .recap .aide { margin: 4px 0 0; }
+.offerte { margin: 0 0 10px; padding: 8px 12px; border-radius: 10px; background: var(--succes-clair); color: var(--succes); font-weight: 700; }
+.vers-offerte { display: grid !important; gap: 6px; margin-bottom: 10px; }
+.vers-offerte p { margin: 0; font-size: 0.92rem; }
+.jauge { display: block; height: 8px; border-radius: 999px; background: var(--fond-doux); overflow: hidden; }
+.jauge span { display: block; height: 100%; border-radius: inherit; background: var(--succes); }
 </style>

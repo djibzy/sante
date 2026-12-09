@@ -94,7 +94,7 @@ async def app() -> AsyncIterator[FastAPI]:
     await _executer(
         "TRUNCATE rayons, produits, zones_livraison, commandes, livreurs, compteurs_factures, "
         "notifications, journal_audit, tenues_proposees, codes_promo, limites_debit, "
-        "membres_equipe, postes_equipe "
+        "membres_equipe, postes_equipe, reglages_boutique "
         "RESTART IDENTITY CASCADE",
         # Postes de l'atelier : capacités d'origine (créées par la migration 0003).
         "UPDATE postes_atelier SET est_actif = true, capacite_jour = CASE code "

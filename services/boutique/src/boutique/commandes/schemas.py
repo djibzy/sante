@@ -101,6 +101,13 @@ class Chiffrage(BaseModel):
     lignes: list[LigneChiffree]
     sous_total: int
     frais_livraison: int
+    livraison_offerte_des: int | None = Field(
+        None, description="Livraison offerte à partir de ce montant d'articles ; vide : jamais"
+    )
+    manque_livraison_offerte: int | None = Field(
+        None, description="Montant d'articles qui manque pour la livraison offerte"
+    )
+    livraison_offerte: bool = Field(False, description="Frais de la zone offerts pour ce panier")
     remise: int = Field(0, description="Réduction du code promo, sur les articles")
     code_promo: str | None = Field(None, description="Code accepté (en majuscules)")
     libelle_promo: str | None = None

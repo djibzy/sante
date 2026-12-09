@@ -11,7 +11,7 @@ from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from boutique import logos, papeterie
+from boutique import logos, papeterie, reglages_vente
 from boutique.atelier import delais, fabrication, stock
 from boutique.atelier.etats import EtatOrdre
 from boutique.commandes import acces, acompte, factures
@@ -313,6 +313,8 @@ async def creer(
                 f"Code « {promotions.normaliser(code_promo)} » : {exc}",
             ) from exc
     remise = reduction.montant if reduction else 0
+    seuil = (await reglages_vente.lire(session)).livraison_offerte_des
+    frais = reglages_vente.frais_offerts(frais, sous_total - remise, seuil)
     commande = Commande(
         statut=statut,
         client_id=acteur,

@@ -8,6 +8,13 @@ useSeoMeta({
 })
 const { regles, sms } = await useRegles()
 const { numero: numeroWhatsapp } = await useWhatsapp()
+const { echangeJours, livraisonOfferteDes } = await useReglagesBoutique()
+const reponseEchange = computed(() => {
+  const personnalise = 'Un article brodé ou imprimé à votre nom n\'est ni repris ni échangé, sauf défaut ou erreur de notre part.'
+  if (echangeJours.value) return `Un article non personnalisé, non porté et dans son emballage peut être échangé, ou donner lieu à un avoir, dans les ${echangeJours.value} jours suivant sa remise. ${personnalise}`
+  if (echangeJours.value === 0) return 'Les articles ne sont ni échangés ni repris, sauf défaut ou erreur de notre part.'
+  return `Écrivez-nous sur WhatsApp : nous étudions chaque demande pour un article non personnalisé, non porté et dans son emballage. ${personnalise}`
+})
 
 interface Reponse { q: string, r: string, lien?: { texte: string, vers: string } }
 interface Groupe { titre: string, questions: Reponse[] }
@@ -60,7 +67,8 @@ const groupes = computed<Groupe[]>(() => [
     questions: [
       {
         q: 'Livrez-vous chez moi ?',
-        r: 'Oui, dans les zones proposées au panier, avec leurs frais. Vous pouvez aussi retirer votre commande à la boutique, sans frais.',
+        r: 'Oui, dans les zones proposées au panier, avec leurs frais. Vous pouvez aussi retirer votre commande à la boutique, sans frais.'
+          + (livraisonOfferteDes.value ? ` La livraison est offerte dès ${formaterFcfa(livraisonOfferteDes.value)} d'articles.` : ''),
         lien: { texte: 'Voir mon panier', vers: '/panier' },
       },
       {
@@ -93,7 +101,7 @@ const groupes = computed<Groupe[]>(() => [
     questions: [
       {
         q: 'Puis-je échanger un article ?',
-        r: 'Un article non personnalisé, non porté et dans son emballage peut être échangé, ou donner lieu à un avoir, dans les 7 jours suivant sa remise. Un article brodé ou imprimé à votre nom n\'est ni repris ni échangé, sauf défaut ou erreur de notre part.',
+        r: reponseEchange.value,
         lien: { texte: 'Conditions de vente, article 7', vers: '/conditions' },
       },
       {

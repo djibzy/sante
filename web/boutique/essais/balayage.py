@@ -318,6 +318,24 @@ def main() -> int:
             page.goto(f"{ADRESSE}{chemin}", wait_until="networkidle")
             erreurs.extend(f"{chemin} : accessibilité, {d}" for d in accessibilite(page))
 
+        # Livraison offerte et échanges : réglés par le propriétaire, repris dans les conditions.
+        courante["chemin"] = "/gestion/reglages (livraison offerte, échanges)"
+        page.goto(f"{ADRESSE}/gestion/reglages", wait_until="networkidle")
+        regles = page.locator(".regles-vente")
+        regles.get_by_label("Offrir la livraison à partir d'un montant d'articles").check()
+        regles.get_by_label("À partir de (FCFA, articles après le code promo)").fill("25000")
+        regles.get_by_label("Nombre de jours").fill("10")
+        regles.get_by_role("button", name="Enregistrer ces règles").click()
+        expect(regles.get_by_role("status")).to_contain_text("Règles enregistrées")
+        page.goto(f"{ADRESSE}/conditions", wait_until="networkidle")
+        expect(page.get_by_text("dans les 10 jours suivant sa remise")).to_be_visible()
+        expect(page.get_by_text("La livraison est offerte quand les articles atteignent")).to_be_visible()
+        page.goto(f"{ADRESSE}/gestion/reglages", wait_until="networkidle")
+        regles.get_by_label("Offrir la livraison à partir d'un montant d'articles").uncheck()
+        regles.get_by_label("Pas encore décidé : le client nous écrit sur WhatsApp").check()
+        regles.get_by_role("button", name="Enregistrer ces règles").click()
+        expect(regles.get_by_role("status")).to_contain_text("Règles enregistrées")
+
         # Un poste de l'équipe, créé avec ses autorisations cochées.
         courante["chemin"] = "/gestion/equipe (nouveau poste)"
         page.goto(f"{ADRESSE}/gestion/equipe", wait_until="networkidle")
