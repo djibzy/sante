@@ -18,6 +18,7 @@ Genre = Literal["femme", "homme", "mixte"]
 Manches = Literal["courtes", "longues"]
 Univers = Literal["tenues", "equipement", "campagnes", "papeterie"]
 HEX = r"^#[0-9a-f]{6}$"
+Disponibilite = Literal["en_stock", "peu", "epuise"]
 
 
 class RayonPublic(BaseModel):
@@ -109,6 +110,10 @@ class VariantePublique(BaseModel):
     couleur: str | None
     couleur_hex: str | None
     prix: int | None = Field(description="Prix effectif en FCFA ; vide si vendu sur demande")
+    disponibilite: Disponibilite | None = Field(
+        None, description="Stock de l'article vendu tel quel ; vide si le stock n'est pas tenu"
+    )
+    restant: int | None = Field(None, description="Pièces restantes, quand il en reste peu")
 
 
 class ProduitResume(BaseModel):
@@ -156,6 +161,23 @@ class ProduitDetail(ProduitResume):
     paliers: list[Palier] = Field([], description="Prix dégressifs selon la quantité commandée")
     en_tete: TypeEnTete | None = Field(None, description="Papeterie : en-tête à saisir")
     feuillets_numerotes: int | None = Field(None, description="Numéros imprimés par pièce")
+    disponibilite: Disponibilite | None = Field(
+        None, description="Stock d'un article sans variante ; vide si le stock n'est pas tenu"
+    )
+    restant: int | None = Field(None, description="Pièces restantes, quand il en reste peu")
+
+
+class RayonTrouve(BaseModel):
+    slug: str
+    nom: str
+
+
+class Suggestions(BaseModel):
+    """Réponses proposées pendant la saisie d'une recherche."""
+
+    produits: list[ProduitResume]
+    rayons: list[RayonTrouve]
+    total: int = Field(description="Produits trouvés en tout pour ce texte")
 
 
 class PageProduits(BaseModel):

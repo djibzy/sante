@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { PageAvis } from '~/types/avis'
 import { formaterNote } from '~/types/avis'
-import type { EnTete, EnTeteGarde, Metier, PageProduits, ProduitDetail } from '~/types/catalogue'
+import type { EnTete, EnTeteGarde, Metier, PageProduits, ProduitDetail, ProduitResume } from '~/types/catalogue'
 import type { LogoChoisi } from '~/utils/logos'
 
 const route = useRoute()
@@ -19,6 +19,11 @@ const { data: voisins } = await useBoutiqueFetch<PageProduits>('/api/v1/produits
   query: { rayon: produit.value.rayon_slug, par_page: 5 },
 })
 const suggestions = computed(() => (voisins.value?.elements ?? []).filter(p => p.slug !== produit.value?.slug).slice(0, 4))
+// « Souvent pris ensemble » : articles d'autres rayons qui complètent celui-ci (même collection,
+// mêmes métiers), à prendre d'un geste.
+const { data: complements } = await useBoutiqueFetch<ProduitResume[]>(
+  () => `/api/v1/produits/${String(route.params.slug)}/complements`,
+)
 const { data: avis } = await useBoutiqueFetch<PageAvis>(
   () => `/api/v1/produits/${String(route.params.slug)}/avis`, { query: { par_page: 5 } },
 )
@@ -54,6 +59,7 @@ const logo = ref<LogoChoisi | null>(null)
 const ajoute = ref(false)
 const erreur = ref('')
 const { ajouter } = usePanier()
+const { ouvrir: ouvrirTiroir } = useTiroirPanier()
 const adresse = useAdresseImage()
 // La photo suit la couleur choisie, quand l'équipe a indiqué la couleur de ses photos. Sans
 // photo de cette couleur, l'article est dessiné dans sa couleur (photo = -1) plutôt que montré
@@ -223,6 +229,7 @@ function ajouterAuPanier() {
   })
   if (taille.value) retenirTaille(p.rayon_slug, taille.value)
   ajoute.value = true
+  ouvrirTiroir({ slug: p.slug, nom: p.nom, variante: variante.value?.libelle ?? null, quantite: Math.max(1, Math.round(quantite.value) || 1) })
 }
 watch([couleur, taille, quantite, personnalisation, logo, enTete, premierNumero], () => {
   ajoute.value = false
@@ -254,11 +261,40 @@ const acompte = computed(() => {
   }
   return null
 })
+// Stock réel de l'article vendu tel quel : celui de la variante choisie, ou du produit sans
+// variante. Vide si le stock n'est pas tenu (fait à la demande, inventaire pas encore saisi).
+const etatStock = computed(() => {
+  const p = produit.value!
+  return p.variantes.length ? variante.value ?? null : p
+})
+const precisionStock = computed(() => {
+  if (!variante.value) return ''
+  if (taille.value) return ` en ${produit.value!.rayon_slug === 'chaussures' ? 'pointure' : 'taille'} ${taille.value}`
+  return couleur.value ? ` en ${couleur.value}` : ''
+})
+const phraseStock = computed(() => phraseDisponibilite(
+  etatStock.value?.disponibilite, etatStock.value?.restant, produit.value!.delai_jours, precisionStock.value,
+))
+function epuiseTaille(t: string): boolean {
+  const memes = produit.value!.variantes.filter(v => v.taille === t && (!couleur.value || v.couleur === couleur.value))
+  return memes.length > 0 && memes.every(v => v.disponibilite === 'epuise')
+}
+const lienRetourEnStock = computed(() => {
+  if (etatStock.value?.disponibilite !== 'epuise' || !numeroWhatsapp.value) return null
+  const p = produit.value!
+  return lienPrevenir(numeroWhatsapp.value, p.nom, variante.value?.libelle ?? null, variante.value?.sku ?? p.slug)
+})
 const delai = computed(() => {
   const p = produit.value!
   if (p.fabrique_sur_commande) return `${p.personnalisable ? 'Brodé' : 'Fabriqué'} pour vous à Bamako : comptez ${p.delai_jours} jours. La date exacte vous est donnée à la commande.`
+  if (phraseStock.value) return 'La date exacte de votre commande vous est donnée dans le panier.'
   return `En stock, ou sous ${p.delai_jours} jours. La date exacte vous est donnée dans le panier.`
 })
+
+// Épuisé partout (stock tenu) : commandable avec un délai, « BackOrder » pour les moteurs.
+function toutEpuise(p: ProduitDetail): boolean {
+  return p.variantes.length ? p.variantes.every(v => v.disponibilite === 'epuise') : p.disponibilite === 'epuise'
+}
 
 // Adresses absolues (partages, moteurs de recherche), définies avant leur premier usage.
 const origine = useRequestURL().origin
@@ -287,7 +323,7 @@ useHead(() => {
     sku: p.slug,
     brand: { '@type': 'Brand', name: 'Bibou' },
     image: p.images.map(i => absolue(i.url)),
-    offers: { '@type': 'Offer', price: p.prix_public, priceCurrency: 'XOF', availability: 'https://schema.org/InStock' },
+    offers: { '@type': 'Offer', price: p.prix_public, priceCurrency: 'XOF', availability: `https://schema.org/${toutEpuise(p) ? 'BackOrder' : 'InStock'}` },
   }
   if (p.nombre_avis && p.note_moyenne) {
     donnees.aggregateRating = {
@@ -398,7 +434,7 @@ useHead(() => {
               <NuxtLink to="/guide-des-tailles" class="guide">Guide des tailles</NuxtLink>
             </legend>
             <div class="tailles">
-              <label v-for="t in produit.tailles" :key="t" class="taille" :class="{ actif: taille === t, indisponible: !tailleDisponible(t) }">
+              <label v-for="t in produit.tailles" :key="t" class="taille" :class="{ actif: taille === t, indisponible: !tailleDisponible(t), epuisee: tailleDisponible(t) && epuiseTaille(t) }" :title="tailleDisponible(t) && epuiseTaille(t) ? 'Épuisée pour le moment : commandable avec un délai' : undefined">
                 <input v-model="taille" type="radio" name="taille" :value="t" :disabled="!tailleDisponible(t)" class="visuellement-cache">
                 {{ t }}
               </label>
@@ -434,6 +470,13 @@ useHead(() => {
             <input id="premier-numero" v-model.number="premierNumero" type="number" min="1" max="9999999" placeholder="1" inputmode="numeric">
             <span class="aide">{{ produit.feuillets_numerotes }} numéros par carnet : vos feuilles seront numérotées du {{ plage[0].toLocaleString('fr-FR') }} au {{ plage[1].toLocaleString('fr-FR') }}. Pour continuer une série, indiquez le numéro qui suit le dernier utilisé.</span>
           </div>
+
+          <p v-if="phraseStock" class="stock" :class="etatStock?.disponibilite" role="status">
+            {{ phraseStock }}
+            <a v-if="lienRetourEnStock" :href="lienRetourEnStock" target="_blank" rel="noopener" class="prevenir">
+              Prévenez-moi sur WhatsApp quand il revient
+            </a>
+          </p>
 
           <div class="achat">
             <div class="champ quantite">
@@ -491,6 +534,14 @@ useHead(() => {
       </div>
     </div>
 
+    <section v-if="produit.vendable_en_ligne && complements?.length" class="ensemble" aria-labelledby="titre-ensemble">
+      <h2 id="titre-ensemble">Souvent pris ensemble</h2>
+      <p class="aide">Pour compléter la tenue : choisissez la taille et ajoutez, sans quitter cette page.</p>
+      <div class="liste-ensemble">
+        <AjoutRapide v-for="p in complements" :key="p.id" :produit="p" :whatsapp="numeroWhatsapp" />
+      </div>
+    </section>
+
     <AvisProduit v-if="produit.vendable_en_ligne && avis" :slug="produit.slug" :page="avis" />
 
     <section v-if="suggestions.length" class="suggestions">
@@ -514,6 +565,14 @@ useHead(() => {
 
 <style scoped>
 .habituelle { margin: 6px 0 0; }
+.stock { margin: 4px 0 10px; font-weight: 650; color: var(--succes); display: grid; gap: 4px; }
+.stock.peu { color: #a15c00; }
+.stock.epuise { color: var(--texte); font-weight: 600; }
+.stock .prevenir { font-weight: 650; justify-self: start; }
+.taille.epuisee { border-style: dashed; color: var(--texte-doux); }
+.ensemble { margin-top: 40px; max-width: 720px; }
+.ensemble h2 { margin-bottom: 4px; }
+.liste-ensemble { margin-top: 8px; border-bottom: 1px solid var(--bordure); }
 .fiche { padding-top: 20px; }
 .fil { margin-bottom: 16px; color: var(--texte-doux); font-size: 0.92rem; }
 .fil a { color: inherit; }

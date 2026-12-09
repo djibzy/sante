@@ -102,6 +102,18 @@ export interface Variante {
   couleur: string | null
   couleur_hex: string | null
   prix: number | null
+  disponibilite?: Disponibilite | null // vide : stock non tenu (fait à la demande…)
+  restant?: number | null // pièces restantes, quand il en reste peu
+}
+
+/** Stock d'un article vendu tel quel : épuisé, il reste commandable avec son délai. */
+export type Disponibilite = 'en_stock' | 'peu' | 'epuise'
+
+/** Suggestions pendant la saisie d'une recherche. */
+export interface Suggestions {
+  produits: ProduitResume[]
+  rayons: { slug: string, nom: string }[]
+  total: number
 }
 
 export interface ProduitDetail extends ProduitResume {
@@ -116,6 +128,8 @@ export interface ProduitDetail extends ProduitResume {
   entretien: string
   variantes: Variante[]
   images: Image[]
+  disponibilite?: Disponibilite | null // article sans variante
+  restant?: number | null
 }
 
 export interface PageProduits {
