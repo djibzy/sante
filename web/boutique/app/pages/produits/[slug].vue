@@ -154,7 +154,9 @@ function retenirTaille(rayon: string, choisie: string) {
     localStorage.setItem(CLE_TAILLES, JSON.stringify({ ...taillesRetenues(), [rayon]: choisie }))
   } catch { /* navigation privée : rien de grave */ }
 }
+const { retenir: retenirVu } = useVusRecemment()
 onMounted(() => {
+  retenirVu(produit.value!.slug)
   try {
     const garde = JSON.parse(localStorage.getItem(CLE_EN_TETE) ?? 'null') as Partial<EnTete> | null
     if (garde && produit.value?.en_tete) Object.assign(enTete, garde)
@@ -502,6 +504,7 @@ useHead(() => {
             <li>{{ delai }}</li>
             <li>{{ produit.acompte_pourcent && produit.acompte_toujours ? `Acompte de ${produit.acompte_pourcent} % à la confirmation, le reste à la livraison` : 'Paiement à la livraison' }}, en espèces ou par transfert Orange Money ou Moov Money.</li>
             <li>Pour une équipe : <NuxtLink to="/services#structures">demandez un devis</NuxtLink> au prix professionnel.</li>
+            <li>Livraison, échanges, broderie : <NuxtLink to="/questions-frequentes">questions fréquentes</NuxtLink>.</li>
           </ul>
         </template>
 
@@ -548,6 +551,8 @@ useHead(() => {
       <h2>Dans le même rayon</h2>
       <GrilleProduits :produits="suggestions" />
     </section>
+
+    <VusRecemment :exclure="produit.slug" />
 
     <template v-if="produit.vendable_en_ligne && prix !== null">
       <div class="espace-barre" />

@@ -3,6 +3,7 @@ import type { ProduitResume } from '~/types/catalogue'
 
 const props = defineProps<{ produit: ProduitResume }>()
 const adresse = useAdresseImage()
+const { ouvrir: ouvrirAjout } = useAjoutRapide()
 const photoAbsente = ref(false) // hors ligne, photo pas encore vue : le pictogramme la remplace
 const remise = computed(() => {
   const { prix_public: prix, prix_avant_promo: avant } = props.produit
@@ -49,13 +50,28 @@ const delai = computed(() => {
     </div>
   </NuxtLink>
   <BoutonFavori :slug="produit.slug" :nom="produit.nom" class="bouton-favori" />
+  <button
+    v-if="produit.vendable_en_ligne && produit.prix_public !== null" type="button" class="ajout-rapide"
+    :aria-label="`Ajout rapide : ${produit.nom}`" @click="ouvrirAjout(produit)"
+  >
+    <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 8h14l-1.2 12H6.2zM9 8V6a3 3 0 0 1 6 0v2M12 11v6M9 14h6" /></svg>
+    Ajouter
+  </button>
   </article>
 </template>
 
 <style scoped>
-.carte-produit { position: relative; }
-.lien { display: flex; flex-direction: column; color: inherit; text-decoration: none; }
+.carte-produit { position: relative; display: flex; flex-direction: column; }
+.lien { flex: 1; display: flex; flex-direction: column; color: inherit; text-decoration: none; }
 .bouton-favori { position: absolute; top: 10px; right: 10px; }
+/* Ajout rapide : sous le prix, à portée de pouce, sans ouvrir la fiche. */
+.ajout-rapide {
+  margin-top: 8px; width: 100%; min-height: 40px; display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+  border: 1.5px solid var(--primaire); border-radius: 999px; background: var(--surface); color: var(--primaire);
+  font: inherit; font-weight: 700; font-size: 0.92rem; cursor: pointer;
+}
+.ajout-rapide:hover { background: var(--primaire); color: #fff; }
+.ajout-rapide svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 .visuel {
   position: relative; display: grid; place-items: center; aspect-ratio: 4 / 5; border-radius: var(--rayon);
   background: var(--fond-doux); overflow: hidden;

@@ -5,7 +5,7 @@ import type { ProduitDetail, ProduitResume } from '~/types/catalogue'
 // prend d'un geste, en choisissant seulement sa taille ou sa couleur. La taille habituelle du
 // rayon, gardée sur l'appareil par la fiche produit, est choisie d'office.
 const props = defineProps<{ produit: ProduitResume, whatsapp?: string | null }>()
-const emit = defineEmits<{ ajoute: [] }>()
+const emit = defineEmits<{ ajoute: [variante: string | null] }>()
 const adresse = useAdresseImage()
 const { appeler } = useApiBoutique()
 const { requete } = useApercu()
@@ -45,15 +45,17 @@ onMounted(async () => {
 })
 watch(choix, () => { ajoute.value = false })
 
+// Papeterie à en-tête : l'en-tête se saisit sur la fiche, pas d'ajout rapide.
+const surLaFiche = computed(() => !!detail.value?.en_tete)
 function prendre() {
   const p = detail.value
-  if (!p || (variantes.value.length && !variante.value)) return
+  if (!p || surLaFiche.value || (variantes.value.length && !variante.value)) return
   ajouter({
     produit_id: p.id, variante_id: variante.value?.id ?? null, quantite: 1, personnalisation: null,
     slug: p.slug, nom: p.nom, variante: variante.value?.libelle ?? null, rayon_slug: p.rayon_slug, prix_indicatif: prix.value,
   })
   ajoute.value = true
-  emit('ajoute')
+  emit('ajoute', variante.value?.libelle ?? null)
 }
 </script>
 
@@ -76,7 +78,8 @@ function prendre() {
         {{ stock }}<template v-if="prevenir"> · <a :href="prevenir" target="_blank" rel="noopener">Prévenez-moi</a></template>
       </span>
     </div>
-    <span v-if="ajoute" class="fait" role="status">Ajouté</span>
+    <NuxtLink v-if="surLaFiche" :to="`/produits/${produit.slug}`" class="bouton bouton-secondaire">Choisir</NuxtLink>
+    <span v-else-if="ajoute" class="fait" role="status">Ajouté</span>
     <button
       v-else type="button" class="bouton bouton-secondaire" :disabled="!detail || (variantes.length > 0 && !variante)"
       :aria-label="`Ajouter ${produit.nom} au panier`" @click="prendre"

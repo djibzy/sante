@@ -43,6 +43,7 @@ PUBLIQUES = [
     "/recherche?q=blouse",
     "/favoris",
     "/guide-des-tailles",
+    "/questions-frequentes",
     "/broderie",
     "/services",
     "/hors-ligne",
@@ -215,6 +216,17 @@ def main() -> int:
         champ.press("Enter")
         page.wait_for_url(re.compile(r"/produits/"))
 
+        courante["chemin"] = "ajout rapide depuis la liste"
+        page.goto(f"{ADRESSE}/rayons/pantalons", wait_until="networkidle")
+        page.get_by_role("button", name="Ajout rapide : Pantalon médical unisexe").click()
+        fenetre = page.get_by_role("dialog", name="Ajout rapide")
+        fenetre.get_by_role("combobox").select_option(label="Taille S · Blanc")
+        erreurs.extend(f"ajout rapide : accessibilité, {d}" for d in accessibilite(page))
+        fenetre.get_by_role("button", name=re.compile("^Ajouter")).click()
+        expect(page.get_by_role("dialog", name="Ajouté au panier")).to_contain_text("Taille S")
+        page.keyboard.press("Escape")
+        page.evaluate("localStorage.removeItem('bibou-panier')")
+
         courante["chemin"] = "navigation du téléphone"
         page.goto(f"{ADRESSE}/", wait_until="networkidle")
         onglets = page.get_by_role("navigation", name="Navigation principale")
@@ -255,6 +267,10 @@ def main() -> int:
         page.keyboard.press("Escape")
         expect(tiroir).to_have_count(0)
         expect(page.get_by_role("heading", name="Souvent pris ensemble")).to_be_visible()
+        # Vu récemment : la tunique regardée revient sur une autre fiche.
+        page.goto(f"{ADRESSE}/produits/pantalon-unisexe", wait_until="networkidle")
+        vus = page.get_by_role("region", name="Vus récemment")
+        expect(vus.get_by_role("link", name=re.compile("Tunique col V"))).to_be_visible()
         page.goto(f"{ADRESSE}/panier", wait_until="networkidle")
         expect(page.locator(".ligne")).to_have_count(1)
         expect(page.locator(".ligne")).to_contain_text("M")
