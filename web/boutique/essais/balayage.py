@@ -180,6 +180,28 @@ def main() -> int:
 
         # Téléphone : barre d'onglets en bas de l'accueil, remplacée sur la fiche d'un produit par
         # la barre d'achat, qui ramène au choix de la taille tant qu'il n'est pas fait.
+        courante["chemin"] = "menus de l'ordinateur"
+        bureau = navigateur.new_context(viewport={"width": 1280, "height": 800}).new_page()
+        bureau.goto(f"{ADRESSE}/", wait_until="networkidle")
+        rayons = bureau.get_by_role("navigation", name="Rayons")
+        # Six entrées, dont trois sous-menus ; un clic ouvre le sous-menu même après le survol.
+        expect(rayons.locator(".entree")).to_have_count(6)
+        for entree, lien in (
+            ("Tenues médicales", "Toutes les tenues"),
+            ("Kits et matériel", "Kits de soins"),
+            ("Structures", "Habiller toute l'équipe"),
+        ):
+            rayons.get_by_role("button", name=entree).click()
+            expect(rayons.get_by_role("link", name=lien)).to_be_visible()
+        bureau.get_by_role("button", name="Mon espace").click()
+        espace = bureau.get_by_role("navigation", name="Mon espace")
+        expect(espace.get_by_role("link", name="Mes commandes")).to_be_visible()
+        erreurs.extend(f"menus : accessibilité, {d}" for d in accessibilite(bureau))
+        pied = bureau.locator("footer")
+        for colonne in ("La boutique", "Aide", "Pour les structures"):
+            expect(pied.get_by_role("navigation", name=colonne)).to_be_visible()
+        bureau.context.close()
+
         courante["chemin"] = "navigation du téléphone"
         page.goto(f"{ADRESSE}/", wait_until="networkidle")
         onglets = page.get_by_role("navigation", name="Navigation principale")
