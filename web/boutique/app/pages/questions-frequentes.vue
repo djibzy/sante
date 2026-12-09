@@ -157,6 +157,7 @@ useHead(() => ({
       <a v-if="numeroWhatsapp" :href="`https://wa.me/${numeroWhatsapp}?text=${encodeURIComponent('Bonjour Bibou, j\'ai une question.')}`" target="_blank" rel="noopener" class="bouton bouton-sourire">
         Écrire sur WhatsApp
       </a>
+      <NuxtLink to="/contact" class="bouton bouton-secondaire">Laisser un message</NuxtLink>
     </div>
   </section>
 </template>

@@ -103,6 +103,8 @@ onBeforeUnmount(() => window.removeEventListener('keydown', fermer))
             <NuxtLink to="/mes-commandes">Mes commandes</NuxtLink>
             <NuxtLink to="/favoris">Mes favoris</NuxtLink>
             <NuxtLink to="/mon-compte">Mon compte</NuxtLink>
+            <NuxtLink to="/questions-frequentes" class="lien-aide">Questions fréquentes</NuxtLink>
+            <NuxtLink to="/contact">Nous contacter</NuxtLink>
           </div>
         </div>
         <a v-if="whatsapp" :href="whatsapp" target="_blank" rel="noopener" class="bouton bouton-discret lien-whatsapp" aria-label="Nous écrire sur WhatsApp">
@@ -207,6 +209,8 @@ onBeforeUnmount(() => window.removeEventListener('keydown', fermer))
       <NuxtLink to="/services" class="tout">Tous nos services</NuxtLink>
     </details>
     <p class="titre-tiroir">Aide et compte</p>
+    <NuxtLink to="/questions-frequentes" class="lien-tiroir">Questions fréquentes</NuxtLink>
+    <NuxtLink to="/contact" class="lien-tiroir">Nous contacter</NuxtLink>
     <NuxtLink to="/guide-des-tailles" class="lien-tiroir">Guide des tailles</NuxtLink>
     <NuxtLink to="/mon-compte" class="lien-tiroir">Mon compte</NuxtLink>
     <NuxtLink v-if="espaceEquipe" :to="espaceEquipe.lien" class="lien-tiroir">Espace de l'équipe : {{ espaceEquipe.nom.toLowerCase() }}</NuxtLink>

@@ -19,6 +19,7 @@ const TOUS_LES_GROUPES: { nom: string, liens: Lien[] }[] = [
     liens: [
       { nom: 'Commandes', lien: '/gestion', droits: ['commandes.voir'] },
       { nom: 'Livraisons', lien: '/gestion/livraisons', droits: ['livraisons'] },
+      { nom: 'Messages du site', lien: '/gestion/contact', droits: ['clients', 'commandes.voir'] },
       { nom: 'Atelier', lien: '/atelier' },
     ],
   },

@@ -1,5 +1,6 @@
 """Réglages de la boutique, réservés au propriétaire : le numéro WhatsApp affiché partout
-(en-tête, accueil, pied de page, fiches), les règles de vente (livraison offerte, échanges ;
+(en-tête, accueil, pied de page, fiches), les réseaux sociaux (``boutique.reseaux``), les
+règles de vente (livraison offerte, échanges ;
 ``boutique.reglages_vente``) et le catalogue d'essai du mode aperçu (``boutique.apercu``) ; le
 prix des logos se règle dans ``routes.logos``.
 
@@ -12,6 +13,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from boutique import catalogue_essai, reglages_vente
+from boutique import reseaux as liens_reseaux
 from boutique.equipe.autorisations import exiger_proprietaire
 from boutique.models import JournalAudit, ReglageBoutique
 from socle.audit import journaliser
@@ -36,6 +38,10 @@ class Reglages(BaseModel):
         description="Jours pour échanger un article non personnalisé ; 0 : pas d'échange ; "
         "vide : règle pas encore fixée",
     )
+    reseaux: liens_reseaux.Reseaux = Field(
+        default_factory=liens_reseaux.Reseaux,
+        description="Pages de la boutique sur les réseaux sociaux",
+    )
 
 
 class NouveauxReglages(BaseModel):
@@ -55,6 +61,7 @@ async def _lire(session: AsyncSession) -> Reglages:
         whatsapp=e164.removeprefix("+") if e164 else None,
         livraison_offerte_des=vente.livraison_offerte_des,
         echange_jours=vente.echange_jours,
+        reseaux=await liens_reseaux.lire(session),
     )
 
 
@@ -114,6 +121,31 @@ async def regler_vente(
         acteur_id=principal.id,
         objet_type="boutique",
         details={"avant": avant.model_dump(), "apres": donnees.model_dump()},
+    )
+    await session.commit()
+    return await _lire(session)
+
+
+@routeur.put("/admin/reglages/reseaux", summary="Liens des réseaux sociaux (propriétaire)")
+async def regler_reseaux(
+    donnees: liens_reseaux.Reseaux,
+    principal: Principal = Depends(exiger_proprietaire),
+    session: AsyncSession = Depends(session_db),
+) -> Reglages:
+    try:
+        avant = await liens_reseaux.ecrire(session, donnees)
+    except liens_reseaux.AdresseRefusee as exc:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(exc)) from exc
+    journaliser(
+        session,
+        JournalAudit,
+        action="reglages.reseaux",
+        acteur_id=principal.id,
+        objet_type="boutique",
+        details={
+            "avant": avant.model_dump(),
+            "apres": (await liens_reseaux.lire(session)).model_dump(),
+        },
     )
     await session.commit()
     return await _lire(session)

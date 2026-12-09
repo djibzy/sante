@@ -1,6 +1,6 @@
 /**
  * Réglages publics de la boutique, réglés par le propriétaire dans la gestion : numéro WhatsApp
- * (chiffres seuls, avec l'indicatif), livraison offerte, délai d'échange. Un seul appel pour toute
+ * (chiffres seuls, avec l'indicatif), livraison offerte, délai d'échange, réseaux sociaux. Un seul appel pour toute
  * la page : la clé est partagée ; la gestion la rafraîchit après un changement.
  */
 export const CLE_REGLAGES = 'reglages-boutique'
@@ -9,6 +9,15 @@ export interface ReglagesBoutique {
   whatsapp: string | null
   livraison_offerte_des?: number | null // vide : pas de livraison offerte
   echange_jours?: number | null // 0 : pas d'échange ; vide : règle pas encore fixée
+  reseaux?: Reseaux
+}
+
+/** Pages de la boutique sur les réseaux sociaux ; vide : le réseau n'est pas montré. */
+export const RESEAUX = ['facebook', 'instagram', 'tiktok', 'youtube', 'linkedin'] as const
+export type Reseau = typeof RESEAUX[number]
+export type Reseaux = Partial<Record<Reseau, string | null>>
+export const NOMS_RESEAUX: Record<Reseau, string> = {
+  facebook: 'Facebook', instagram: 'Instagram', tiktok: 'TikTok', youtube: 'YouTube', linkedin: 'LinkedIn',
 }
 
 export async function useReglagesBoutique() {
@@ -17,6 +26,9 @@ export async function useReglagesBoutique() {
     reglages: data,
     livraisonOfferteDes: computed(() => data.value?.livraison_offerte_des ?? null),
     echangeJours: computed(() => data.value?.echange_jours ?? null),
+    reseaux: computed(() => RESEAUX
+      .map(nom => ({ nom, titre: NOMS_RESEAUX[nom], lien: data.value?.reseaux?.[nom] ?? null }))
+      .filter((r): r is { nom: Reseau, titre: string, lien: string } => Boolean(r.lien))),
   }
 }
 
