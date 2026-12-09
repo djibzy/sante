@@ -43,6 +43,7 @@ PUBLIQUES = [
     "/recherche?q=blouse",
     "/favoris",
     "/guide-des-tailles",
+    "/questions-frequentes",
     "/broderie",
     "/services",
     "/hors-ligne",
@@ -155,7 +156,7 @@ def poids(navigateur: Browser, chemin: str) -> int:
 def main() -> int:
     erreurs: list[str] = []
     with sync_playwright() as p:
-        navigateur = p.chromium.launch()
+        navigateur = p.chromium.launch(executable_path=os.environ.get("CHROME") or None)
         page = navigateur.new_context(viewport={"width": 390, "height": 844}).new_page()
         courante = {"chemin": ""}
 
@@ -202,6 +203,30 @@ def main() -> int:
             expect(pied.get_by_role("navigation", name=colonne)).to_be_visible()
         bureau.context.close()
 
+        courante["chemin"] = "suggestions de recherche"
+        page.goto(f"{ADRESSE}/", wait_until="networkidle")
+        champ = page.get_by_role("combobox", name="Rechercher un produit").first
+        champ.fill("blou")
+        suggestions = page.get_by_role("listbox", name="Suggestions")
+        expect(suggestions.get_by_role("option").first).to_be_visible()
+        expect(suggestions).to_contain_text("Blouses médicales")
+        erreurs.extend(f"suggestions : accessibilité, {d}" for d in accessibilite(page))
+        champ.press("ArrowDown")
+        champ.press("ArrowDown")
+        champ.press("Enter")
+        page.wait_for_url(re.compile(r"/produits/"))
+
+        courante["chemin"] = "ajout rapide depuis la liste"
+        page.goto(f"{ADRESSE}/rayons/pantalons", wait_until="networkidle")
+        page.get_by_role("button", name="Ajout rapide : Pantalon médical unisexe").click()
+        fenetre = page.get_by_role("dialog", name="Ajout rapide")
+        fenetre.get_by_role("combobox").select_option(label="Taille S · Blanc")
+        erreurs.extend(f"ajout rapide : accessibilité, {d}" for d in accessibilite(page))
+        fenetre.get_by_role("button", name=re.compile("^Ajouter")).click()
+        expect(page.get_by_role("dialog", name="Ajouté au panier")).to_contain_text("Taille S")
+        page.keyboard.press("Escape")
+        page.evaluate("localStorage.removeItem('bibou-panier')")
+
         courante["chemin"] = "navigation du téléphone"
         page.goto(f"{ADRESSE}/", wait_until="networkidle")
         onglets = page.get_by_role("navigation", name="Navigation principale")
@@ -229,8 +254,23 @@ def main() -> int:
         page.goto(f"{ADRESSE}/produits/tunique-col-v", wait_until="networkidle")
         page.get_by_text("Quelle taille choisir ?").click()
         page.get_by_label("Tour de poitrine (cm)").fill("93")
-        page.get_by_role("button", name="Choisir M").click()
+        page.get_by_role("button", name="Choisir M", exact=True).click()
         page.get_by_role("button", name="Ajouter au panier").click()
+        # Le panier s'ouvre sur le côté, avec de quoi compléter la tenue.
+        tiroir = page.get_by_role("dialog", name="Ajouté au panier")
+        expect(tiroir).to_be_visible()
+        expect(tiroir).to_contain_text("Votre panier : 1 article")
+        expect(tiroir.get_by_role("heading", name="Complétez la tenue")).to_be_visible()
+        # Contrastes mesurés une fois le tiroir entré (fondu de 0,2 s).
+        page.evaluate("Promise.allSettled(document.getAnimations().map(a => a.finished))")
+        erreurs.extend(f"panier sur le côté : accessibilité, {d}" for d in accessibilite(page))
+        page.keyboard.press("Escape")
+        expect(tiroir).to_have_count(0)
+        expect(page.get_by_role("heading", name="Souvent pris ensemble")).to_be_visible()
+        # Vu récemment : la tunique regardée revient sur une autre fiche.
+        page.goto(f"{ADRESSE}/produits/pantalon-unisexe", wait_until="networkidle")
+        vus = page.get_by_role("region", name="Vus récemment")
+        expect(vus.get_by_role("link", name=re.compile("Tunique col V"))).to_be_visible()
         page.goto(f"{ADRESSE}/panier", wait_until="networkidle")
         expect(page.locator(".ligne")).to_have_count(1)
         expect(page.locator(".ligne")).to_contain_text("M")

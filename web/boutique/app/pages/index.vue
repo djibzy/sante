@@ -113,6 +113,8 @@ const AUTRES = [
       <GrilleProduits :produits="essentiels?.elements ?? []" />
     </section>
 
+    <ClientOnly><VusRecemment class="conteneur" /></ClientOnly>
+
     <section v-if="familles.length" class="conteneur section">
       <div class="nuancier">
         <div class="titre-section">

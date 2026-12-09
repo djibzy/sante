@@ -1,9 +1,30 @@
 """Mise en forme des produits pour l'API publique (prix masqués pour le pharmaceutique)."""
 
+from typing import Any
+from uuid import UUID
+
 from boutique.config import ParametresBoutique
 from boutique.models import ImageProduit, Produit
 from boutique.paliers import Palier
-from boutique.schemas import Couleur, ImagePublique, ProduitDetail, ProduitResume, VariantePublique
+from boutique.schemas import (
+    Couleur,
+    Disponibilite,
+    ImagePublique,
+    ProduitDetail,
+    ProduitResume,
+    VariantePublique,
+)
+
+PEU = 5  # à partir de ce nombre de pièces ou moins : « Plus que 3 » (boutique.vente)
+
+
+def qualifier(niveau: int) -> tuple[Disponibilite, int | None]:
+    if niveau <= 0:
+        return "epuise", None
+    if niveau <= PEU:
+        return "peu", niveau
+    return "en_stock", None
+
 
 ORDRE_TAILLES = ["XXS", "XS", "S", "M", "L", "XL", "XXL", "XXXL", "4XL"]
 
@@ -66,9 +87,22 @@ def vers_resume(produit: Produit) -> ProduitResume:
     )
 
 
-def vers_detail(produit: Produit, regle: ParametresBoutique | None = None) -> ProduitDetail:
+def vers_detail(
+    produit: Produit,
+    regle: ParametresBoutique | None = None,
+    niveaux: dict[UUID | None, int] | None = None,
+) -> ProduitDetail:
+    """``niveaux`` : stock par variante (``boutique.vente.niveaux_du_produit``), si tenu."""
+
+    def stock(variante_id: UUID | None) -> dict[str, Any]:
+        if niveaux is None:
+            return {}
+        disponibilite, restant = qualifier(niveaux.get(variante_id, 0))
+        return {"disponibilite": disponibilite, "restant": restant}
+
     variantes = [
         VariantePublique(
+            **stock(v.id),
             id=v.id,
             sku=v.sku,
             libelle=v.libelle,
@@ -100,4 +134,5 @@ def vers_detail(produit: Produit, regle: ParametresBoutique | None = None) -> Pr
         else [],
         en_tete=produit.en_tete,
         feuillets_numerotes=produit.feuillets_numerotes,
+        **(stock(None) if not variantes else {}),
     )

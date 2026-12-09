@@ -35,6 +35,7 @@ const aLaDemande = (index: number) => !!chiffrage.value?.acompte && !!chiffrage.
       <p>Votre panier est vide.</p>
       <NuxtLink to="/" class="bouton">Voir les produits</NuxtLink>
     </div>
+    <VusRecemment v-if="monte && !lignes.length" />
     <div v-else class="colonnes">
       <ul class="lignes" aria-label="Articles du panier">
         <li v-for="(ligne, index) in lignes" :key="`${ligne.produit_id}-${ligne.variante_id}-${ligne.personnalisation}-${ligne.logo}-${ligne.emplacement_logo}-${ligne.en_tete?.structure}-${ligne.en_tete?.numero_ordre}-${ligne.numero_debut}`" class="carte ligne">

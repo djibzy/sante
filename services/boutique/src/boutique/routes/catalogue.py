@@ -26,9 +26,13 @@ from boutique.schemas import (
     MetierPublic,
     PageProduits,
     ProduitDetail,
+    ProduitResume,
     RayonPublic,
+    RayonTrouve,
+    Suggestions,
     Univers,
 )
+from boutique.vente import complements, niveaux_du_produit
 from boutique.vues import rang_taille, vers_detail, vers_resume
 from socle.db import session_db
 from socle.limites import LimiteDebit
@@ -268,4 +272,72 @@ async def produit(
     trouve = (await session.execute(requete)).scalar_one_or_none()
     if trouve is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Produit introuvable")
-    return vers_detail(trouve, request.app.state.parametres)
+    niveaux = await niveaux_du_produit(session, trouve)
+    return vers_detail(trouve, request.app.state.parametres, niveaux)
+
+
+@routeur.get(
+    "/produits/{slug}/complements",
+    summary="Articles d'autres rayons qui vont avec ce produit (« souvent pris ensemble »)",
+)
+async def produits_complementaires(
+    slug: str,
+    apercu: bool = Depends(apercu_actif),
+    session: AsyncSession = Depends(session_db),
+) -> list[ProduitResume]:
+    produit = await session.scalar(
+        select(Produit)
+        .join(Produit.rayon)
+        .options(contains_eager(Produit.rayon))
+        .where(Produit.slug == slug, produit_visible(apercu), Rayon.est_actif)
+    )
+    if produit is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Produit introuvable")
+    return [vers_resume(p) for p in await complements(session, produit, apercu)]
+
+
+@routeur.get("/suggestions", summary="Suggestions pendant la saisie d'une recherche")
+async def suggestions(
+    q: str = Query(min_length=2, max_length=100, description="Début de la recherche"),
+    apercu: bool = Depends(apercu_actif),
+    session: AsyncSession = Depends(session_db),
+) -> Suggestions:
+    filtres = _filtres_de_base(None, q, apercu=apercu)
+    # Le nom qui commence par le texte d'abord (« blou » : les blouses avant le reste).
+    debut = func.immutable_unaccent(motif_recherche(q.strip().lower())[1:])
+    commence = _sans_accents(Produit.nom).like(debut, escape="\\")
+    total = await session.scalar(
+        select(func.count()).select_from(Produit).join(Produit.rayon).where(*filtres)
+    )
+    produits = (
+        (
+            await session.execute(
+                select(Produit)
+                .join(Produit.rayon)
+                .options(
+                    contains_eager(Produit.rayon),
+                    selectinload(Produit.images),
+                    selectinload(Produit.variantes),
+                )
+                .where(*filtres)
+                .order_by(commence.desc(), Produit.nombre_avis.desc(), Produit.nom)
+                .limit(5)
+            )
+        )
+        .scalars()
+        .all()
+    )
+    motif = func.immutable_unaccent(motif_recherche(q.strip().lower()))
+    rayons = (
+        await session.scalars(
+            select(Rayon)
+            .where(Rayon.est_actif, _sans_accents(Rayon.nom).like(motif, escape="\\"))
+            .order_by(Rayon.position, Rayon.nom)
+            .limit(3)
+        )
+    ).all()
+    return Suggestions(
+        produits=[vers_resume(p) for p in produits],
+        rayons=[RayonTrouve(slug=r.slug, nom=r.nom) for r in rayons],
+        total=total or 0,
+    )
