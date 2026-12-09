@@ -250,7 +250,7 @@ def main() -> int:
         expect(tiroir).to_contain_text("Votre panier : 1 article")
         expect(tiroir.get_by_role("heading", name="Complétez la tenue")).to_be_visible()
         # Contrastes mesurés une fois le tiroir entré (fondu de 0,2 s).
-        page.evaluate("Promise.all(document.getAnimations().map(a => a.finished))")
+        page.evaluate("Promise.allSettled(document.getAnimations().map(a => a.finished))")
         erreurs.extend(f"panier sur le côté : accessibilité, {d}" for d in accessibilite(page))
         page.keyboard.press("Escape")
         expect(tiroir).to_have_count(0)
