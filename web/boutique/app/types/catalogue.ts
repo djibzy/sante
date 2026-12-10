@@ -80,6 +80,7 @@ export interface ProduitResume {
   prix_public: number | null
   prix_pro: number | null
   prix_avant_promo: number | null
+  promo_jusqu_au?: string | null // dernier jour du prix barré
   image: Image | null
   genre: 'femme' | 'homme' | 'mixte' | null
   metiers: string[]

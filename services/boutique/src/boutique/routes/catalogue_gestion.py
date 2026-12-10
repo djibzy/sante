@@ -64,6 +64,7 @@ def _vue(produit: Produit) -> ProduitGestion:
         entretien=produit.entretien,
         est_nouveau=produit.est_nouveau,
         prix_avant_promo=produit.prix_avant_promo,
+        promo_jusqu_au=produit.promo_jusqu_au,
         paliers=[Palier.model_validate(p) for p in produit.paliers],
         en_tete=produit.en_tete,
         feuillets_numerotes=produit.feuillets_numerotes,

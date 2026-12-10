@@ -95,6 +95,9 @@ class Produit(IdMixin, HorodatageMixin, Base):
         CheckConstraint(
             "prix_avant_promo IS NULL OR prix_avant_promo > prix_public", name="promo_coherente"
         ),
+        CheckConstraint(
+            "promo_jusqu_au IS NULL OR prix_avant_promo IS NOT NULL", name="fin_de_promo_coherente"
+        ),
         CheckConstraint(f"genre IS NULL OR genre IN ({_valeurs(GENRES)})", name="genre_valide"),
         CheckConstraint(
             f"manches IS NULL OR manches IN ({_valeurs(MANCHES)})", name="manches_valides"
@@ -158,6 +161,9 @@ class Produit(IdMixin, HorodatageMixin, Base):
     )
     est_nouveau: Mapped[bool] = mapped_column(nullable=False, default=False, server_default=false())
     prix_avant_promo: Mapped[int | None] = mapped_column()  # prix barré pendant une promotion
+    # Dernier jour de la promotion (heure de Bamako) ; le lendemain, boutique.promotions.fin remet
+    # le prix barré comme prix de vente. Vide : la promotion dure jusqu'à ce qu'on l'arrête.
+    promo_jusqu_au: Mapped[date | None] = mapped_column(Date)
     # Avis publiés, recomptés à chaque décision de l'équipe : les listes affichent la note
     # sans calcul. Moyenne = somme_notes / nombre_avis.
     nombre_avis: Mapped[int] = mapped_column(nullable=False, default=0, server_default="0")

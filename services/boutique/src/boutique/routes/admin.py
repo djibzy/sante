@@ -1,5 +1,6 @@
 """Administration du catalogue, réservée au rôle boutique:admin."""
 
+from datetime import date
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, status
@@ -12,6 +13,7 @@ from boutique import paliers
 from boutique.equipe.autorisations import Autorisation, exiger
 from boutique.models import CATEGORIE_LIBRE, JournalAudit, PosteAtelier, Produit, Rayon, Variante
 from boutique.paliers import Palier
+from boutique.promotions import fin as fin_des_promos
 from boutique.schemas import (
     CreationProduit,
     CreationRayon,
@@ -67,11 +69,23 @@ async def _charger_produit(session: AsyncSession, produit_id: UUID) -> Produit:
     return produit
 
 
-def _verifier_promo(prix: int | None, avant_promo: int | None) -> None:
+def _verifier_promo(
+    prix: int | None, avant_promo: int | None, jusqu_au: date | None = None
+) -> None:
     if avant_promo is not None and (prix is None or avant_promo <= prix):
         raise HTTPException(
             status.HTTP_422_UNPROCESSABLE_CONTENT,
             "Le prix barré doit être supérieur au prix de vente",
+        )
+    if jusqu_au is not None and avant_promo is None:
+        raise HTTPException(
+            status.HTTP_422_UNPROCESSABLE_CONTENT,
+            "Une date de fin de promotion demande un prix barré",
+        )
+    if jusqu_au is not None and jusqu_au < fin_des_promos.aujourd_hui():
+        raise HTTPException(
+            status.HTTP_422_UNPROCESSABLE_CONTENT,
+            "La date de fin de promotion est déjà passée",
         )
 
 
@@ -159,7 +173,7 @@ async def creer_produit(
     if donnees.categorie_reglementaire == CATEGORIE_LIBRE and donnees.prix_public is None:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, _PRIX_REQUIS)
     await _verifier_poste(session, donnees.poste_atelier)
-    _verifier_promo(donnees.prix_public, donnees.prix_avant_promo)
+    _verifier_promo(donnees.prix_public, donnees.prix_avant_promo, donnees.promo_jusqu_au)
 
     produit = Produit(
         **donnees.model_dump(exclude={"rayon_slug", "variantes", "paliers"}),
@@ -194,10 +208,13 @@ async def modifier_produit(
         changements["paliers"] = _verifier_paliers(donnees.paliers or [])
     if "poste_atelier" in changements:
         await _verifier_poste(session, changements["poste_atelier"])
-    if {"prix_public", "prix_avant_promo"} & changements.keys():
+    if changements.keys() & {"prix_avant_promo"} and changements["prix_avant_promo"] is None:
+        changements["promo_jusqu_au"] = None  # plus de prix barré : plus de date de fin
+    if {"prix_public", "prix_avant_promo", "promo_jusqu_au"} & changements.keys():
         _verifier_promo(
             changements.get("prix_public", produit.prix_public),
             changements.get("prix_avant_promo", produit.prix_avant_promo),
+            changements.get("promo_jusqu_au") if "promo_jusqu_au" in changements else None,
         )
     if produit.est_essai and changements.get("est_actif"):
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, _ESSAI_JAMAIS_PUBLIC)

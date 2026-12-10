@@ -102,3 +102,39 @@ async def test_liens_des_reseaux_sociaux(app: FastAPI, client: AsyncClient) -> N
     async with app.state.sessions() as session:
         actions = list(await session.scalars(select(JournalAudit.action)))
     assert actions.count("reglages.reseaux") == 2
+
+
+COORDONNEES = "/api/v1/admin/reglages/coordonnees"
+
+
+async def test_adresse_horaires_et_itineraire(app: FastAPI, client: AsyncClient) -> None:
+    assert (await client.get("/api/v1/reglages")).json()["coordonnees"]["itineraire"] is None
+    regle = await client.put(
+        COORDONNEES,
+        json={
+            "adresse": "  Hamdallaye   ACI 2000, Bamako ",
+            "horaires": "Du lundi au samedi, de 9 h à 18 h",
+            "itineraire": "maps.app.goo.gl/AbCd123",
+        },
+        headers=GERANT,
+    )
+    assert regle.status_code == 200, regle.text
+    lieu = (await client.get("/api/v1/reglages")).json()["coordonnees"]
+    assert lieu == {
+        "adresse": "Hamdallaye ACI 2000, Bamako",
+        "horaires": "Du lundi au samedi, de 9 h à 18 h",
+        "itineraire": "https://maps.app.goo.gl/AbCd123",
+    }
+    google = {"itineraire": "https://www.google.com/maps/place/Bamako"}
+    assert (await client.put(COORDONNEES, json=google, headers=GERANT)).status_code == 200
+    for mauvais in (
+        "https://www.google.com/search?q=bibou",
+        "https://maps.exemple.ml/bibou",
+        "javascript:alert(1)",
+    ):
+        refus = await client.put(COORDONNEES, json={"itineraire": mauvais}, headers=GERANT)
+        assert refus.status_code == 422, mauvais
+    assert (await client.put(COORDONNEES, json={}, headers=jeton())).status_code == 403
+    async with app.state.sessions() as session:
+        actions = list(await session.scalars(select(JournalAudit.action)))
+    assert actions.count("reglages.coordonnees") == 2

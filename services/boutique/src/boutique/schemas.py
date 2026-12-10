@@ -1,3 +1,4 @@
+from datetime import date
 from typing import Literal
 from uuid import UUID
 
@@ -129,6 +130,7 @@ class ProduitResume(BaseModel):
     prix_public: int | None
     prix_pro: int | None
     prix_avant_promo: int | None = Field(description="Prix barré pendant une promotion")
+    promo_jusqu_au: date | None = Field(None, description="Dernier jour de la promotion")
     image: ImagePublique | None
     genre: Genre | None
     metiers: list[Metier]
@@ -235,6 +237,7 @@ class CreationProduit(BaseModel):
     entretien: str = Field(default="", max_length=300)
     est_nouveau: bool = False
     prix_avant_promo: int | None = Field(default=None, ge=0, description="Prix barré")
+    promo_jusqu_au: date | None = Field(None, description="Dernier jour du prix barré")
     paliers: list[Palier] = Field(default=[], description="Prix dégressifs selon la quantité")
     en_tete: TypeEnTete | None = Field(None, description="Papeterie : en-tête à saisir")
     feuillets_numerotes: int | None = Field(None, ge=1, le=10_000)
@@ -259,6 +262,7 @@ class ModificationProduit(BaseModel):
     entretien: str | None = Field(default=None, max_length=300)
     est_nouveau: bool | None = None
     prix_avant_promo: int | None = Field(default=None, ge=0)
+    promo_jusqu_au: date | None = Field(None, description="Dernier jour du prix barré")
     paliers: list[Palier] | None = None
     en_tete: TypeEnTete | None = None
     feuillets_numerotes: int | None = Field(None, ge=1, le=10_000)
@@ -304,6 +308,7 @@ class ProduitGestion(BaseModel):
     entretien: str
     est_nouveau: bool
     prix_avant_promo: int | None
+    promo_jusqu_au: date | None
     paliers: list[Palier]
     en_tete: TypeEnTete | None
     feuillets_numerotes: int | None

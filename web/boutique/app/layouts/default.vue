@@ -1,6 +1,7 @@
 <script setup lang="ts">
 const config = useRuntimeConfig()
 const { numero: numeroWhatsapp } = await useWhatsapp()
+const { coordonnees } = await useReglagesBoutique()
 const { paiement, suivi } = await useRegles()
 // Mini-app Telegram : la vente seulement, sans les liens de l'équipe ni des autres services.
 const { actif: miniApp } = useMiniApp()
@@ -37,6 +38,7 @@ const whatsapp = computed(() => numeroWhatsapp.value ? `https://wa.me/${numeroWh
           <NuxtLink to="/univers/equipement">Kits et matériel</NuxtLink>
           <NuxtLink to="/univers/papeterie">Papeterie</NuxtLink>
           <NuxtLink to="/promotions">Promotions</NuxtLink>
+          <NuxtLink to="/notre-histoire">Notre histoire</NuxtLink>
         </nav>
         <nav aria-label="Aide">
           <p class="titre-pied">Aide</p>
@@ -56,8 +58,9 @@ const whatsapp = computed(() => numeroWhatsapp.value ? `https://wa.me/${numeroWh
         </nav>
         <div>
           <p class="titre-pied">Nous joindre</p>
-          <p>{{ config.public.adresse || 'Bamako, Mali' }}</p>
-          <p v-if="config.public.horaires">{{ config.public.horaires }}</p>
+          <p>{{ coordonnees.adresse }}</p>
+          <p v-if="coordonnees.horaires">{{ coordonnees.horaires }}</p>
+          <a v-if="coordonnees.itineraire" :href="coordonnees.itineraire" target="_blank" rel="noopener">Itinéraire vers la boutique</a>
           <a v-if="whatsapp" :href="whatsapp" target="_blank" rel="noopener" class="bouton bouton-sourire whatsapp-pied">Écrire sur WhatsApp</a>
           <NuxtLink to="/contact">Laisser un message</NuxtLink>
           <LiensReseaux />

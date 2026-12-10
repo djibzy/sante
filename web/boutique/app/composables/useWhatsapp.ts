@@ -10,6 +10,7 @@ export interface ReglagesBoutique {
   livraison_offerte_des?: number | null // vide : pas de livraison offerte
   echange_jours?: number | null // 0 : pas d'échange ; vide : règle pas encore fixée
   reseaux?: Reseaux
+  coordonnees?: { adresse: string | null, horaires: string | null, itineraire: string | null }
 }
 
 /** Pages de la boutique sur les réseaux sociaux ; vide : le réseau n'est pas montré. */
@@ -21,11 +22,21 @@ export const NOMS_RESEAUX: Record<Reseau, string> = {
 }
 
 export async function useReglagesBoutique() {
+  const config = useRuntimeConfig()
   const { data } = await useBoutiqueFetch<ReglagesBoutique>('/api/v1/reglages', { key: CLE_REGLAGES })
   return {
     reglages: data,
     livraisonOfferteDes: computed(() => data.value?.livraison_offerte_des ?? null),
     echangeJours: computed(() => data.value?.echange_jours ?? null),
+    /** Adresse et horaires de la gestion, sinon ceux de la configuration du serveur. */
+    coordonnees: computed(() => {
+      const c = data.value?.coordonnees
+      return {
+        adresse: c?.adresse || String(config.public.adresse || '') || 'Bamako, Mali',
+        horaires: c?.horaires || String(config.public.horaires || '') || null,
+        itineraire: c?.itineraire ?? null,
+      }
+    }),
     reseaux: computed(() => RESEAUX
       .map(nom => ({ nom, titre: NOMS_RESEAUX[nom], lien: data.value?.reseaux?.[nom] ?? null }))
       .filter((r): r is { nom: Reseau, titre: string, lien: string } => Boolean(r.lien))),

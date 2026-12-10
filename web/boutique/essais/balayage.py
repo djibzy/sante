@@ -45,6 +45,7 @@ PUBLIQUES = [
     "/guide-des-tailles",
     "/questions-frequentes",
     "/contact",
+    "/notre-histoire",
     "/broderie",
     "/services",
     "/hors-ligne",
@@ -377,6 +378,64 @@ def main() -> int:
         reseaux.get_by_label("Instagram").fill("")
         reseaux.get_by_role("button", name="Enregistrer les liens").click()
         expect(reseaux.get_by_role("status")).to_contain_text("Liens enregistrés")
+
+        # Adresse et itinéraire, réglés puis remis à vide.
+        courante["chemin"] = "/gestion/reglages (adresse)"
+        page.goto(f"{ADRESSE}/gestion/reglages", wait_until="networkidle")
+        lieu = page.locator(".adresse-boutique")
+        lieu.get_by_label("Adresse").fill("Hamdallaye ACI 2000, Bamako")
+        lieu.get_by_label("Lien d'itinéraire (Google Maps)").fill("maps.app.goo.gl/Essai")
+        lieu.get_by_role("button", name="Enregistrer l'adresse").click()
+        expect(lieu.get_by_role("status")).to_contain_text("Adresse enregistrée")
+        page.goto(f"{ADRESSE}/contact", wait_until="networkidle")
+        expect(page.get_by_role("link", name="Itinéraire", exact=True)).to_have_attribute(
+            "href", "https://maps.app.goo.gl/Essai"
+        )
+        page.goto(f"{ADRESSE}/gestion/reglages", wait_until="networkidle")
+        lieu.get_by_label("Adresse").fill("")
+        lieu.get_by_label("Lien d'itinéraire (Google Maps)").fill("")
+        lieu.get_by_role("button", name="Enregistrer l'adresse").click()
+        expect(lieu.get_by_role("status")).to_contain_text("Adresse enregistrée")
+
+        # Une promotion avec son dernier jour, une photo agrandie, puis tout est remis.
+        courante["chemin"] = "/gestion/catalogue (promotion et photo)"
+        page.goto(f"{ADRESSE}/gestion/catalogue", wait_until="networkidle")
+        page.locator("tr", has_text="pantalon-unisexe").get_by_role("link").first.click()
+        page.wait_for_load_state("networkidle")
+        prix = int(page.locator("#prix").input_value())
+        page.locator("#fichier-photo").set_input_files(
+            {"name": "essai.png", "mimeType": "image/png", "buffer": logo_png(240)}
+        )
+        page.get_by_label("Ce qu'on voit sur la photo").fill("Pantalon, photo d'essai")
+        page.get_by_role("button", name="Envoyer la photo").click()
+        expect(page.get_by_role("status")).to_contain_text("Photo ajoutée")
+        page.locator("#prix-barre").fill(str(prix + 1_000))
+        page.get_by_label("Dernier jour de la promotion").fill(
+            time.strftime("%Y-%m-%d", time.gmtime(time.time() + 4 * 86_400))
+        )
+        page.get_by_role("button", name="Enregistrer", exact=True).click()
+        expect(page.get_by_role("status")).to_be_visible()
+        page.goto(f"{ADRESSE}/produits/pantalon-unisexe", wait_until="networkidle")
+        expect(page.locator(".fin-promo")).to_contain_text("Promotion jusqu'au")
+        page.get_by_role("button", name="Agrandir la photo").click()
+        visionneuse = page.get_by_role("dialog", name="Photos de l'article")
+        expect(visionneuse).to_be_visible()
+        visionneuse.get_by_role("button", name="Zoomer sur la photo").click()
+        expect(visionneuse.get_by_role("button", name="Revenir à la photo entière")).to_be_visible()
+        erreurs.extend(
+            f"/produits (photo agrandie) : accessibilité, {d}" for d in accessibilite(page)
+        )
+        page.keyboard.press("Escape")
+        expect(visionneuse).to_be_hidden()
+        page.goto(f"{ADRESSE}/gestion/catalogue", wait_until="networkidle")
+        page.locator("tr", has_text="pantalon-unisexe").get_by_role("link").first.click()
+        page.wait_for_load_state("networkidle")
+        page.locator("#prix-barre").fill("")
+        page.get_by_role("button", name="Enregistrer", exact=True).click()
+        expect(page.get_by_role("status")).to_be_visible()
+        page.locator(".photo").last.get_by_role("button", name="Retirer").click()
+        page.get_by_role("button", name="Enregistrer les photos").click()
+        expect(page.get_by_role("status")).to_be_visible()
 
         # Un poste de l'équipe, créé avec ses autorisations cochées.
         courante["chemin"] = "/gestion/equipe (nouveau poste)"

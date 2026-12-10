@@ -6,11 +6,10 @@ useSeoMeta({
   title: 'Nous contacter',
   description: 'Écrivez à Bibou sur WhatsApp ou laissez-nous un message : nous vous rappelons. Tenues médicales, broderie, kits et commandes des structures de santé, à Bamako.',
 })
-const config = useRuntimeConfig()
 const { appeler } = useApiBoutique()
 const { utilisateur } = useSession()
 const { numero: numeroWhatsapp } = await useWhatsapp()
-const { reseaux } = await useReglagesBoutique()
+const { reseaux, coordonnees } = await useReglagesBoutique()
 const route = useRoute()
 
 const OBJETS = [
@@ -74,9 +73,11 @@ async function envoyer() {
         <p v-if="numeroWhatsapp" class="aide">
           Ou appelez le {{ formaterTelephone(`+${numeroWhatsapp}`) }}.
         </p>
-        <h2>Nous trouver</h2>
-        <p>{{ config.public.adresse || 'Bamako, Mali' }}</p>
-        <p v-if="config.public.horaires">{{ config.public.horaires }}</p>
+        <h2>Venir à la boutique</h2>
+        <p>{{ coordonnees.adresse }}</p>
+        <p v-if="coordonnees.horaires">{{ coordonnees.horaires }}</p>
+        <a v-if="coordonnees.itineraire" :href="coordonnees.itineraire" target="_blank" rel="noopener" class="bouton bouton-secondaire">Itinéraire</a>
+        <p class="aide">Retrait gratuit de vos commandes à la boutique.</p>
         <template v-if="reseaux.length">
           <h2>Nous suivre</h2>
           <LiensReseaux />
