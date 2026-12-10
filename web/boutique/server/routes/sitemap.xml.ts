@@ -9,7 +9,7 @@ interface Page { elements: { slug: string }[], total: number }
 const FIXES = [
   '/', '/tenues-medicales', '/explorer', '/composer', '/commande-equipe', '/nouveautes', '/promotions',
   '/services', '/broderie', '/guide-des-tailles', '/conditions', '/confidentialite', '/mentions-legales',
-  '/questions-frequentes', '/contact', '/notre-histoire', '/plan-du-site',
+  '/questions-frequentes', '/contact', '/notre-histoire', '/plan-du-site', '/conseils',
 ]
 const echapper = (texte: string) => texte.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
 
@@ -18,7 +18,9 @@ export default defineCachedEventHandler(async (event) => {
   const baseURL = (config.apiBoutiqueInterne as string) || config.public.apiBoutique
   const lire = <T>(chemin: string, query?: Record<string, string | number>) => $fetch<T>(chemin, { baseURL, query })
   const origine = getRequestURL(event, { xForwardedHost: true, xForwardedProto: true }).origin
-  const [rayons, metiers] = await Promise.all([lire<Rayon[]>('/api/v1/rayons'), lire<Metier[]>('/api/v1/metiers')])
+  const [rayons, metiers, conseils] = await Promise.all([
+    lire<Rayon[]>('/api/v1/rayons'), lire<Metier[]>('/api/v1/metiers'), lire<{ slug: string }[]>('/api/v1/conseils'),
+  ])
   const produits: string[] = []
   for (let page = 1; page <= 50; page++) {
     const resultat = await lire<Page>('/api/v1/produits', { page, par_page: 60 })
@@ -31,6 +33,7 @@ export default defineCachedEventHandler(async (event) => {
     ...[...new Set(rayons.map(r => r.univers))].map(u => `/univers/${u}`),
     ...metiers.filter(m => m.nombre_produits).map(m => `/metiers/${m.slug}`),
     ...produits.map(slug => `/produits/${slug}`),
+    ...conseils.map(c => `/conseils/${c.slug}`),
   ]
   setResponseHeader(event, 'Content-Type', 'application/xml; charset=utf-8')
   return [

@@ -25,7 +25,7 @@ const GROUPES = [
     titre: 'Aide',
     liens: [
       { nom: 'Suivre ma commande', vers: '/mes-commandes' }, { nom: 'Questions fréquentes', vers: '/questions-frequentes' },
-      { nom: 'Guide des tailles', vers: '/guide-des-tailles' }, { nom: 'Nous contacter', vers: '/contact' },
+      { nom: 'Guide des tailles', vers: '/guide-des-tailles' }, { nom: 'Nous contacter', vers: '/contact' }, { nom: 'Conseils', vers: '/conseils' },
       { nom: 'Catalogue hors ligne', vers: '/hors-ligne' }, { nom: 'Mon compte', vers: '/mon-compte' },
       { nom: 'Mes favoris', vers: '/favoris' },
     ],

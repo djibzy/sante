@@ -22,7 +22,7 @@ const materiel = computed(() => (rayons.value ?? []).filter(r => r.univers === '
 const metiersActifs = computed(() => (metiers.value ?? []).filter(m => m.nombre_produits))
 // WhatsApp, premier réflexe au Mali : toujours à portée de pouce, sur chaque page (si le numéro est réglé).
 const { numero: numeroWhatsapp } = await useWhatsapp()
-const { livraisonOfferteDes } = await useReglagesBoutique()
+const { livraisonOfferteDes, reseaux } = await useReglagesBoutique()
 const whatsapp = computed(() => numeroWhatsapp.value
   ? `https://wa.me/${numeroWhatsapp.value}?text=${encodeURIComponent('Bonjour Bibou, j\'ai une question.')}`
   : null)
@@ -73,11 +73,15 @@ onBeforeUnmount(() => window.removeEventListener('keydown', fermer))
 <template>
   <div class="annonce">
     <div class="conteneur annonce-contenu">
-      <span>Brodé à votre nom à Bamako</span>
-      <span class="secondaire">Orange Money, Moov Money ou espèces</span>
-      <!-- Trois messages au plus : la livraison offerte, quand elle est réglée, prend la place du devis. -->
-      <span v-if="livraisonOfferteDes" class="secondaire">Livraison offerte dès {{ formaterFcfa(livraisonOfferteDes) }}</span>
-      <span v-else class="secondaire">Devis pour les structures de santé</span>
+      <div class="messages">
+        <span>Brodé à votre nom à Bamako</span>
+        <span class="secondaire">Orange Money, Moov Money ou espèces</span>
+        <!-- Trois messages au plus : la livraison offerte, quand elle est réglée, prend la place du devis. -->
+        <span v-if="livraisonOfferteDes" class="secondaire">Livraison offerte dès {{ formaterFcfa(livraisonOfferteDes) }}</span>
+        <span v-else class="secondaire">Devis pour les structures de santé</span>
+      </div>
+      <!-- Réseaux sociaux tout en haut, à droite (sans WhatsApp : il a son bouton dans l'en-tête). -->
+      <nav v-if="reseaux.length" class="reseaux-haut" aria-label="Bibou sur les réseaux sociaux"><LiensReseaux haut /></nav>
     </div>
   </div>
   <header class="entete">
@@ -211,6 +215,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', fermer))
     <p class="titre-tiroir">Aide et compte</p>
     <NuxtLink to="/questions-frequentes" class="lien-tiroir">Questions fréquentes</NuxtLink>
     <NuxtLink to="/contact" class="lien-tiroir">Nous contacter</NuxtLink>
+    <NuxtLink to="/conseils" class="lien-tiroir">Conseils</NuxtLink>
     <NuxtLink to="/notre-histoire" class="lien-tiroir">Notre histoire</NuxtLink>
     <NuxtLink to="/guide-des-tailles" class="lien-tiroir">Guide des tailles</NuxtLink>
     <NuxtLink to="/mon-compte" class="lien-tiroir">Mon compte</NuxtLink>
@@ -221,15 +226,24 @@ onBeforeUnmount(() => window.removeEventListener('keydown', fermer))
 <style scoped>
 /* Bandeau d'annonce couleur banco, séparé par des points d'or : la signature de la maison. */
 .annonce { background: var(--banco); color: var(--coton); font-size: 0.85rem; }
+.annonce-contenu { display: flex; align-items: center; gap: 16px; padding-top: 7px; padding-bottom: 7px; }
+.annonce .messages { flex: 1; min-width: 0; display: flex; justify-content: center; gap: 36px; }
+.annonce .reseaux-haut { flex: none; color: var(--coton); }
 @media (min-width: 721px) {
-  .annonce-contenu span + span::before { content: '·'; color: var(--or-clair); margin-right: 36px; }
+  .annonce .messages span + span::before { content: '·'; color: var(--or-clair); margin-right: 36px; }
 }
-.annonce-contenu { display: flex; justify-content: center; gap: 36px; padding-top: 7px; padding-bottom: 7px; }
+/* Avec les réseaux à droite, deux messages tiennent sur un écran moyen. */
+@media (max-width: 1240px) {
+  .annonce .annonce-contenu:has(.reseaux-haut) .secondaire + .secondaire { display: none; }
+}
 @media (max-width: 720px) {
-  .annonce-contenu { gap: 0; }
+  .annonce .messages { gap: 0; justify-content: flex-start; }
   .annonce .secondaire { display: none; }
   .annonce .secondaire:first-of-type { display: inline; }
   .annonce .secondaire:first-of-type::before { content: '\00a0·\00a0'; }
+  /* Téléphone : un seul message, les icônes des réseaux à droite. */
+  .annonce .annonce-contenu:has(.reseaux-haut) .secondaire { display: none; }
+  .annonce .annonce-contenu:not(:has(.reseaux-haut)) .messages { justify-content: center; }
 }
 .entete { background: var(--coton); position: sticky; top: 0; z-index: 20; }
 .entete .fil-couture { opacity: 0.75; }

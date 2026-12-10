@@ -13,6 +13,7 @@ const espaceDeTravail = computed(() => /^\/(gestion|atelier|partenaire)(\/|$)/.t
     <BandeauApercu />
     <EnTete />
     <BandeauHorsLigne />
+    <BannieresHaut v-if="!espaceDeTravail" />
     <main>
       <slot />
     </main>
@@ -24,6 +25,7 @@ const espaceDeTravail = computed(() => /^\/(gestion|atelier|partenaire)(\/|$)/.t
         <div><strong>Prix professionnel</strong><span>Pour les soignants et les structures.</span></div>
       </div>
     </section>
+    <BannieresCote v-if="!espaceDeTravail" />
     <PiedDePage />
     <BarreOnglets />
     <TiroirPanier />

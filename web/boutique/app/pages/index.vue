@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import type { ConseilResume } from '~/types/conseils'
 import type { Metier, PageProduits, Rayon } from '~/types/catalogue'
 import type { Exploration } from '~/types/explorer'
 
@@ -7,6 +8,8 @@ const { data: rayons } = await useBoutiqueFetch<Rayon[]>('/api/v1/rayons')
 const { data: metiers } = await useBoutiqueFetch<Metier[]>('/api/v1/metiers')
 const { data: nouveautes } = await useBoutiqueFetch<PageProduits>('/api/v1/produits', { query: { nouveau: true, tri: 'nouveautes', par_page: 4 } })
 const { data: essentiels } = await useBoutiqueFetch<PageProduits>('/api/v1/produits', { query: { collection: 'Essentielle', par_page: 4 } })
+const { data: conseils } = await useBoutiqueFetch<ConseilResume[]>('/api/v1/conseils')
+const derniersConseils = computed(() => (conseils.value ?? []).slice(0, 3))
 const { data: nuancier } = await useBoutiqueFetch<Exploration>('/api/v1/explorer', { query: { familles_seulement: true } })
 const familles = computed(() => (nuancier.value?.familles ?? []).filter(f => f.nombre))
 const tenues = computed(() => (rayons.value ?? []).filter(r => r.univers === 'tenues'))
@@ -180,6 +183,8 @@ const AUTRES = [
       </div>
     </section>
 
+    <StructuresClientes class="conteneur section" />
+
     <section class="conteneur section">
       <div class="titre-section"><h2>Par type de tenue</h2></div>
       <ul class="defile types">
@@ -190,6 +195,14 @@ const AUTRES = [
           </NuxtLink>
         </li>
       </ul>
+    </section>
+
+    <section v-if="derniersConseils.length" class="conteneur section">
+      <div class="titre-section">
+        <h2>Conseils</h2>
+        <NuxtLink to="/conseils">Tous les conseils</NuxtLink>
+      </div>
+      <CartesConseils :conseils="derniersConseils" />
     </section>
 
     <section v-if="whatsapp" class="conteneur section">

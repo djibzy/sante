@@ -33,6 +33,7 @@ from boutique.routes import (
     stock,
     tableau,
     tenues,
+    vitrine,
 )
 from socle.application import creer_application
 
@@ -62,6 +63,7 @@ def creer_app(parametres: ParametresBoutique | None = None) -> FastAPI:
             logos.routeur,
             reglages.routeur,
             contact.routeur,
+            vitrine.routeur,
             avis.routeur_equipe,
             atelier.routeur,
             stock.routeur,

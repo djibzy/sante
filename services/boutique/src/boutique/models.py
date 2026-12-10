@@ -846,6 +846,53 @@ class DemandeContact(IdMixin, Base):
     traitee_par: Mapped[UUID | None] = mapped_column(Uuid)
 
 
+class Conseil(IdMixin, HorodatageMixin, Base):
+    """Article de conseils écrit par l'équipe (entretien d'une blouse, choix d'une taille…).
+    Texte simple : paragraphes, intertitres « ## » et listes « - ». Jamais de conseil médical."""
+
+    __tablename__ = "conseils"
+
+    slug: Mapped[str] = mapped_column(String(140), unique=True, nullable=False)
+    titre: Mapped[str] = mapped_column(String(120), nullable=False)
+    resume: Mapped[str] = mapped_column(String(300), nullable=False)
+    corps: Mapped[str] = mapped_column(Text, nullable=False)
+    image: Mapped[str | None] = mapped_column(String(300))  # /medias/produits/….webp
+    publie_le: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))  # vide : brouillon
+
+
+class StructureCliente(IdMixin, Base):
+    """Structure cliente montrée dans « Ils nous font confiance », avec son accord écrit
+    (le propriétaire le confirme en l'ajoutant)."""
+
+    __tablename__ = "structures_clientes"
+
+    nom: Mapped[str] = mapped_column(String(120), nullable=False)
+    ville: Mapped[str | None] = mapped_column(String(60))
+    logo: Mapped[str | None] = mapped_column(String(300))
+    position: Mapped[int] = mapped_column(nullable=False, default=0, server_default="0")
+
+
+class Banniere(IdMixin, HorodatageMixin, Base):
+    """Bannière de promotion de nos propres offres (campagnes, formations, matériel) : large en
+    haut des pages, ou verticale sur le côté des grands écrans. Montrée entre ``debut`` et
+    ``fin`` (dates de Bamako, comprises), une fois son image envoyée."""
+
+    __tablename__ = "bannieres"
+    __table_args__ = (
+        CheckConstraint("emplacement IN ('haut', 'cote')", name="emplacement_valide"),
+        CheckConstraint("fin IS NULL OR debut IS NULL OR fin >= debut", name="periode_valide"),
+    )
+
+    titre: Mapped[str] = mapped_column(String(120), nullable=False)  # texte de remplacement
+    lien: Mapped[str] = mapped_column(String(300), nullable=False)
+    emplacement: Mapped[str] = mapped_column(String(10), nullable=False)
+    image: Mapped[str | None] = mapped_column(String(300))
+    debut: Mapped[date | None] = mapped_column(Date)
+    fin: Mapped[date | None] = mapped_column(Date)
+    position: Mapped[int] = mapped_column(nullable=False, default=0, server_default="0")
+    est_active: Mapped[bool] = mapped_column(nullable=False, default=True, server_default=true())
+
+
 class JournalAudit(JournalAuditMixin, Base):
     __tablename__ = "journal_audit"
 

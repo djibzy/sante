@@ -23,6 +23,7 @@ const SERVICES = [
         <NuxtLink :to="s.lien" class="bouton bouton-secondaire">{{ s.action }}</NuxtLink>
       </article>
     </div>
+    <StructuresClientes />
     <div class="carte bientot">
       <h2>Bientôt chez Yasal Santé</h2>
       <p>La formation continue des soignants et le studio de communication santé rejoignent la même maison, avec le même compte.</p>

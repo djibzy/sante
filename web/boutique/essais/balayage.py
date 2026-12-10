@@ -47,6 +47,7 @@ PUBLIQUES = [
     "/contact",
     "/notre-histoire",
     "/plan-du-site",
+    "/conseils",
     "/broderie",
     "/services",
     "/hors-ligne",
@@ -78,6 +79,8 @@ EQUIPE = [
     "/gestion/catalogue",
     "/gestion/avis",
     "/gestion/contact",
+    "/gestion/vitrine",
+    "/gestion/conseils",
     "/gestion/tenues",
     "/gestion/codes-promo",
     "/gestion/equipe",
@@ -380,6 +383,10 @@ def main() -> int:
         expect(page.get_by_role("link", name="Bibou sur Instagram").first).to_have_attribute(
             "href", "https://instagram.com/bibou.essai"
         )
+        # Tout en haut du site, sans WhatsApp.
+        haut = page.get_by_role("navigation", name="Bibou sur les réseaux sociaux")
+        expect(haut.get_by_role("link", name="Bibou sur Instagram")).to_be_visible()
+        expect(haut.get_by_role("link", name="WhatsApp")).to_have_count(0)
         page.goto(f"{ADRESSE}/gestion/reglages", wait_until="networkidle")
         reseaux.get_by_label("Instagram").fill("")
         reseaux.get_by_role("button", name="Enregistrer les liens").click()
@@ -442,6 +449,87 @@ def main() -> int:
         page.locator(".photo").last.get_by_role("button", name="Retirer").click()
         page.get_by_role("button", name="Enregistrer les photos").click()
         expect(page.get_by_role("status")).to_be_visible()
+
+        # Vitrine : bannière en haut et sur le côté, avant / après la broderie, structures.
+        courante["chemin"] = "/gestion/vitrine"
+        image = {"name": "banniere.png", "mimeType": "image/png", "buffer": logo_png(240)}
+        page.goto(f"{ADRESSE}/gestion/vitrine", wait_until="networkidle")
+        for titre, emplacement in (("Kits de campagne essai", "haut"), ("Formation essai", "cote")):
+            page.get_by_label("Ce que dit la bannière").fill(titre)
+            page.get_by_label("Lien : une page de la boutique").fill("/rayons/campagnes")
+            page.get_by_label("Emplacement").select_option(emplacement)
+            page.get_by_role("button", name="Créer la bannière").click()
+            expect(page.get_by_role("status")).to_contain_text("Bannière créée")
+            page.get_by_label(f"Image de « {titre} »").set_input_files(image)
+            page.locator(".une-banniere", has_text=titre).get_by_role(
+                "button", name="Envoyer l'image"
+            ).click()
+            expect(page.locator(".une-banniere", has_text=titre)).to_contain_text(
+                "Sur le site aujourd'hui"
+            )
+        for cote in ("Avant (sans broderie)", "Après (brodée)"):
+            page.get_by_label(cote).set_input_files(image)
+            page.get_by_label(cote).locator("xpath=..").get_by_role(
+                "button", name="Envoyer"
+            ).click()
+            expect(page.get_by_role("status")).to_contain_text("Photo enregistrée")
+        page.get_by_label("Nom de la structure").fill("Clinique Essai")
+        page.get_by_label("Ville (facultatif)").fill("Bamako")
+        page.get_by_label("Cette structure a accepté d'être citée sur le site").check()
+        page.get_by_role("button", name="Ajouter", exact=True).click()
+        expect(page.get_by_role("status")).to_contain_text("Structure ajoutée")
+        erreurs.extend(
+            f"/gestion/vitrine (rempli) : accessibilité, {d}" for d in accessibilite(page)
+        )
+
+        page.goto(f"{ADRESSE}/", wait_until="networkidle")
+        expect(page.get_by_role("img", name="Kits de campagne essai")).to_be_visible()
+        expect(page.get_by_role("img", name="Formation essai")).to_be_attached()
+        expect(page.get_by_role("heading", name="Ils nous font confiance")).to_be_visible()
+        erreurs.extend(f"/ (bannières) : accessibilité, {d}" for d in accessibilite(page))
+        page.goto(f"{ADRESSE}/broderie", wait_until="networkidle")
+        expect(page.get_by_label("Comparer avant et après la broderie")).to_be_visible()
+        erreurs.extend(
+            f"/broderie (avant, après) : accessibilité, {d}" for d in accessibilite(page)
+        )
+
+        page.goto(f"{ADRESSE}/gestion/vitrine", wait_until="networkidle")
+        for titre in ("Kits de campagne essai", "Formation essai"):
+            page.locator(".une-banniere", has_text=titre).get_by_role(
+                "button", name="Supprimer"
+            ).click()
+            expect(page.locator(".une-banniere", has_text=titre)).to_have_count(0)
+        page.get_by_role("button", name="Retirer les deux photos").click()
+        expect(page.get_by_role("status")).to_contain_text("Photos retirées")
+        page.locator(".liste-structures li", has_text="Clinique Essai").get_by_role(
+            "button", name="Retirer"
+        ).click()
+        expect(page.get_by_role("status")).to_contain_text("Structure retirée")
+
+        # Un conseil, écrit puis publié, lu sur le site, puis supprimé.
+        courante["chemin"] = "/gestion/conseils"
+        page.goto(f"{ADRESSE}/gestion/conseils", wait_until="networkidle")
+        titre_conseil = f"Entretenir sa blouse {int(time.time())}"
+        page.get_by_label("Titre").fill(titre_conseil)
+        page.get_by_label("Résumé").fill("Trois gestes pour qu'une blouse reste blanche.")
+        page.get_by_label("Texte", exact=True).fill(
+            "## Le lavage\n\nÀ 60 °C, sur l'envers.\n\n- Pas de javel sur la broderie"
+        )
+        page.get_by_label("Publié sur le site").check()
+        page.get_by_role("button", name="Enregistrer").click()
+        expect(page.get_by_role("status")).to_contain_text("publié")
+        page.goto(f"{ADRESSE}/conseils", wait_until="networkidle")
+        page.get_by_role("link", name=titre_conseil).click()
+        expect(page.get_by_role("heading", name="Le lavage")).to_be_visible()
+        erreurs.extend(f"/conseils (article) : accessibilité, {d}" for d in accessibilite(page))
+        page.goto(f"{ADRESSE}/gestion/conseils", wait_until="networkidle")
+        page.get_by_role("button", name=titre_conseil).click()
+        page.get_by_role("button", name="Supprimer").click()
+        expect(page.get_by_role("status")).to_contain_text("Conseil supprimé")
+
+        # La tuile « Habiller toute l'équipe ? » dans un rayon de tenues.
+        page.goto(f"{ADRESSE}/rayons/blouses-medicales", wait_until="networkidle")
+        expect(page.get_by_role("link", name="Habiller toute l'équipe ?")).to_be_visible()
 
         # Un poste de l'équipe, créé avec ses autorisations cochées.
         courante["chemin"] = "/gestion/equipe (nouveau poste)"
