@@ -9,7 +9,7 @@ interface Page { elements: { slug: string }[], total: number }
 const FIXES = [
   '/', '/tenues-medicales', '/explorer', '/composer', '/commande-equipe', '/nouveautes', '/promotions',
   '/services', '/broderie', '/guide-des-tailles', '/conditions', '/confidentialite', '/mentions-legales',
-  '/questions-frequentes', '/contact', '/notre-histoire',
+  '/questions-frequentes', '/contact', '/notre-histoire', '/plan-du-site',
 ]
 const echapper = (texte: string) => texte.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
 

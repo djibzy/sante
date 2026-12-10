@@ -46,6 +46,7 @@ PUBLIQUES = [
     "/questions-frequentes",
     "/contact",
     "/notre-histoire",
+    "/plan-du-site",
     "/broderie",
     "/services",
     "/hors-ligne",
@@ -202,8 +203,13 @@ def main() -> int:
         expect(espace.get_by_role("link", name="Mes commandes")).to_be_visible()
         erreurs.extend(f"menus : accessibilité, {d}" for d in accessibilite(bureau))
         pied = bureau.locator("footer")
-        for colonne in ("La boutique", "Aide", "Pour les structures"):
+        for colonne in ("La boutique", "Pour les structures", "Aide", "Bibou"):
             expect(pied.get_by_role("navigation", name=colonne)).to_be_visible()
+        expect(
+            pied.get_by_role("navigation", name="Informations légales").get_by_role(
+                "link", name="Plan du site"
+            )
+        ).to_be_visible()
         bureau.context.close()
 
         courante["chemin"] = "suggestions de recherche"
