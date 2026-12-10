@@ -44,6 +44,7 @@ const annee = new Date().getFullYear()
             <NuxtLink to="/mes-commandes">Suivre ma commande</NuxtLink>
             <NuxtLink to="/questions-frequentes">Questions fréquentes</NuxtLink>
             <NuxtLink to="/guide-des-tailles">Guide des tailles</NuxtLink>
+            <NuxtLink to="/conseils">Conseils</NuxtLink>
             <NuxtLink to="/contact">Nous contacter</NuxtLink>
             <a :href="`${config.public.apiBoutique}/api/v1/catalogue.pdf`" target="_blank" rel="noopener">Catalogue (PDF)</a>
             <NuxtLink to="/hors-ligne">Catalogue hors ligne</NuxtLink>

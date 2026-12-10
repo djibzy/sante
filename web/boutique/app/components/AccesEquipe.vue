@@ -31,6 +31,8 @@ const TOUS_LES_GROUPES: { nom: string, liens: Lien[] }[] = [
       { nom: 'Tenues proposées', lien: '/gestion/tenues', droits: ['catalogue'] },
       { nom: 'Codes promo', lien: '/gestion/codes-promo', droits: ['catalogue'] },
       { nom: 'Avis', lien: '/gestion/avis', droits: ['clients'] },
+      { nom: 'Vitrine', lien: '/gestion/vitrine', droits: ['catalogue'] },
+      { nom: 'Conseils', lien: '/gestion/conseils', droits: ['catalogue'] },
     ],
   },
   {

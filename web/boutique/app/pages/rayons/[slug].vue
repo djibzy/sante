@@ -19,6 +19,6 @@ useSeoMeta({ title: () => rayon.value?.nom ?? 'Rayon', description: () => rayon.
       :titre="rayon?.nom ?? ''" :description="rayon?.description" :pictogramme="slug"
       :parent="rayon?.univers === 'tenues' ? { nom: 'Tenues médicales', lien: '/tenues-medicales' } : undefined"
     />
-    <ListeProduits :key="slug" :cadre="cadre" />
+    <ListeProduits :key="slug" :cadre="cadre" :tuile-equipe="rayon?.univers === 'tenues'" />
   </section>
 </template>

@@ -8,7 +8,7 @@ métadonnée (position GPS, modèle de téléphone) et pèse quelques dizaines d
 from io import BytesIO
 from pathlib import Path
 
-from PIL import Image, ImageOps, UnidentifiedImageError
+from PIL import Image, ImageOps, ImageSequence, UnidentifiedImageError
 
 from socle.ids import uuid7
 
@@ -16,6 +16,12 @@ FORMATS = {"JPEG", "PNG", "WEBP", "MPO"}  # MPO : JPEG de certains téléphones
 PIXELS_MAX = 40_000_000
 COTE_MAX = 1600
 SOUS_DOSSIER = "produits"
+
+# Bannières : elles peuvent être animées (GIF ou WebP animé, venus d'une IA d'animation).
+FORMATS_BANNIERE = FORMATS | {"GIF"}
+IMAGES_MAX = 200  # 6 secondes à 15 images par seconde laissent de la marge
+POIDS_MAX_BANNIERE = 1_500_000  # après conversion : une bannière ne doit pas ralentir la page
+SUFFIXE_FIXE = "-fixe"
 
 
 class PhotoRefusee(ValueError):
@@ -45,6 +51,87 @@ def convertir(contenu: bytes) -> bytes:
     except (UnidentifiedImageError, OSError, Image.DecompressionBombError) as exc:
         raise PhotoRefusee("Ce fichier n'est pas une photo lisible") from exc
     return sortie.getvalue()
+
+
+def _a_plat(image: Image.Image) -> Image.Image:
+    """L'image en RVB sur fond blanc (la transparence n'a pas de sens dans une bannière)."""
+    if image.mode in ("RGBA", "LA", "P", "PA"):
+        fond = Image.new("RGB", image.size, (255, 255, 255))
+        rgba = image.convert("RGBA")
+        fond.paste(rgba, mask=rgba.getchannel("A"))
+        return fond
+    return image.convert("RGB")
+
+
+def convertir_banniere(contenu: bytes) -> tuple[bytes, bytes]:
+    """La bannière en WebP (animée si l'originale l'est) et sa première image, fixe.
+
+    L'animation est gardée image par image, avec ses durées, réduite à 1600 pixels et sans
+    métadonnée. Un résultat de plus de 1,5 Mo est refusé.
+    """
+    try:
+        with Image.open(BytesIO(contenu)) as controle:
+            if controle.format not in FORMATS_BANNIERE:
+                raise PhotoRefusee("Envoyez une image JPEG, PNG, WebP ou GIF")
+            images = getattr(controle, "n_frames", 1)
+            if images > IMAGES_MAX:
+                raise PhotoRefusee(f"Animation trop longue : {IMAGES_MAX} images au plus")
+            if controle.width * controle.height * images > PIXELS_MAX * 4:
+                raise PhotoRefusee("Animation trop grande : réduisez sa taille ou sa durée")
+            if controle.width * controle.height > PIXELS_MAX:
+                raise PhotoRefusee("Image trop grande : 40 millions de pixels au plus")
+            controle.verify()
+        with Image.open(BytesIO(contenu)) as originale:
+            if getattr(originale, "n_frames", 1) == 1:
+                seule = _a_plat(ImageOps.exif_transpose(originale))
+                seule.thumbnail((COTE_MAX, COTE_MAX), Image.Resampling.LANCZOS)
+                sortie = BytesIO()
+                seule.save(sortie, "WEBP", quality=82, method=4)
+                return sortie.getvalue(), sortie.getvalue()
+            vues: list[Image.Image] = []
+            durees: list[int] = []
+            for vue in ImageSequence.Iterator(originale):
+                plate = _a_plat(vue)
+                plate.thumbnail((COTE_MAX, COTE_MAX), Image.Resampling.LANCZOS)
+                vues.append(plate)
+                durees.append(max(int(vue.info.get("duration", 100) or 100), 20))
+            animee = BytesIO()
+            vues[0].save(
+                animee,
+                "WEBP",
+                save_all=True,
+                append_images=vues[1:],
+                duration=durees,
+                loop=0,
+                quality=75,
+                method=4,
+            )
+            premiere = BytesIO()
+            vues[0].save(premiere, "WEBP", quality=82, method=4)
+    except (UnidentifiedImageError, OSError, Image.DecompressionBombError) as exc:
+        raise PhotoRefusee("Ce fichier n'est pas une image lisible") from exc
+    if animee.tell() > POIDS_MAX_BANNIERE:
+        raise PhotoRefusee(
+            "Animation trop lourde après conversion (1,5 Mo au plus) : "
+            "raccourcissez-la ou baissez le nombre d'images par seconde"
+        )
+    return animee.getvalue(), premiere.getvalue()
+
+
+def adresse_fixe(adresse: str) -> str:
+    """L'adresse de la première image fixe d'une bannière (/medias/produits/…-fixe.webp)."""
+    return adresse.removesuffix(".webp") + SUFFIXE_FIXE + ".webp"
+
+
+def enregistrer_banniere(contenu: bytes, dossier: Path) -> str:
+    """Enregistre la bannière et sa première image fixe ; renvoie l'adresse de la bannière."""
+    animee, fixe = convertir_banniere(contenu)
+    cible = dossier / SOUS_DOSSIER
+    cible.mkdir(parents=True, exist_ok=True)
+    nom = str(uuid7())
+    (cible / f"{nom}.webp").write_bytes(animee)
+    (cible / f"{nom}{SUFFIXE_FIXE}.webp").write_bytes(fixe)
+    return f"/medias/{SOUS_DOSSIER}/{nom}.webp"
 
 
 def enregistrer(contenu: bytes, dossier: Path) -> str:

@@ -1,6 +1,9 @@
 <script setup lang="ts">
 // Liens vers les pages de la boutique sur les réseaux sociaux, réglés par le propriétaire. Rien
 // de réglé : rien n'est montré. Icônes simples dessinées ici, sans script ni image d'un tiers.
+// « haut » : tout en haut du site, petites icônes avec le nom du réseau (le nom se cache sur
+// un téléphone) ; sinon, des ronds pour le pied de page et la page contact.
+defineProps<{ haut?: boolean }>()
 const { reseaux } = await useReglagesBoutique()
 const ICONES: Record<string, string> = {
   facebook: 'M14 8h3V4h-3a4 4 0 0 0-4 4v2H8v4h2v6h4v-6h3l1-4h-4V8z',
@@ -12,10 +15,11 @@ const ICONES: Record<string, string> = {
 </script>
 
 <template>
-  <ul v-if="reseaux.length" class="liens-reseaux">
+  <ul v-if="reseaux.length" class="liens-reseaux" :class="{ haut }">
     <li v-for="r in reseaux" :key="r.nom">
       <a :href="r.lien" target="_blank" rel="noopener" :aria-label="`Bibou sur ${r.titre}`" :title="r.titre">
-        <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path :d="ICONES[r.nom]" /></svg>
+        <svg :width="haut ? 16 : 20" :height="haut ? 16 : 20" viewBox="0 0 24 24" aria-hidden="true"><path :d="ICONES[r.nom]" /></svg>
+        <span v-if="haut" class="nom-reseau" aria-hidden="true">{{ r.titre }}</span>
       </a>
     </li>
   </ul>
@@ -27,5 +31,9 @@ const ICONES: Record<string, string> = {
   display: inline-flex; align-items: center; justify-content: center; width: 44px; height: 44px;
   border-radius: 50%; border: 1.5px solid currentColor; color: inherit;
 }
+.liens-reseaux.haut { margin: 0; gap: 4px 14px; flex-wrap: nowrap; }
+.liens-reseaux.haut a { width: auto; min-width: 28px; height: 28px; border: 0; border-radius: 6px; gap: 6px; text-decoration: none; }
+.liens-reseaux.haut a:hover .nom-reseau { text-decoration: underline; }
+@media (max-width: 720px) { .liens-reseaux.haut .nom-reseau { display: none; } }
 .liens-reseaux svg { fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 </style>

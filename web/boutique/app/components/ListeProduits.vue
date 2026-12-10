@@ -3,7 +3,7 @@ import type { PageProduits } from '~/types/catalogue'
 
 // Liste filtrable : le cadre (rayon, métier, nouveautés…) vient de la page, les filtres choisis
 // par le visiteur vivent dans l'adresse, pour pouvoir partager une sélection.
-const props = defineProps<{ cadre: Record<string, string | boolean> }>()
+const props = defineProps<{ cadre: Record<string, string | boolean>, tuileEquipe?: boolean }>()
 const route = useRoute()
 const router = useRouter()
 const FILTRES = ['metier', 'genre', 'couleur', 'taille', 'collection'] as const
@@ -79,7 +79,7 @@ const nombreChoisis = computed(() => Object.keys(choisis.value).length)
       </aside>
 
       <div class="resultats" :class="{ attente: status === 'pending' }">
-        <GrilleProduits :produits="data?.elements ?? []" />
+        <GrilleProduits :produits="data?.elements ?? []" :tuile-equipe="tuileEquipe && page === 1" />
         <NavigationPages v-if="data" :page="data.page" :total="data.total" :par-page="data.par_page" />
       </div>
     </div>

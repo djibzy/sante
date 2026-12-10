@@ -1,6 +1,7 @@
 <script setup lang="ts">
 useSeoMeta({ title: 'Broderie et personnalisation', description: 'Votre nom, votre fonction ou le logo de votre structure, brodés à Bamako sur vos blouses, tuniques et calots.' })
 const { numero: numeroWhatsapp } = await useWhatsapp()
+const { avantApres } = await useVitrine()
 const whatsapp = computed(() => `https://wa.me/${numeroWhatsapp.value}?text=${encodeURIComponent('Bonjour, je voudrais faire broder le logo de ma structure.')}`)
 </script>
 
@@ -24,6 +25,11 @@ const whatsapp = computed(() => `https://wa.me/${numeroWhatsapp.value}?text=${en
         <p>Pour une structure : <NuxtLink to="/a-vos-couleurs">voyez votre équipe à vos couleurs, avec votre logo</NuxtLink>.</p>
       </div>
     </div>
+
+    <section v-if="avantApres.avant && avantApres.apres" class="comparaison" aria-labelledby="titre-avant-apres">
+      <h2 id="titre-avant-apres">Avant, après</h2>
+      <AvantApres :avant="avantApres.avant" :apres="avantApres.apres" />
+    </section>
 
     <div class="etapes">
       <div><h3>1. Vous commandez</h3><p>Choisissez la tenue, la taille, la couleur et écrivez le texte à broder.</p></div>
@@ -65,4 +71,6 @@ const whatsapp = computed(() => `https://wa.me/${numeroWhatsapp.value}?text=${en
 .structures h2 { margin-top: 0; }
 .structures p { margin: 0; }
 .actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.comparaison { margin-top: 28px; }
+.comparaison h2 { font-size: 1.25rem; margin: 0 0 10px; }
 </style>
