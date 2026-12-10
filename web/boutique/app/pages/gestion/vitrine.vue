@@ -108,10 +108,12 @@ watch(verifie, charger, { immediate: true })
       <section class="carte bloc" aria-labelledby="titre-bannieres">
         <h2 id="titre-bannieres">Bannières</h2>
         <p class="aide">
-          Pour nos campagnes, formations et matériels. « En haut » : une image large (environ
-          1200 × 200 pixels), sous l'en-tête. « Sur le côté » : une image verticale (environ
-          160 × 600), dans les marges d'un grand écran et avant le pied de page ailleurs. Deux
-          bannières au plus par emplacement sont montrées, dans l'ordre de la liste.
+          Pour nos campagnes, formations et matériels. « En haut » : une image large de
+          1600 × 320 pixels, sous l'en-tête. « Sur le côté » : une image verticale de
+          320 × 1200, dans les marges d'un grand écran et avant le pied de page ailleurs. Deux
+          bannières au plus par emplacement sont montrées, dans l'ordre de la liste. Une
+          bannière peut être animée (GIF ou WebP animé, 1,5 Mo au plus une fois convertie) ;
+          qui a demandé moins d'animations sur son téléphone voit seulement la première image.
         </p>
         <ul class="liste-bannieres">
           <li v-for="b in bannieres" :key="b.id" class="une-banniere">
@@ -123,7 +125,7 @@ watch(verifie, charger, { immediate: true })
             </div>
             <div class="actions">
               <label :for="`image-${b.id}`" class="visuellement-cache">Image de « {{ b.titre }} »</label>
-              <input :id="`image-${b.id}`" type="file" accept="image/jpeg,image/png,image/webp" @change="images[b.id] = choisir($event)">
+              <input :id="`image-${b.id}`" type="file" accept="image/jpeg,image/png,image/webp,image/gif" @change="images[b.id] = choisir($event)">
               <button type="button" class="bouton bouton-secondaire" :disabled="envoi || !images[b.id]" @click="envoyerImage(b)">Envoyer l'image</button>
               <button type="button" class="bouton bouton-discret" :disabled="envoi" @click="basculer(b)">{{ b.est_active ? 'Suspendre' : 'Reprendre' }}</button>
               <button type="button" class="bouton bouton-discret" :disabled="envoi" @click="supprimerBanniere(b)">Supprimer</button>

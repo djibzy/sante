@@ -12,7 +12,10 @@ const adresse = useAdresseImage()
       :target="estExterne(b.lien) ? '_blank' : undefined"
       class="banniere"
     >
-      <img :src="adresse(b.image)" :alt="b.titre" width="1200" height="200" loading="lazy">
+      <picture>
+        <source :srcset="adresse(b.image_fixe)" media="(prefers-reduced-motion: reduce)">
+        <img :src="adresse(b.image)" :alt="b.titre" width="1600" height="320" loading="lazy">
+      </picture>
     </NuxtLink>
   </section>
 </template>
@@ -20,6 +23,7 @@ const adresse = useAdresseImage()
 <style scoped>
 .bannieres-haut { display: grid; gap: 8px; margin-top: 12px; }
 .banniere { display: block; border-radius: 10px; overflow: hidden; background: var(--fond-doux); }
-.banniere img { display: block; width: 100%; height: auto; max-height: 200px; object-fit: cover; }
+/* 1600 × 320 : le format des bannières, que l'image envoyée soit juste ou non. */
+.banniere img { display: block; width: 100%; height: auto; aspect-ratio: 5 / 1; object-fit: cover; }
 .banniere:focus-visible { outline-offset: 3px; }
 </style>

@@ -10,7 +10,10 @@ export interface BannierePublique {
   titre: string
   lien: string
   emplacement: 'haut' | 'cote'
+  /** WebP, animé si l'image envoyée l'était. */
   image: string
+  /** Sa première image, montrée à qui demande moins d'animations. */
+  image_fixe: string
 }
 export interface StructureCliente { id: string, nom: string, ville: string | null, logo: string | null }
 export interface Vitrine {

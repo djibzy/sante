@@ -8,6 +8,7 @@ passent par ``boutique.photos`` (vérifiées, réduites, sans métadonnées). To
 """
 
 import unicodedata
+from collections.abc import Callable
 from datetime import UTC, date, datetime
 from pathlib import Path
 from typing import Literal
@@ -94,7 +95,8 @@ class BannierePublique(BaseModel):
     titre: str
     lien: str
     emplacement: Emplacement
-    image: str
+    image: str = Field(description="WebP, animé si l'image envoyée l'était")
+    image_fixe: str = Field(description="Sa première image, pour qui demande moins d'animations")
 
 
 class BanniereGestion(BaseModel):
@@ -165,7 +167,11 @@ async def _slug_libre(session: AsyncSession, titre: str) -> str:
     return slug
 
 
-async def _photo(request: Request, fichier: UploadFile) -> str:
+async def _photo(
+    request: Request,
+    fichier: UploadFile,
+    enregistrer: Callable[[bytes, Path], str] = photos.enregistrer,
+) -> str:
     parametres: ParametresBoutique = request.app.state.parametres
     contenu = await fichier.read(parametres.taille_max_photo + 1)
     if len(contenu) > parametres.taille_max_photo:
@@ -174,7 +180,7 @@ async def _photo(request: Request, fichier: UploadFile) -> str:
             f"Photo trop lourde : {parametres.taille_max_photo // (1024 * 1024)} Mo au plus",
         )
     try:
-        return await run_in_threadpool(photos.enregistrer, contenu, Path(parametres.dossier_medias))
+        return await run_in_threadpool(enregistrer, contenu, Path(parametres.dossier_medias))
     except photos.PhotoRefusee as exc:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(exc)) from exc
 
@@ -273,6 +279,7 @@ async def vitrine(session: AsyncSession = Depends(session_db)) -> Vitrine:
                 lien=b.lien,
                 emplacement=b.emplacement,
                 image=b.image or "",
+                image_fixe=photos.adresse_fixe(b.image or ""),
             )
             for b in bannieres
         ],
@@ -602,7 +609,7 @@ async def image_banniere(
     session: AsyncSession = Depends(session_db),
 ) -> BanniereGestion:
     banniere = await _banniere_trouvee(session, banniere_id)
-    banniere.image = await _photo(request, fichier)
+    banniere.image = await _photo(request, fichier, photos.enregistrer_banniere)
     _journal(session, "banniere.image", principal, "banniere", banniere.id, adresse=banniere.image)
     await session.commit()
     await session.refresh(banniere)
