@@ -22,6 +22,7 @@ const materiel = computed(() => (rayons.value ?? []).filter(r => r.univers === '
 const metiersActifs = computed(() => (metiers.value ?? []).filter(m => m.nombre_produits))
 // WhatsApp, premier réflexe au Mali : toujours à portée de pouce, sur chaque page (si le numéro est réglé).
 const { numero: numeroWhatsapp } = await useWhatsapp()
+const { livraisonOfferteDes } = await useReglagesBoutique()
 const whatsapp = computed(() => numeroWhatsapp.value
   ? `https://wa.me/${numeroWhatsapp.value}?text=${encodeURIComponent('Bonjour Bibou, j\'ai une question.')}`
   : null)
@@ -74,7 +75,9 @@ onBeforeUnmount(() => window.removeEventListener('keydown', fermer))
     <div class="conteneur annonce-contenu">
       <span>Brodé à votre nom à Bamako</span>
       <span class="secondaire">Orange Money, Moov Money ou espèces</span>
-      <span class="secondaire">Devis pour les structures de santé</span>
+      <!-- Trois messages au plus : la livraison offerte, quand elle est réglée, prend la place du devis. -->
+      <span v-if="livraisonOfferteDes" class="secondaire">Livraison offerte dès {{ formaterFcfa(livraisonOfferteDes) }}</span>
+      <span v-else class="secondaire">Devis pour les structures de santé</span>
     </div>
   </div>
   <header class="entete">
@@ -100,6 +103,8 @@ onBeforeUnmount(() => window.removeEventListener('keydown', fermer))
             <NuxtLink to="/mes-commandes">Mes commandes</NuxtLink>
             <NuxtLink to="/favoris">Mes favoris</NuxtLink>
             <NuxtLink to="/mon-compte">Mon compte</NuxtLink>
+            <NuxtLink to="/questions-frequentes" class="lien-aide">Questions fréquentes</NuxtLink>
+            <NuxtLink to="/contact">Nous contacter</NuxtLink>
           </div>
         </div>
         <a v-if="whatsapp" :href="whatsapp" target="_blank" rel="noopener" class="bouton bouton-discret lien-whatsapp" aria-label="Nous écrire sur WhatsApp">
@@ -204,6 +209,8 @@ onBeforeUnmount(() => window.removeEventListener('keydown', fermer))
       <NuxtLink to="/services" class="tout">Tous nos services</NuxtLink>
     </details>
     <p class="titre-tiroir">Aide et compte</p>
+    <NuxtLink to="/questions-frequentes" class="lien-tiroir">Questions fréquentes</NuxtLink>
+    <NuxtLink to="/contact" class="lien-tiroir">Nous contacter</NuxtLink>
     <NuxtLink to="/guide-des-tailles" class="lien-tiroir">Guide des tailles</NuxtLink>
     <NuxtLink to="/mon-compte" class="lien-tiroir">Mon compte</NuxtLink>
     <NuxtLink v-if="espaceEquipe" :to="espaceEquipe.lien" class="lien-tiroir">Espace de l'équipe : {{ espaceEquipe.nom.toLowerCase() }}</NuxtLink>

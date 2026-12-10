@@ -44,6 +44,7 @@ PUBLIQUES = [
     "/favoris",
     "/guide-des-tailles",
     "/questions-frequentes",
+    "/contact",
     "/broderie",
     "/services",
     "/hors-ligne",
@@ -74,6 +75,7 @@ EQUIPE = [
     "/gestion/stock",
     "/gestion/catalogue",
     "/gestion/avis",
+    "/gestion/contact",
     "/gestion/tenues",
     "/gestion/codes-promo",
     "/gestion/equipe",
@@ -300,6 +302,19 @@ def main() -> int:
             f"/a-vos-couleurs (exemple) : accessibilité, {d}" for d in accessibilite(page)
         )
 
+        # Nous contacter : un message laissé sur le site, retrouvé ensuite dans la gestion.
+        courante["chemin"] = "/contact (message)"
+        page.goto(f"{ADRESSE}/contact", wait_until="networkidle")
+        nom_contact = f"Awa Essai {int(time.time())}"
+        page.get_by_label("Nom", exact=True).fill(nom_contact)
+        page.get_by_label("Téléphone (pour vous répondre)").fill("76 00 00 09")
+        page.get_by_label("C'est à propos de").select_option("commande")
+        page.get_by_label("Numéro de commande (si vous l'avez)").fill("BB-2026-0001")
+        page.get_by_label("Votre message").fill("Bonjour, où en est ma commande ?")
+        erreurs.extend(f"/contact (rempli) : accessibilité, {d}" for d in accessibilite(page))
+        page.get_by_role("button", name="Envoyer le message").click()
+        expect(page.get_by_role("status")).to_contain_text("Message bien reçu")
+
         courante["chemin"] = "/connexion (équipe)"
         page.goto(f"{ADRESSE}/connexion?retour=/gestion", wait_until="networkidle")
         page.get_by_label("Numéro de téléphone").fill(TELEPHONE)
@@ -317,6 +332,51 @@ def main() -> int:
             courante["chemin"] = chemin
             page.goto(f"{ADRESSE}{chemin}", wait_until="networkidle")
             erreurs.extend(f"{chemin} : accessibilité, {d}" for d in accessibilite(page))
+
+        # Livraison offerte et échanges : réglés par le propriétaire, repris dans les conditions.
+        courante["chemin"] = "/gestion/reglages (livraison offerte, échanges)"
+        page.goto(f"{ADRESSE}/gestion/reglages", wait_until="networkidle")
+        regles = page.locator(".regles-vente")
+        regles.get_by_label("Offrir la livraison à partir d'un montant d'articles").check()
+        regles.get_by_label("À partir de (FCFA, articles après le code promo)").fill("25000")
+        regles.get_by_label("Nombre de jours").fill("10")
+        regles.get_by_role("button", name="Enregistrer ces règles").click()
+        expect(regles.get_by_role("status")).to_contain_text("Règles enregistrées")
+        page.goto(f"{ADRESSE}/conditions", wait_until="networkidle")
+        expect(page.get_by_text("dans les 10 jours suivant sa remise")).to_be_visible()
+        expect(
+            page.get_by_text("La livraison est offerte quand les articles atteignent")
+        ).to_be_visible()
+        page.goto(f"{ADRESSE}/gestion/reglages", wait_until="networkidle")
+        regles.get_by_label("Offrir la livraison à partir d'un montant d'articles").uncheck()
+        regles.get_by_label("Pas encore décidé : le client nous écrit sur WhatsApp").check()
+        regles.get_by_role("button", name="Enregistrer ces règles").click()
+        expect(regles.get_by_role("status")).to_contain_text("Règles enregistrées")
+
+        # Le message laissé plus haut, puis traité.
+        courante["chemin"] = "/gestion/contact (traiter)"
+        page.goto(f"{ADRESSE}/gestion/contact", wait_until="networkidle")
+        message = page.locator(".un-message", has_text=nom_contact)
+        expect(message).to_contain_text("Ma commande")
+        message.get_by_role("button", name="Marquer traité").click()
+        expect(message).to_have_count(0)
+
+        # Réseaux sociaux : un lien réglé apparaît en bas de page, puis on l'efface.
+        courante["chemin"] = "/gestion/reglages (réseaux sociaux)"
+        page.goto(f"{ADRESSE}/gestion/reglages", wait_until="networkidle")
+        reseaux = page.locator(".reseaux-sociaux")
+        reseaux.get_by_label("Instagram").fill("instagram.com/bibou.essai")
+        reseaux.get_by_role("button", name="Enregistrer les liens").click()
+        expect(reseaux.get_by_role("status")).to_contain_text("Liens enregistrés")
+        expect(reseaux.get_by_label("Instagram")).to_have_value("https://instagram.com/bibou.essai")
+        page.goto(f"{ADRESSE}/contact", wait_until="networkidle")
+        expect(page.get_by_role("link", name="Bibou sur Instagram").first).to_have_attribute(
+            "href", "https://instagram.com/bibou.essai"
+        )
+        page.goto(f"{ADRESSE}/gestion/reglages", wait_until="networkidle")
+        reseaux.get_by_label("Instagram").fill("")
+        reseaux.get_by_role("button", name="Enregistrer les liens").click()
+        expect(reseaux.get_by_role("status")).to_contain_text("Liens enregistrés")
 
         # Un poste de l'équipe, créé avec ses autorisations cochées.
         courante["chemin"] = "/gestion/equipe (nouveau poste)"

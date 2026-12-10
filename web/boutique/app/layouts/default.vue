@@ -43,6 +43,7 @@ const whatsapp = computed(() => numeroWhatsapp.value ? `https://wa.me/${numeroWh
           <NuxtLink to="/mes-commandes">Suivre ma commande</NuxtLink>
           <NuxtLink to="/guide-des-tailles">Guide des tailles</NuxtLink>
           <NuxtLink to="/questions-frequentes">Questions fréquentes</NuxtLink>
+          <NuxtLink to="/contact">Nous contacter</NuxtLink>
           <a :href="`${config.public.apiBoutique}/api/v1/catalogue.pdf`" target="_blank" rel="noopener">Télécharger le catalogue (PDF)</a>
           <NuxtLink to="/hors-ligne">Catalogue hors ligne</NuxtLink>
         </nav>
@@ -58,6 +59,8 @@ const whatsapp = computed(() => numeroWhatsapp.value ? `https://wa.me/${numeroWh
           <p>{{ config.public.adresse || 'Bamako, Mali' }}</p>
           <p v-if="config.public.horaires">{{ config.public.horaires }}</p>
           <a v-if="whatsapp" :href="whatsapp" target="_blank" rel="noopener" class="bouton bouton-sourire whatsapp-pied">Écrire sur WhatsApp</a>
+          <NuxtLink to="/contact">Laisser un message</NuxtLink>
+          <LiensReseaux />
           <InstallerApplication v-if="!miniApp" />
         </div>
       </div>

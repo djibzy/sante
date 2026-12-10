@@ -813,6 +813,33 @@ class Message(IdMixin, Base):
     )
 
 
+class DemandeContact(IdMixin, Base):
+    """Message laissé sur la page « Nous contacter » : l'équipe rappelle ou répond sur WhatsApp,
+    puis le marque traité. Le formulaire demande de n'écrire aucune information de santé."""
+
+    __tablename__ = "demandes_contact"
+    __table_args__ = (
+        CheckConstraint(
+            "objet IN ('question', 'commande', 'structure', 'partenariat', 'autre')",
+            name="objet_valide",
+        ),
+        Index(
+            "ix_demandes_contact_a_traiter", "cree_le", postgresql_where=text("traitee_le IS NULL")
+        ),
+    )
+
+    nom: Mapped[str] = mapped_column(String(120), nullable=False)
+    telephone: Mapped[str] = mapped_column(String(20), nullable=False)  # E.164
+    objet: Mapped[str] = mapped_column(String(20), nullable=False)
+    reference: Mapped[str | None] = mapped_column(String(20))  # commande concernée, si donnée
+    message: Mapped[str] = mapped_column(Text, nullable=False)
+    cree_le: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, default=_maintenant
+    )
+    traitee_le: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    traitee_par: Mapped[UUID | None] = mapped_column(Uuid)
+
+
 class JournalAudit(JournalAuditMixin, Base):
     __tablename__ = "journal_audit"
 

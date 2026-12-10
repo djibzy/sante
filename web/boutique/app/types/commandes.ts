@@ -41,6 +41,9 @@ export interface Chiffrage {
   lignes: LigneChiffree[]
   sous_total: number
   frais_livraison: number
+  livraison_offerte_des?: number | null // livraison offerte à partir de ce montant d'articles
+  manque_livraison_offerte?: number | null // ce qu'il manque pour l'obtenir
+  livraison_offerte?: boolean // frais de la zone offerts pour ce panier
   remise: number // code promo, sur les articles
   code_promo: string | null // code accepté
   libelle_promo: string | null

@@ -8,7 +8,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response,
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from boutique import papeterie
+from boutique import papeterie, reglages_vente
 from boutique.apercu import apercu_actif
 from boutique.atelier import delais
 from boutique.commandes import acces, acompte, operations
@@ -97,6 +97,9 @@ async def chiffrer(
         except promotions.CodeRefuse as exc:
             refus = str(exc)
     remise = reduction.montant if reduction else 0
+    seuil = (await reglages_vente.lire(session)).livraison_offerte_des
+    frais_zone = frais
+    frais = reglages_vente.frais_offerts(frais, sous_total - remise, seuil)
     return Chiffrage(
         lignes=[
             LigneChiffree(
@@ -127,6 +130,9 @@ async def chiffrer(
         ],
         sous_total=sous_total,
         frais_livraison=frais,
+        livraison_offerte_des=seuil,
+        manque_livraison_offerte=reglages_vente.manque(sous_total - remise, seuil),
+        livraison_offerte=frais_zone > 0 and frais == 0,
         remise=remise,
         code_promo=reduction.code if reduction else None,
         libelle_promo=reduction.libelle if reduction else None,
