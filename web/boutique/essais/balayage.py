@@ -408,6 +408,7 @@ def main() -> int:
         page.goto(f"{ADRESSE}/gestion/catalogue", wait_until="networkidle")
         page.locator("tr", has_text="pantalon-unisexe").get_by_role("link").first.click()
         page.wait_for_load_state("networkidle")
+        expect(page.locator("#prix")).not_to_have_value("")  # fiche chargée dans le navigateur
         prix = int(page.locator("#prix").input_value())
         page.locator("#fichier-photo").set_input_files(
             {"name": "essai.png", "mimeType": "image/png", "buffer": logo_png(240)}
