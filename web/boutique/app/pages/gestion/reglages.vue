@@ -64,6 +64,7 @@ async function enregistrer(valeur: string) {
           <button type="submit" class="bouton bouton-secondaire" :disabled="envoi">Enregistrer le numéro</button>
         </form>
         <ReglesDeVente />
+        <AdresseBoutique />
         <ReseauxSociaux />
         <PrixDesLogos />
         <CatalogueEssai />

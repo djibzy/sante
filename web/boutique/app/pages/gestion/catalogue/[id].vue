@@ -21,6 +21,7 @@ const envoi = ref(false)
 const vide = () => ({
   slug: '', nom: '', resume: '', description: '', rayon_slug: '', categorie_reglementaire: 'libre' as 'libre' | 'pharmaceutique',
   personnalisable: false, prix_public: null as number | null, prix_pro: null as number | null, prix_avant_promo: null as number | null,
+  promo_jusqu_au: '' as string,
   delai_jours: 7, poste_atelier: '' as string, seuil_alerte: 0, metiers: [] as string[], genre: '' as string, manches: '' as string,
   collection: '', matiere: '', entretien: '', est_nouveau: false, est_actif: true,
   paliers: [] as { a_partir_de: number | null; remise_pourcent: number | null }[],
@@ -54,7 +55,7 @@ function remplir(p: ProduitGestion) {
   produit.value = p
   Object.assign(fiche, {
     ...p, poste_atelier: p.poste_atelier ?? '', genre: p.genre ?? '', manches: p.manches ?? '', collection: p.collection ?? '',
-    paliers: p.paliers.map(x => ({ ...x })), en_tete: p.en_tete ?? '',
+    paliers: p.paliers.map(x => ({ ...x })), en_tete: p.en_tete ?? '', promo_jusqu_au: p.promo_jusqu_au ?? '',
   })
   photos.value = p.images.map(i => ({ ...i, couleur: i.couleur ?? null }))
 }
@@ -64,7 +65,8 @@ function corps() {
     nom: fiche.nom, resume: fiche.resume, description: fiche.description, personnalisable: fiche.personnalisable,
     prix_public: fiche.categorie_reglementaire === 'pharmaceutique' ? null : fiche.prix_public,
     prix_pro: fiche.categorie_reglementaire === 'pharmaceutique' ? null : fiche.prix_pro,
-    prix_avant_promo: fiche.prix_avant_promo || null, delai_jours: fiche.delai_jours,
+    prix_avant_promo: fiche.prix_avant_promo || null,
+    promo_jusqu_au: (fiche.prix_avant_promo && fiche.promo_jusqu_au) || null, delai_jours: fiche.delai_jours,
     poste_atelier: fiche.poste_atelier || null, seuil_alerte: fiche.seuil_alerte, metiers: fiche.metiers,
     genre: fiche.genre || null, manches: fiche.manches || null, collection: fiche.collection.trim() || null,
     matiere: fiche.matiere, entretien: fiche.entretien, est_nouveau: fiche.est_nouveau,
@@ -199,6 +201,7 @@ watch(verifie, async () => {
             <div class="champ"><label for="prix">Prix public (FCFA)</label><input id="prix" v-model.number="fiche.prix_public" type="number" min="0" step="500" required></div>
             <div class="champ"><label for="prix-pro">Prix professionnel</label><input id="prix-pro" v-model.number="fiche.prix_pro" type="number" min="0" step="500"></div>
             <div class="champ"><label for="prix-barre">Prix barré (promotion)</label><input id="prix-barre" v-model.number="fiche.prix_avant_promo" type="number" min="0" step="500"><span class="aide">Vide : pas de promotion.</span></div>
+            <div v-if="fiche.prix_avant_promo" class="champ"><label for="fin-promo">Dernier jour de la promotion</label><input id="fin-promo" v-model="fiche.promo_jusqu_au" type="date" :min="dateDuJour()"><span class="aide">Le lendemain, le prix barré redevient le prix de vente. Vide : jusqu'à ce que vous l'arrêtiez.</span></div>
             <div class="champ"><label for="delai">Délai (jours)</label><input id="delai" v-model.number="fiche.delai_jours" type="number" min="0" max="120"></div>
             <div class="champ">
               <label for="poste">Poste de l'atelier</label>

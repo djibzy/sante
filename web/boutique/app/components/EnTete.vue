@@ -211,6 +211,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', fermer))
     <p class="titre-tiroir">Aide et compte</p>
     <NuxtLink to="/questions-frequentes" class="lien-tiroir">Questions fréquentes</NuxtLink>
     <NuxtLink to="/contact" class="lien-tiroir">Nous contacter</NuxtLink>
+    <NuxtLink to="/notre-histoire" class="lien-tiroir">Notre histoire</NuxtLink>
     <NuxtLink to="/guide-des-tailles" class="lien-tiroir">Guide des tailles</NuxtLink>
     <NuxtLink to="/mon-compte" class="lien-tiroir">Mon compte</NuxtLink>
     <NuxtLink v-if="espaceEquipe" :to="espaceEquipe.lien" class="lien-tiroir">Espace de l'équipe : {{ espaceEquipe.nom.toLowerCase() }}</NuxtLink>

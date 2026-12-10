@@ -70,6 +70,7 @@ def vers_resume(produit: Produit) -> ProduitResume:
         prix_public=_prix_visible(produit, produit.prix_public),
         prix_pro=_prix_visible(produit, produit.prix_pro),
         prix_avant_promo=_prix_visible(produit, produit.prix_avant_promo),
+        promo_jusqu_au=produit.promo_jusqu_au if produit.prix_avant_promo else None,
         image=vue_image(image) if image else None,
         genre=produit.genre,
         metiers=produit.metiers,

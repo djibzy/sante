@@ -48,6 +48,7 @@ const remise = computed(() => {
   const avant = produit.value?.prix_avant_promo
   return avant && prix.value ? Math.round((1 - prix.value / avant) * 100) : null
 })
+const finPromo = computed(() => phraseFinPromo(produit.value?.promo_jusqu_au))
 // Prix dégressifs : le prix de la pièce à chaque palier de quantité (le serveur fait foi au panier).
 const paliers = computed(() => (produit.value?.paliers ?? []).map(p => ({
   ...p, prix: prix.value === null ? null : prix.value - Math.round(prix.value * p.remise_pourcent / 100),
@@ -72,6 +73,7 @@ function photoPour(nom: string | null): number {
   return premiere?.couleur && premiere.couleur !== nom ? -1 : 0
 }
 const photo = ref(photoPour(couleur.value))
+const visionneuse = ref(false) // photos en plein écran
 const photoAbsente = ref(false) // hors ligne, photo pas encore vue : le dessin la remplace
 watch(photo, () => { photoAbsente.value = false })
 watch(couleur, (nom) => { photo.value = photoPour(nom) })
@@ -346,10 +348,13 @@ useHead(() => {
 
     <div class="colonnes">
       <div class="visuel">
-        <img
-          v-if="produit.images[photo] && !photoAbsente" :src="adresse(produit.images[photo]!.url)" :alt="produit.images[photo]!.texte_alternatif"
-          @error="photoAbsente = true"
+        <button
+          v-if="produit.images[photo] && !photoAbsente" type="button" class="agrandir"
+          :aria-label="`Agrandir la photo : ${produit.images[photo]!.texte_alternatif}`" @click="visionneuse = true"
         >
+          <img :src="adresse(produit.images[photo]!.url)" :alt="produit.images[photo]!.texte_alternatif" @error="photoAbsente = true">
+          <span class="loupe" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5" /><path d="M15.5 15.5L21 21M10.5 7.5v6M7.5 10.5h6" /></svg></span>
+        </button>
         <IllustrationArticle
           v-else-if="forme && teinte" :forme="forme" :hex="teinte" :couleur="couleur"
           :brode="produit.personnalisable" fond :libelle="`${produit.nom}, ${couleur}`"
@@ -376,6 +381,8 @@ useHead(() => {
         </div>
       </div>
 
+      <VisionneusePhotos v-model:ouverte="visionneuse" v-model:indice="photo" :photos="produit.images" />
+
       <div class="infos">
         <p v-if="produit.collection" class="collection">Collection {{ produit.collection }}</p>
         <h1>{{ produit.nom }}</h1>
@@ -390,6 +397,7 @@ useHead(() => {
             <ChartePrix :montant="prix" />
             <s v-if="produit.prix_avant_promo" class="barre">{{ formaterFcfa(produit.prix_avant_promo) }}</s>
           </p>
+          <p v-if="finPromo" class="fin-promo">{{ finPromo }}</p>
           <p v-if="produit.prix_pro" class="aide">
             Prix professionnel : {{ formaterFcfa(produit.prix_pro) }}, pour les soignants et les structures vérifiés.
           </p>
@@ -586,6 +594,12 @@ useHead(() => {
 .visuel { position: relative; display: grid; place-items: center; aspect-ratio: 4 / 5; border-radius: var(--rayon); background: var(--fond-doux); overflow: hidden; }
 @media (min-width: 860px) { .visuel { position: sticky; top: 140px; } }
 .visuel img { width: 100%; height: 100%; object-fit: cover; }
+.visuel .agrandir { position: relative; width: 100%; height: 100%; padding: 0; border: 0; background: none; cursor: zoom-in; }
+.visuel .loupe {
+  position: absolute; right: 10px; bottom: 10px; display: grid; place-items: center; width: 36px; height: 36px;
+  border-radius: 50%; background: rgb(255 255 255 / 0.92); color: var(--texte);
+}
+.visuel .loupe svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
 .badges { position: absolute; top: 14px; left: 14px; display: flex; gap: 6px; }
 .bouton-favori { position: absolute; top: 12px; right: 12px; }
 .vignettes { position: absolute; bottom: 12px; left: 12px; display: flex; gap: 6px; }
@@ -604,6 +618,7 @@ useHead(() => {
 /* Plus précis que la règle propre au composant enfant : ne dépend pas de l'ordre des styles. */
 .prix .prix { font-weight: inherit; }
 .barre { color: var(--texte-doux); font-size: 1.05rem; font-weight: 400; }
+.fin-promo { display: inline-block; margin: 0 0 8px; padding: 3px 10px; border-radius: 999px; background: var(--accent-clair); color: var(--accent-texte); font-weight: 700; font-size: 0.92rem; }
 .choix { border: 0; padding: 0; margin: 18px 0; }
 .choix legend { font-weight: 650; margin-bottom: 8px; display: flex; gap: 12px; align-items: baseline; }
 .guide { font-weight: 500; font-size: 0.9rem; }

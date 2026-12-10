@@ -1,7 +1,8 @@
 """Processus d'envoi des SMS : lit la boîte d'envoi et expédie, avec reprises espacées. Il
 relit aussi, toutes les 5 minutes, les paiements en ligne restés sans réponse, prépare chaque
 heure les rappels (acompte attendu, devis bientôt expiré : boutique.relances), et applique
-chaque jour les durées de conservation des données (boutique.entretien).
+chaque jour les durées de conservation des données (boutique.entretien), et remet toutes les
+dix minutes le prix normal des promotions arrivées à leur fin (boutique.promotions.fin).
 
     uv run python -m boutique.envoi
 
@@ -23,6 +24,7 @@ from boutique.entretien import entretenir
 from boutique.models import Notification
 from boutique.paiements import fournisseurs
 from boutique.paiements.service import rapprocher
+from boutique.promotions import fin as fin_des_promos
 from boutique.relances import relancer
 from socle.db import creer_moteur, fabrique_sessions
 from socle.journaux import configurer_journaux
@@ -34,6 +36,7 @@ journal = logging.getLogger("boutique.envoi")
 TENTATIVES_MAX = 5
 RAPPROCHEMENT_SECONDES = 300.0
 RELANCES_SECONDES = 3_600.0
+FIN_PROMOS_SECONDES = 600.0  # le prix normal revient au plus dix minutes après minuit
 ENTRETIEN_SECONDES = 86_400.0
 
 
@@ -80,6 +83,7 @@ async def boucle(parametres: ParametresBoutique, pause: float = 5.0) -> None:
         expediteur = expediteur_pour(parametres, client)
         agregateur = fournisseurs.fournisseur(parametres, client)
         prochain_rapprochement = prochain_relances = prochain_entretien = time.monotonic()
+        prochaine_fin_promos = time.monotonic()
         journal.info("Envoi des SMS démarré", extra={"fournisseur": parametres.sms_fournisseur})
         while True:
             try:
@@ -101,6 +105,14 @@ async def boucle(parametres: ParametresBoutique, pause: float = 5.0) -> None:
                         journal.info("Rappels envoyés", extra=vars(rappels))
                 except Exception:  # noqa: BLE001 - base indisponible : dans une heure
                     journal.exception("Rappels interrompus")
+            if time.monotonic() >= prochaine_fin_promos:
+                prochaine_fin_promos = time.monotonic() + FIN_PROMOS_SECONDES
+                try:
+                    fins = await fin_des_promos.terminer(sessions)
+                    if fins.terminees:
+                        journal.info("Promotions terminées", extra=vars(fins))
+                except Exception:  # noqa: BLE001 - base indisponible : au prochain tour
+                    journal.exception("Fin des promotions interrompue")
             if time.monotonic() >= prochain_entretien:
                 prochain_entretien = time.monotonic() + ENTRETIEN_SECONDES
                 try:

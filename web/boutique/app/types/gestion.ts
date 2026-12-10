@@ -35,6 +35,7 @@ export interface ProduitGestion {
   entretien: string
   est_nouveau: boolean
   prix_avant_promo: number | null
+  promo_jusqu_au: string | null
   paliers: Palier[]
   en_tete: TypeEnTete | null
   feuillets_numerotes: number | null

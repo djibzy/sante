@@ -13,6 +13,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from boutique import catalogue_essai, reglages_vente
+from boutique import coordonnees as lieu
 from boutique import reseaux as liens_reseaux
 from boutique.equipe.autorisations import exiger_proprietaire
 from boutique.models import JournalAudit, ReglageBoutique
@@ -42,6 +43,9 @@ class Reglages(BaseModel):
         default_factory=liens_reseaux.Reseaux,
         description="Pages de la boutique sur les réseaux sociaux",
     )
+    coordonnees: lieu.Coordonnees = Field(
+        default_factory=lieu.Coordonnees, description="Adresse, horaires et itinéraire"
+    )
 
 
 class NouveauxReglages(BaseModel):
@@ -62,6 +66,7 @@ async def _lire(session: AsyncSession) -> Reglages:
         livraison_offerte_des=vente.livraison_offerte_des,
         echange_jours=vente.echange_jours,
         reseaux=await liens_reseaux.lire(session),
+        coordonnees=await lieu.lire(session),
     )
 
 
@@ -146,6 +151,31 @@ async def regler_reseaux(
             "avant": avant.model_dump(),
             "apres": (await liens_reseaux.lire(session)).model_dump(),
         },
+    )
+    await session.commit()
+    return await _lire(session)
+
+
+@routeur.put(
+    "/admin/reglages/coordonnees", summary="Adresse, horaires et itinéraire (propriétaire)"
+)
+async def regler_coordonnees(
+    donnees: lieu.Coordonnees,
+    principal: Principal = Depends(exiger_proprietaire),
+    session: AsyncSession = Depends(session_db),
+) -> Reglages:
+    try:
+        avant = await lieu.ecrire(session, donnees)
+    except lieu.LienRefuse as exc:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(exc)) from exc
+    apres = await lieu.lire(session)
+    journaliser(
+        session,
+        JournalAudit,
+        action="reglages.coordonnees",
+        acteur_id=principal.id,
+        objet_type="boutique",
+        details={"avant": avant.model_dump(), "apres": apres.model_dump()},
     )
     await session.commit()
     return await _lire(session)
