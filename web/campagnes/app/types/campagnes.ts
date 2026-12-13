@@ -986,3 +986,33 @@ export interface Classement {
   a_relancer: number
   bareme: string
 }
+
+/** Le tableau du jour des coordinateurs : des nombres et des titres, sans nom de bénévole. */
+export interface PlanResume {
+  id: string
+  jour: string
+  etat: Plan['etat']
+  libelle_etat: string
+  ouvre_le: string | null
+  ferme_le: string | null
+}
+
+export interface TableauDuJour {
+  campagne: { reference: string; cycle: Cycle; libelle_cycle: string; en_pause: boolean; digital: boolean; terrain: boolean }
+  demandes: number
+  benevoles: { habilites: number; a_relancer: number }
+  digital: {
+    plan_du_jour: PlanResume | null
+    programmes: PlanResume[]
+    jours_sans_plan: string[]
+    prises_aujourdhui: number
+    declarees_aujourdhui: number
+    preuves_manquantes: number
+    benevoles_sans_preuve: number
+    releves_a_relire: number
+  }
+  terrain: {
+    activites: { id: string; titre: string; jour: string; heure_debut: string | null; lieu: string; benevoles: number }[]
+    presences_a_noter: number
+  }
+}

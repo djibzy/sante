@@ -173,6 +173,14 @@ santé). Seuls le propriétaire et la direction le lisent, dans l'onglet **Signa
 campagne : le référent du bénévole peut être concerné. Répondez, puis clôturez : la personne lit
 la réponse dans son espace. Ce n'est pas un numéro d'urgence, et l'écran le dit.
 
+**Tableau du jour.** Dans **Aujourd'hui → Tableau du jour**, toute la coordination (direction
+et responsable des bénévoles) voit ce qui attend une action, chaque ligne avec son bouton :
+demandes d'accès, publications sans preuve sur sept jours, bénévoles à relancer, relevés à relire
+(pilotage), présences à noter, jours de la semaine sans publication prévue. En dessous : l'état
+des publications du jour et celles programmées, les activités de terrain des trois prochains
+jours avec le nombre de bénévoles confiés (en rouge s'il n'y en a aucun), et le nombre de
+bénévoles. Aucun nom sur ce tableau : ils sont un clic plus loin.
+
 **Bénévoles par niveau.** Dans **Équipe → Bénévoles par niveau**, chaque bénévole de la
 campagne a un niveau calculé à partir de ce qu'il a fait : Nouveau (aucune mission), À démarrer,
 Débutant, Actif, Pilier. Barème : présence notée 3 points, publication relue 3, déclarée pas
