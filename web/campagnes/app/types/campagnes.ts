@@ -955,3 +955,34 @@ export interface KitCampagne {
   modeles: ModeleKit[]
   variantes: Record<string, string>
 }
+
+/** Une ligne du classement : calculée à partir des missions et des relevés, jamais enregistrée. */
+export interface BenevoleClasse {
+  id: string
+  prenom: string
+  nom: string
+  telephone: string
+  zone: string
+  equipe: string
+  niveau: 'nouveau' | 'a_demarrer' | 'debutant' | 'actif' | 'pilier'
+  libelle_niveau: string
+  points: number
+  fiabilite: number | null
+  terrain: number
+  presences: number
+  absences: number
+  publications: number
+  preuves: number
+  preuves_relues: number
+  preuves_manquantes: number
+  derniere_activite: string | null
+  a_relancer: string[]
+}
+
+export interface Classement {
+  benevoles: BenevoleClasse[]
+  tronque: boolean
+  repartition: { niveau: BenevoleClasse['niveau']; libelle: string; nombre: number }[]
+  a_relancer: number
+  bareme: string
+}

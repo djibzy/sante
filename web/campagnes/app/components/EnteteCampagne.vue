@@ -32,6 +32,7 @@ const rubriques = computed<Rubrique[]>(() => {
     { nom: 'Publications', chemin: `${b}/digital`, groupe: 'preparer', si: digital.value, mots: 'plan du jour, offres, missions digitales, réseaux sociaux, objectifs' },
     { nom: 'Fichiers', chemin: `${b}/fichiers`, groupe: 'preparer', mots: 'supports, kits, visuels, vidéos, scripts, quiz, questionnaire, logo, identité visuelle, preuves, téléchargement' },
     { nom: 'Budget', chemin: `${b}/moyens`, groupe: 'preparer', si: pilote.value, mots: 'moyens, budget, dépenses, postes, financement, partenariats, promesses, contreparties, relances' },
+    { nom: 'Bénévoles par niveau', chemin: `${b}/benevoles`, groupe: 'equipe', mots: 'classement, niveau, priorité, actifs, fiabilité, relancer, preuves manquantes, base des bénévoles' },
     { nom: 'Missions', chemin: `${b}/missions`, groupe: 'equipe', aussi: '/presences', mots: 'bénévoles affectés, équipe, présences, heures, feuille de présence, attestation' },
     { nom: 'Activités', chemin: `${b}/activites`, groupe: 'equipe', mots: 'séances, causeries, formations, directs, lieu, autorisation, matériel, participation, comptage' },
     { nom: 'Signalements', chemin: `${b}/signalements`, groupe: 'equipe', si: pilote.value, mots: 'problèmes signalés par les bénévoles, incidents, réponses' },
