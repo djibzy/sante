@@ -126,6 +126,7 @@ quandPret(charger, ['benevole'])
       <p class="rappel">{{ jourLong(jour) }}</p>
       <div v-if="erreur" class="alerte alerte-erreur" role="alert">{{ erreur }}</div>
       <p v-if="!espace && !erreur" class="aide" role="status">Chargement…</p>
+      <MesRappels />
 
       <template v-for="c in ouvertes" :key="c.reference">
         <MarqueCampagne class="marque-du-jour" :reference="c.reference" :nom="c.nom" :identite="c.identite" niveau="p" :taille="40" />

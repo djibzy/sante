@@ -1016,3 +1016,16 @@ export interface TableauDuJour {
     presences_a_noter: number
   }
 }
+
+/** Les rappels du bénévole dans l'application : calculés à l'ouverture, jamais enregistrés. */
+export interface RappelsBenevole {
+  rappels: {
+    nature: 'preuve' | 'mission' | 'publication'
+    titre: string
+    detail: string
+    lien: string
+    mission_id: string | null
+    urgent: boolean
+  }[]
+  nombre: number
+}

@@ -173,6 +173,15 @@ santé). Seuls le propriétaire et la direction le lisent, dans l'onglet **Signa
 campagne : le référent du bénévole peut être concerné. Répondez, puis clôturez : la personne lit
 la réponse dans son espace. Ce n'est pas un numéro d'urgence, et l'écran le dit.
 
+**Rappels dans l'application et alarme.** En haut de « Aujourd'hui », le bénévole voit
+**Mes rappels** : ses missions d'aujourd'hui et de demain, les publications du jour prêtes (ou
+l'heure à laquelle elles ouvriront), les preuves qu'il lui reste à envoyer. Ce sont les mêmes
+rappels que le bot Telegram, calculés à l'ouverture : rien n'est envoyé ni gardé. Sur chaque
+mission à venir, **⏰ Me prévenir** ajoute la mission à l'agenda de son téléphone avec une
+alarme (à l'heure, 15 ou 30 minutes, 1 ou 2 heures avant, ou la veille) : le téléphone sonne même
+application fermée et sans réseau. Une mission digitale commence à l'ouverture de son plan, sinon
+à 9 h.
+
 **Tableau du jour.** Dans **Aujourd'hui → Tableau du jour**, toute la coordination (direction
 et responsable des bénévoles) voit ce qui attend une action, chaque ligne avec son bouton :
 demandes d'accès, publications sans preuve sur sept jours, bénévoles à relancer, relevés à relire
