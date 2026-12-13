@@ -37,6 +37,7 @@ class Cycle(StrEnum):
     BROUILLON = "brouillon"
     PRET = "pret"
     EN_COURS = "en_cours"
+    EN_PAUSE = "en_pause"
     CLOTUREE = "cloturee"
     ARCHIVEE = "archivee"
 
@@ -45,10 +46,15 @@ LIBELLES_CYCLE = {
     Cycle.BROUILLON: "Brouillon",
     Cycle.PRET: "Prêt",
     Cycle.EN_COURS: "En cours",
+    Cycle.EN_PAUSE: "En pause",
     Cycle.CLOTUREE: "Clôturée",
     Cycle.ARCHIVEE: "Archivée",
 }
 FERMEES = (Cycle.CLOTUREE, Cycle.ARCHIVEE)
+# Lancée : prête, en cours ou en pause. Ses prérequis de lancement ne se retirent plus.
+LANCEES = (Cycle.PRET, Cycle.EN_COURS, Cycle.EN_PAUSE)
+# En pause : la coordination prépare toujours, mais aucun bénévole ne prend de nouvelle mission
+# et aucun rappel ne part.
 
 
 class StatutActivite(StrEnum):

@@ -210,7 +210,7 @@ def campagne_detail(
         "lecons": c.lecons,
         "suites": c.suites,
         "evaluee_le": c.evaluee_le,
-        "evaluable": c.cycle in (Cycle.EN_COURS, Cycle.CLOTUREE),
+        "evaluable": c.cycle in (Cycle.EN_COURS, Cycle.EN_PAUSE, Cycle.CLOTUREE),
         "relecture_clinique_requise": c.relecture_clinique_requise,
         # La date appliquée, et celle que la direction a fixée (rien : fin + durée par défaut).
         "conservation_jusqu_au": acces.fin_de_conservation(c, parametres),
@@ -513,7 +513,34 @@ def offre(o: OffreDigitale, c: Contenu, campagne_: Campagne, *, equipe: bool) ->
     return vue
 
 
+# Ce que vit un plan à l'instant : son statut, lu avec sa programmation et l'horloge.
+ETATS_PLAN = {
+    "brouillon": "Brouillon",
+    "programme": "Programmé",
+    "ouvert": "Ouvert",
+    "ferme": "Fermé",
+}
+
+
+def etat_plan(p: PlanDigital, maintenant: datetime | None = None) -> str:
+    """« programme » : publié, pas encore ouvert ; « ferme » : fermé à la main, passé son heure
+    de fermeture ou passé son jour ; « ouvert » sinon."""
+    if p.statut == StatutPlan.BROUILLON:
+        return "brouillon"
+    instant = maintenant or horloge.maintenant()
+    if (
+        p.statut == StatutPlan.FERME
+        or (p.ferme_le is not None and instant >= p.ferme_le)
+        or p.jour < instant.date()
+    ):
+        return "ferme"
+    if p.ouvre_le is not None and instant < p.ouvre_le:
+        return "programme"
+    return "ouvert"
+
+
 def plan(p: PlanDigital, offres: list[dict[str, Any]]) -> dict[str, Any]:
+    etat = etat_plan(p)
     return {
         "id": p.id,
         "jour": p.jour,
@@ -521,6 +548,10 @@ def plan(p: PlanDigital, offres: list[dict[str, Any]]) -> dict[str, Any]:
         "max_choix": p.max_choix,
         "statut": p.statut,
         "libelle_statut": LIBELLES_PLAN[StatutPlan(p.statut)],
+        "ouvre_le": p.ouvre_le,
+        "ferme_le": p.ferme_le,
+        "etat": etat,
+        "libelle_etat": ETATS_PLAN[etat],
         "revision": p.revision,
         "offres": offres,
     }

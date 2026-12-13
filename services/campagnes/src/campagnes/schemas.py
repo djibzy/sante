@@ -378,6 +378,8 @@ class PlanEntree(Entree):
     mode_choix: ModeChoix = ModeChoix.UNIQUE
     max_choix: Annotated[int, Field(ge=1, le=7)] = 1
     statut: StatutPlan = StatutPlan.BROUILLON
+    ouvre_le: datetime | None = None
+    ferme_le: datetime | None = None
     offres: list[OffreEntree] = Field(min_length=1, max_length=14)
     revision_attendue: Revision | None = None
 

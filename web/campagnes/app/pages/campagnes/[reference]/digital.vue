@@ -66,12 +66,20 @@ const enregistrerPlan = (corps: Record<string, unknown>) => ecrire(
   corps.statut === 'publie' ? 'Plan publié : les bénévoles peuvent choisir.' : 'Plan enregistré.',
 )
 
+/** « le 14/12 à 18:00 », à l'heure du Mali (UTC). */
+function instantCourt(iso: string) {
+  const d = new Date(iso)
+  const deux = (n: number) => String(n).padStart(2, '0')
+  return `le ${deux(d.getUTCDate())}/${deux(d.getUTCMonth() + 1)} à ${deux(d.getUTCHours())}:${deux(d.getUTCMinutes())}`
+}
+
 /** Publier ou fermer un plan tel qu'il est. */
 const changerStatut = (p: Plan, statut: Plan['statut']) => ecrire(
   () => appeler(`/api/v1/plans-digitaux/${p.id}`, {
     method: 'PUT',
     body: {
       jour: p.jour, mode_choix: p.mode_choix, max_choix: p.max_choix, statut, revision_attendue: p.revision,
+      ouvre_le: p.ouvre_le, ferme_le: p.ferme_le,
       offres: p.offres.map(o => ({
         id: o.id, titre: o.titre, reseau: o.reseau, format: o.format, consignes: o.consignes,
         lien_ressource: o.lien_ressource, contenu_id: o.contenu_id, contenu_version: o.contenu_version,
@@ -153,8 +161,11 @@ quandPret(async () => {
           <article v-else class="carte ligne">
             <header>
               <h3>{{ jourLong(p.jour) }}</h3>
-              <span class="pastille" :class="{ 'pastille-succes': p.statut === 'publie', 'pastille-attente': p.statut !== 'publie' }">{{ p.libelle_statut }}</span>
+              <span class="pastille" :class="{ 'pastille-succes': p.etat === 'ouvert', 'pastille-accent': p.etat === 'programme', 'pastille-attente': p.etat === 'brouillon' || p.etat === 'ferme' }">{{ p.libelle_etat }}</span>
             </header>
+            <p v-if="p.ouvre_le || p.ferme_le" class="aide">
+              <template v-if="p.ouvre_le">Ouvre {{ instantCourt(p.ouvre_le) }}</template><template v-if="p.ouvre_le && p.ferme_le"> · </template><template v-if="p.ferme_le">Ferme {{ instantCourt(p.ferme_le) }}</template>
+            </p>
             <p class="aide">{{ p.mode_choix === 'unique' ? 'Une offre par bénévole' : `Jusqu'à ${p.max_choix} offres par bénévole` }}</p>
             <ul class="offres">
               <li v-for="o in p.offres" :key="o.id">

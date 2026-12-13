@@ -15,7 +15,7 @@ from campagnes import acces, horloge, liens, vues
 from campagnes.acces import Contexte
 from campagnes.comptages import decomposer
 from campagnes.models import Activite, Affectation, Campagne, Contenu, Structure
-from campagnes.referentiel import PILOTAGE, Cycle, StatutActivite, StatutContenu
+from campagnes.referentiel import LANCEES, PILOTAGE, Cycle, StatutActivite, StatutContenu
 from campagnes.routes import COORDINATEUR, PILOTE, conflit, introuvable, invalide, parametres
 from campagnes.schemas import (
     ActiviteEntree,
@@ -31,11 +31,14 @@ from socle.db import session_db
 routeur = APIRouter(prefix="/api/v1", tags=["campagnes"])
 
 # D'un état vers les suivants admis. On n'efface pas une campagne : on la clôture, on l'archive.
+# Une campagne en cours se met en pause et se réactive ; une campagne clôturée se rouvre tant
+# que ses données nominatives n'ont pas été effacées.
 TRANSITIONS: dict[str, tuple[Cycle, ...]] = {
     Cycle.BROUILLON: (Cycle.PRET,),
     Cycle.PRET: (Cycle.BROUILLON, Cycle.EN_COURS),
-    Cycle.EN_COURS: (Cycle.CLOTUREE,),
-    Cycle.CLOTUREE: (Cycle.ARCHIVEE,),
+    Cycle.EN_COURS: (Cycle.EN_PAUSE, Cycle.CLOTUREE),
+    Cycle.EN_PAUSE: (Cycle.EN_COURS, Cycle.CLOTUREE),
+    Cycle.CLOTUREE: (Cycle.EN_COURS, Cycle.ARCHIVEE),
     Cycle.ARCHIVEE: (),
 }
 CADRAGE = (
@@ -187,7 +190,7 @@ async def modifier_une_campagne(
         raise conflit(
             "Des missions existent : la campagne garde une date de fin, qui fixe leur effacement."
         )
-    if campagne.cycle in (Cycle.PRET, Cycle.EN_COURS):
+    if campagne.cycle in LANCEES:
         manquants = vues.prerequis(campagne, await _activites(session, campagne))["manquants"]
         if manquants:
             raise conflit(
@@ -220,7 +223,7 @@ async def consigner_les_validations(
         "reference_validations",
     ):
         setattr(campagne, champ, getattr(donnees, champ))
-    if campagne.cycle in (Cycle.PRET, Cycle.EN_COURS):
+    if campagne.cycle in LANCEES:
         manquants = vues.prerequis(campagne, await _activites(session, campagne))["manquants"]
         if manquants:
             raise conflit("Une campagne lancée garde ses accords : " + " ; ".join(manquants))
@@ -254,6 +257,10 @@ async def changer_le_cycle(
     acces.verifier_revision(campagne, donnees.revision_attendue)
     if donnees.cycle not in TRANSITIONS[campagne.cycle]:
         raise conflit("Ce changement d'état n'est pas prévu depuis l'état actuel.")
+    if campagne.cycle == Cycle.CLOTUREE and campagne.nominatif_efface_le is not None:
+        raise conflit(
+            "Les données des bénévoles de cette campagne sont effacées : elle ne se rouvre plus."
+        )
     if donnees.cycle in (Cycle.PRET, Cycle.EN_COURS):
         manquants = vues.prerequis(campagne, await _activites(session, campagne))["manquants"]
         if manquants:
@@ -360,7 +367,7 @@ async def modifier_une_activite(
     acces.ouverte(campagne)
     _controler_activite(donnees)
     _remplir_activite(activite, donnees, ctx)
-    if campagne.cycle in (Cycle.PRET, Cycle.EN_COURS) and not activite.lieu:
+    if campagne.cycle in LANCEES and not activite.lieu:
         raise conflit("Une campagne lancée garde un lieu pour chaque activité.")
     activite.revision += 1
     acces.tracer(

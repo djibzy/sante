@@ -422,6 +422,9 @@ class PlanDigital(IdMixin, HorodatageMixin, Base):
         CheckConstraint(_dans("statut", StatutPlan), name="statut_valide"),
         CheckConstraint(_dans("mode_choix", ModeChoix), name="mode_valide"),
         CheckConstraint("max_choix BETWEEN 1 AND 7", name="max_choix"),
+        CheckConstraint(
+            "ouvre_le IS NULL OR ferme_le IS NULL OR ferme_le > ouvre_le", name="programmation"
+        ),
         UniqueConstraint("campagne_id", "jour", name="uq_plans_digitaux_jour"),
     )
 
@@ -432,6 +435,11 @@ class PlanDigital(IdMixin, HorodatageMixin, Base):
     mode_choix: Mapped[str] = mapped_column(String(8), nullable=False, default=ModeChoix.UNIQUE)
     max_choix: Mapped[int] = mapped_column(SmallInteger, nullable=False, default=1)
     statut: Mapped[str] = mapped_column(String(10), nullable=False, default=StatutPlan.BROUILLON)
+    # La programmation : un plan publié ne se montre aux bénévoles qu'à partir de « ouvre_le »,
+    # et ne prend plus de choix à partir de « ferme_le ». Vides : dès la publication, et jusqu'à
+    # la fin de son jour.
+    ouvre_le: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    ferme_le: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     revision: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
 
     offres: Mapped[list["OffreDigitale"]] = relationship(

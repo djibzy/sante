@@ -175,7 +175,11 @@ la réponse dans son espace. Ce n'est pas un numéro d'urgence, et l'écran le d
 
 **Sur les réseaux.** Dans **Digital**, « Composer un plan » pour un jour : une offre par réseau
 et par format, chacune avec un contenu validé ; un bénévole prend une offre, ou plusieurs si vous
-le permettez. « Publié » ouvre le choix, « Fermé » l'arrête. Pour les jours suivants,
+le permettez. « Publié » ouvre le choix, « Fermé » l'arrête. **Programmer** : donnez au plan une
+heure d'ouverture et une heure de fermeture (heure du Mali) ; publié à l'avance, il reste
+« Programmé » et caché aux bénévoles jusqu'à l'ouverture, puis ne prend plus de choix à la
+fermeture (ceux qui ont choisi déclarent toujours leur publication). L'annonce Telegram du matin
+dit l'heure d'ouverture d'un plan programmé plus tard dans la journée. Pour les jours suivants,
 « Copier pour un autre jour » reprend les offres d'un plan sur le premier jour libre ; le contenu
 prévu ce jour-là dans **Contenus** (avec son lien) est mis sur chaque offre, sinon « Le même
 contenu pour toutes les offres » le choisit d'un coup. Le bénévole, dans **Missions digitales**,
@@ -267,7 +271,11 @@ numéro reste vérifiable sans le nom.
 quatre questions fermées. Ses réponses s'ajoutent à des totaux : l'outil note seulement qu'il a
 répondu. Le bilan les montre à partir de cinq réponses ; en dessous, « moins de 5 ».
 
-« Clôturer la campagne » arrête toute modification ; « Archiver » la range. Les missions et les
+« Mettre en pause » suspend une campagne en cours : les bénévoles ne prennent plus de nouvelle
+publication et ne reçoivent plus de rappel ; la coordination continue de préparer, puis
+« Réactiver la campagne ». « Clôturer la campagne » arrête toute modification ; « Rouvrir la
+campagne » la remet en cours tant qu'elle n'est pas archivée et que ses données n'ont pas été
+effacées ; « Archiver » la range, définitivement. Les missions et les
 relevés restent modifiables jusqu'à la fin de conservation (30 jours après la fin de la
 campagne, ou la date fixée dans le cadrage). Le lendemain, la nuit, l'outil efface ce qui
 désigne des bénévoles dans cette campagne : missions, relevés, signalements, accès des bénévoles

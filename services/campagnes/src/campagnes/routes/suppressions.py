@@ -31,7 +31,14 @@ from campagnes.models import (
     Structure,
     membres_campagnes,
 )
-from campagnes.referentiel import Cycle, Mode, StatutActivite, StatutContenu, StatutDemande
+from campagnes.referentiel import (
+    LANCEES,
+    Cycle,
+    Mode,
+    StatutActivite,
+    StatutContenu,
+    StatutDemande,
+)
 from campagnes.routes import COORDINATEUR, PILOTE, conflit, introuvable, parametres
 from socle.db import session_db
 
@@ -134,7 +141,7 @@ async def supprimer_une_activite(
         raise conflit(
             "Des missions sont rattachées à cette activité : passez-la plutôt en « Annulée »."
         )
-    if campagne.cycle in (Cycle.PRET, Cycle.EN_COURS) and campagne.mode != Mode.DIGITALE:
+    if campagne.cycle in LANCEES and campagne.mode != Mode.DIGITALE:
         autres = await session.scalar(
             select(func.count())
             .select_from(Activite)

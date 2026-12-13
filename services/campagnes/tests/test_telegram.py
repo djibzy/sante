@@ -189,3 +189,28 @@ async def test_les_publications_du_jour_sont_annoncees_le_matin(
     await rappels.rappeler_le_matin(app.state.sessions, messager, DEMAIN)
     assert len(messager.messages) == 1
     assert "rappels.matin_envoyes" in await journal(app)
+
+
+async def test_l_annonce_du_matin_dit_l_heure_d_ouverture_et_se_tait_en_pause(
+    app: FastAPI, client: AsyncClient, messager: FauxMessager
+) -> None:
+    await nommer_editeur(client)
+    ca = await lancer(client, await campagne(client))
+    contenu = await contenu_valide(client, ca["reference"])
+    await benevole(client, 11, [ca["reference"]])
+    # Il est midi (conftest.MIDI) : le plan ouvre à 18 h.
+    await plan(client, ca["reference"], [offre(contenu)], ouvre_le=f"{JOUR}T18:00:00Z")
+    async with app.state.sessions() as session:
+        [(_, texte)] = await rappels.messages_du_matin(session, date.fromisoformat(JOUR))
+    assert "à partir de 18:00" in texte
+
+    ca = await ok(await client.get(f"{API}/campagnes/{ca['reference']}", headers=PROPRIETAIRE))
+    await ok(
+        await client.post(
+            f"{API}/campagnes/{ca['reference']}/cycle",
+            headers=PROPRIETAIRE,
+            json={"cycle": "en_pause", "revision_attendue": ca["revision"]},
+        )
+    )
+    async with app.state.sessions() as session:
+        assert await rappels.messages_du_matin(session, date.fromisoformat(JOUR)) == []

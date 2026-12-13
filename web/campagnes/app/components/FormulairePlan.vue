@@ -38,6 +38,9 @@ const fiche = reactive({
   multiple: source?.mode_choix === 'multiple',
   max_choix: source?.max_choix ?? 1,
   statut: props.plan?.statut ?? 'brouillon',
+  // « AAAA-MM-JJTHH:MM », à l'heure du Mali (UTC) ; vide : dès la publication, jusqu'à la fin du jour.
+  ouvre_le: copie ? '' : (props.plan?.ouvre_le ?? '').slice(0, 16),
+  ferme_le: copie ? '' : (props.plan?.ferme_le ?? '').slice(0, 16),
   offres: (source?.offres ?? []).map((o): OffreSaisie => ({
     ...(copie ? {} : { id: o.id }), titre: o.titre, reseau: o.reseau, format: o.format, consignes: o.consignes,
     contenu: cle(o.contenu_id ?? '', o.contenu_version ?? 0), lien_ressource: o.lien_ressource,
@@ -98,6 +101,8 @@ function envoyer() {
     mode_choix: fiche.multiple ? 'multiple' : 'unique',
     max_choix: fiche.multiple ? fiche.max_choix : 1,
     statut: fiche.statut,
+    ouvre_le: fiche.ouvre_le || null,
+    ferme_le: fiche.ferme_le || null,
     offres: fiche.offres.map((o) => {
       const [contenu_id, version] = o.contenu.split('|')
       return {
@@ -134,6 +139,23 @@ function envoyer() {
         </select>
       </div>
     </div>
+    <fieldset class="programmation">
+      <legend>Programmation (facultatif, heure du Mali)</legend>
+      <p class="aide">
+        Publiez le plan à l'avance : les bénévoles ne le voient qu'à partir de l'heure d'ouverture, et ne peuvent plus
+        choisir à partir de l'heure de fermeture. Sans heure, le plan s'ouvre dès sa publication et se ferme à la fin de son jour.
+      </p>
+      <div class="grille-champs">
+        <div class="champ">
+          <label for="plan-ouvre">Ouverture</label>
+          <input id="plan-ouvre" v-model="fiche.ouvre_le" type="datetime-local" :max="`${fiche.jour}T23:59`">
+        </div>
+        <div class="champ">
+          <label for="plan-ferme">Fermeture</label>
+          <input id="plan-ferme" v-model="fiche.ferme_le" type="datetime-local" :min="fiche.ouvre_le || `${fiche.jour}T00:00`">
+        </div>
+      </div>
+    </fieldset>
     <label class="case">
       <input v-model="fiche.multiple" type="checkbox">
       <span>Un bénévole peut prendre plusieurs offres ce jour-là.</span>
