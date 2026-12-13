@@ -10,6 +10,11 @@ annulée, ou d'une campagne close n'est pas rappelée. Les rappels d'un jour ne 
 publié ce jour-là, et qui n'y a encore rien pris, reçoit « les publications du jour sont prêtes ».
 Une fois par jour aussi (réglage « rappels_matin_telegram »).
 
+À `heure_rappels` aussi, chaque bénévole qui a pris une publication ces sept derniers jours sans
+en déclarer la preuve (lien, chiffres, capture) reçoit « il manque la preuve de vos
+publications ». Une fois par jour (réglage « rappels_preuves_telegram »). Rien ne part pour une
+campagne en pause.
+
     python -m campagnes.rappels    (service campagnes-rappels)
 """
 
@@ -35,6 +40,7 @@ from campagnes.models import (
     OffreDigitale,
     PlanDigital,
     Reglage,
+    ReleveDigital,
 )
 from campagnes.referentiel import (
     FERMEES,
@@ -56,6 +62,10 @@ journal = logging.getLogger(__name__)
 
 CLE = "rappels_telegram"
 CLE_MATIN = "rappels_matin_telegram"
+CLE_PREUVES = "rappels_preuves_telegram"
+# Une publication sans preuve est rappelée pendant une semaine, puis la relance passe par le
+# référent (classement « À relancer »).
+PREUVES_DEPUIS = timedelta(days=6)
 A_RAPPELER = (StatutMission.PROPOSEE, StatutMission.ACCEPTEE, StatutMission.BRIEFEE)
 JOURS = ("lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi", "dimanche")
 MOIS = (
@@ -182,6 +192,47 @@ async def messages_du_matin(
     ]
 
 
+async def messages_des_preuves(
+    session: AsyncSession, jour: date, adresse_site: str = ""
+) -> list[tuple[UUID, str]]:
+    """Un message par bénévole qui a pris une publication ces sept derniers jours (aujourd'hui
+    compris) sans en avoir encore déclaré la preuve. Rien pour une campagne close ou en pause."""
+    lignes = await session.execute(
+        select(Affectation, Campagne, Membre.compte_id)
+        .join(Campagne, Campagne.id == Affectation.campagne_id)
+        .join(
+            Membre,
+            (Membre.profil_id == Affectation.profil_id) & (Membre.statut == StatutMembre.ACTIF),
+        )
+        .outerjoin(ReleveDigital, ReleveDigital.affectation_id == Affectation.id)
+        .where(
+            Affectation.genre == Genre.DIGITALE,
+            Affectation.jour.between(jour - PREUVES_DEPUIS, jour),
+            Affectation.statut != StatutMission.ANNULEE,
+            ReleveDigital.id.is_(None),
+            Campagne.cycle.not_in([c.value for c in (*FERMEES, Cycle.EN_PAUSE)]),
+            Campagne.nominatif_efface_le.is_(None),
+        )
+        .order_by(Membre.compte_id, Affectation.jour, Affectation.id)
+    )
+    par_compte: dict[UUID, list[str]] = {}
+    for mission, campagne, compte_id in lignes:
+        quand = "aujourd'hui" if mission.jour == jour else jour_en_clair(mission.jour or jour)
+        par_compte.setdefault(compte_id, []).append(
+            f"• {mission.titre} — {quand} ({campagne.nom}, {campagne.reference})"
+        )
+    entete = "📸 Il manque la preuve de vos publications"
+    lien = f"{adresse_site.rstrip('/')}/benevole/digital" if adresse_site else ""
+    pied = (
+        "Touchez « J'ai publié », collez le lien de votre publication et joignez une capture "
+        "d'écran" + (f" : {lien}" if lien else ".") + "\nMerci pour votre engagement !"
+    )
+    return [
+        (compte_id, "\n\n".join([entete, "\n".join(manques), pied]))
+        for compte_id, manques in par_compte.items()
+    ]
+
+
 async def _une_fois(
     sessions: async_sessionmaker[AsyncSession],
     messager: Messager,
@@ -244,6 +295,23 @@ async def rappeler_le_matin(
     )
 
 
+async def rappeler_les_preuves(
+    sessions: async_sessionmaker[AsyncSession],
+    messager: Messager,
+    jour: date,
+    adresse_site: str = "",
+) -> Bilan | None:
+    """Envoie « il manque la preuve de vos publications » pour `jour`, une seule fois."""
+    return await _une_fois(
+        sessions,
+        messager,
+        CLE_PREUVES,
+        jour,
+        "rappels.preuves_envoyes",
+        lambda session: messages_des_preuves(session, jour, adresse_site),
+    )
+
+
 async def veiller(
     parametres: ParametresCampagnes,
     sessions: async_sessionmaker[AsyncSession],
@@ -269,6 +337,14 @@ async def veiller(
                     journal.info("Rappels envoyés : %s par Telegram", bilan.relies)
             except Exception:  # noqa: BLE001 - Comptes injoignable : nouvel essai plus tard
                 journal.exception("Rappels non envoyés")
+            try:
+                bilan = await rappeler_les_preuves(
+                    sessions, messager, maintenant.date(), parametres.adresse_site
+                )
+                if bilan is not None:
+                    journal.info("Rappels des preuves envoyés : %s par Telegram", bilan.relies)
+            except Exception:  # noqa: BLE001 - Comptes injoignable : nouvel essai plus tard
+                journal.exception("Rappels des preuves non envoyés")
         await asyncio.sleep(300)
 
 

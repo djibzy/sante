@@ -20,7 +20,7 @@ from uuid import UUID
 from PIL import Image, ImageOps, UnidentifiedImageError
 
 from campagnes.config import ParametresCampagnes
-from campagnes.models import Fichier
+from campagnes.models import Fichier, ReleveDigital
 
 PIXELS_MAX = 50_000_000
 ATTESTATION = (
@@ -129,8 +129,26 @@ def chemin(dossier: Path, fichier: Fichier) -> Path:
     return dossier / str(fichier.campagne_id) / f"{fichier.id}.{fichier.extension}"
 
 
+def chemin_capture(dossier: Path, releve: ReleveDigital) -> Path | None:
+    """Où est rangée la capture d'un relevé : avec les fichiers de sa campagne."""
+    if releve.capture_id is None:
+        return None
+    return dossier / str(releve.campagne_id) / f"{releve.capture_id}.{releve.capture_extension}"
+
+
+def reconnaitre_capture(contenu: bytes) -> Reconnu:
+    """Une capture d'écran : une image seulement, nettoyée de ses métadonnées."""
+    nature = _nature(contenu[:16])
+    if nature is None or not nature[1].startswith("image/"):
+        raise FichierRefuse("Une capture est une image : PNG, JPEG ou WebP.")
+    return reconnaitre(contenu)
+
+
 def ecrire(dossier: Path, fichier: Fichier, contenu: bytes) -> None:
-    cible = chemin(dossier, fichier)
+    ecrire_a(chemin(dossier, fichier), contenu)
+
+
+def ecrire_a(cible: Path, contenu: bytes) -> None:
     cible.parent.mkdir(parents=True, exist_ok=True)
     partiel = cible.with_suffix(cible.suffix + ".partiel")
     partiel.write_bytes(contenu)

@@ -283,6 +283,7 @@ class ContenuEntree(Entree):
     canal: Mot = ""
     statut: StatutContenu = StatutContenu.IDEE
     texte_publication: Court = ""
+    mots_cles: Court = ""
     lien: Lien = ""
     prevu_le: date | None = None
     publie_le: date | None = None

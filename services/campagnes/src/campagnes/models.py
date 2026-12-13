@@ -268,6 +268,11 @@ class Contenu(IdMixin, HorodatageMixin, Base):
     canal: Mapped[str] = mapped_column(String(100), nullable=False, default="")
     statut: Mapped[str] = mapped_column(String(10), nullable=False, default=StatutContenu.IDEE)
     texte_publication: Mapped[str] = mapped_column(String(TEXTE), nullable=False, default="")
+    # Les mots-clés et mots-dièse à publier avec le texte (« #ParlonsVIH #Bamako ») : ils font
+    # partie du texte validé.
+    mots_cles: Mapped[str] = mapped_column(
+        String(TEXTE), nullable=False, default="", server_default=""
+    )
     lien: Mapped[str] = mapped_column(String(1500), nullable=False, default="")
     # Le calendrier des publications : le jour prévu, puis le jour de diffusion.
     prevu_le: Mapped[date | None] = mapped_column(Date)
@@ -590,6 +595,14 @@ class ReleveDigital(IdMixin, Base):
     # une information de santé. Effacé avec le relevé à la fin de la conservation.
     compte_rendu: Mapped[str] = mapped_column(
         String(200), nullable=False, default="", server_default=""
+    )
+    # La capture d'écran jointe par le bénévole, en preuve de sa publication : une image
+    # réencodée sans métadonnée, rangée avec les fichiers de la campagne sous ce nom
+    # (`capture_id`.`capture_extension`), jamais servie par une adresse publique. Effacée du disque
+    # par l'entretien de la nuit dès que le relevé n'existe plus.
+    capture_id: Mapped[UUID | None] = mapped_column(Uuid)
+    capture_extension: Mapped[str] = mapped_column(
+        String(5), nullable=False, default="", server_default=""
     )
     revision: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
     statut: Mapped[str] = mapped_column(String(8), nullable=False, default=StatutReleve.SOUMIS)

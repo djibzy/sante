@@ -21,7 +21,7 @@ const STATUTS = [
   { cle: 'publie', libelle: 'Publié' },
 ]
 const VIDE = {
-  titre: '', format: '', canal: '', statut: 'idee', texte_publication: '', lien: '',
+  titre: '', format: '', canal: '', statut: 'idee', texte_publication: '', mots_cles: '', lien: '',
   prevu_le: '', publie_le: '', pretest: '',
 }
 const fiche = reactive({ ...VIDE })
@@ -29,6 +29,7 @@ const accord = reactive({ valide_direction: true, valide_medical: false, relecte
 const courant = computed(() => contenus.value?.find(c => c.id === edite.value) ?? null)
 const texteChange = computed(() => !!courant.value && (
   courant.value.texte_publication !== fiche.texte_publication || courant.value.titre !== fiche.titre
+  || courant.value.mots_cles !== fiche.mots_cles
   || courant.value.format !== fiche.format || courant.value.canal !== fiche.canal
 ))
 
@@ -52,6 +53,7 @@ function editer(c: Contenu | null) {
   Object.assign(fiche, c
     ? {
         titre: c.titre, format: c.format, canal: c.canal, statut: c.statut, texte_publication: c.texte_publication,
+        mots_cles: c.mots_cles,
         lien: c.lien, prevu_le: c.prevu_le ?? '', publie_le: c.publie_le ?? '', pretest: c.pretest,
       }
     : VIDE)
@@ -153,6 +155,11 @@ quandPret(() => Promise.all([chargerCampagne(), charger()]), PILOTAGE)
             <span class="aide">{{ fiche.texte_publication.length }} / 200 caractères. Le texte exact que les bénévoles publieront.</span>
           </div>
           <div class="champ large">
+            <label for="mots-cles">Mots-clés et mots-dièse</label>
+            <input id="mots-cles" v-model="fiche.mots_cles" maxlength="200" placeholder="#ParlonsVIH #Bamako #Dépistage">
+            <span class="aide">Publiés avec le texte, comme les tags d'une vidéo. La vidéo ou le visuel se joint à ce contenu dans « Fichiers ».</span>
+          </div>
+          <div class="champ large">
             <label for="lien">Lien public du support ou de la publication</label>
             <input id="lien" v-model="fiche.lien" type="url" maxlength="1500" placeholder="https://…">
           </div>
@@ -198,7 +205,7 @@ quandPret(() => Promise.all([chargerCampagne(), charger()]), PILOTAGE)
             <template v-if="c.publie_le"> · diffusé le {{ jourLong(c.publie_le) }}</template>
             <template v-else-if="c.prevu_le"> · prévu le {{ jourLong(c.prevu_le) }}<strong v-if="enRetard(c)" class="retard"> (en retard)</strong></template>
           </p>
-          <blockquote v-if="c.texte_publication">{{ c.texte_publication }}</blockquote>
+          <blockquote v-if="c.texte_publication">{{ c.texte_publication }}<template v-if="c.mots_cles"><br>{{ c.mots_cles }}</template></blockquote>
           <p v-else class="aide">Texte de publication à écrire.</p>
           <p v-if="c.lien"><a :href="c.lien" target="_blank" rel="noopener noreferrer">Voir le support</a></p>
           <p v-if="c.pretest" class="aide">Pré-test : {{ c.pretest }}</p>

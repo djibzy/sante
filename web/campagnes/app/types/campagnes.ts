@@ -281,6 +281,8 @@ export interface Contenu {
   statut: 'idee' | 'script' | 'a_valider' | 'pret' | 'publie'
   libelle_statut: string
   texte_publication: string
+  /** Mots-clés et mots-dièse publiés avec le texte : ils font partie de la version validée. */
+  mots_cles: string
   lien: string
   /** Le calendrier des publications : le jour prévu, puis le jour de diffusion. */
   prevu_le: string | null
@@ -357,6 +359,7 @@ export interface Offre {
   consignes: string
   lien_ressource: string
   texte_publication: string
+  mots_cles: string
   mesures: Choix[]
   lien_possible: boolean
   // Coordination.
@@ -367,6 +370,8 @@ export interface Offre {
   // Bénévole.
   choisie?: boolean
   mission_id?: string | null
+  /** La vidéo, le visuel ou le son à publier, remis avec le texte validé. */
+  supports?: { id: string; nom: string; type_mime: string; taille: number }[]
 }
 
 export interface Plan {
@@ -452,6 +457,8 @@ export interface Releve {
   lien_publication: string
   mesures: Record<string, Comptage>
   compte_rendu: string
+  /** Une capture d'écran est jointe : elle se lit par l'API, jamais par une adresse publique. */
+  capture: boolean
   statut: 'soumis' | 'relu' | 'rejete'
   libelle_statut: string
   motif_revue: string

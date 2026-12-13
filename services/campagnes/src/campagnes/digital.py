@@ -2,7 +2,8 @@
 compteurs et la relecture de la direction.
 
 Ce sont des déclarations de bénévoles sur leurs propres publications : aucune connexion aux
-réseaux, aucun mot de passe, aucune capture d'écran. « Déclaré » n'est pas « relu » ; un relevé
+réseaux, aucun mot de passe ; une capture d'écran peut être jointe en preuve
+(`routes.captures`). « Déclaré » n'est pas « relu » ; un relevé
 remplace le précédent (les compteurs sont cumulatifs) ; une publication ne compte qu'une fois.
 """
 
