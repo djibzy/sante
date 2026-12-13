@@ -135,8 +135,8 @@ quandPret(charger, ['benevole'])
           <h2>{{ m.titre }}</h2>
           <template v-if="offreDe(c, m)?.texte_publication">
             <p class="etape">1. Copiez le texte</p>
-            <blockquote>{{ offreDe(c, m)?.texte_publication }}</blockquote>
-            <button type="button" class="bouton bouton-secondaire bouton-large" @click="copier(m.id, offreDe(c, m)?.texte_publication ?? '')">
+            <blockquote>{{ offreDe(c, m)?.texte_publication }}<template v-if="offreDe(c, m)?.mots_cles"><br>{{ offreDe(c, m)?.mots_cles }}</template></blockquote>
+            <button type="button" class="bouton bouton-secondaire bouton-large" @click="copier(m.id, [offreDe(c, m)?.texte_publication, offreDe(c, m)?.mots_cles].filter(Boolean).join('\n\n'))">
               {{ copiee === m.id ? '✓ Texte copié' : 'Copier le texte' }}
             </button>
             <template v-if="medias(c, m.titre).length || offreDe(c, m)?.lien_ressource">

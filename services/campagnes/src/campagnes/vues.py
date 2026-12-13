@@ -293,6 +293,7 @@ def contenu(c: Contenu, campagne_: Campagne) -> dict[str, Any]:
         "statut": c.statut,
         "libelle_statut": LIBELLES_CONTENU[StatutContenu(c.statut)],
         "texte_publication": c.texte_publication,
+        "mots_cles": c.mots_cles,
         "lien": c.lien,
         "prevu_le": c.prevu_le,
         "publie_le": c.publie_le,
@@ -526,6 +527,7 @@ def offre(o: OffreDigitale, c: Contenu, campagne_: Campagne, *, equipe: bool) ->
         "consignes": o.consignes,
         "lien_ressource": o.lien_ressource,
         "texte_publication": c.texte_publication if approuvee else "",
+        "mots_cles": c.mots_cles if approuvee else "",
         "mesures": [{"cle": m, "libelle": MESURES[m]} for m in mesures_admises(o.reseau, o.format)],
         "lien_possible": (o.reseau, o.format) not in SANS_LIEN,
     }
@@ -602,6 +604,7 @@ def releve(r: ReleveDigital, *, equipe: bool) -> dict[str, Any]:
         "lien_publication": r.lien_publication,
         "mesures": r.mesures,
         "compte_rendu": r.compte_rendu,
+        "capture": r.capture_id is not None,
         "statut": r.statut,
         "libelle_statut": LIBELLES_RELEVE[StatutReleve(r.statut)],
         "motif_revue": r.motif_revue,

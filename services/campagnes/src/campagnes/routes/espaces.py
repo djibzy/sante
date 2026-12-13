@@ -140,6 +140,23 @@ async def repondre(
     return vues.mission(mission, campagne, lieu, nature)
 
 
+async def _supports(session: AsyncSession, contenus: set[UUID]) -> dict[UUID, list[dict[str, Any]]]:
+    """Les fichiers remis aux bénévoles avec chacun de ces contenus."""
+    if not contenus:
+        return {}
+    remis: dict[UUID, list[dict[str, Any]]] = {}
+    for f in await session.scalars(
+        select(Fichier)
+        .where(Fichier.contenu_id.in_(contenus), Fichier.pour_benevoles)
+        .order_by(Fichier.id)
+    ):
+        assert f.contenu_id is not None
+        remis.setdefault(f.contenu_id, []).append(
+            {"id": f.id, "nom": f.nom, "type_mime": f.type_mime, "taille": f.taille}
+        )
+    return remis
+
+
 def _mission_digitale(mission: Affectation) -> dict[str, Any]:
     offre = mission.offre
     assert offre is not None
@@ -205,9 +222,11 @@ async def espace_digital(
         en_pause = campagne.cycle == Cycle.EN_PAUSE
         propres = {m.offre_id: m for m in missions if m.campagne_id == campagne.id}
         plans = []
-        for plan in await digital.plans(
+        plans_publies = await digital.plans(
             session, campagne.id, StatutPlan.PUBLIE, StatutPlan.FERME, depuis=depuis
-        ):
+        )
+        supports = await _supports(session, {o.contenu_id for p in plans_publies for o in p.offres})
+        for plan in plans_publies:
             # Un jour passé ne se choisit plus : son relevé ne pourrait plus être déclaré. Un
             # plan programmé reste caché jusqu'à son heure d'ouverture.
             ouvert = ouverte and not en_pause and vues.etat_plan(plan) == "ouvert"
@@ -223,6 +242,8 @@ async def espace_digital(
                 offres.append(
                     {
                         **vues.offre(offre, offre.contenu, campagne, equipe=False),
+                        # La vidéo, le visuel ou le son à publier : remis avec le texte validé.
+                        "supports": supports.get(offre.contenu_id, []) if valide else [],
                         "choisie": propre is not None and propre.statut != StatutMission.ANNULEE,
                         "mission_id": propre.id if propre else None,
                     }

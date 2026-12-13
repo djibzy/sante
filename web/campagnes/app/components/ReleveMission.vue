@@ -3,10 +3,41 @@ import type { Comptage, MissionDigitale, Offre, Releve } from '~/types/campagnes
 
 // Une mission digitale du bénévole : ce qu'il publie (texte validé, consignes), puis ses
 // compteurs. Les compteurs sont cumulatifs : un nouveau relevé remplace le précédent, pour la
-// même publication. Aucune capture d'écran, aucun accès au compte.
+// même publication. Une capture d'écran peut être jointe en preuve ; aucun accès au compte.
 const props = defineProps<{ mission: MissionDigitale; offre: Offre | null; ouverte: boolean }>()
 const emit = defineEmits<{ enregistre: [] }>()
-const { appeler } = useApiCampagnes()
+const { appeler, telecharger } = useApiCampagnes()
+const champCapture = ref<HTMLInputElement | null>(null)
+const texteComplet = computed(() => [props.offre?.texte_publication, props.offre?.mots_cles].filter(Boolean).join('\n\n'))
+const taille = (octets: number) => octets >= 1_000_000 ? `${(octets / 1_000_000).toFixed(1).replace('.', ',')} Mo` : `${Math.max(1, Math.round(octets / 1000))} Ko`
+
+async function obtenir(s: { id: string; nom: string }) {
+  erreur.value = ''
+  try {
+    await telecharger(`/api/v1/fichiers/${s.id}`, s.nom)
+  } catch (e) {
+    erreur.value = messageApi(e)
+  }
+}
+
+async function joindreCapture() {
+  const image = champCapture.value?.files?.[0]
+  if (!image || !releve.value) return
+  erreur.value = message.value = ''
+  envoi.value = true
+  try {
+    const corps = new FormData()
+    corps.append('fichier', image)
+    await appeler<Releve>(`/api/v1/espace-benevole/digital/releves/${releve.value.id}/capture`, { method: 'POST', body: corps })
+    message.value = 'Capture envoyée. La direction la verra en relisant.'
+    if (champCapture.value) champCapture.value.value = ''
+    emit('enregistre')
+  } catch (e) {
+    erreur.value = messageApi(e)
+  } finally {
+    envoi.value = false
+  }
+}
 const saisit = ref(false)
 const erreur = ref('')
 const message = ref('')
@@ -34,7 +65,7 @@ function ouvrir() {
 
 async function copier() {
   try {
-    await navigator.clipboard.writeText(props.offre?.texte_publication ?? '')
+    await navigator.clipboard.writeText(texteComplet.value)
     copie.value = true
     setTimeout(() => (copie.value = false), 4000)
   } catch {
@@ -88,10 +119,13 @@ async function declarer() {
     <template v-if="offre && active">
       <p v-if="offre.consignes" class="aide">{{ offre.consignes }}</p>
       <template v-if="offre.texte_publication">
-        <blockquote>{{ offre.texte_publication }}</blockquote>
+        <blockquote>{{ offre.texte_publication }}<template v-if="offre.mots_cles"><br>{{ offre.mots_cles }}</template></blockquote>
         <div class="boutons">
           <button type="button" class="bouton bouton-secondaire bouton-petit" @click="copier">{{ copie ? 'Texte copié' : 'Copier le texte' }}</button>
           <a v-if="offre.lien_ressource" :href="offre.lien_ressource" target="_blank" rel="noopener noreferrer">Ouvrir le visuel</a>
+          <button v-for="s in offre.supports ?? []" :key="s.id" type="button" class="bouton bouton-discret" @click="obtenir(s)">
+            Télécharger {{ s.type_mime.startsWith('video/') ? 'la vidéo' : s.type_mime.startsWith('image/') ? 'le visuel' : s.type_mime.startsWith('audio/') ? 'le son' : 'le fichier' }} ({{ taille(s.taille) }})
+          </button>
         </div>
       </template>
       <p v-else class="alerte alerte-info" role="note">Le texte est en cours de nouvelle validation : attendez avant de publier.</p>
@@ -104,6 +138,12 @@ async function declarer() {
         </div>
       </dl>
       <p v-if="releve.compte_rendu" class="compte-rendu">{{ releve.compte_rendu }}</p>
+      <p v-if="releve.capture" class="aide">📸 Capture d'écran jointe.</p>
+      <div v-if="active" class="champ capture">
+        <label :for="id('capture')">{{ releve.capture ? 'Remplacer la capture d\'écran' : 'Joindre une capture d\'écran de votre publication' }}</label>
+        <input :id="id('capture')" ref="champCapture" type="file" accept="image/png,image/jpeg,image/webp" :disabled="envoi" @change="joindreCapture">
+        <span class="aide">Une image de 5 Mo au plus. Si possible, cachez les noms et commentaires des autres personnes.</span>
+      </div>
       <p class="aide">
         Compteurs observés le {{ formaterDateHeure(releve.observe_le) }}.
         <template v-if="releve.statut === 'rejete'">Non retenu : {{ releve.libelle_motif.toLowerCase() }}. Vous pouvez le corriger.</template>

@@ -14,19 +14,27 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from campagnes import fichiers
 from campagnes.config import ParametresCampagnes
 from campagnes.conservation import conserver
-from campagnes.models import Fichier
+from campagnes.models import Fichier, ReleveDigital
 from socle.db import creer_moteur, fabrique_sessions
 
 
 async def ramasser_les_fichiers(sessions: async_sessionmaker[AsyncSession], dossier: Path) -> int:
     """Efface du disque les fichiers qu'aucune ligne ne cite plus : un dépôt interrompu avant
-    son enregistrement, une suppression dont l'effacement n'a pas abouti."""
+    son enregistrement, une suppression dont l'effacement n'a pas abouti, la capture d'un relevé
+    effacé ou remplacée."""
     connus: dict[UUID, set[str]] = {}
     async with sessions() as session:
         for fichier in await session.scalars(select(Fichier)):
             connus.setdefault(fichier.campagne_id, set()).add(
                 fichiers.chemin(dossier, fichier).name
             )
+        # Les captures jointes aux relevés : effacées du disque avec leur relevé.
+        for releve in await session.scalars(
+            select(ReleveDigital).where(ReleveDigital.capture_id.is_not(None))
+        ):
+            capture = fichiers.chemin_capture(dossier, releve)
+            if capture is not None:
+                connus.setdefault(releve.campagne_id, set()).add(capture.name)
     perdus = fichiers.orphelins(dossier, connus)
     fichiers.retirer(dossier, perdus)
     return len(perdus)

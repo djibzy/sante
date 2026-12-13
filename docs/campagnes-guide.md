@@ -196,7 +196,13 @@ voit d'abord les publications d'aujourd'hui et de demain (les jours suivants sur
 prend une publication, copie le texte, publie sur son propre compte, puis déclare ses compteurs
 (heure de publication, lien public, vues, réactions…) et, s'il le veut, **son compte rendu** :
 quelques mots (200 caractères) sur ce qui a marché ou une difficulté, jamais un nom ni une
-information de santé. Une publication d'un jour passé ne se
+information de santé. Il peut joindre **une capture d'écran** de sa publication ; la direction
+l'ouvre dans **Relevés** (« Voir la capture d'écran »). Chaque soir à l'heure des rappels, le bot
+Telegram rappelle à chacun les publications des sept derniers jours restées sans preuve.
+**Contenu complet de la mission** : un contenu a un titre, un texte, des mots-clés et mots-dièse
+(validés avec le texte) et ses fichiers (vidéo, visuel, son) déposés dans **Fichiers** et
+rattachés au contenu, remis aux bénévoles : la mission les propose au téléchargement, et « Copier
+le texte » copie le texte avec ses mots-clés. Une publication d'un jour passé ne se
 prend plus : son relevé ne pourrait plus être daté. Avec le bot Telegram, les bénévoles qui
 n'ont encore rien pris reçoivent à 8 h « les publications du jour sont prêtes ». Dans
 **Relevés**, vous lisez le compte rendu, ouvrez le lien, puis « Confirmer ce relevé » ou « Ne
@@ -314,8 +320,9 @@ une structure que rien ne cite. Le reste se clôture, s'annule ou se ferme.
 - Jamais d'information de santé, sur personne : ni dans un nom d'activité, ni dans une consigne,
   ni dans le mot écrit à une personne refusée. L'outil refuse les champs imprévus et limite les
   textes, il ne lit pas ce que vous écrivez.
-- Jamais de capture d'écran, de mot de passe ni d'accès au compte d'un bénévole : un relevé est
-  une déclaration.
+- Jamais de mot de passe ni d'accès au compte d'un bénévole : un relevé est une déclaration. Le
+  bénévole peut y joindre une capture d'écran de sa publication (image de 5 Mo au plus,
+  réencodée sans métadonnée) : seuls lui et le pilotage la voient, elle s'efface avec le relevé.
 - Une vue n'est pas une personne ; les totaux de deux réseaux ne s'additionnent pas.
 - Un message d'erreur « Cette fiche a changé depuis votre lecture » veut dire que quelqu'un
   d'autre a enregistré entre-temps : rien n'est perdu chez lui, votre saisie est à refaire.

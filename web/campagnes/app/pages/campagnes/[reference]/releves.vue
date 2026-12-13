@@ -27,6 +27,17 @@ const REFUS = [
   { cle: 'incoherent', libelle: 'Chiffres incohérents' },
 ]
 const libelleMesure = (cle: string) => referentiel.value?.mesures[cle] ?? cle
+// Les captures ouvertes, en adresses « blob: » locales : jamais une adresse publique.
+const captures = reactive<Record<string, string>>({})
+async function voirCapture(r: Releve) {
+  try {
+    const image = await appeler<Blob>(`/api/v1/releves-digitaux/${r.id}/capture`, { responseType: 'blob' })
+    captures[r.id] = URL.createObjectURL(image)
+  } catch (e) {
+    erreur.value = messageApi(e)
+  }
+}
+onBeforeUnmount(() => Object.values(captures).forEach(URL.revokeObjectURL))
 
 async function lister(suite = false) {
   try {
@@ -80,7 +91,7 @@ watch(() => route.query.statut, () => lister())
     <AccesRole :roles="PILOTAGE">
       <EnteteCampagne :campagne="campagne" :reference="reference" :erreur="erreurCampagne" />
       <h2>Relevés des bénévoles</h2>
-      <p class="rappel">Un relevé est une déclaration : ouvrez le lien public, comparez, puis confirmez ou écartez. Aucune capture d'écran n'est demandée ni gardée.</p>
+      <p class="rappel">Un relevé est une déclaration : ouvrez le lien public, comparez, puis confirmez ou écartez. Le bénévole peut joindre une capture d'écran : elle n'est visible que par vous et lui, et s'efface avec le relevé.</p>
       <nav class="onglets" aria-label="Filtrer les relevés">
         <NuxtLink v-for="o in ONGLETS" :key="o.cle" :to="{ query: { statut: o.cle } }" :class="{ actif: o.cle === onglet.cle }">{{ o.titre }}</NuxtLink>
       </nav>
@@ -102,6 +113,10 @@ watch(() => route.query.statut, () => lister())
             <div v-for="(valeur, cle) in r.mesures" :key="cle"><dt>{{ libelleMesure(String(cle)) }}</dt><dd>{{ lireComptage(valeur) }}</dd></div>
           </dl>
           <p v-if="r.compte_rendu" class="compte-rendu"><strong>Compte rendu du bénévole :</strong> {{ r.compte_rendu }}</p>
+          <p v-if="r.capture">
+            <button v-if="!captures[r.id]" type="button" class="bouton bouton-discret" @click="voirCapture(r)">Voir la capture d'écran</button>
+            <img v-else :src="captures[r.id]" :alt="`Capture d'écran de la publication de ${r.benevole}`" class="capture">
+          </p>
           <p v-if="r.lien_publication"><a :href="r.lien_publication" target="_blank" rel="noopener noreferrer">Ouvrir la publication</a></p>
           <p v-else class="aide">Pas de lien pour ce format : la mesure reste une déclaration.</p>
           <p v-if="r.statut !== 'relu' && r.approuve" class="aide">
@@ -133,6 +148,7 @@ watch(() => route.query.statut, () => lister())
 h2 { margin-top: 0; }
 .motif { margin: 0; min-width: 200px; }
 .compte-rendu { overflow-wrap: anywhere; }
+.capture { display: block; max-width: min(100%, 360px); max-height: 640px; border-radius: 8px; border: 1px solid var(--bordure, #ddd); }
 .suite { justify-content: center; margin-top: 14px; }
 .definitions { grid-template-columns: repeat(auto-fit, minmax(min(100%, 150px), 1fr)); margin: 4px 0; }
 </style>
