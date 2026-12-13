@@ -6,6 +6,7 @@ du bénévole ne reçoit aucun champ de plus.
 
 from collections import defaultdict
 from typing import Any, Literal
+from uuid import UUID
 
 from fastapi import APIRouter, Depends, Request
 from sqlalchemy import or_, select
@@ -13,7 +14,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from campagnes import acces, horloge, niveaux, vues
 from campagnes.acces import Contexte
-from campagnes.models import Affectation, Profil, ReleveDigital
+from campagnes.models import Affectation, Campagne, Profil, ReleveDigital
 from campagnes.referentiel import Genre, Presence, StatutMission, StatutReleve
 from campagnes.routes import COORDINATEUR, Recherche, contient, parametres
 from campagnes.routes.coordination import _habilites
@@ -43,8 +44,6 @@ async def classement(
     `q` cherche dans le nom, la zone et l'équipe."""
     campagne = await acces.campagne(session, ctx, reference)
     acces.nominatif_ouvert(campagne, parametres(request))
-    aujourdhui = horloge.aujourd_hui()
-
     profils_req = select(Profil).where(
         Profil.efface_le.is_(None),
         or_(
@@ -72,47 +71,7 @@ async def classement(
         "terrain": (Genre.PHYSIQUE,),
         "digital": (Genre.DIGITALE,),
     }[activite]
-    lignes = await session.execute(
-        select(
-            Affectation.profil_id,
-            Affectation.genre,
-            Affectation.jour,
-            Affectation.presence,
-            ReleveDigital.statut,
-            ReleveDigital.publie_le,
-        )
-        .outerjoin(ReleveDigital, ReleveDigital.affectation_id == Affectation.id)
-        .where(
-            Affectation.campagne_id == campagne.id,
-            Affectation.statut != StatutMission.ANNULEE,
-            Affectation.genre.in_([g.value for g in genres]),
-        )
-    )
-    parts: dict[Any, niveaux.Participation] = defaultdict(niveaux.Participation)
-    for profil_id, genre, jour, presence, statut_releve, publie_le in lignes:
-        p = parts[profil_id]
-        passee = jour is not None and jour < aujourdhui
-        fait: Any = None
-        if genre == Genre.PHYSIQUE:
-            p.terrain += 1
-            p.terrain_passees += passee
-            if presence == Presence.PRESENT:
-                p.presences += 1
-                fait = jour
-            elif presence == Presence.ABSENT:
-                p.absences += 1
-        else:
-            p.digitales += 1
-            p.digitales_passees += passee
-            if statut_releve is None:
-                p.preuves_manquantes += passee
-            else:
-                p.preuves += 1
-                p.preuves_relues += statut_releve == StatutReleve.RELU
-                p.preuves_rejetees += statut_releve == StatutReleve.REJETE
-                fait = publie_le.date() if publie_le else jour
-        if fait and (p.derniere is None or fait > p.derniere):
-            p.derniere = fait
+    parts = await participations(session, campagne, genres)
 
     benevoles = [vues.classement_benevole(pr, parts[pr.id]) for pr in profils]
     if tri == "nom":
@@ -138,3 +97,52 @@ async def classement(
             "6, pilier dès 15."
         ),
     }
+
+
+async def participations(
+    session: AsyncSession, campagne: Campagne, genres: tuple[Genre, ...]
+) -> dict[UUID, niveaux.Participation]:
+    """Ce que chaque bénévole a fait dans la campagne, missions annulées exclues."""
+    aujourdhui = horloge.aujourd_hui()
+    lignes = await session.execute(
+        select(
+            Affectation.profil_id,
+            Affectation.genre,
+            Affectation.jour,
+            Affectation.presence,
+            ReleveDigital.statut,
+            ReleveDigital.publie_le,
+        )
+        .outerjoin(ReleveDigital, ReleveDigital.affectation_id == Affectation.id)
+        .where(
+            Affectation.campagne_id == campagne.id,
+            Affectation.statut != StatutMission.ANNULEE,
+            Affectation.genre.in_([g.value for g in genres]),
+        )
+    )
+    parts: dict[UUID, niveaux.Participation] = defaultdict(niveaux.Participation)
+    for profil_id, genre, jour, presence, statut_releve, publie_le in lignes:
+        p = parts[profil_id]
+        passee = jour is not None and jour < aujourdhui
+        fait: Any = None
+        if genre == Genre.PHYSIQUE:
+            p.terrain += 1
+            p.terrain_passees += passee
+            if presence == Presence.PRESENT:
+                p.presences += 1
+                fait = jour
+            elif presence == Presence.ABSENT:
+                p.absences += 1
+        else:
+            p.digitales += 1
+            p.digitales_passees += passee
+            if statut_releve is None:
+                p.preuves_manquantes += passee
+            else:
+                p.preuves += 1
+                p.preuves_relues += statut_releve == StatutReleve.RELU
+                p.preuves_rejetees += statut_releve == StatutReleve.REJETE
+                fait = publie_le.date() if publie_le else jour
+        if fait and (p.derniere is None or fait > p.derniere):
+            p.derniere = fait
+    return parts
