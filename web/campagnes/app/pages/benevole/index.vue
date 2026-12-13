@@ -115,6 +115,7 @@ quandPret(charger, ['benevole'])
             <p><strong>{{ jourLong(m.jour) }}</strong> {{ creneau(m.heure_debut, m.heure_fin) }}</p>
             <p>{{ m.lieu || 'Lieu à préciser' }} · référent : {{ m.referent }}</p>
             <p class="aide"><template v-if="m.nature !== 'terrain'">{{ m.libelle_nature }} · </template>{{ m.nom_campagne }}</p>
+            <BoutonAlarme v-if="m.statut !== 'annulee'" :mission-id="m.id" :jour="m.jour" />
             <template v-if="m.peut_repondre">
               <p v-if="!m.jour" class="aide">Votre référent doit encore fixer la date : vous confirmerez ensuite.</p>
               <div class="boutons">

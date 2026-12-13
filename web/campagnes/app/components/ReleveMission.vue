@@ -113,6 +113,7 @@ async function declarer() {
       <span v-else class="pastille pastille-accent">À publier</span>
     </header>
     <p>{{ mission.titre }} · {{ jourLong(mission.jour) }}</p>
+    <BoutonAlarme v-if="active && !releve && mission.jour >= aujourdHui()" :mission-id="mission.id" :jour="mission.jour" />
     <div v-if="erreur" class="alerte alerte-erreur" role="alert">{{ erreur }}</div>
     <div v-if="message" class="alerte alerte-succes" role="status">{{ message }}</div>
 
