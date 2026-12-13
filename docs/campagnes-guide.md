@@ -173,6 +173,15 @@ santé). Seuls le propriétaire et la direction le lisent, dans l'onglet **Signa
 campagne : le référent du bénévole peut être concerné. Répondez, puis clôturez : la personne lit
 la réponse dans son espace. Ce n'est pas un numéro d'urgence, et l'écran le dit.
 
+**Bénévoles par niveau.** Dans **Équipe → Bénévoles par niveau**, chaque bénévole de la
+campagne a un niveau calculé à partir de ce qu'il a fait : Nouveau (aucune mission), À démarrer,
+Débutant, Actif, Pilier. Barème : présence notée 3 points, publication relue 3, déclarée pas
+encore relue 1, absence −2, publication passée sans preuve −1. La fiabilité est la part des
+missions passées tenues. « À relancer » réunit ceux qui ont une preuve en retard, deux absences,
+ou moins de la moitié de leurs missions tenues ; un bouton prépare le message WhatsApp. Le
+classement se filtre par activité (terrain, digital), par zone ou équipe. Rien n'est écrit sur la
+fiche : le niveau disparaît avec les missions à la fin de la conservation.
+
 **Sur les réseaux.** Dans **Digital**, « Composer un plan » pour un jour : une offre par réseau
 et par format, chacune avec un contenu validé ; un bénévole prend une offre, ou plusieurs si vous
 le permettez. « Publié » ouvre le choix, « Fermé » l'arrête. Pour les jours suivants,

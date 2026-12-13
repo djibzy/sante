@@ -6,7 +6,7 @@ from datetime import datetime
 from typing import Any
 from uuid import UUID
 
-from campagnes import acces, horloge
+from campagnes import acces, horloge, niveaux
 from campagnes.comptages import composer
 from campagnes.config import ParametresCampagnes
 from campagnes.models import (
@@ -327,6 +327,32 @@ def profil(p: Profil) -> dict[str, Any]:
         "statut_demande": p.statut_demande,
         "libelle_statut": LIBELLES_DEMANDE[StatutDemande(p.statut_demande)],
         "revision": p.revision,
+    }
+
+
+def classement_benevole(p: Profil, part: niveaux.Participation) -> dict[str, Any]:
+    """Une ligne du classement : de quoi reconnaître et joindre le bénévole, et sa participation
+    dans la campagne. Calculée, jamais enregistrée sur sa fiche."""
+    return {
+        "id": p.id,
+        "prenom": p.prenom,
+        "nom": p.nom,
+        "telephone": p.telephone,
+        "zone": p.zone,
+        "equipe": p.equipe,
+        "niveau": part.niveau,
+        "libelle_niveau": niveaux.LIBELLES_NIVEAU[part.niveau],
+        "points": part.points,
+        "fiabilite": part.fiabilite,
+        "terrain": part.terrain,
+        "presences": part.presences,
+        "absences": part.absences,
+        "publications": part.digitales,
+        "preuves": part.preuves,
+        "preuves_relues": part.preuves_relues,
+        "preuves_manquantes": part.preuves_manquantes,
+        "derniere_activite": part.derniere,
+        "a_relancer": part.raisons_de_relancer(),
     }
 
 
