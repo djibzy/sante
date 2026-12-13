@@ -81,6 +81,7 @@ quandPret(charger, ['benevole'])
       <section v-for="c in espace?.campagnes ?? []" :key="c.reference" class="campagne">
         <h2>{{ c.nom }}</h2>
         <p v-if="!c.ouverte" class="aide">Cette campagne est clôturée.</p>
+        <p v-else-if="c.en_pause" class="alerte alerte-info" role="note">Cette campagne est en pause : pas de nouvelle publication pour le moment. Vous pouvez toujours déclarer celles que vous avez faites.</p>
         <template v-for="kit in (supports?.campagnes ?? []).filter(k => k.reference === c.reference && k.fichiers.length)" :key="kit.reference">
           <h3>Supports à télécharger</h3>
           <p class="aide">Visuels, audios et fiches validés par la direction. Publiez-les tels quels, sans les modifier.</p>

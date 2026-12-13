@@ -628,3 +628,63 @@ async def test_le_compte_rendu_du_releve(app: FastAPI, client: AsyncClient) -> N
     async with app.state.sessions() as session:
         details = (await session.execute(text("SELECT details::text FROM journal_audit"))).scalars()
         assert all("questions" not in d for d in details)
+
+
+async def test_plan_programme_ouvre_et_ferme_a_l_heure(
+    client: AsyncClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    ca, contenu = await _decor(client)
+    reference = ca["reference"]
+    entetes, _ = await benevole(client, 11, [reference])
+    refus = [
+        {"ouvre_le": f"{JOUR}T18:00:00Z", "ferme_le": f"{JOUR}T14:00:00Z"},  # ferme avant d'ouvrir
+        {"ouvre_le": f"{LENDEMAIN}T08:00:00Z"},  # ouvre après son jour
+        {"ferme_le": "2026-11-30T20:00:00Z"},  # ferme avant son jour
+    ]
+    for corps in refus:
+        await plan(client, reference, [offre(contenu)], attendu=422, **corps)
+
+    # Il est midi : le plan ouvre à 14 h et ferme à 20 h.
+    programme = await plan(
+        client,
+        reference,
+        [offre(contenu)],
+        ouvre_le=f"{JOUR}T14:00:00Z",
+        ferme_le=f"{JOUR}T20:00:00Z",
+    )
+    assert programme["etat"] == "programme" and programme["libelle_etat"] == "Programmé"
+    espace = await ok(await client.get(ESPACE, headers=entetes))
+    assert espace["campagnes"][0]["plans"] == []  # caché jusqu'à son ouverture
+    trop_tot = await _choisir(client, entetes, programme, 0)
+    assert trop_tot.status_code == 409 and "14:00" in trop_tot.json()["detail"]
+
+    monkeypatch.setattr(horloge, "maintenant", lambda: datetime(2026, 12, 1, 15, 0, tzinfo=UTC))
+    espace = await ok(await client.get(ESPACE, headers=entetes))
+    assert espace["campagnes"][0]["plans"][0]["etat"] == "ouvert"
+    assert (await _choisir(client, entetes, programme, 0)).status_code == 201
+
+    monkeypatch.setattr(horloge, "maintenant", lambda: datetime(2026, 12, 1, 20, 0, tzinfo=UTC))
+    autre, _ = await benevole(client, 12, [reference], prenom="Fanta", telephone="76 00 00 12")
+    trop_tard = await _choisir(client, autre, programme, 0)
+    assert trop_tard.status_code == 409 and "fermés" in trop_tard.json()["detail"]
+    # Celui qui a choisi garde sa mission, et peut toujours déclarer sa publication.
+    assert len(await _missions(client, entetes)) == 1
+
+
+async def test_une_campagne_en_pause_ne_donne_plus_de_mission(client: AsyncClient) -> None:
+    ca, contenu = await _decor(client)
+    reference = ca["reference"]
+    entetes, _ = await benevole(client, 11, [reference])
+    plan_ = await plan(client, reference, [offre(contenu)])
+    ca = await ok(await client.get(f"{API}/campagnes/{reference}", headers=PROPRIETAIRE))
+    pause = await client.post(
+        f"{API}/campagnes/{reference}/cycle",
+        headers=PROPRIETAIRE,
+        json={"cycle": "en_pause", "revision_attendue": ca["revision"]},
+    )
+    assert pause.status_code == 200
+    espace = await ok(await client.get(ESPACE, headers=entetes))
+    assert espace["campagnes"][0]["en_pause"] is True
+    assert espace["campagnes"][0]["plans"] == []
+    refus = await _choisir(client, entetes, plan_, 0)
+    assert refus.status_code == 409 and "pause" in refus.json()["detail"]

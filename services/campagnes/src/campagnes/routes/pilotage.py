@@ -61,7 +61,7 @@ async def evaluer(
     """L'évaluation s'écrit pendant la campagne ou après sa clôture, jusqu'à l'archivage."""
     campagne = await acces.campagne(session, ctx, reference, verrou=True)
     acces.verifier_revision(campagne, donnees.revision_attendue)
-    if campagne.cycle not in (Cycle.EN_COURS, Cycle.CLOTUREE):
+    if campagne.cycle not in (Cycle.EN_COURS, Cycle.EN_PAUSE, Cycle.CLOTUREE):
         raise conflit("L'évaluation s'écrit pendant la campagne ou après sa clôture.")
     campagne.lecons, campagne.suites = donnees.lecons, donnees.suites
     campagne.evaluee_le = horloge.maintenant()

@@ -158,8 +158,24 @@ async def test_prerequis_et_cycle_de_vie(client: AsyncClient) -> None:
         headers=PROPRIETAIRE,
     )
     assert nouvelle.status_code == 409
+    # Une campagne clôturée se rouvre, puis se clôture de nouveau ; archivée, elle ne bouge plus.
+    ca = await ok(await _cycle(client, ca, "en_cours"))
+    assert ca["ouverte"] is True
+    ca = await ok(await _cycle(client, ca, "cloturee"))
+    ca = await ok(await _cycle(client, ca, "archivee"))
+    assert ca["cycle"] == "archivee"
     assert (await _cycle(client, ca, "en_cours")).status_code == 409
-    assert (await ok(await _cycle(client, ca, "archivee")))["cycle"] == "archivee"
+
+
+async def test_pause_et_reprise(client: AsyncClient) -> None:
+    ca = await lancer(client, await campagne(client))
+    assert (await _cycle(client, ca, "archivee")).status_code == 409
+    ca = await ok(await _cycle(client, ca, "en_pause"))
+    assert ca["cycle"] == "en_pause" and ca["libelle_cycle"] == "En pause"
+    assert ca["ouverte"] is True  # la coordination continue de préparer
+    ca = await ok(await _cycle(client, ca, "en_cours"))
+    ca = await ok(await _cycle(client, ca, "en_pause"))
+    assert (await ok(await _cycle(client, ca, "cloturee")))["cycle"] == "cloturee"
 
 
 async def test_une_campagne_pour_une_structure_attend_son_accord(client: AsyncClient) -> None:

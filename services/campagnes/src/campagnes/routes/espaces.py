@@ -26,6 +26,7 @@ from campagnes.models import (
 from campagnes.referentiel import (
     FERMEES,
     LIBELLES_MISSION,
+    Cycle,
     Genre,
     Reponse,
     StatutMission,
@@ -201,13 +202,15 @@ async def espace_digital(
     resultat = []
     for campagne in await campagnes_nommees(session, ctx):
         ouverte = campagne.cycle not in FERMEES
+        en_pause = campagne.cycle == Cycle.EN_PAUSE
         propres = {m.offre_id: m for m in missions if m.campagne_id == campagne.id}
         plans = []
         for plan in await digital.plans(
             session, campagne.id, StatutPlan.PUBLIE, StatutPlan.FERME, depuis=depuis
         ):
-            # Un jour passé ne se choisit plus : son relevé ne pourrait plus être déclaré.
-            ouvert = ouverte and plan.statut == StatutPlan.PUBLIE and plan.jour >= aujourdhui
+            # Un jour passé ne se choisit plus : son relevé ne pourrait plus être déclaré. Un
+            # plan programmé reste caché jusqu'à son heure d'ouverture.
+            ouvert = ouverte and not en_pause and vues.etat_plan(plan) == "ouvert"
             offres = []
             for offre in plan.offres:
                 propre = propres.get(offre.id)
@@ -239,6 +242,7 @@ async def espace_digital(
                 "nom": campagne.nom,
                 "identite": vues.identite(campagne),
                 "ouverte": ouverte,
+                "en_pause": en_pause,
                 "plans": plans,
                 "missions": [_mission_digitale(m) for m in propres.values()],
             }

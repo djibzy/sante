@@ -19,14 +19,25 @@ const accords = reactive({
   relecteur_clinique: '', reference_validations: '',
 })
 
+const CLOTURER = 'Clôturer ? Activités, missions et relevés ne pourront plus être modifiés. Le plan, les indicateurs et l\'évaluation restent ouverts jusqu\'à l\'archivage. Vous pourrez la rouvrir tant qu\'elle n\'est pas archivée.'
 const SUITES: Record<Cycle, { vers: Cycle; libelle: string; grave?: string; discret?: boolean }[]> = {
   brouillon: [{ vers: 'pret', libelle: 'Déclarer la campagne prête' }],
   pret: [
     { vers: 'en_cours', libelle: 'Lancer la campagne' },
     { vers: 'brouillon', libelle: 'Revenir au brouillon', discret: true },
   ],
-  en_cours: [{ vers: 'cloturee', libelle: 'Clôturer la campagne', grave: 'Clôturer ? Activités, missions et relevés ne pourront plus être modifiés. Le plan, les indicateurs et l\'évaluation restent ouverts jusqu\'à l\'archivage.' }],
-  cloturee: [{ vers: 'archivee', libelle: 'Archiver', grave: 'Archiver cette campagne clôturée ?' }],
+  en_cours: [
+    { vers: 'en_pause', libelle: 'Mettre en pause', grave: 'Mettre en pause ? Les bénévoles ne pourront plus prendre de nouvelle mission et ne recevront plus de rappel, jusqu\'à la réactivation.' },
+    { vers: 'cloturee', libelle: 'Clôturer la campagne', grave: CLOTURER },
+  ],
+  en_pause: [
+    { vers: 'en_cours', libelle: 'Réactiver la campagne' },
+    { vers: 'cloturee', libelle: 'Clôturer la campagne', grave: CLOTURER },
+  ],
+  cloturee: [
+    { vers: 'en_cours', libelle: 'Rouvrir la campagne', discret: true, grave: 'Rouvrir cette campagne ? Les missions et les relevés seront de nouveau ouverts.' },
+    { vers: 'archivee', libelle: 'Archiver', grave: 'Archiver cette campagne clôturée ? Elle ne pourra plus être rouverte.' },
+  ],
   archivee: [],
 }
 const suites = computed(() => (campagne.value ? SUITES[campagne.value.cycle] : []))
@@ -296,6 +307,7 @@ quandPret(async () => {
             <p v-if="campagne.cycle === 'brouillon'">En brouillon, rien n'est proposé aux bénévoles. « Prête » fige les prérequis ; « En cours » ouvre les missions.</p>
             <p v-else-if="campagne.cycle === 'pret'">La campagne est prête. Lancez-la le jour où les missions commencent.</p>
             <p v-else-if="campagne.cycle === 'en_cours'">La campagne est en cours : missions, relevés et relectures sont ouverts.</p>
+            <p v-else-if="campagne.cycle === 'en_pause'">La campagne est en pause : les bénévoles ne prennent plus de nouvelle mission et ne reçoivent plus de rappel. Vous continuez de préparer ; réactivez-la quand vous êtes prêts.</p>
             <p v-else-if="campagne.cycle === 'cloturee'">La campagne est clôturée : activités, missions et relevés ne changent plus. Le plan, les indicateurs et l'évaluation se complètent encore, jusqu'à l'archivage.</p>
             <p v-else>La campagne est archivée : elle ne reçoit plus de modification. Son bilan et son rapport restent consultables.</p>
             <p v-if="!campagne.prerequis.pret && ['brouillon', 'pret'].includes(campagne.cycle)" class="aide">

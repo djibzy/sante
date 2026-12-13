@@ -9,7 +9,7 @@ const base = computed(() => `/campagnes/${props.reference}`)
 const digital = computed(() => props.campagne?.mode !== 'physique')
 const couleur = computed(() => ({
   'pastille-attente': props.campagne?.cycle === 'brouillon' || props.campagne?.cycle === 'archivee',
-  'pastille-accent': props.campagne?.cycle === 'pret',
+  'pastille-accent': props.campagne?.cycle === 'pret' || props.campagne?.cycle === 'en_pause',
   'pastille-succes': props.campagne?.cycle === 'en_cours',
 }))
 

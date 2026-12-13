@@ -1,7 +1,7 @@
 // Ce que rend l'API Campagnes (services/campagnes/src/campagnes/vues.py), champ pour champ.
 
 export type Role = 'proprietaire' | 'direction' | 'responsable_benevoles' | 'benevole' | 'partenaire'
-export type Cycle = 'brouillon' | 'pret' | 'en_cours' | 'cloturee' | 'archivee'
+export type Cycle = 'brouillon' | 'pret' | 'en_cours' | 'en_pause' | 'cloturee' | 'archivee'
 export type StatutDemande = 'en_attente' | 'approuvee' | 'refusee'
 /** Un nombre d'au moins 5, « moins de 5 », ou rien (non mesuré). */
 export type Comptage = number | 'moins de 5' | null
@@ -376,6 +376,11 @@ export interface Plan {
   max_choix: number
   statut: 'brouillon' | 'publie' | 'ferme'
   libelle_statut: string
+  // Programmation : vides, le plan ouvre dès sa publication et ferme à la fin de son jour.
+  ouvre_le: string | null
+  ferme_le: string | null
+  etat: 'brouillon' | 'programme' | 'ouvert' | 'ferme'
+  libelle_etat: string
   revision: number
   offres: Offre[]
   // Bénévole.
@@ -522,6 +527,7 @@ export interface EspaceDigital {
     nom: string
     identite: IdentiteCampagne
     ouverte: boolean
+    en_pause: boolean
     plans: Plan[]
     missions: MissionDigitale[]
   }[]

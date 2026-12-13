@@ -67,6 +67,12 @@ def _utc(instant: datetime) -> datetime:
     return instant.replace(tzinfo=UTC) if instant.tzinfo is None else instant.astimezone(UTC)
 
 
+def _instant_en_clair(instant: datetime) -> str:
+    """« le 14/12 à 18:00 », à l'heure du Mali (UTC)."""
+    utc = instant.astimezone(UTC)
+    return f"le {utc:%d/%m} à {utc:%H:%M}"
+
+
 async def plans(
     session: AsyncSession, campagne_id: UUID, *statuts: StatutPlan, depuis: date | None = None
 ) -> list[PlanDigital]:
@@ -101,6 +107,14 @@ async def enregistrer_plan(
         raise _invalide("Un choix unique laisse une seule offre par bénévole.")
     if donnees.max_choix > len(donnees.offres):
         raise _invalide("Le nombre de choix dépasse le nombre d'offres.")
+    ouvre = _utc(donnees.ouvre_le) if donnees.ouvre_le else None
+    ferme = _utc(donnees.ferme_le) if donnees.ferme_le else None
+    if ouvre and ferme and ferme <= ouvre:
+        raise _invalide("L'heure de fermeture suit l'heure d'ouverture.")
+    if ouvre and ouvre.date() > donnees.jour:
+        raise _invalide("Le plan ouvre au plus tard le jour de ses publications.")
+    if ferme and ferme.date() < donnees.jour:
+        raise _invalide("Le plan ferme au plus tôt le jour de ses publications.")
     couples = [(o.reseau, o.format) for o in donnees.offres]
     if any(not mesures_admises(reseau, format_) for reseau, format_ in couples):
         raise _invalide("Réseau ou format non reconnu.")
@@ -157,6 +171,7 @@ async def enregistrer_plan(
             raise _conflit("Des bénévoles ont déjà choisi : fermez le plan plutôt.")
     plan.jour, plan.mode_choix = donnees.jour, donnees.mode_choix
     plan.max_choix, plan.statut = donnees.max_choix, donnees.statut
+    plan.ouvre_le, plan.ferme_le = ouvre, ferme
     plan.revision += 1
 
     anciennes = {o.id: o for o in plan.offres}
@@ -229,8 +244,14 @@ async def choisir(
         # Le relevé est daté du jour du plan : une publication prise après ce jour ne pourrait
         # plus être déclarée.
         raise _conflit(JOUR_PASSE)
+    maintenant = horloge.maintenant()
+    if plan.ouvre_le is not None and maintenant < plan.ouvre_le:
+        raise _conflit(f"Ces publications ouvrent {_instant_en_clair(plan.ouvre_le)}.")
+    if plan.ferme_le is not None and maintenant >= plan.ferme_le:
+        raise _conflit(f"Les choix sont fermés depuis {_instant_en_clair(plan.ferme_le)}.")
     campagne = await acces.campagne_par_id(session, ctx, plan.campagne_id)
     acces.ouverte(campagne)
+    acces.active(campagne)
     acces.datee(campagne)
     acces.nominatif_ouvert(campagne, parametres)
     offres = {o.id: o for o in plan.offres}
@@ -268,7 +289,6 @@ async def choisir(
             "Le nombre maximal de missions est atteint : prévenez votre référent.",
             len(nouvelles),
         )
-        maintenant = horloge.maintenant()
         for offre_id in nouvelles:
             mission = Affectation(
                 campagne_id=campagne.id,

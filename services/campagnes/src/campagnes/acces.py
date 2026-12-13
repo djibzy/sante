@@ -172,6 +172,15 @@ def ouverte(campagne_: Campagne) -> None:
         )
 
 
+def active(campagne_: Campagne) -> None:
+    """Une campagne en pause ne donne plus de nouvelle mission à ses bénévoles."""
+    if campagne_.cycle == Cycle.EN_PAUSE:
+        raise HTTPException(
+            status.HTTP_409_CONFLICT,
+            "Cette campagne est en pause : les missions reprendront à sa réactivation.",
+        )
+
+
 def evaluable(campagne_: Campagne) -> None:
     """Mesurer et évaluer continuent après la clôture : les derniers chiffres et les leçons
     arrivent une fois la campagne finie. Une campagne archivée, elle, ne bouge plus."""

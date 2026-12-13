@@ -16,7 +16,7 @@ Une fois par jour aussi (réglage « rappels_matin_telegram »).
 import asyncio
 import logging
 from collections.abc import Awaitable, Callable
-from datetime import date, timedelta
+from datetime import UTC, date, timedelta
 from uuid import UUID
 
 from sqlalchemy import select
@@ -38,6 +38,7 @@ from campagnes.models import (
 )
 from campagnes.referentiel import (
     FERMEES,
+    Cycle,
     Genre,
     Reponse,
     Role,
@@ -100,7 +101,7 @@ async def messages_du_jour(session: AsyncSession, jour: date) -> list[tuple[UUID
             Affectation.jour == jour,
             Affectation.statut.in_([s.value for s in A_RAPPELER]),
             Affectation.reponse != Reponse.REFUSEE,
-            Campagne.cycle.not_in([c.value for c in FERMEES]),
+            Campagne.cycle.not_in([c.value for c in (*FERMEES, Cycle.EN_PAUSE)]),
             Campagne.nominatif_efface_le.is_(None),
         )
         .order_by(Membre.compte_id, Affectation.heure_debut, Affectation.id)
@@ -120,21 +121,31 @@ async def messages_du_matin(
     session: AsyncSession, jour: date, adresse_site: str = ""
 ) -> list[tuple[UUID, str]]:
     """Un message par bénévole d'une campagne ouverte qui a un plan publié ce jour, avec au moins
-    une offre au texte validé, et qui n'a encore pris aucune offre de ce plan."""
+    une offre au texte validé, et qui n'a encore pris aucune offre de ce plan. Un plan déjà fermé
+    n'est pas annoncé ; un plan programmé plus tard dans la journée l'est avec son heure."""
     plans = await session.execute(
         select(PlanDigital, Campagne)
         .join(Campagne, Campagne.id == PlanDigital.campagne_id)
         .where(
             PlanDigital.jour == jour,
             PlanDigital.statut == StatutPlan.PUBLIE,
-            Campagne.cycle.not_in([c.value for c in FERMEES]),
+            Campagne.cycle.not_in([c.value for c in (*FERMEES, Cycle.EN_PAUSE)]),
             Campagne.nominatif_efface_le.is_(None),
         )
         .options(selectinload(PlanDigital.offres).selectinload(OffreDigitale.contenu))
         .order_by(PlanDigital.campagne_id)
     )
     par_compte: dict[UUID, list[str]] = {}
+    maintenant = horloge.maintenant()
     for plan, campagne in plans.all():
+        if plan.ferme_le is not None and plan.ferme_le <= maintenant:
+            continue  # déjà fermé : rien à proposer
+        # Programmé plus tard dans la journée : le message dit l'heure d'ouverture.
+        ouverture = (
+            f" — à partir de {plan.ouvre_le.astimezone(UTC):%H:%M}"
+            if plan.ouvre_le is not None and plan.ouvre_le > maintenant
+            else ""
+        )
         proposables = [
             o
             for o in plan.offres
@@ -156,7 +167,7 @@ async def messages_du_matin(
             if membre.profil_id is None or membre.profil_id in deja:
                 continue
             par_compte.setdefault(membre.compte_id, []).append(
-                f"• {campagne.nom} ({campagne.reference}) : {reseaux}"
+                f"• {campagne.nom} ({campagne.reference}) : {reseaux}{ouverture}"
             )
     entete = f"📣 Les publications du jour sont prêtes, {jour_en_clair(jour)}"
     lien = f"{adresse_site.rstrip('/')}/benevole/aujourdhui" if adresse_site else ""
