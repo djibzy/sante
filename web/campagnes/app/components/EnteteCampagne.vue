@@ -24,7 +24,7 @@ const GROUPES: { cle: Groupe; nom: string }[] = [
 const rubriques = computed<Rubrique[]>(() => {
   const b = base.value
   const toutes: (Rubrique & { si?: boolean })[] = [
-    { nom: 'Tableau du jour', chemin: `${b}/tableau`, groupe: 'jour', mots: 'coordinateurs, à faire, demandes, preuves manquantes, relancer, présences à noter, programmées, jours sans plan' },
+    { nom: 'Tableau du jour', chemin: `${b}/tableau`, groupe: 'jour', mots: 'coordinateurs, à faire, demandes, preuves manquantes, relancer, programmées, jours sans plan' },
     { nom: 'Publications du jour', chemin: `${b}/aujourdhui`, groupe: 'jour', si: digital.value, mots: 'qui a publié, relancer, bénévoles du jour, WhatsApp' },
     { nom: pilote.value ? 'À valider' : 'Vue d\'ensemble', chemin: b, groupe: 'jour', mots: 'étape, lancement, prérequis, validations, à traiter aujourd\'hui, invitation des bénévoles, évaluation, rapport PDF, supprimer' },
     { nom: 'Cadrage', chemin: `${b}/cadrage`, groupe: 'preparer', si: pilote.value, mots: 'nom, dates, public, objectif, lieux, canaux, structure, recrutement, conservation des données' },
