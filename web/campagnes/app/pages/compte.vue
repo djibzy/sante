@@ -154,7 +154,7 @@ onMounted(async () => {
           Campagnes garde sur vous :
           <template v-if="!etat.garde.demande && !etat.garde.acces">rien pour le moment.</template>
           <template v-else>
-            {{ [etat.garde.demande ? 'votre demande d\'espace' : '', etat.garde.acces ? 'votre accès' : '', etat.garde.fiche ? 'votre fiche de bénévole' : '', etat.garde.missions ? `${etat.garde.missions} mission${etat.garde.missions > 1 ? 's' : ''}` : '', etat.garde.signalements ? `${etat.garde.signalements} signalement${etat.garde.signalements > 1 ? 's' : ''}` : ''].filter(Boolean).join(', ') }}.
+            {{ [etat.garde.demande ? 'votre demande d\'espace' : '', etat.garde.acces ? 'votre accès' : '', etat.garde.fiche ? 'votre fiche de bénévole' : '', etat.garde.missions ? `${etat.garde.missions} mission${etat.garde.missions > 1 ? 's' : ''}` : '', etat.garde.signalements ? `${etat.garde.signalements} signalement${etat.garde.signalements > 1 ? 's' : ''}` : '', etat.garde.messages ? `${etat.garde.messages} message${etat.garde.messages > 1 ? 's' : ''}` : ''].filter(Boolean).join(', ') }}.
           </template>
           Aucune information de santé.
         </p>

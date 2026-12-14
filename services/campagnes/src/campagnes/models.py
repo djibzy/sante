@@ -44,6 +44,7 @@ from campagnes.referentiel import (
     Calcul,
     CategorieFichier,
     Cycle,
+    Ecriture,
     Genre,
     Gravite,
     Mode,
@@ -58,6 +59,7 @@ from campagnes.referentiel import (
     Presence,
     Role,
     RoleLogo,
+    Salon,
     SourceObjectif,
     StatutAction,
     StatutActivite,
@@ -970,3 +972,97 @@ class LogoAttestation(IdMixin, Base):
     # Pour un partenaire : son accord écrit pour paraître (référence du courrier, date…).
     accord: Mapped[str] = mapped_column(String(TEXTE), nullable=False, default="")
     position: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+
+
+MESSAGE = 1000  # un message de discussion : plus long qu'une fiche, toujours court
+
+
+class Conversation(IdMixin, HorodatageMixin, Base):
+    """Un fil de discussion d'une campagne : un salon (équipe, bénévoles, partenaires), ou une
+    conversation privée entre deux comptes, dont l'un au moins coordonne la campagne.
+
+    Qui lit un salon ne s'écrit pas ici : c'est le rôle et le périmètre de chacun, relus à chaque
+    appel (campagnes.messagerie). Un fil s'efface avec les données nominatives de la campagne."""
+
+    __tablename__ = "conversations"
+    __table_args__ = (
+        CheckConstraint(
+            "(salon IS NOT NULL AND compte_a IS NULL AND compte_b IS NULL) OR "
+            "(salon IS NULL AND prive_cle IS NOT NULL)",
+            name="salon_ou_prive",
+        ),
+        CheckConstraint(f"salon IS NULL OR {_dans('salon', Salon)}", name="salon_valide"),
+        CheckConstraint(_dans("ecriture", Ecriture), name="ecriture_valide"),
+        UniqueConstraint("campagne_id", "salon", name="uq_conversations_salon"),
+        UniqueConstraint("campagne_id", "prive_cle", name="uq_conversations_prive"),
+        Index("ix_conversations_compte_a", "compte_a"),
+        Index("ix_conversations_compte_b", "compte_b"),
+    )
+
+    campagne_id: Mapped[UUID] = mapped_column(
+        ForeignKey("campagnes.id", ondelete="CASCADE"), nullable=False
+    )
+    salon: Mapped[str | None] = mapped_column(String(12))
+    # Conversation privée : les deux comptes, dans l'ordre de leurs identifiants ; vide une fois
+    # que la personne a effacé ses données. `prive_cle` garde la paire d'origine, pour qu'une
+    # même paire n'ait qu'un fil par campagne.
+    compte_a: Mapped[UUID | None] = mapped_column(Uuid)
+    compte_b: Mapped[UUID | None] = mapped_column(Uuid)
+    nom_a: Mapped[str] = mapped_column(String(NOM), nullable=False, default="")
+    nom_b: Mapped[str] = mapped_column(String(NOM), nullable=False, default="")
+    prive_cle: Mapped[str | None] = mapped_column(String(80))
+    ecriture: Mapped[str] = mapped_column(
+        String(12), nullable=False, default=Ecriture.TOUS, server_default=Ecriture.TOUS
+    )
+    dernier_numero: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    dernier_le: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class MessageConversation(IdMixin, Base):
+    """Un message. Il n'est jamais modifié : son auteur ou la coordination peut le retirer, avec
+    un motif journalisé ; le texte disparaît alors, restent l'auteur, la date et le motif."""
+
+    __tablename__ = "messages"
+    __table_args__ = (
+        UniqueConstraint("conversation_id", "numero", name="uq_messages_numero"),
+        Index("ix_messages_auteur", "auteur_compte"),
+        Index(
+            "ix_messages_epingles",
+            "conversation_id",
+            postgresql_where=text("epingle"),
+        ),
+    )
+
+    conversation_id: Mapped[UUID] = mapped_column(
+        ForeignKey("conversations.id", ondelete="CASCADE"), nullable=False
+    )
+    numero: Mapped[int] = mapped_column(Integer, nullable=False)
+    # Vide une fois que la personne a effacé ses données.
+    auteur_compte: Mapped[UUID | None] = mapped_column(Uuid)
+    auteur_nom: Mapped[str] = mapped_column(String(NOM), nullable=False, default="")
+    auteur_role: Mapped[str] = mapped_column(String(24), nullable=False, default="")
+    texte: Mapped[str] = mapped_column(String(MESSAGE), nullable=False, default="")
+    reponse_a: Mapped[UUID | None] = mapped_column(ForeignKey("messages.id", ondelete="SET NULL"))
+    important: Mapped[bool] = mapped_column(nullable=False, default=False)
+    epingle: Mapped[bool] = mapped_column(nullable=False, default=False)
+    envoye_le: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    retire_le: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    retire_par: Mapped[str] = mapped_column(String(NOM), nullable=False, default="")
+    motif_retrait: Mapped[str] = mapped_column(String(TEXTE), nullable=False, default="")
+
+
+class LectureConversation(Base):
+    """Où en est un compte dans un fil : le dernier numéro lu, s'il a déjà été prévenu par
+    Telegram depuis (un seul message d'alerte tant qu'il n'a pas lu), et s'il a coupé les
+    alertes de ce fil."""
+
+    __tablename__ = "lectures"
+    __table_args__ = (Index("ix_lectures_compte", "compte_id"),)
+
+    conversation_id: Mapped[UUID] = mapped_column(
+        ForeignKey("conversations.id", ondelete="CASCADE"), primary_key=True
+    )
+    compte_id: Mapped[UUID] = mapped_column(Uuid, primary_key=True)
+    lu_jusqu_a: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    prevenu: Mapped[bool] = mapped_column(nullable=False, default=False)
+    muet: Mapped[bool] = mapped_column(nullable=False, default=False)

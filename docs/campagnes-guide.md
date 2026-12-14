@@ -233,6 +233,32 @@ Trois règles que l'outil applique seul :
 - un nouveau relevé remplace le précédent (les compteurs des réseaux sont cumulatifs), et seul
   ce que vous avez confirmé entre dans la colonne « Relu ».
 
+### Messages
+
+L'onglet **Messages** (en haut de chaque écran, avec le nombre de messages à lire) réunit les
+discussions de vos campagnes :
+
+- **trois salons par campagne**, ouverts d'office : « Équipe de coordination » (propriétaire,
+  direction, responsable des bénévoles), « Bénévoles » (la coordination et les bénévoles de la
+  campagne), « Partenaires » (la coordination et les partenaires, si l'espace partenaire est
+  ouvert). Qui perd son accès ne lit plus les salons de la campagne ;
+- **les messages privés** : la coordination écrit à toute personne habilitée sur la campagne ; un
+  bénévole ou un partenaire écrit à la coordination. Deux bénévoles ne s'écrivent pas en privé
+  dans l'outil ;
+- répondre en citant un message, **épingler** une consigne en haut du fil (coordination),
+  marquer un message **important**, **chercher** un mot dans toutes ses discussions ;
+- « **Lu par** » : l'auteur et la coordination voient combien de personnes ont lu un message ;
+- un salon peut être **réservé à la coordination** (salon d'annonces) : les bénévoles lisent et
+  répondent en privé ;
+- **Alertes** : une personne reliée au bot Telegram est prévenue d'un nouveau message, sans son
+  texte, une seule fois tant qu'elle n'a pas ouvert le fil ; « Alertes » sur un fil les coupe ;
+- un message ne se modifie pas : son auteur, ou la coordination, le **retire** avec un motif
+  (noté au journal) ; le texte disparaît pour tout le monde.
+
+Pas d'information de santé dans les messages, ni la sienne ni celle d'une personne rencontrée.
+Les discussions s'effacent avec les données nominatives de la campagne ; une personne qui
+efface ses données efface aussi le texte de ses messages.
+
 ## 6. Mesurer et clore
 
 **Digital** montre, par réseau, format et compteur : la cible (« Fixer les cibles »), le déclaré
@@ -371,7 +397,7 @@ une structure que rien ne cite. Le reste se clôture, s'annule ou se ferme.
 
 | Manque | En attendant |
 |---|---|
-| Notifications (SMS, messages) | Le message prêt à copier de la campagne ; prévenir les bénévoles par votre canal habituel |
+| Notifications par SMS | Les alertes Telegram de la messagerie et des rappels ; le message prêt à copier de la campagne pour qui n'a pas Telegram |
 | Numéro vérifié par SMS à la création du compte | Rappeler le numéro du compte avant d'accepter une demande |
 | Vidéos longues (plus de 20 Mo) | Un lien public dans le contenu ou dans l'offre |
 | Comptabilité (pièces, paiements) | Votre comptabilité : l'outil ne garde que des montants déclarés |

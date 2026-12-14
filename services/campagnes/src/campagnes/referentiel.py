@@ -653,6 +653,34 @@ PARTENARIATS_OUVERTS = (
 )
 
 
+class Salon(StrEnum):
+    """Les salons de discussion d'une campagne : chacun réunit la coordination et un public."""
+
+    EQUIPE = "equipe"  # propriétaire, direction, responsable des bénévoles
+    BENEVOLES = "benevoles"  # la coordination et les bénévoles de la campagne
+    PARTENAIRES = "partenaires"  # la coordination et les partenaires de la campagne
+
+
+LIBELLES_SALON = {
+    Salon.EQUIPE: "Équipe de coordination",
+    Salon.BENEVOLES: "Bénévoles",
+    Salon.PARTENAIRES: "Partenaires",
+}
+# Qui, en plus de la coordination, prend part à chaque salon.
+PUBLIC_SALON: dict[Salon, tuple[Role, ...]] = {
+    Salon.EQUIPE: (),
+    Salon.BENEVOLES: (Role.BENEVOLE,),
+    Salon.PARTENAIRES: (Role.PARTENAIRE,),
+}
+
+
+class Ecriture(StrEnum):
+    """Qui écrit dans un salon : tout le monde, ou la coordination seule (salon d'annonces)."""
+
+    TOUS = "tous"
+    COORDINATION = "coordination"
+
+
 # Le journal d'audit en clair, pour l'écran du propriétaire. Une action sans libellé s'afficherait
 # avec son code : un test relit le code du service et refuse toute action oubliée ici.
 LIBELLES_JOURNAL = {
@@ -733,6 +761,9 @@ LIBELLES_JOURNAL = {
     "risque.cree": "Risque créé",
     "risque.modifie": "Risque modifié",
     "risque.supprime": "Risque supprimé",
+    "message.epingle": "Message épinglé ou détaché",
+    "message.retire": "Message retiré",
+    "messagerie.reglee": "Salon de discussion réglé",
     "signalement.recu": "Signalement reçu",
     "signalement.suivi": "Signalement suivi",
     "structure.creee": "Structure créée",
@@ -760,6 +791,8 @@ FAMILLES_JOURNAL = {
     "fichier": "Fichiers",
     "indicateur": "Indicateurs",
     "membre": "Accès",
+    "message": "Messages",
+    "messagerie": "Salons de discussion",
     "notice": "Notice",
     "partenariat": "Partenariats",
     "profil": "Fiches de bénévoles",

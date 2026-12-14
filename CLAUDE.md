@@ -17,7 +17,8 @@ campagnes, puis orientation médicale) sur un socle commun. Références :
   linge (demandes, contrats, tournée, collectes comptées, relevés ; port 8003)
 - `services/campagnes/` : campagnes de sensibilisation (cadrage, plan d'action et indicateurs,
   annuaire des bénévoles, missions de terrain et digitales, fichiers, budget et partenariats,
-  espaces bénévole et partenaire, bilan, journal ; port 8004 ; essai de charge rejouable dans
+  espaces bénévole et partenaire, messagerie (salons et messages privés, `messagerie.py`), bilan,
+  journal ; port 8004 ; essai de charge rejouable dans
   `essais/charge/`)
 - `web/` : interfaces Nuxt ; `web/charte/` est la couche commune (styles, session, client des
   API, CSP), `web/boutique/` l'application Bibou, `web/prestations/` celle des prestations,
