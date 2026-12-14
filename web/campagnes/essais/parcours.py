@@ -17,6 +17,7 @@ acceptés d'un coup (l'un reconnu par son numéro), l'un d'eux supprime son comp
 créé par erreur est supprimé ; un partenaire est accepté pour sa structure ; le propriétaire note
 un poste de budget et le soutien promis, dépose un fichier, exporte la campagne ; la bénévole et
 le partenaire téléchargent ce qui leur est remis, et le partenaire ne voit que ce qui est partagé ;
+le propriétaire écrit aux bénévoles dans leur salon, la bénévole répond et lui écrit en privé ;
 le propriétaire lit le journal et trouve une rubrique par un mot ; une personne protège son compte
 par un second code, que la connexion demande ensuite ; la session du propriétaire se ferme après
 quinze minutes sans activité et sa saisie se retrouve au retour ; celle de la bénévole reste
@@ -44,7 +45,7 @@ import time
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
-from playwright.sync_api import Browser, BrowserContext, Page, expect, sync_playwright
+from playwright.sync_api import Browser, BrowserContext, Locator, Page, expect, sync_playwright
 from playwright.sync_api import TimeoutError as PlaywrightTimeout
 
 ADRESSE = os.environ.get("CAMPAGNES_ADRESSE", "http://localhost:3002")
@@ -221,6 +222,11 @@ def chercher_acces(page: Page, nom: str) -> None:
     page.get_by_label("Chercher un accès par son nom").fill(nom)
     page.get_by_label("Chercher un accès par son nom").press("Enter")
     expect(page.locator("article", has_text=nom)).to_be_visible()
+
+
+def fil_nomme(page: Page, titre: str) -> Locator:
+    """Une conversation de la messagerie, par son titre (pas par son dernier message)."""
+    return page.locator(".fil").filter(has=page.locator(".ligne-1 strong", has_text=titre))
 
 
 def succes(page: Page, texte: str) -> None:
@@ -961,6 +967,58 @@ def main() -> int:
         controle.aller(proprio, "/acces?onglet=annuaire", "responsable de l'annuaire")
         expect(proprio.get_by_text("Vous tenez l'annuaire.")).to_be_visible()
         controle.verifier(proprio, "responsable de l'annuaire")
+
+        # La messagerie : le propriétaire écrit aux bénévoles dans leur salon, marque la consigne
+        # importante et l'épingle ; la bénévole la lit sur son téléphone, y répond, puis écrit en
+        # privé à la coordination ; le partenaire n'a que le salon des partenaires.
+        controle.aller(proprio, "/messages", "messagerie du propriétaire")
+        if proprio.locator("#filtre").count():
+            proprio.locator("#filtre").select_option(label=nom_campagne)
+        fil_nomme(proprio, "Bénévoles").first.click()
+        proprio.get_by_label("Votre message").fill("Briefing samedi à 9 h au centre.")
+        proprio.get_by_label(re.compile("Important")).check()
+        proprio.get_by_role("button", name="Envoyer").click()
+        consigne = proprio.locator(".message", has_text="Briefing samedi")
+        expect(consigne).to_contain_text("Important")
+        consigne.hover()
+        consigne.get_by_role("button", name="Épingler").click()
+        expect(proprio.locator(".epingle", has_text="Briefing samedi")).to_be_visible()
+        controle.verifier(proprio, "salon des bénévoles")
+
+        controle.aller(awa, "/messages", "messagerie de la bénévole")
+        expect(fil_nomme(awa, "Équipe de coordination")).to_have_count(0)
+        expect(fil_nomme(awa, "Bénévoles").locator(".compteur")).to_have_text("1")
+        controle.verifier(awa, "messagerie de la bénévole")
+        fil_nomme(awa, "Bénévoles").click()
+        expect(awa.locator(".epingle", has_text="Briefing samedi")).to_be_visible()
+        recue = awa.locator(".message", has_text="Briefing samedi")
+        recue.get_by_role("button", name="Répondre").click()
+        awa.get_by_label("Votre message").fill("Je serai là.")
+        awa.get_by_role("button", name="Envoyer").click()
+        expect(awa.locator(".message.mien", has_text="Je serai là.")).to_contain_text(
+            "Briefing samedi"
+        )
+        controle.verifier(awa, "fil des bénévoles sur téléphone")
+        awa.get_by_role("button", name="Revenir à la liste").click()
+        awa.get_by_role("button", name="Nouveau message").click()
+        expect(awa.locator(".contact", has_text="Fatoumata")).to_be_visible()
+        controle.verifier(awa, "nouveau message privé")
+        awa.locator(".contact", has_text="Fatoumata").click()
+        awa.get_by_label("Votre message").fill("Puis-je venir avec mon frère ?")
+        awa.get_by_role("button", name="Envoyer").click()
+        expect(awa.locator(".message.mien", has_text="mon frère")).to_be_visible()
+
+        controle.aller(proprio, "/messages", "conversation privée")
+        if proprio.locator("#filtre").count():
+            proprio.locator("#filtre").select_option(label=nom_campagne)
+        fil_nomme(proprio, benevole).click()
+        expect(proprio.locator(".message", has_text="mon frère")).to_be_visible()
+        controle.verifier(proprio, "conversation privée")
+
+        controle.aller(moussa, "/messages", "messagerie du partenaire")
+        expect(fil_nomme(moussa, "Partenaires")).to_be_visible()
+        expect(fil_nomme(moussa, "Bénévoles")).to_have_count(0)
+        controle.verifier(moussa, "messagerie du partenaire")
 
         # Les moyens : un poste de budget, le soutien promis par la structure.
         controle.aller(proprio, f"{base}/moyens", "moyens")

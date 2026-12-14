@@ -1,8 +1,8 @@
 """Le droit à l'effacement, exercé par la personne elle-même depuis « Mon compte ».
 
 Ce que Campagnes garde sur un compte : sa demande d'espace, son accès et, pour un bénévole, sa
-fiche, ses missions, ses signalements. Tout s'efface ; les missions déjà tenues restent comme
-des lignes sans nom, pour que les totaux de la campagne ne changent pas
+fiche, ses missions, ses signalements ; pour tous, ses messages. Tout s'efface ; les missions
+déjà tenues restent comme des lignes sans nom, pour que les totaux de la campagne ne changent pas
 (campagnes.annuaire.effacer), et un signalement encore suivi reste sans auteur.
 
 Deux personnes ne s'effacent pas d'ici : le propriétaire (son rôle vient du service Comptes) et
@@ -16,7 +16,7 @@ from sqlalchemy import delete, func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
-from campagnes import acces, annuaire, vues
+from campagnes import acces, annuaire, messagerie, vues
 from campagnes.acces import Contexte
 from campagnes.models import (
     Affectation,
@@ -24,6 +24,7 @@ from campagnes.models import (
     Campagne,
     DemandeAcces,
     Membre,
+    MessageConversation,
     Profil,
     Signalement,
 )
@@ -65,6 +66,11 @@ async def etat(session: AsyncSession, ctx: Contexte) -> dict[str, Any]:
         .select_from(Signalement)
         .where(Signalement.auteur_compte == ctx.compte_id)
     )
+    messages = await session.scalar(
+        select(func.count())
+        .select_from(MessageConversation)
+        .where(MessageConversation.auteur_compte == ctx.compte_id)
+    )
     motif = await blocage(session, ctx)
     return {
         "possible": not motif,
@@ -75,6 +81,7 @@ async def etat(session: AsyncSession, ctx: Contexte) -> dict[str, Any]:
             "fiche": bool(membre and membre.profil_id),
             "missions": missions,
             "signalements": signalements or 0,
+            "messages": messages or 0,
         },
     }
 
@@ -146,6 +153,7 @@ async def donnees(session: AsyncSession, ctx: Contexte) -> dict[str, Any]:
         "signalements": [vues.signalement(s, c) for s, c in signalements],
         # Vos réponses ne sont pas gardées avec votre nom : seulement le fait d'avoir répondu.
         "avis_donnes": [f"CA-{numero}" for numero in avis],
+        "messages": await messagerie.mes_messages(session, ctx.compte_id),
     }
 
 
@@ -182,5 +190,7 @@ async def effacer(session: AsyncSession, ctx: Contexte, request: Request) -> dic
         .values(auteur_compte=None, profil_id=None)
     )
     await session.execute(delete(AvisDonne).where(AvisDonne.compte_id == ctx.compte_id))
+    # Les messages écrits restent à leur place dans les fils, sans texte ni nom.
+    details["messages_effaces"] = await messagerie.oublier(session, ctx.compte_id)
     acces.tracer(session, ctx, request, "compte.oublie", "compte", ctx.compte_id, details)
     return details

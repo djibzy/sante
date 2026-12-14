@@ -113,7 +113,7 @@ export interface DecisionsEnLot { acceptees: string[]; refus: { id: string; nom:
 export interface EtatOubli {
   possible: boolean
   motif: string
-  garde: { demande: boolean; acces: boolean; fiche: boolean; missions: number; signalements: number }
+  garde: { demande: boolean; acces: boolean; fiche: boolean; missions: number; signalements: number; messages?: number }
 }
 
 export interface BilanImport {
@@ -1028,4 +1028,77 @@ export interface RappelsBenevole {
     urgent: boolean
   }[]
   nombre: number
+}
+
+// --- Centre de messagerie (services/campagnes/src/campagnes/routes/messagerie.py) ---
+
+export interface ConversationResume {
+  id: string
+  nature: 'salon' | 'prive'
+  salon: 'equipe' | 'benevoles' | 'partenaires' | null
+  titre: string
+  campagne: string
+  nom_campagne: string
+  couleur: string
+  ecriture: 'tous' | 'coordination'
+  dernier_le: string | null
+  dernier_auteur: string
+  extrait: string
+  non_lus: number
+  muet: boolean
+}
+
+export interface ListeConversations {
+  conversations: ConversationResume[]
+  non_lus: number
+  campagnes: { reference: string; nom: string }[]
+  coordination: boolean
+  avertissement: string
+}
+
+export interface MessageFil {
+  id: string
+  numero: number
+  auteur: string
+  role: string
+  coordination: boolean
+  mien: boolean
+  texte: string
+  envoye_le: string
+  important: boolean
+  epingle: boolean
+  retire: boolean
+  retrait: string
+  reponse_a: { id: string; auteur: string; extrait: string } | null
+  peut_retirer: boolean
+  /** Pour l'auteur et la coordination : combien l'ont lu (0 ou 1 dans une conversation privée). */
+  lu_par?: number
+}
+
+export interface Fil {
+  conversation: ConversationResume
+  messages: MessageFil[]
+  epingles: MessageFil[]
+  plus_anciens: boolean
+  lu_jusqu_a: number
+  participants: number
+  peut_ecrire: boolean
+  refus_ecriture: string
+  peut_regler: boolean
+  peut_epingler: boolean
+  peut_marquer_important: boolean
+  avertissement: string
+}
+
+export interface ContactMessagerie { compte_id: string; nom: string; role: string }
+
+export interface ResultatRecherche {
+  message_id: string
+  numero: number
+  conversation_id: string
+  titre: string
+  campagne: string
+  auteur: string
+  extrait: string
+  envoye_le: string
 }

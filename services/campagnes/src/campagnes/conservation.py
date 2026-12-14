@@ -32,6 +32,7 @@ from campagnes.models import (
     Affectation,
     AvisDonne,
     Campagne,
+    Conversation,
     DemandeAcces,
     JournalAudit,
     Membre,
@@ -225,6 +226,11 @@ async def _effacer(session: AsyncSession, campagne: Campagne) -> Bilan:
         await session.execute(delete(Signalement).where(Signalement.campagne_id == campagne.id))
     )
     await session.execute(delete(AvisDonne).where(AvisDonne.campagne_id == campagne.id))
+    # Les discussions portent des noms et des textes : salons et conversations privées, avec
+    # leurs messages et où chacun en était.
+    discussions = _lignes(
+        await session.execute(delete(Conversation).where(Conversation.campagne_id == campagne.id))
+    )
     # Les attestations remises restent vérifiables par leur numéro, sans le nom du titulaire.
     await identite.oublier_campagne(session, campagne)
 
@@ -277,6 +283,7 @@ async def _effacer(session: AsyncSession, campagne: Campagne) -> Bilan:
             "missions": missions,
             "releves": releves,
             "signalements": signalements,
+            "discussions": discussions,
             "acces": clos,
             "fiches": effacees,
             "cycle_avant": avant,

@@ -237,7 +237,8 @@ async def test_a_l_echeance_le_nominatif_d_une_campagne_s_efface(
             )
         ).scalar_one()
     assert details == {
-        "par": "conservation", "missions": 4, "releves": 2, "signalements": 0, "acces": 1,
+        "par": "conservation", "missions": 4, "releves": 2, "signalements": 0, "discussions": 0,
+        "acces": 1,
         "fiches": 2, "cycle_avant": "en_cours",
     }  # fmt: skip
 

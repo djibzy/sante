@@ -2,6 +2,9 @@
 // En-tête : les liens dépendent du rôle donné dans Campagnes (l'API vérifie chaque droit).
 const { utilisateur, deconnexion } = useSession()
 const { moi, charger, coordonne } = useMoi()
+const { nonLus, suivre, arreter } = useMessagerie()
+// La pastille des messages ne se relève que pour un compte qui a un rôle dans Campagnes.
+watch(() => moi.value?.role, (role) => (role && !moi.value?.second_facteur_manquant ? suivre() : arreter()), { immediate: true })
 
 // Connexion, déconnexion ou changement de compte : mon contexte est relu.
 onMounted(() => charger())
@@ -37,6 +40,9 @@ async function sortir() {
           </template>
           <NuxtLink v-else-if="moi?.role === 'partenaire'" to="/partenaire">Espace partenaire</NuxtLink>
           <NuxtLink v-else-if="utilisateur" to="/demande">Ma demande</NuxtLink>
+          <NuxtLink v-if="moi?.role" to="/messages" class="lien-messages">
+            Messages<span v-if="nonLus" class="pastille-messages" :aria-label="`${nonLus} à lire`">{{ nonLus > 99 ? '99+' : nonLus }}</span>
+          </NuxtLink>
           <NuxtLink v-if="utilisateur" to="/compte">Mon compte</NuxtLink>
           <button v-if="utilisateur" type="button" class="sortie" @click="sortir">Se déconnecter</button>
           <NuxtLink v-else to="/connexion">Se connecter</NuxtLink>
@@ -75,6 +81,8 @@ main { flex: 1; padding: 24px 0 8px; }
 }
 .page .pied::before { content: ''; display: block; height: 14px; max-width: 1088px; margin: 0 auto 2rem; background: var(--motif-bogolan) repeat-x left center; }
 .sortie { color: var(--texte-doux); font-weight: 500; }
+.lien-messages { display: inline-flex; align-items: center; gap: 6px; }
+.pastille-messages { min-width: 20px; height: 20px; padding: 0 6px; border-radius: 10px; background: var(--accent); color: #fff; font-size: 0.75rem; font-weight: 700; line-height: 20px; text-align: center; }
 /* Sur un téléphone, l'en-tête et ses liens tiennent sur plusieurs lignes : il défile avec la
    page au lieu d'en occuper le haut en permanence. */
 @media (max-width: 719px) { .entete { position: static; } }
