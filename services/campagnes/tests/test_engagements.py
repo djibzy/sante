@@ -304,6 +304,9 @@ async def test_l_attestation_de_participation(client: AsyncClient, app: FastAPI)
     # Rien de tenu : pas d'attestation, et l'écran le sait.
     assert (await client.get(chemin, headers=awa)).status_code == 409
     avant = await ok(await client.get(ENGAGEMENTS, headers=awa))
+    progression = avant["campagnes"][0].pop("progression")
+    assert progression["jours_faits"] == 0 and progression["jours_requis"] == 1
+    assert progression["jours_campagne"] == 31 and progression["telechargeable"] is False
     assert avant["campagnes"] == [
         {
             "reference": ref, "nom": "Parlons VIH", "attestable": False, "participation": [],
@@ -346,6 +349,7 @@ async def test_l_attestation_de_participation(client: AsyncClient, app: FastAPI)
     apres = await ok(await client.get(ENGAGEMENTS, headers=awa))
     assert apres["campagnes"][0]["attestable"] is True
     assert apres["campagnes"][0]["participation"] == [
+        "Participation : 1 jour de campagne",
         "Formation des bénévoles : 1 séance suivie",
         "Activités de terrain : 2 missions tenues, 3 heures déclarées",
         "Publications de sensibilisation sur ses réseaux : 1 publication",
@@ -591,3 +595,117 @@ async def test_l_avis_des_benevoles_reste_anonyme(
     fige = await ok(await client.get(f"{API}/campagnes/{ref}/bilan", headers=PROPRIETAIRE))
     assert fige["fige_le"] and fige["avis"] == bilan["avis"]
     assert fige["formations"]["benevoles_formes"] == 0
+
+
+async def _regle(client: AsyncClient, ref: str, attendu: int = 200, **regle: Any) -> Any:
+    vue = await ok(await client.get(f"{API}/campagnes/{ref}", headers=PROPRIETAIRE))
+    corps = {"jours_requis": 1, "revision_attendue": vue["revision"], **regle}
+    return await ok(
+        await client.put(
+            f"{API}/campagnes/{ref}/regle-attestation", json=corps, headers=PROPRIETAIRE
+        ),
+        attendu,
+    )
+
+
+async def test_l_attestation_se_debloque_au_seuil_de_jours(
+    client: AsyncClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Campagne de 15 jours, attestation à 8 jours : la progression se lit, le message encourage
+    à aller au bout, et l'ouverture suit la règle choisie."""
+    ca = await lancer(client, await campagne(client, debut_le="2026-12-01", fin_le="2026-12-15"))
+    ref = ca["reference"]
+    await nommer_editeur(client)
+    awa, fiche = await benevole(client, 20, [ref])
+    chemin = f"{API}/espace-benevole/attestation/{ref}"
+
+    # Le seuil ne dépasse pas la durée de la campagne.
+    await _regle(client, ref, 422, jours_requis=16)
+    vue = await _regle(client, ref, jours_requis=8)
+    assert vue["attestation"]["jours_requis"] == 8 and vue["attestation"]["jours_campagne"] == 15
+
+    async def tenir(jours: range) -> None:
+        for n in jours:
+            seance = await activite(client, ref, titre=f"Causerie {n}", jour=f"2026-12-{n:02d}")
+            await mission(client, ref, fiche, seance, statut="realisee", presence="present")
+
+    # Deux missions le même jour : un seul jour compte.
+    await tenir(range(1, 6))
+    seance = await activite(client, ref, titre="Causerie du soir", jour="2026-12-05")
+    await mission(client, ref, fiche, seance, statut="realisee", presence="present")
+    c = (await ok(await client.get(ENGAGEMENTS, headers=awa)))["campagnes"][0]
+    p = c["progression"]
+    assert c["attestable"] is False
+    assert (p["jours_faits"], p["jours_requis"], p["jours_campagne"]) == (5, 8, 15)
+    assert "Encore 3 jours de participation" in p["message"] and "(5 sur 8)" in p["message"]
+    assert "prioritaires sur les campagnes rémunérées" in p["priorite"]
+    assert p["points"] == 18 and p["points_cumules"] == 18
+    refus = await client.get(chemin, headers=awa)
+    assert refus.status_code == 409 and "8 jours de participation" in refus.json()["detail"]
+    # La coordination non plus ne remet pas l'attestation avant le seuil.
+    remise = f"{API}/campagnes/{ref}/attestations/{fiche['id']}"
+    assert (await client.get(remise, headers=PROPRIETAIRE)).status_code == 409
+
+    # Huit jours : débloquée, et l'écran pousse à aller jusqu'au bout.
+    await tenir(range(6, 9))
+    c = (await ok(await client.get(ENGAGEMENTS, headers=awa)))["campagnes"][0]
+    assert c["attestable"] is True and c["progression"]["seuil_atteint"] is True
+    assert (
+        "Allez jusqu'au bout de la campagne : vous avez 8 jours sur 15"
+        in (c["progression"]["message"])
+    )
+    reponse = await client.get(chemin, headers=awa)
+    assert reponse.status_code == 200
+    assert "Participation : 8 jours de campagne" in _texte(reponse.content)
+
+    # Ouverture manuelle : fermée tant que la coordination n'ouvre pas, sauf pour sa remise.
+    vue = await _regle(client, ref, jours_requis=8, ouverture="manuelle")
+    assert vue["attestation"]["ouverte_le"] is None
+    c = (await ok(await client.get(ENGAGEMENTS, headers=awa)))["campagnes"][0]
+    assert c["attestable"] is False and c["progression"]["seuil_atteint"] is True
+    assert "dès que la coordination ouvrira les téléchargements" in c["progression"]["message"]
+    assert (await client.get(chemin, headers=awa)).status_code == 409
+    assert (await client.get(remise, headers=PROPRIETAIRE)).status_code == 200
+    vue = await _regle(client, ref, jours_requis=8, ouverture="manuelle", ouverte=True)
+    assert vue["attestation"]["ouverte_le"] is not None
+    assert (await client.get(chemin, headers=awa)).status_code == 200
+
+    # À la fin de la campagne : fermée jusqu'au lendemain du dernier jour.
+    await _regle(client, ref, jours_requis=8, ouverture="fin")
+    assert (await client.get(chemin, headers=awa)).status_code == 409
+    monkeypatch.setattr(horloge, "maintenant", lambda: MIDI + timedelta(days=15))
+    c = (await ok(await client.get(ENGAGEMENTS, headers=awa)))["campagnes"][0]
+    assert c["attestable"] is True and c["terminee"] is True
+    assert (await client.get(chemin, headers=awa)).status_code == 200
+
+
+async def test_une_campagne_remuneree_classe_les_benevoles_par_points(
+    client: AsyncClient,
+) -> None:
+    premiere = await lancer(client, await campagne(client))
+    await nommer_editeur(client)
+    _, awa = await benevole(client, 20, [premiere["reference"]])
+    _, binta = await benevole(client, 21, [premiere["reference"]], prenom="Binta",
+                              telephone="76 00 00 02")  # fmt: skip
+    await profil(client, prenom="Sira", telephone="76 00 00 03")  # aucune mission : absente
+    seance = await activite(client, premiere["reference"], titre="Causerie")
+    await mission(client, premiere["reference"], awa, seance, statut="realisee", presence="present")
+    autre = await activite(client, premiere["reference"], titre="Formation", nature="formation")
+    await mission(client, premiere["reference"], awa, autre, statut="realisee", presence="present")
+    await mission(
+        client, premiere["reference"], binta, seance, statut="realisee", presence="present"
+    )
+
+    payante = await campagne(client, nom="Campagne d'un partenaire")
+    vue = await _regle(client, payante["reference"], remuneree=True)
+    assert vue["remuneree"] is True
+    liste = await ok(
+        await client.get(
+            f"{API}/campagnes/{payante['reference']}/prioritaires", headers=PROPRIETAIRE
+        )
+    )
+    assert liste["remuneree"] is True
+    assert [(b["prenom"], b["points"], b["dans_la_campagne"]) for b in liste["benevoles"]] == [
+        ("Awa", 6, False),
+        ("Binta", 3, False),
+    ]

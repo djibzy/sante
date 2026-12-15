@@ -229,7 +229,40 @@ export interface Campagne extends CampagneResume {
   /** Qui signe les attestations des bénévoles, et à quel titre. */
   signataire_nom?: string
   signataire_fonction?: string
+  /** Quand l'attestation se débloque (jours de participation) et s'ouvre au téléchargement. */
+  attestation?: RegleAttestation
+  /** Campagne rémunérée : ses bénévoles se choisissent d'abord parmi ceux qui ont le plus de points. */
+  remuneree?: boolean
   prerequis?: Prerequis
+}
+
+export type OuvertureAttestation = 'automatique' | 'fin' | 'manuelle'
+
+export interface RegleAttestation {
+  jours_requis: number
+  ouverture: OuvertureAttestation
+  libelle_ouverture: string
+  /** En ouverture manuelle : depuis quand les téléchargements sont ouverts. */
+  ouverte_le: string | null
+  /** Du premier au dernier jour inclus ; vide sans les dates. */
+  jours_campagne: number | null
+}
+
+export interface BenevolePrioritaire {
+  id: string
+  prenom: string
+  nom: string
+  telephone: string
+  zone: string
+  /** Points gagnés dans toutes les campagnes. */
+  points: number
+  dans_la_campagne: boolean
+}
+
+export interface Prioritaires {
+  remuneree: boolean
+  benevoles: BenevolePrioritaire[]
+  regle: string
 }
 
 /** Ce que montre la vérification publique d'une attestation (page /verifier). */
@@ -641,10 +674,28 @@ export interface Referentiel {
 
 // --- Engagements du bénévole, signalements --------------------------------------------------------
 
+/** Où en est le bénévole vers son attestation, et le mot qui l'encourage. */
+export interface ProgressionAttestation {
+  jours_faits: number
+  jours_requis: number
+  jours_campagne: number | null
+  seuil_atteint: boolean
+  ouverte: boolean
+  telechargeable: boolean
+  ouverture: OuvertureAttestation
+  message: string
+  /** Pourquoi aller au bout : la priorité sur les campagnes rémunérées. */
+  priorite: string
+  points: number
+  points_cumules: number
+}
+
 export interface EngagementCampagne {
   reference: string
   nom: string
+  /** Téléchargeable maintenant : seuil atteint et téléchargements ouverts. */
   attestable: boolean
+  progression: ProgressionAttestation
   /** Ce que la coordination a consigné, une ligne par nature d'engagement tenu. */
   participation: string[]
   avis_ouvert: boolean

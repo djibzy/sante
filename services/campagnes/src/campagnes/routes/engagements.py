@@ -15,6 +15,7 @@ from campagnes.routes import (
     BENEVOLE,
     COORDINATEUR,
     campagnes_nommees,
+    classement,
     conflit,
     fiche_benevole,
     introuvable,
@@ -29,15 +30,34 @@ LIMITE = Depends(LimiteParCompte("engagements", nombre=30, secondes=600))
 PDF = "application/pdf"
 
 
+async def _progression(
+    session: AsyncSession, campagne: Campagne, profil: Profil, participation: dict[str, Any]
+) -> dict[str, Any]:
+    """La progression du bénévole vers son attestation, avec ses points dans la campagne et
+    toutes campagnes réunies."""
+    parts = await classement.participations(session, campagne, profil_id=profil.id)
+    cumules = await classement.points_cumules(session, [profil.id])
+    return engagements.progression(
+        campagne, participation, parts[profil.id].points, cumules.get(profil.id, 0)
+    )
+
+
 async def _attestation(
-    session: AsyncSession, ctx: Contexte, request: Request, campagne: Campagne, profil: Profil
+    session: AsyncSession,
+    ctx: Contexte,
+    request: Request,
+    campagne: Campagne,
+    profil: Profil,
+    *,
+    par_la_coordination: bool = False,
 ) -> Response:
+    """Le seuil de jours vaut pour tous ; l'ouverture des téléchargements ne retient que le
+    bénévole : la coordination peut remettre l'attestation de qui a atteint le seuil."""
     participation = await engagements.participation(session, campagne, profil)
-    if not participation["attestable"]:
-        raise conflit(
-            "L'attestation se télécharge après une première mission tenue ou une première "
-            "publication déclarée."
-        )
+    progression = await _progression(session, campagne, profil, participation)
+    permis = progression["seuil_atteint"] if par_la_coordination else progression["telechargeable"]
+    if not permis:
+        raise conflit(engagements.refus(progression))
     # Un numéro par bénévole et par campagne, gardé d'un téléchargement à l'autre : c'est lui
     # que la vérification en ligne retrouve. Chaque remise est aussi notée au journal.
     emise = await identite.emettre(session, campagne, profil)
@@ -76,12 +96,15 @@ async def mes_engagements(
     campagnes = []
     for campagne in await campagnes_nommees(session, ctx):
         participation = await engagements.participation(session, campagne, profil)
+        progression = await _progression(session, campagne, profil, participation)
         ouvert = engagements.avis_ouvert(campagne)
         campagnes.append(
             {
                 "reference": campagne.reference,
                 "nom": campagne.nom,
-                "attestable": participation["attestable"],
+                # Téléchargeable maintenant : seuil atteint et téléchargements ouverts.
+                "attestable": progression["telechargeable"],
+                "progression": progression,
                 "participation": documents.lignes_participation(participation),
                 "avis_ouvert": ouvert,
                 "avis_donne": ouvert and await engagements.a_repondu(session, ctx, campagne),
@@ -155,4 +178,4 @@ async def attestation_d_un_benevole(
     profil = await session.get(Profil, profil_id)
     if profil is None or profil.efface_le:
         raise introuvable("Fiche inconnue")
-    return await _attestation(session, ctx, request, campagne, profil)
+    return await _attestation(session, ctx, request, campagne, profil, par_la_coordination=True)

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { BenevoleClasse, Classement } from '~/types/campagnes'
+import type { BenevoleClasse, Classement, Prioritaires } from '~/types/campagnes'
 
 // Les bénévoles de la campagne classés par niveau : qui confier d'abord, qui relancer. Le niveau
 // se calcule à partir des présences et des preuves ; il n'est jamais écrit sur la fiche.
@@ -34,10 +34,21 @@ function relance(b: BenevoleClasse): string {
   return `https://wa.me/${b.telephone.replace(/\D/g, '')}?text=${encodeURIComponent(texte)}`
 }
 
+// Campagne rémunérée : les bénévoles de l'annuaire classés par points, toutes campagnes réunies.
+const prioritaires = ref<Prioritaires | null>(null)
+async function chargerPrioritaires() {
+  if (!campagne.value?.remuneree) return
+  try {
+    prioritaires.value = await appeler<Prioritaires>(`/api/v1/campagnes/${reference.value}/prioritaires`)
+  } catch (e) {
+    erreur.value = messageApi(e)
+  }
+}
+
 let attente: ReturnType<typeof setTimeout> | undefined
 watch(q, () => { clearTimeout(attente); attente = setTimeout(charger, 300) })
 watch([activite, tri], charger)
-quandPret(() => Promise.all([chargerCampagne(), charger()]), COORDINATION)
+quandPret(() => Promise.all([chargerCampagne().then(chargerPrioritaires), charger()]), COORDINATION)
 </script>
 
 <template>
@@ -103,12 +114,29 @@ quandPret(() => Promise.all([chargerCampagne(), charger()]), COORDINATION)
           </div>
         </article>
       </div>
+
+      <template v-if="prioritaires">
+        <h2 id="prioritaires">Campagne rémunérée : bénévoles prioritaires</h2>
+        <p class="aide">Les bénévoles de l'annuaire qui ont le plus de points, toutes campagnes réunies, passent d'abord. {{ prioritaires.regle }}</p>
+        <p v-if="!prioritaires.benevoles.length" class="aide">Aucun bénévole n'a encore de points.</p>
+        <ol v-else class="prioritaires">
+          <li v-for="b in prioritaires.benevoles" :key="b.id">
+            <strong>{{ b.prenom }} {{ b.nom }}</strong> · {{ b.points }} point{{ b.points > 1 ? 's' : '' }}
+            <span v-if="b.zone" class="aide"> · {{ b.zone }}</span>
+            <span v-if="b.dans_la_campagne" class="pastille pastille-succes">Déjà dans la campagne</span>
+            <a v-else-if="b.telephone" :href="`tel:${b.telephone}`" class="bouton bouton-discret bouton-petit">Appeler</a>
+          </li>
+        </ol>
+      </template>
     </AccesRole>
   </section>
 </template>
 
 <style scoped>
 h2 { margin-top: 0; }
+#prioritaires { margin-top: 28px; }
+.prioritaires { display: grid; gap: 8px; padding-left: 1.4em; }
+.prioritaires li { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 .repartition { display: grid; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); gap: 10px; margin: 12px 0; }
 .chiffre { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; cursor: pointer; text-align: left; font: inherit; }
 .chiffre strong { font-size: 1.5rem; }

@@ -230,6 +230,10 @@ class Attestation:
 def lignes_participation(participation: dict[str, Any]) -> list[str]:
     """Ce que la coordination a consigné, une ligne par nature d'engagement tenu."""
     lignes = []
+    if participation.get("jours"):
+        lignes.append(
+            "Participation : " + accorde(participation["jours"], "jour", "jours") + " de campagne"
+        )
     formation = participation["formation"]
     if formation["missions"]:
         lignes.append(
