@@ -118,14 +118,15 @@ async def test_le_plan_cite_des_contenus_valides(client: AsyncClient) -> None:
     assert [o["nom_reseau"] for o in publie["offres"]] == ["Facebook", "WhatsApp"]
     assert publie["offres"][1]["lien_possible"] is False
     assert [m["cle"] for m in publie["offres"][1]["mesures"]] == ["vues"]
-    await plan(client, reference, [facebook], attendu=409)  # un seul plan par jour
+    # Plusieurs missions peuvent couvrir le même jour, comme plusieurs vidéos d'une chaîne.
+    await plan(client, reference, [facebook])
 
     # Le responsable des bénévoles voit les plans publiés, sans synthèse ni objectifs.
     mariam = compte(2, "Mariam")
     await habiliter(client, mariam, "responsable_benevoles", campagnes=[reference])
     vue = await ok(await client.get(f"{API}/campagnes/{reference}/digital", headers=mariam))
     assert vue["pilotage"] is False and set(vue) == {"pilotage", "plans"}
-    assert [p["jour"] for p in vue["plans"]] == [JOUR]
+    assert [p["jour"] for p in vue["plans"]] == [JOUR, JOUR]
     assert "contenu_id" not in vue["plans"][0]["offres"][0]
     ecrire = await client.post(
         f"{API}/campagnes/{reference}/digital/plans",
@@ -136,7 +137,7 @@ async def test_le_plan_cite_des_contenus_valides(client: AsyncClient) -> None:
     tableau = await ok(
         await client.get(f"{API}/campagnes/{reference}/digital", headers=PROPRIETAIRE)
     )
-    assert tableau["pilotage"] and len(tableau["plans"]) == 2
+    assert tableau["pilotage"] and len(tableau["plans"]) == 3
     assert [c["titre"] for c in tableau["contenus_valides"]] == ["Où se faire dépister"]
 
 

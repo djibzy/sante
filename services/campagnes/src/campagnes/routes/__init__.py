@@ -21,6 +21,7 @@ PILOTE = acces.exiger(*PILOTAGE)
 COORDINATEUR = acces.exiger(*COORDINATION)
 BENEVOLE = acces.comme_benevole
 PARTENAIRE = acces.exiger(Role.PARTENAIRE)
+PROPRIETAIRE_SEUL = acces.exiger(Role.PROPRIETAIRE)
 
 
 def parametres(request: Request) -> ParametresCampagnes:

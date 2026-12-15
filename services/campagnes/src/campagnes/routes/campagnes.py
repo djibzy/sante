@@ -16,12 +16,21 @@ from campagnes.acces import Contexte
 from campagnes.comptages import decomposer
 from campagnes.models import Activite, Affectation, Campagne, Contenu, Structure
 from campagnes.referentiel import LANCEES, PILOTAGE, Cycle, StatutActivite, StatutContenu
-from campagnes.routes import COORDINATEUR, PILOTE, conflit, introuvable, invalide, parametres
+from campagnes.routes import (
+    COORDINATEUR,
+    PILOTE,
+    PROPRIETAIRE_SEUL,
+    conflit,
+    introuvable,
+    invalide,
+    parametres,
+)
 from campagnes.schemas import (
     ActiviteEntree,
     CampagneEntree,
     ContenuEntree,
     CycleEntree,
+    RegleDePublication,
     StructureEntree,
     ValidationContenu,
     ValidationsEntree,
@@ -91,6 +100,30 @@ async def modifier_une_structure(
         setattr(structure, champ, valeur)
     structure.revision += 1
     acces.tracer(session, ctx, request, "structure.modifiee", "structure", structure.id)
+    await session.commit()
+    return vues.structure(structure)
+
+
+@routeur.put(
+    "/structures/{structure_id}/regle-de-publication",
+    summary="La direction de cette organisation publie seule, ou après mon accord",
+)
+async def regler_la_publication(
+    structure_id: UUID,
+    donnees: RegleDePublication,
+    request: Request,
+    ctx: Contexte = Depends(PROPRIETAIRE_SEUL),
+    session: AsyncSession = Depends(session_db),
+) -> dict[str, Any]:
+    structure = await session.get(Structure, structure_id, with_for_update=True)
+    if structure is None:
+        raise introuvable("Structure inconnue")
+    structure.validation_proprietaire = donnees.validation_proprietaire
+    structure.revision += 1
+    acces.tracer(
+        session, ctx, request, "structure.reglee", "structure", structure.id,
+        {"validation_proprietaire": structure.validation_proprietaire},
+    )  # fmt: skip
     await session.commit()
     return vues.structure(structure)
 

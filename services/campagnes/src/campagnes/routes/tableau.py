@@ -69,7 +69,8 @@ async def tableau_du_jour(
             select(PlanDigital)
             .where(
                 PlanDigital.campagne_id == campagne.id,
-                PlanDigital.jour.between(aujourdhui, aujourdhui + SEMAINE),
+                PlanDigital.jour <= aujourdhui + SEMAINE,
+                func.coalesce(PlanDigital.fin, PlanDigital.jour) >= aujourdhui,
             )
             .order_by(PlanDigital.jour)
         )
@@ -86,15 +87,15 @@ async def tableau_du_jour(
             "ferme_le": p.ferme_le,
         }
 
-    du_jour = next((p for p in plans if p.jour == aujourdhui), None)
+    du_jour = next((p for p in plans if vues.couvre(p, aujourdhui)), None)
     fin = campagne.fin_le or aujourdhui + SEMAINE
     debut = max(campagne.debut_le or aujourdhui, aujourdhui)
-    jours_couverts = {p.jour for p in plans if p.statut != StatutPlan.BROUILLON}
+    publies = [p for p in plans if p.statut not in (StatutPlan.BROUILLON, StatutPlan.A_VALIDER)]
     sans_plan = [
         debut + timedelta(days=i)
         for i in range(8)
         if debut + timedelta(days=i) <= min(fin, aujourdhui + SEMAINE)
-        and debut + timedelta(days=i) not in jours_couverts
+        and not any(vues.couvre(p, debut + timedelta(days=i)) for p in publies)
     ]
 
     # Les publications : prises aujourd'hui, et preuves attendues sur sept jours.

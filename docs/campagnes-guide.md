@@ -193,6 +193,23 @@ serveur lui lit un code de secours (`docs/exploitation.md`) : elle choisit « J'
 
 ## 5. Pendant la campagne
 
+**Publier une mission** (groupe « Aujourd'hui », propriétaire et direction) : quatre gestes,
+comme on met une vidéo en ligne. 1. *Ajouter* : un nouveau texte (titre, texte, mots-dièse) ou un
+texte déjà validé, et si l'on veut un visuel, une vidéo ou un son. 2. *Décrire* : les réseaux
+(ceux de la dernière mission sont cochés d'avance) et des consignes. 3. *Quand* :
+**aujourd'hui**, **programmer** (un jour et une heure) ou **longue durée** (du … au …, par
+exemple tout le mois) ; « Preuves acceptées jusqu'au » se règle dans le même écran. 4. *Publier*.
+Plusieurs missions peuvent couvrir le même jour. Une mission de longue durée se prend une fois par
+bénévole, n'importe quel jour de sa période.
+
+**Qui publie seul.** Le propriétaire publie sans accord : sa publication vaut validation du texte.
+La direction aussi, sauf si l'organisation qui porte la campagne demande l'accord du propriétaire
+(**Structures**, case « Les missions publiées par la direction de ses campagnes attendent mon
+accord », que seul le propriétaire coche). Ses missions passent alors « À valider » : le
+propriétaire les trouve dans la liste **À valider**, ou dans **Publications**, et les publie ou
+les renvoie en brouillon. Quand la campagne exige la relecture d'un professionnel de santé,
+l'auteur la coche et nomme le professionnel dans l'écran de publication.
+
 **Trois natures d'activité.** Une activité est une **séance de terrain** (causerie, stand), une
 **formation des bénévoles** ou un **direct en ligne** (le canal se note comme lieu). Le bilan les
 compte à part : un bénévole formé ou une vue en direct n'est pas une participation de proximité.

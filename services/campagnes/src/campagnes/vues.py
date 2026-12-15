@@ -2,7 +2,7 @@
 vue nomme — le bénévole sa fiche et ses missions, le partenaire ce qui lui est partagé."""
 
 from collections.abc import Mapping, Sequence
-from datetime import UTC, datetime, time, timedelta
+from datetime import UTC, date, datetime, time, timedelta
 from typing import Any
 from uuid import UUID
 
@@ -108,6 +108,7 @@ def structure(s: Structure) -> dict[str, Any]:
         "commune": s.commune,
         "contact_nom": s.contact_nom,
         "contact_canal": s.contact_canal,
+        "validation_proprietaire": s.validation_proprietaire,
         "revision": s.revision,
     }
 
@@ -561,22 +562,32 @@ def offre(o: OffreDigitale, c: Contenu, campagne_: Campagne, *, equipe: bool) ->
 # Ce que vit un plan à l'instant : son statut, lu avec sa programmation et l'horloge.
 ETATS_PLAN = {
     "brouillon": "Brouillon",
+    "a_valider": "À valider",
     "programme": "Programmé",
     "ouvert": "Ouvert",
     "ferme": "Fermé",
 }
 
 
+def dernier_jour(p: PlanDigital) -> date:
+    """Le dernier jour où la mission se prend : son jour, ou la fin d'une longue durée."""
+    return p.fin or p.jour
+
+
+def couvre(p: PlanDigital, jour: date) -> bool:
+    return p.jour <= jour <= dernier_jour(p)
+
+
 def etat_plan(p: PlanDigital, maintenant: datetime | None = None) -> str:
     """« programme » : publié, pas encore ouvert ; « ferme » : fermé à la main, passé son heure
-    de fermeture ou passé son jour ; « ouvert » sinon."""
-    if p.statut == StatutPlan.BROUILLON:
-        return "brouillon"
+    de fermeture ou passé son dernier jour ; « ouvert » sinon."""
+    if p.statut in (StatutPlan.BROUILLON, StatutPlan.A_VALIDER):
+        return str(p.statut)
     instant = maintenant or horloge.maintenant()
     if (
         p.statut == StatutPlan.FERME
         or (p.ferme_le is not None and instant >= p.ferme_le)
-        or p.jour < instant.date()
+        or dernier_jour(p) < instant.date()
     ):
         return "ferme"
     if p.ouvre_le is not None and instant < p.ouvre_le:
@@ -590,10 +601,11 @@ DELAI_RAPPORTS = timedelta(days=3)
 
 
 def fin_des_rapports(p: PlanDigital) -> datetime:
-    """L'instant jusqu'auquel un bénévole envoie sa preuve (heure de Bamako, c'est-à-dire UTC)."""
+    """L'instant jusqu'auquel un bénévole envoie sa preuve (heure de Bamako, c'est-à-dire UTC) :
+    sans date choisie, trois jours après le dernier jour de la mission."""
     if p.rapports_jusquau is not None:
         return p.rapports_jusquau
-    return datetime.combine(p.jour + DELAI_RAPPORTS, time(23, 59), tzinfo=UTC)
+    return datetime.combine(dernier_jour(p) + DELAI_RAPPORTS, time(23, 59), tzinfo=UTC)
 
 
 def rapports_ouverts(p: PlanDigital, maintenant: datetime | None = None) -> bool:
@@ -605,6 +617,11 @@ def plan(p: PlanDigital, offres: list[dict[str, Any]]) -> dict[str, Any]:
     return {
         "id": p.id,
         "jour": p.jour,
+        "fin": p.fin,
+        "longue_duree": p.fin is not None and p.fin > p.jour,
+        "auteur_role": p.auteur_role,
+        "libelle_auteur": LIBELLES_ROLE.get(Role(p.auteur_role), "") if p.auteur_role else "",
+        "valide_le": p.valide_le,
         "mode_choix": p.mode_choix,
         "max_choix": p.max_choix,
         "statut": p.statut,

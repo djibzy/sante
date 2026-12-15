@@ -119,7 +119,7 @@ async def mes_rappels(
     prises = {m.plan_id for m in missions if m.genre == Genre.DIGITALE}
     for campagne in actives.values():
         for plan in await digital.plans(session, campagne.id, StatutPlan.PUBLIE, depuis=aujourdhui):
-            if plan.jour != aujourdhui or plan.id in prises:
+            if not vues.couvre(plan, aujourdhui) or plan.id in prises:
                 continue
             if not any(
                 vues.contenu_approuve(o.contenu, campagne)

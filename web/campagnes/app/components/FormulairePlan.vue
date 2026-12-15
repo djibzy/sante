@@ -42,6 +42,8 @@ const fiche = reactive({
   ouvre_le: copie ? '' : (props.plan?.ouvre_le ?? '').slice(0, 16),
   ferme_le: copie ? '' : (props.plan?.ferme_le ?? '').slice(0, 16),
   rapports: copie ? '' : (props.plan?.rapports_choisis ?? '').slice(0, 10),
+  // Dernier jour d'une mission de longue durée ; vide : un seul jour.
+  fin: copie ? '' : (props.plan?.fin ?? ''),
   offres: (source?.offres ?? []).map((o): OffreSaisie => ({
     ...(copie ? {} : { id: o.id }), titre: o.titre, reseau: o.reseau, format: o.format, consignes: o.consignes,
     contenu: cle(o.contenu_id ?? '', o.contenu_version ?? 0), lien_ressource: o.lien_ressource,
@@ -99,6 +101,7 @@ function choisirReseau(offre: OffreSaisie) {
 function envoyer() {
   emit('enregistrer', {
     jour: fiche.jour,
+    fin: fiche.fin && fiche.fin > fiche.jour ? fiche.fin : null,
     mode_choix: fiche.multiple ? 'multiple' : 'unique',
     max_choix: fiche.multiple ? fiche.max_choix : 1,
     statut: fiche.statut,
@@ -131,6 +134,10 @@ function envoyer() {
       <div class="champ">
         <label for="plan-jour">Jour de publication</label>
         <ChampDate id="plan-jour" v-model="fiche.jour" required :min="debut ?? undefined" :max="fin ?? undefined" />
+      </div>
+      <div class="champ">
+        <label for="plan-fin">Jusqu'au (longue durée, facultatif)</label>
+        <ChampDate id="plan-fin" v-model="fiche.fin" :min="fiche.jour" :max="fin ?? undefined" />
       </div>
       <div class="champ">
         <label for="plan-statut">État</label>

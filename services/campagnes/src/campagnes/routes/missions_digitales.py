@@ -5,7 +5,7 @@ from typing import Annotated, Any
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, Query, Request, status
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from campagnes import acces, bilans, digital, horloge, vues
@@ -28,9 +28,15 @@ from campagnes.referentiel import (
     StatutReleve,
     nom_reseau,
 )
-from campagnes.routes import COORDINATEUR, PILOTE, introuvable, parametres
+from campagnes.routes import COORDINATEUR, PILOTE, PROPRIETAIRE_SEUL, introuvable, parametres
 from campagnes.routes.annonces import benevoles_habilites
-from campagnes.schemas import ObjectifsEntree, PlanEntree, RevueEntree
+from campagnes.schemas import (
+    AccordMission,
+    ObjectifsEntree,
+    PlanEntree,
+    PublicationEntree,
+    RevueEntree,
+)
 from socle.db import session_db
 
 routeur = APIRouter(prefix="/api/v1", tags=["missions digitales"])
@@ -126,11 +132,14 @@ async def publications_du_jour(
         if publie_le is not None:
             publie.setdefault(profil_id, publie_le)
     plan_publie = await session.scalar(
-        select(PlanDigital.id).where(
+        select(PlanDigital.id)
+        .where(
             PlanDigital.campagne_id == campagne.id,
-            PlanDigital.jour == jour,
+            PlanDigital.jour <= jour,
+            func.coalesce(PlanDigital.fin, PlanDigital.jour) >= jour,
             PlanDigital.statut == StatutPlan.PUBLIE,
         )
+        .limit(1)
     )
     benevoles = []
     for p in profils:
@@ -160,7 +169,11 @@ async def creer_un_plan(
 ) -> dict[str, Any]:
     campagne = await acces.campagne(session, ctx, reference, verrou=True)
     acces.ouverte(campagne)
-    plan = await digital.enregistrer_plan(session, campagne, None, donnees)
+    seul = await digital.publie_seul(session, ctx, campagne)
+    plan = await digital.enregistrer_plan(session, campagne, None, donnees, sans_accord=seul)
+    plan.auteur_id, plan.auteur_role = ctx.compte_id, str(ctx.role or "")
+    if plan.statut == StatutPlan.PUBLIE:
+        plan.valide_par, plan.valide_le = ctx.compte_id, horloge.maintenant()
     acces.tracer(
         session, ctx, request, "digital.plan_cree", "plan", plan.id,
         {"campagne": campagne.reference, "statut": plan.statut},
@@ -187,10 +200,74 @@ async def modifier_un_plan(
         raise introuvable("Plan inconnu")
     campagne = await acces.campagne_par_id(session, ctx, plan.campagne_id)
     acces.ouverte(campagne)
-    plan = await digital.enregistrer_plan(session, campagne, plan, donnees)
+    avant = plan.statut
+    seul = await digital.publie_seul(session, ctx, campagne)
+    plan = await digital.enregistrer_plan(session, campagne, plan, donnees, sans_accord=seul)
+    if avant != StatutPlan.PUBLIE and plan.statut == StatutPlan.PUBLIE:
+        plan.valide_par, plan.valide_le = ctx.compte_id, horloge.maintenant()
     acces.tracer(
         session, ctx, request, "digital.plan_modifie", "plan", plan.id,
         {"campagne": campagne.reference, "statut": plan.statut},
+    )  # fmt: skip
+    await session.commit()
+    return digital.vue_plan(plan, campagne, equipe=True)
+
+
+@routeur.post(
+    "/campagnes/{reference}/missions",
+    status_code=status.HTTP_201_CREATED,
+    summary="Publier une mission : le texte, les réseaux, quand",
+)
+async def publier_une_mission(
+    reference: str,
+    donnees: PublicationEntree,
+    request: Request,
+    ctx: Contexte = Depends(PILOTE),
+    session: AsyncSession = Depends(session_db),
+) -> dict[str, Any]:
+    """Une mission du jour, programmée ou de longue durée, en un envoi. Publiée tout de suite par
+    le propriétaire et par une direction qui publie seule ; sinon « à valider »."""
+    campagne = await acces.campagne(session, ctx, reference, verrou=True)
+    acces.ouverte(campagne)
+    plan = await digital.publier(session, ctx, campagne, donnees)
+    action = {
+        StatutPlan.PUBLIE: "digital.mission_publiee",
+        StatutPlan.A_VALIDER: "digital.mission_a_valider",
+    }.get(StatutPlan(plan.statut), "digital.plan_cree")
+    acces.tracer(
+        session, ctx, request, action, "plan", plan.id,
+        {"campagne": campagne.reference, "statut": plan.statut},
+    )  # fmt: skip
+    await session.commit()
+    return digital.vue_plan(plan, campagne, equipe=True)
+
+
+@routeur.post(
+    "/plans-digitaux/{plan_id}/accord", summary="Publier une mission à valider, ou la renvoyer"
+)
+async def accorder_une_mission(
+    plan_id: UUID,
+    donnees: AccordMission,
+    request: Request,
+    ctx: Contexte = Depends(PROPRIETAIRE_SEUL),
+    session: AsyncSession = Depends(session_db),
+) -> dict[str, Any]:
+    plan = await session.scalar(
+        select(PlanDigital)
+        .where(PlanDigital.id == plan_id)
+        .options(digital.AVEC_OFFRES)
+        .with_for_update(of=PlanDigital)
+    )
+    if plan is None or not ctx.couvre(plan.campagne_id):
+        raise introuvable("Mission inconnue")
+    acces.verifier_revision(plan, donnees.revision_attendue)
+    campagne = await acces.campagne_par_id(session, ctx, plan.campagne_id)
+    acces.ouverte(campagne)
+    await digital.donner_accord(session, ctx, campagne, plan, donnees.accepte)
+    acces.tracer(
+        session, ctx, request,
+        "digital.mission_validee" if donnees.accepte else "digital.mission_refusee",
+        "plan", plan.id, {"campagne": campagne.reference},
     )  # fmt: skip
     await session.commit()
     return digital.vue_plan(plan, campagne, equipe=True)
