@@ -606,6 +606,8 @@ export interface EspacePartenaire {
     fin_le: string | null
     commune: string
     objectif_partenaire: string
+    relecture_clinique_requise: boolean
+    ouverte: boolean
     activites: {
       titre: string
       jour: string | null
@@ -1225,4 +1227,29 @@ export interface ResultatRecherche {
   auteur: string
   extrait: string
   envoye_le: string
+}
+
+/** Un texte de la Bibliothèque et ses fichiers, à lire, copier et télécharger sans mission. */
+export interface ElementBibliotheque {
+  id: string
+  titre: string
+  texte_publication: string
+  mots_cles: string
+  lien: string
+  publie_le: string | null
+  chaine_id: string | null
+  chaine: string
+  en_attente: boolean
+  fichiers: { id: string; nom: string; type: string; taille: number }[]
+  peut_retirer: boolean
+}
+
+export interface Bibliotheque {
+  equipe: boolean
+  campagnes: {
+    reference: string
+    nom: string
+    identite: IdentiteCampagne
+    chaines: { id: string | null; nom: string; elements: ElementBibliotheque[] }[]
+  }[]
 }

@@ -234,11 +234,17 @@ async def supprimer_une_structure(
         or await session.scalar(
             select(Partenariat.id).where(Partenariat.structure_id == structure.id).limit(1)
         )
+        or await session.scalar(
+            select(Contenu.id).where(Contenu.structure_id == structure.id).limit(1)
+        )
+        or await session.scalar(
+            select(PlanDigital.id).where(PlanDigital.structure_id == structure.id).limit(1)
+        )
     )
     if liee:
         raise conflit(
-            "Cette structure est liée à une campagne, à un accès ou à un partenariat : elle ne "
-            "se supprime pas."
+            "Cette structure est liée à une campagne, à un accès, à un partenariat ou à sa "
+            "chaîne : elle ne se supprime pas."
         )
     acces.tracer(session, ctx, request, "structure.supprimee", "structure", structure.id)
     await session.delete(structure)

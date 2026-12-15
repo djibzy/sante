@@ -322,6 +322,14 @@ class Contenu(IdMixin, HorodatageMixin, Base):
     version_approuvee: Mapped[int | None] = mapped_column(Integer)
     approuve_le: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     approuve_par: Mapped[UUID | None] = mapped_column(Uuid)
+    # La chaîne qui a mis ce contenu dans la Bibliothèque : une structure partenaire, ou vide
+    # pour la chaîne de YASAL. Celui qui l'a déposé, ou le propriétaire, peut le retirer.
+    structure_id: Mapped[UUID | None] = mapped_column(
+        ForeignKey("structures.id", ondelete="RESTRICT")
+    )
+    depose_par: Mapped[UUID | None] = mapped_column(Uuid)
+    retire_le: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    retire_par: Mapped[UUID | None] = mapped_column(Uuid)
     revision: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
 
 
@@ -484,6 +492,10 @@ class PlanDigital(IdMixin, HorodatageMixin, Base):
     rapports_jusquau: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     # Qui l'a publiée (compte et rôle), puis qui a donné l'accord quand il en fallait un.
     auteur_id: Mapped[UUID | None] = mapped_column(Uuid)
+    # La chaîne qui publie : une structure partenaire, ou vide pour la chaîne de YASAL.
+    structure_id: Mapped[UUID | None] = mapped_column(
+        ForeignKey("structures.id", ondelete="RESTRICT")
+    )
     auteur_role: Mapped[str] = mapped_column(
         String(24), nullable=False, default="", server_default=""
     )

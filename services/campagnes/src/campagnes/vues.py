@@ -299,6 +299,8 @@ def contenu_approuve(c: Contenu, campagne_: Campagne) -> bool:
         and c.valide_direction
         and (c.valide_medical or not campagne_.relecture_clinique_requise)
         and c.texte_publication.strip()
+        # Retiré de la Bibliothèque : plus remis à personne.
+        and c.retire_le is None
     )
 
 
@@ -324,7 +326,34 @@ def contenu(c: Contenu, campagne_: Campagne) -> dict[str, Any]:
         "version_approuvee": c.version_approuvee,
         "approuve": contenu_approuve(c, campagne_),
         "approuve_le": c.approuve_le,
+        "structure_id": c.structure_id,
+        "retire_le": c.retire_le,
         "revision": c.revision,
+    }
+
+
+def element_bibliotheque(
+    c: Contenu,
+    campagne_: Campagne,
+    chaine: str,
+    fichiers_: list[dict[str, Any]],
+    *,
+    peut_retirer: bool,
+) -> dict[str, Any]:
+    """Un texte de la Bibliothèque, avec ses fichiers : ce qu'il faut pour le lire, le copier et
+    le télécharger. Ni les versions, ni qui l'a validé, ni qui l'a déposé."""
+    return {
+        "id": c.id,
+        "titre": c.titre,
+        "texte_publication": c.texte_publication,
+        "mots_cles": c.mots_cles,
+        "lien": c.lien,
+        "publie_le": c.approuve_le,
+        "chaine_id": c.structure_id,
+        "chaine": chaine,
+        "en_attente": not contenu_approuve(c, campagne_),
+        "fichiers": fichiers_,
+        "peut_retirer": peut_retirer,
     }
 
 
@@ -619,6 +648,7 @@ def plan(p: PlanDigital, offres: list[dict[str, Any]]) -> dict[str, Any]:
         "jour": p.jour,
         "fin": p.fin,
         "longue_duree": p.fin is not None and p.fin > p.jour,
+        "structure_id": p.structure_id,
         "auteur_role": p.auteur_role,
         "libelle_auteur": LIBELLES_ROLE.get(Role(p.auteur_role), "") if p.auteur_role else "",
         "valide_le": p.valide_le,

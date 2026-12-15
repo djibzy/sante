@@ -44,6 +44,7 @@ from campagnes.referentiel import (
     COORDINATION,
     FERMEES,
     LIBELLES_FICHIER,
+    PILOTAGE,
     CategorieFichier,
     Cycle,
     Role,
@@ -67,6 +68,7 @@ from socle.limites import LimiteParCompte
 
 routeur = APIRouter(prefix="/api/v1", tags=["fichiers"])
 TOUS = acces.exiger(*Role)
+DEPOSENT = acces.exiger(*PILOTAGE, Role.PARTENAIRE)
 # Un dossier entier se dépose d'un coup (73 fichiers pour une semaine de campagne) : la limite
 # laisse passer un lot de 200, le plafond d'une campagne.
 LIMITE_DEPOTS = Depends(LimiteParCompte("depots-fichiers", nombre=250, secondes=600))
@@ -410,10 +412,13 @@ async def deposer_un_fichier(
     detecter: bool = Form(False),
     une_fois: bool = Form(False),
     atteste: bool = Form(False),
-    ctx: Contexte = Depends(PILOTE),
+    ctx: Contexte = Depends(DEPOSENT),
     session: AsyncSession = Depends(session_db),
 ) -> dict[str, Any]:
-    """`detecter` : sans réseau coché, le serveur les propose d'après les dimensions et le nom
+    """Un partenaire dépose seulement un support libre, pour sa propre mission (« Publier une
+    mission » le rattache à son texte) : ni contenu, ni remise, ni dédoublonnage.
+
+    `detecter` : sans réseau coché, le serveur les propose d'après les dimensions et le nom
     (le `chemin` dans le dossier choisi, sinon le nom du fichier), et lit le jour dans le chemin.
     `une_fois` : un fichier déjà déposé dans la campagne au même rangement (même empreinte)
     n'est pas gardé deux fois (le même visuel peut être logo et support) ;
@@ -421,6 +426,11 @@ async def deposer_un_fichier(
     p = parametres(request)
     campagne = await acces.campagne(session, ctx, reference, verrou=True)
     acces.evaluable(campagne)
+    if ctx.role == Role.PARTENAIRE:
+        acces.ouverte(campagne)
+        if contenu_id or categorie != CategorieFichier.SUPPORT:
+            raise invalide("Un partenaire dépose un support pour sa mission, rien d'autre.")
+        pour_benevoles = pour_partenaires = une_fois = False
     if not atteste:
         raise invalide(f"Avant de déposer, attestez : {fichiers.ATTESTATION}")
     visees = cibles_valides([c for c in cibles if c])
@@ -653,6 +663,13 @@ def remis(ctx: Contexte, fichier: Fichier, contenu: Contenu | None, campagne: Ca
     if ctx.role == Role.BENEVOLE:
         return fichier.pour_benevoles and campagne.cycle != Cycle.BROUILLON
     if ctx.role == Role.PARTENAIRE:
+        # Ce que sa propre chaîne a déposé, et ce que YASAL lui remet.
+        if fichier.depose_par == ctx.compte_id or (
+            contenu is not None
+            and contenu.structure_id is not None
+            and contenu.structure_id == ctx.structure_id
+        ):
+            return True
         return fichier.pour_partenaires and campagne.portail_partenaire
     return False
 

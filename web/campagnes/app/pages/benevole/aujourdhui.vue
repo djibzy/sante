@@ -194,6 +194,7 @@ quandPret(charger, ['benevole'])
       <nav class="plus" aria-label="Autres pages">
         <NuxtLink to="/benevole/digital">Toutes mes publications</NuxtLink>
         <NuxtLink to="/benevole">Mes missions de terrain</NuxtLink>
+        <NuxtLink to="/bibliotheque">Bibliothèque : textes et visuels à partager</NuxtLink>
         <NuxtLink to="/benevole/signalement">Signaler un problème</NuxtLink>
       </nav>
     </AccesRole>

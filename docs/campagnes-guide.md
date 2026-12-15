@@ -210,6 +210,19 @@ propriétaire les trouve dans la liste **À valider**, ou dans **Publications**,
 les renvoie en brouillon. Quand la campagne exige la relecture d'un professionnel de santé,
 l'auteur la coche et nomme le professionnel dans l'écran de publication.
 
+**Les chaînes.** Chaque structure partenaire qui a un accès à la campagne a sa chaîne, comme un
+vidéaste a la sienne ; YASAL a la sienne aussi. Dans son espace, le partenaire touche « Publier
+une mission sur ma chaîne » : même écran en quatre gestes. Sa mission attend toujours l'accord
+du propriétaire, qui veille à ce qu'un message de santé soit juste.
+
+**La Bibliothèque** (Programmation → Bibliothèque ; pour un bénévole, en bas de « Aujourd'hui » ;
+pour un partenaire, dans son espace) : les textes publiés et leurs visuels, vidéos et sons,
+rangés par chaîne. Chacun les lit, copie le texte et télécharge les fichiers qui lui sont remis,
+sans prendre de mission. Celui qui a déposé un texte le retire ; le propriétaire peut tout
+retirer, et remettre. Un texte retiré n'est plus remis à personne et ses missions ne sont plus
+proposées ; les preuves déjà reçues restent comptées. Les versions, la validation et le
+calendrier des textes sont dans **Textes et versions** (l'ancienne rubrique « Contenus »).
+
 **Trois natures d'activité.** Une activité est une **séance de terrain** (causerie, stand), une
 **formation des bénévoles** ou un **direct en ligne** (le canal se note comme lieu). Le bilan les
 compte à part : un bénévole formé ou une vue en direct n'est pas une participation de proximité.
