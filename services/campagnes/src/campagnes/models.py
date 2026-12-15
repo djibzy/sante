@@ -817,6 +817,11 @@ class Fichier(IdMixin, HorodatageMixin, Base):
     pour_partenaires: Mapped[bool] = mapped_column(nullable=False, default=False)
     depose_par: Mapped[UUID] = mapped_column(Uuid, nullable=False)
     revision: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
+    # Les réseaux et formats pour lesquels ce support est fait (« tiktok:video »,
+    # « instagram:reel ») ; vide : pour tous. Un bénévole reçoit la version de son réseau.
+    cibles: Mapped[list[str]] = mapped_column(
+        JSONB, nullable=False, default=list, server_default="[]"
+    )
     # La miniature d'une vidéo est une image rangée à part : elle n'est pas listée seule, elle
     # suit sa vidéo (droits de lecture, effacement).
     miniature_de: Mapped[UUID | None] = mapped_column(ForeignKey("fichiers.id", ondelete="CASCADE"))

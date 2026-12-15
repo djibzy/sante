@@ -89,6 +89,15 @@ la remet à valider, et les bénévoles ne le reçoivent qu'une fois la version 
 est réenregistrée sans ses métadonnées (position, appareil) ; l'empreinte affichée permet de
 vérifier qu'un fichier reçu est bien celui déposé. Aucun fichier n'a d'adresse publique.
 
+**Plusieurs fichiers, un dossier, un réseau.** Le dépôt accepte plusieurs fichiers d'un coup, ou
+tout un dossier (**Ou tout un dossier**) : ils reçoivent les mêmes réglages et partent un par un,
+avec l'avancement affiché ; ceux qui échouent sont listés, les autres sont déposés. Dans
+**Pour quels réseaux ?**, cochez les réseaux et formats pour lesquels le support est fait (par
+exemple une vidéo verticale pour TikTok, les Reels Instagram et Facebook ; un visuel carré pour
+LinkedIn). Sans case cochée, il vaut pour tous. Une mission digitale remet au bénévole la
+version faite pour son réseau et son format, et dans **Supports à télécharger** il peut filtrer
+par son réseau. Astuce : déposez un dossier par réseau, avec ses cases cochées.
+
 **Les vidéos et leurs miniatures.** En déposant une vidéo, ajoutez sa **miniature** (une image
 PNG, JPEG ou WebP) : c'est l'aperçu que les bénévoles voient avant de la télécharger. Elle se
 change ensuite avec **Changer la miniature** sur la fiche de la vidéo. Pour ne pas remplir le

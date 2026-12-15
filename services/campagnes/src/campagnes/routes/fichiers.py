@@ -52,7 +52,9 @@ from socle.limites import LimiteParCompte
 
 routeur = APIRouter(prefix="/api/v1", tags=["fichiers"])
 TOUS = acces.exiger(*Role)
-LIMITE_DEPOTS = Depends(LimiteParCompte("depots-fichiers", nombre=60, secondes=600))
+# Un dossier entier se dépose d'un coup (73 fichiers pour une semaine de campagne) : la limite
+# laisse passer un lot de 200, le plafond d'une campagne.
+LIMITE_DEPOTS = Depends(LimiteParCompte("depots-fichiers", nombre=250, secondes=600))
 
 
 def dossier(request: Request) -> Path:
@@ -115,6 +117,15 @@ async def _vues(
         )
         for f in lignes
     ]
+
+
+def cibles_valides(cibles: list[str]) -> list[str]:
+    """Les réseaux et formats visés, vérifiés et dans l'ordre du catalogue, sans doublon."""
+    admises = vues.CIBLES
+    inconnues = [c for c in cibles if c not in admises]
+    if inconnues:
+        raise invalide(f"Réseau ou format inconnu : {', '.join(inconnues[:3])}.")
+    return [c for c in admises if c in set(cibles)]
 
 
 def _trop_lourd(octets_max: int) -> HTTPException:
@@ -207,6 +218,7 @@ async def lister_les_fichiers(
             "octets_max": p.fichiers_octets_max_par_campagne,
         },
         "attestation": fichiers.ATTESTATION,
+        "cibles": [{"cle": c, "libelle": libelle} for c, libelle in vues.CIBLES.items()],
     }
 
 
@@ -225,6 +237,7 @@ async def deposer_un_fichier(
     contenu_id: UUID | None = Form(None),
     pour_benevoles: bool = Form(False),
     pour_partenaires: bool = Form(False),
+    cibles: list[str] = Form([]),
     atteste: bool = Form(False),
     ctx: Contexte = Depends(PILOTE),
     session: AsyncSession = Depends(session_db),
@@ -234,6 +247,7 @@ async def deposer_un_fichier(
     acces.evaluable(campagne)
     if not atteste:
         raise invalide(f"Avant de déposer, attestez : {fichiers.ATTESTATION}")
+    visees = cibles_valides([c for c in cibles if c])
     contenu: Contenu | None = None
     if contenu_id:
         acces.ouverte(campagne)
@@ -277,6 +291,7 @@ async def deposer_un_fichier(
         extension=nature[0],
         pour_benevoles=pour_benevoles,
         pour_partenaires=pour_partenaires,
+        cibles=visees,
         depose_par=ctx.compte_id,
     )
     cible = fichiers.chemin(dossier(request), depose)
@@ -316,7 +331,7 @@ async def deposer_un_fichier(
         {
             "campagne": campagne.reference, "categorie": depose.categorie,
             "type": depose.type_mime, "taille": depose.taille, "empreinte": depose.empreinte[:16],
-            "miniature": vignette is not None,
+            "miniature": vignette is not None, "cibles": visees,
         },
     )  # fmt: skip
     # Le fichier s'écrit avant l'enregistrement : une ligne sans fichier ne doit pas exister.
@@ -442,12 +457,13 @@ async def regler_un_fichier(
     fichier.categorie = donnees.categorie
     fichier.pour_benevoles = donnees.pour_benevoles
     fichier.pour_partenaires = donnees.pour_partenaires
+    fichier.cibles = cibles_valides(donnees.cibles)
     fichier.revision += 1
     acces.tracer(
         session, ctx, request, "fichier.regle", "fichier", fichier.id,
         {
             "campagne": campagne.reference, "pour_benevoles": fichier.pour_benevoles,
-            "pour_partenaires": fichier.pour_partenaires,
+            "pour_partenaires": fichier.pour_partenaires, "cibles": fichier.cibles,
         },
     )  # fmt: skip
     await session.commit()

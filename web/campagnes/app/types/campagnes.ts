@@ -406,7 +406,8 @@ export interface Offre {
   choisie?: boolean
   mission_id?: string | null
   /** La vidéo, le visuel ou le son à publier, remis avec le texte validé. */
-  supports?: { id: string; nom: string; type_mime: string; taille: number }[]
+  /** La version faite pour le réseau et le format de cette offre (ou, à défaut, toutes). */
+  supports?: { id: string; nom: string; type_mime: string; taille: number; cibles: string[] }[]
 }
 
 export interface Plan {
@@ -851,6 +852,10 @@ export interface FichierRemis {
   taille: number
   /** Le titre du contenu auquel il est joint, s'il l'est. */
   contenu: string
+  /** Les réseaux et formats visés (« tiktok:video ») ; vide : pour tous. */
+  cibles: string[]
+  /** Les mêmes, lisibles : « TikTok · Vidéo ». */
+  libelles_cibles: string[]
   /** L'image d'aperçu d'une vidéo, téléchargée avec les droits de la vidéo. */
   miniature: { id: string; nom: string; taille: number } | null
   /** Pour une vidéo d'une campagne clôturée : le moment où elle s'efface du serveur. */
@@ -878,6 +883,8 @@ export interface ListeFichiers {
   videos_jours_apres_cloture: number
   place: { fichiers: number; fichiers_max: number; octets: number; octets_max: number }
   attestation: string
+  /** Les déclinaisons possibles d'un support : réseau et format. */
+  cibles: Choix[]
 }
 
 export interface SupportsBenevole { campagnes: { reference: string; nom: string; fichiers: FichierRemis[] }[] }

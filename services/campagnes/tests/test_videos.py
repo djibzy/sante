@@ -217,3 +217,63 @@ async def test_les_videos_s_effacent_un_jour_apres_la_cloture(
     # Une seconde nuit ne trouve plus rien, et le ramassage n'a rien à reprendre.
     assert (await effacer_les_videos(app.state.sessions, app.state.parametres)).fichiers == 0
     assert await ramasser_les_fichiers(app.state.sessions, _dossier(app).resolve()) == 0
+
+
+async def test_un_support_se_marque_pour_ses_reseaux(client: AsyncClient, app: FastAPI) -> None:
+    ca = await campagne(client)
+    ref = ca["reference"]
+    lus = await ok(await client.get(f"{API}/campagnes/{ref}/fichiers", headers=PROPRIETAIRE))
+    cles = {c["cle"] for c in lus["cibles"]}
+    assert {"tiktok:video", "instagram:reel", "facebook:reel", "linkedin:video"} <= cles
+
+    # Une vidéo verticale pour TikTok et les Reels : les cibles reviennent dans l'ordre du
+    # catalogue, sans doublon.
+    reponse = await client.post(
+        f"{API}/campagnes/{ref}/fichiers",
+        headers=PROPRIETAIRE,
+        files={"fichier": ("vertical.mp4", MP4, "video/mp4")},
+        data={
+            "atteste": "true",
+            "cibles": ["tiktok:video", "instagram:reel", "facebook:reel", "tiktok:video"],
+        },
+    )
+    video = await ok(reponse, 201)
+    assert video["cibles"] == ["facebook:reel", "instagram:reel", "tiktok:video"]
+    assert video["libelles_cibles"] == [
+        "Facebook · Reel", "Instagram · Reel", "TikTok · Vidéo",
+    ]  # fmt: skip
+
+    # Un réseau ou un format inconnu est refusé.
+    refus = await client.post(
+        f"{API}/campagnes/{ref}/fichiers",
+        headers=PROPRIETAIRE,
+        files={"fichier": ("a.pdf", PDF, "application/pdf")},
+        data={"atteste": "true", "cibles": ["tiktok:story"]},
+    )
+    assert refus.status_code == 422 and "tiktok:story" in refus.json()["detail"]
+
+    # Les réglages changent les cibles : LinkedIn seulement.
+    regle = await ok(
+        await client.patch(
+            f"{API}/fichiers/{video['id']}",
+            headers=PROPRIETAIRE,
+            json={
+                "nom": "vertical", "categorie": "support", "pour_benevoles": True,
+                "cibles": ["linkedin:video"], "revision_attendue": video["revision"],
+            },
+        )
+    )  # fmt: skip
+    assert regle["cibles"] == ["linkedin:video"]
+    assert regle["libelles_cibles"] == ["LinkedIn · Vidéo"]
+
+
+def test_le_benevole_recoit_la_version_de_son_reseau() -> None:
+    from campagnes.routes.espaces import pour_le_reseau
+
+    tiktok = {"id": 1, "cibles": ["tiktok:video"]}
+    reel = {"id": 2, "cibles": ["instagram:reel", "facebook:reel"]}
+    partout = {"id": 3, "cibles": []}
+    assert pour_le_reseau([tiktok, reel, partout], "tiktok", "video") == [tiktok, partout]
+    assert pour_le_reseau([tiktok, reel], "instagram", "reel") == [reel]
+    # Aucune version pour ce réseau : toutes, pour avoir de quoi publier.
+    assert pour_le_reseau([tiktok, reel], "linkedin", "publication") == [tiktok, reel]

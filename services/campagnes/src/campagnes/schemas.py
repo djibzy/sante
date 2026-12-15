@@ -563,6 +563,8 @@ class FichierReglages(Entree):
     categorie: CategorieFichier
     pour_benevoles: bool = False
     pour_partenaires: bool = False
+    # Réseaux et formats visés (« tiktok:video ») ; vide : pour tous.
+    cibles: list[str] = Field(default_factory=list, max_length=40)
     revision_attendue: Revision
 
 
