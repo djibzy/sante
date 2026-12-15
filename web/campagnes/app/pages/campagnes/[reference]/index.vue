@@ -78,11 +78,8 @@ const aTraiter = computed(() => {
     { n: p.actions.bloquees.length, texte: pluriel(p.actions.bloquees.length, 'action bloquée', 'actions bloquées'), detail: citer(p.actions.bloquees.map(a => `${a.titre} (${a.blocage})`)), vers: `${base}/plan` },
     { n: p.activites.a_preparer.length, texte: pluriel(p.activites.a_preparer.length, 'activité à préparer dans les sept jours', 'activités à préparer dans les sept jours'), detail: citer(p.activites.a_preparer.map(a => a.titre)), vers: `${base}/activites` },
     { n: p.activites.sans_autorisation.length, texte: pluriel(p.activites.sans_autorisation.length, 'lieu sans autorisation obtenue', 'lieux sans autorisation obtenue'), detail: citer(p.activites.sans_autorisation.map(a => a.titre)), vers: `${base}/activites` },
-    { n: p.contenus.a_valider, texte: pluriel(p.contenus.a_valider, 'contenu à valider', 'contenus à valider'), detail: '', vers: `${base}/contenus` },
     { n: p.contenus.en_retard, texte: pluriel(p.contenus.en_retard, 'publication prévue et pas encore diffusée', 'publications prévues et pas encore diffusées'), detail: '', vers: `${base}/contenus` },
     { n: p.signalements, texte: pluriel(p.signalements, 'signalement à traiter', 'signalements à traiter'), detail: '', vers: `${base}/signalements` },
-    { n: p.demandes, texte: pluriel(p.demandes, 'demande de bénévole en attente', 'demandes de bénévoles en attente'), detail: '', vers: `/acces?onglet=demandes&campagne=${reference.value}` },
-    { n: p.releves, texte: pluriel(p.releves, 'relevé à relire', 'relevés à relire'), detail: '', vers: `${base}/releves` },
     { n: p.risques, texte: pluriel(p.risques, 'risque à traiter', 'risques à traiter'), detail: '', vers: `${base}/plan` },
     { n: p.moyens.partenaires_a_relancer, texte: pluriel(p.moyens.partenaires_a_relancer, 'partenaire à relancer', 'partenaires à relancer'), detail: '', vers: `${base}/moyens` },
     { n: p.moyens.contreparties_dues, texte: pluriel(p.moyens.contreparties_dues, 'contrepartie due à un partenaire', 'contreparties dues à des partenaires'), detail: '', vers: `${base}/moyens` },
@@ -207,12 +204,14 @@ quandPret(async () => {
       <div v-if="message" class="alerte alerte-succes" role="status">{{ message }}</div>
 
       <template v-if="campagne">
+        <ListeAValider v-if="pilote" :campagne="campagne" :reference="reference" :demandes="point?.demandes ?? 0" @change="chargerPoint" />
+
         <div v-if="pilote && point" class="carte fiche point">
           <div class="entete-page">
-            <h2>À traiter</h2>
+            <h2>Autres points à suivre</h2>
             <button type="button" class="bouton bouton-secondaire bouton-petit" @click="rapport">Rapport de campagne (PDF)</button>
           </div>
-          <p v-if="!aTraiter.length" class="aide">Rien n'attend aujourd'hui.<template v-if="point.actions.nombre"> {{ point.actions.faites }} action{{ point.actions.faites > 1 ? 's' : '' }} faite{{ point.actions.faites > 1 ? 's' : '' }} sur {{ point.actions.nombre }}.</template></p>
+          <p v-if="!aTraiter.length" class="aide">Rien d'autre n'attend aujourd'hui.<template v-if="point.actions.nombre"> {{ point.actions.faites }} action{{ point.actions.faites > 1 ? 's' : '' }} faite{{ point.actions.faites > 1 ? 's' : '' }} sur {{ point.actions.nombre }}.</template></p>
           <ul v-else class="attentes">
             <li v-for="ligne in aTraiter" :key="ligne.texte">
               <NuxtLink :to="ligne.vers">{{ ligne.texte }}</NuxtLink><template v-if="ligne.detail"> : {{ ligne.detail }}</template>
