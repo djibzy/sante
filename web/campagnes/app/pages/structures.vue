@@ -5,7 +5,7 @@ import type { Structure } from '~/types/campagnes'
 // soutiennent (partenaire). Un contact de travail, pas un annuaire de personnes.
 useSeoMeta({ title: 'Structures', robots: 'noindex' })
 const { appeler } = useApiCampagnes()
-const { quandPret } = useMoi()
+const { quandPret, a } = useMoi()
 const structures = ref<Structure[] | null>(null)
 const erreur = ref('')
 const message = ref('')
@@ -41,6 +41,23 @@ async function supprimer() {
     await appeler(`/api/v1/structures/${courante.value.id}`, { method: 'DELETE' })
     message.value = `${nom} supprimée.`
     edite.value = null
+    await charger()
+  } catch (e) {
+    erreur.value = messageApi(e)
+  } finally {
+    envoi.value = false
+  }
+}
+
+/** La règle de publication de la direction des campagnes que porte cette organisation. */
+async function regler(s: Structure, validation: boolean) {
+  erreur.value = message.value = ''
+  envoi.value = true
+  try {
+    await appeler(`/api/v1/structures/${s.id}/regle-de-publication`, { method: 'PUT', body: { validation_proprietaire: validation } })
+    message.value = validation
+      ? `${s.nom} : les missions de la direction attendront votre accord.`
+      : `${s.nom} : la direction publie ses missions seule.`
     await charger()
   } catch (e) {
     erreur.value = messageApi(e)
@@ -108,6 +125,11 @@ quandPret(charger, PILOTAGE)
           <p class="aide">
             <template v-for="(info, i) in [s.commune, s.region, s.contact_nom, s.contact_canal].filter(Boolean)" :key="i">{{ i ? ' · ' : '' }}{{ info }}</template>
           </p>
+          <label v-if="a('proprietaire')" class="case">
+            <input type="checkbox" :checked="s.validation_proprietaire" :disabled="envoi" @change="regler(s, ($event.target as HTMLInputElement).checked)">
+            <span>Les missions publiées par la direction de ses campagnes attendent mon accord</span>
+          </label>
+          <p v-else-if="s.validation_proprietaire" class="aide">Les missions de la direction attendent l'accord du propriétaire.</p>
           <div class="boutons"><button type="button" class="bouton bouton-discret" @click="editer(s)">Modifier</button></div>
         </article>
       </div>

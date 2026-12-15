@@ -221,12 +221,16 @@ class ModeChoix(StrEnum):
 
 class StatutPlan(StrEnum):
     BROUILLON = "brouillon"
+    # Publiée par une direction dont l'organisation demande l'accord du propriétaire : elle
+    # attend cet accord avant d'être montrée aux bénévoles.
+    A_VALIDER = "a_valider"
     PUBLIE = "publie"
     FERME = "ferme"
 
 
 LIBELLES_PLAN = {
     StatutPlan.BROUILLON: "Brouillon",
+    StatutPlan.A_VALIDER: "À valider",
     StatutPlan.PUBLIE: "Publié",
     StatutPlan.FERME: "Fermé",
 }
@@ -772,6 +776,11 @@ LIBELLES_JOURNAL = {
     "digital.plan_cree": "Plan du jour créé",
     "digital.plan_modifie": "Plan du jour modifié",
     "digital.plan_supprime": "Plan du jour supprimé",
+    "digital.mission_publiee": "Mission publiée",
+    "digital.mission_a_valider": "Mission envoyée pour validation",
+    "digital.mission_validee": "Mission validée et publiée",
+    "digital.mission_refusee": "Mission renvoyée à son auteur",
+    "structure.reglee": "Règle de publication d'une organisation changée",
     "digital.rejete": "Relevé non retenu",
     "digital.releve": "Relevé déclaré",
     "digital.capture": "Capture jointe à un relevé",

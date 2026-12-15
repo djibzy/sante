@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { Campagne, Contenu, PageReleves, Releve } from '~/types/campagnes'
+import type { Campagne, Contenu, PageReleves, Plan, Releve, TableauDigital } from '~/types/campagnes'
 
 // Tout ce qui attend la main de la direction, sur une seule liste et en mots simples : les textes
 // à valider (un clic chacun) et les relevés du soir (un par un, ou tous d'un coup). Les pages
@@ -8,8 +8,11 @@ const props = defineProps<{ campagne: Campagne; reference: string; demandes?: nu
 const emit = defineEmits<{ change: [] }>()
 const { appeler } = useApiCampagnes()
 const { referentiel, chargerReferentiel } = useReferentiel()
+const { a } = useMoi()
 
 const contenus = ref<Contenu[]>([])
+// Les missions envoyées par une direction qui attend l'accord du propriétaire.
+const missions = ref<Plan[]>([])
 const releves = ref<Releve[]>([])
 const plusDeReleves = ref(false)
 const charge = ref(false)
@@ -20,15 +23,20 @@ const medecin = reactive<Record<string, { relu: boolean; nom: string }>>({})
 
 async function charger() {
   try {
-    const [c, r] = await Promise.all([
+    const digital = props.campagne.mode !== 'physique'
+    const [c, r, t] = await Promise.all([
       appeler<Contenu[]>(`/api/v1/campagnes/${props.reference}/contenus`),
-      props.campagne.mode !== 'physique'
+      digital
         ? appeler<PageReleves>(`/api/v1/campagnes/${props.reference}/digital/releves`, { query: { statut: 'soumis' } })
         : Promise.resolve({ releves: [], suivant: null } as PageReleves),
+      digital ? appeler<TableauDigital>(`/api/v1/campagnes/${props.reference}/digital`) : Promise.resolve(null),
       chargerReferentiel(),
     ])
+    missions.value = (t?.plans ?? []).filter(p => p.statut === 'a_valider')
+    // Le texte d'une mission à valider se valide avec elle : il n'est pas listé deux fois.
+    const dansUneMission = new Set(missions.value.flatMap(p => p.offres.map(o => o.contenu_id)))
     // Un texte écrit et pas encore validé, le plus proche de sa date de publication d'abord.
-    contenus.value = c.filter(x => !x.approuve && x.texte_publication)
+    contenus.value = c.filter(x => !x.approuve && x.texte_publication && !dansUneMission.has(x.id))
       .sort((a, b) => (a.prevu_le ?? '9999').localeCompare(b.prevu_le ?? '9999'))
     for (const x of contenus.value) medecin[x.id] ??= { relu: false, nom: x.relecteur }
     releves.value = r.releves.filter(x => !x.mission_annulee)
@@ -94,7 +102,22 @@ async function confirmer(liste: Releve[]) {
   }
 }
 
-const rien = computed(() => charge.value && !contenus.value.length && !releves.value.length && !props.demandes)
+async function accorder(p: Plan, accepte: boolean) {
+  erreur.value = message.value = ''
+  envoi.value = true
+  try {
+    await appeler(`/api/v1/plans-digitaux/${p.id}/accord`, { method: 'POST', body: { accepte, revision_attendue: p.revision } })
+    message.value = accepte ? 'Mission publiée : les bénévoles peuvent la prendre.' : 'Mission renvoyée en brouillon à son auteur.'
+    emit('change')
+  } catch (e) {
+    erreur.value = messageApi(e)
+  } finally {
+    envoi.value = false
+    await charger()
+  }
+}
+
+const rien = computed(() => charge.value && !missions.value.length && !contenus.value.length && !releves.value.length && !props.demandes)
 
 onMounted(charger)
 </script>
@@ -106,6 +129,25 @@ onMounted(charger)
     <div v-if="message" class="alerte alerte-succes" role="status">{{ message }}</div>
     <p v-if="!charge && !erreur" class="aide" role="status">Chargement…</p>
     <p v-if="rien" class="aide">Rien n'attend votre validation.</p>
+
+    <section v-if="missions.length && campagne.ouverte">
+      <h3>Missions à publier ({{ missions.length }})</h3>
+      <p class="aide">Envoyées par la direction. Elles s'ouvrent aux bénévoles avec votre accord, et leur texte est validé du même geste.</p>
+      <ul class="liste">
+        <li v-for="p in missions" :key="p.id" class="ligne-texte">
+          <div class="tete">
+            <strong>{{ p.offres[0]?.contenu_titre }}</strong>
+            <span class="aide">{{ p.fin ? `du ${jourLong(p.jour)} au ${jourLong(p.fin)}` : jourLong(p.jour) }} · {{ p.offres.map(o => o.nom_reseau).join(', ') }}</span>
+          </div>
+          <blockquote v-if="p.offres[0]?.texte_publication">{{ p.offres[0]?.texte_publication }}</blockquote>
+          <div v-if="a('proprietaire')" class="boutons">
+            <button type="button" class="bouton bouton-petit" :disabled="envoi" @click="accorder(p, true)">Publier</button>
+            <button type="button" class="bouton bouton-discret" :disabled="envoi" @click="accorder(p, false)">Renvoyer</button>
+          </div>
+          <p v-else class="aide">En attente de l'accord du propriétaire.</p>
+        </li>
+      </ul>
+    </section>
 
     <section v-if="contenus.length && campagne.ouverte">
       <h3>Textes à valider ({{ contenus.length }})</h3>

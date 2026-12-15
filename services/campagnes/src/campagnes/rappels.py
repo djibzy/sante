@@ -24,7 +24,7 @@ from collections.abc import Awaitable, Callable
 from datetime import UTC, date, timedelta
 from uuid import UUID
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from sqlalchemy.orm import contains_eager, selectinload
 
@@ -136,7 +136,8 @@ async def messages_du_matin(
         select(PlanDigital, Campagne)
         .join(Campagne, Campagne.id == PlanDigital.campagne_id)
         .where(
-            PlanDigital.jour == jour,
+            PlanDigital.jour <= jour,
+            func.coalesce(PlanDigital.fin, PlanDigital.jour) >= jour,
             PlanDigital.statut == StatutPlan.PUBLIE,
             Campagne.cycle.not_in([c.value for c in (*FERMEES, Cycle.EN_PAUSE)]),
             Campagne.nominatif_efface_le.is_(None),

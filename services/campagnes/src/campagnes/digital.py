@@ -26,27 +26,40 @@ from campagnes.models import (
     Affectation,
     Campagne,
     Contenu,
+    Fichier,
     ObjectifDigital,
     OffreDigitale,
     PlanDigital,
     Profil,
     ReleveDigital,
+    Structure,
 )
 from campagnes.referentiel import (
     FORMATS,
+    LIBELLES_ROLE,
     MESURES,
     Genre,
     ModeChoix,
     MotifRevue,
     Presence,
     Reponse,
+    Role,
+    StatutContenu,
     StatutMission,
     StatutPlan,
     StatutReleve,
     mesures_admises,
     nom_reseau,
 )
-from campagnes.schemas import ChoixEntree, ObjectifsEntree, PlanEntree, ReleveEntree, RevueEntree
+from campagnes.schemas import (
+    ChoixEntree,
+    ObjectifsEntree,
+    OffreEntree,
+    PlanEntree,
+    PublicationEntree,
+    ReleveEntree,
+    RevueEntree,
+)
 
 AVEC_OFFRES = selectinload(PlanDigital.offres).selectinload(OffreDigitale.contenu)
 INDISPONIBLE = "Ces offres ne sont plus disponibles."
@@ -86,7 +99,8 @@ async def plans(
     if statuts:
         requete = requete.where(PlanDigital.statut.in_(statuts))
     if depuis:
-        requete = requete.where(PlanDigital.jour >= depuis)
+        # Une mission de longue durée commencée avant `depuis` et toujours en cours en fait partie.
+        requete = requete.where(func.coalesce(PlanDigital.fin, PlanDigital.jour) >= depuis)
     return list(await session.scalars(requete))
 
 
@@ -98,12 +112,42 @@ def vue_plan(plan: PlanDigital, campagne: Campagne, *, equipe: bool) -> dict[str
 # --- Le plan et ses offres (direction) ----------------------------------------------------------
 
 
+async def publie_seul(session: AsyncSession, ctx: Contexte, campagne: Campagne) -> bool:
+    """Le propriétaire publie sans accord. La direction aussi, sauf si l'organisation qui porte
+    la campagne demande l'accord du propriétaire (`Structure.validation_proprietaire`)."""
+    if ctx.role == Role.PROPRIETAIRE:
+        return True
+    if ctx.role != Role.DIRECTION:
+        return False
+    if campagne.structure_id is None:
+        return True
+    return not await session.scalar(
+        select(Structure.validation_proprietaire).where(Structure.id == campagne.structure_id)
+    )
+
+
 async def enregistrer_plan(
-    session: AsyncSession, campagne: Campagne, plan: PlanDigital | None, donnees: PlanEntree
+    session: AsyncSession,
+    campagne: Campagne,
+    plan: PlanDigital | None,
+    donnees: PlanEntree,
+    *,
+    sans_accord: bool = True,
 ) -> PlanDigital:
+    """`sans_accord` faux : l'auteur ne publie pas seul ; une mission qui n'était pas déjà
+    publiée attend l'accord du propriétaire au lieu de s'ouvrir."""
+    if (
+        not sans_accord
+        and donnees.statut == StatutPlan.PUBLIE
+        and (plan is None or plan.statut != StatutPlan.PUBLIE)
+    ):
+        donnees.statut = StatutPlan.A_VALIDER
     debut, fin = campagne.debut_le, campagne.fin_le
-    if debut and fin and not debut <= donnees.jour <= fin:
-        raise _invalide("Le jour du plan est hors des dates de la campagne.")
+    dernier = donnees.fin or donnees.jour
+    if donnees.fin is not None and donnees.fin < donnees.jour:
+        raise _invalide("Une mission de longue durée finit après son premier jour.")
+    if debut and fin and not (debut <= donnees.jour and dernier <= fin):
+        raise _invalide("Les jours de la mission sont hors des dates de la campagne.")
     if donnees.mode_choix == ModeChoix.UNIQUE and donnees.max_choix != 1:
         raise _invalide("Un choix unique laisse une seule offre par bénévole.")
     if donnees.max_choix > len(donnees.offres):
@@ -112,7 +156,7 @@ async def enregistrer_plan(
     ferme = _utc(donnees.ferme_le) if donnees.ferme_le else None
     if ouvre and ferme and ferme <= ouvre:
         raise _invalide("L'heure de fermeture suit l'heure d'ouverture.")
-    if ouvre and ouvre.date() > donnees.jour:
+    if ouvre and ouvre.date() > dernier:
         raise _invalide("Le plan ouvre au plus tard le jour de ses publications.")
     if ferme and ferme.date() < donnees.jour:
         raise _invalide("Le plan ferme au plus tôt le jour de ses publications.")
@@ -142,6 +186,7 @@ async def enregistrer_plan(
         except liens.LienInvalide as exc:
             raise _invalide(str(exc)) from exc
         valide = vues.contenu_approuve(contenu, campagne)
+        # Une mission « à valider » attend l'accord, qui validera aussi son texte.
         if donnees.statut == StatutPlan.PUBLIE and not (
             valide and contenu.version == entree.contenu_version
         ):
@@ -149,14 +194,6 @@ async def enregistrer_plan(
                 f"« {entree.titre} » : le texte de publication doit être validé pour cette "
                 "version avant diffusion."
             )
-    meme_jour = select(PlanDigital.id).where(
-        PlanDigital.campagne_id == campagne.id, PlanDigital.jour == donnees.jour
-    )
-    if plan is not None:
-        meme_jour = meme_jour.where(PlanDigital.id != plan.id)
-    if await session.scalar(meme_jour):
-        raise _conflit("Un plan existe déjà pour ce jour.")
-
     choisies: dict[UUID, int] = {}
     if plan is None:
         plan = PlanDigital(campagne_id=campagne.id, revision=0, offres=[])
@@ -171,9 +208,11 @@ async def enregistrer_plan(
         choisies = {offre_id: nombre for offre_id, nombre in lignes if offre_id}
         if choisies and donnees.jour != plan.jour:
             raise _conflit("Des bénévoles ont déjà choisi : le jour du plan ne change plus.")
-        if choisies and donnees.statut == StatutPlan.BROUILLON:
+        if choisies and donnees.statut in (StatutPlan.BROUILLON, StatutPlan.A_VALIDER):
             raise _conflit("Des bénévoles ont déjà choisi : fermez le plan plutôt.")
-    plan.jour, plan.mode_choix = donnees.jour, donnees.mode_choix
+        if choisies and donnees.fin is not None and donnees.fin < horloge.aujourd_hui():
+            raise _conflit("Des bénévoles ont déjà choisi : la mission ne finit pas dans le passé.")
+    plan.jour, plan.fin, plan.mode_choix = donnees.jour, donnees.fin, donnees.mode_choix
     plan.max_choix, plan.statut = donnees.max_choix, donnees.statut
     plan.ouvre_le, plan.ferme_le = ouvre, ferme
     plan.rapports_jusquau = rapports
@@ -225,6 +264,151 @@ async def enregistrer_objectifs(
     return objectifs
 
 
+# --- Publier une mission en quelques gestes -----------------------------------------------------
+
+
+def _approuver(contenu: Contenu, ctx: Contexte, reference: str) -> None:
+    """La publication par quelqu'un qui publie seul vaut validation de cette version du texte."""
+    if contenu.version_approuvee == contenu.version and contenu.valide_direction:
+        return
+    contenu.valide_direction = True
+    contenu.version_approuvee = contenu.version
+    contenu.approuve_le, contenu.approuve_par = horloge.maintenant(), ctx.compte_id
+    contenu.reference = contenu.reference or reference
+    if contenu.statut not in (StatutContenu.PRET, StatutContenu.PUBLIE):
+        contenu.statut = StatutContenu.PRET
+    contenu.revision += 1
+
+
+async def _joindre(
+    session: AsyncSession,
+    campagne: Campagne,
+    contenu: Contenu,
+    ids: list[UUID],
+    *,
+    nouveau: bool,
+) -> None:
+    """Les fichiers déposés juste avant la publication rejoignent le texte, et sont remis aux
+    bénévoles avec lui. Sur un texte déjà validé, c'est une nouvelle version, à valider."""
+    lignes = list(
+        await session.scalars(
+            select(Fichier)
+            .where(Fichier.id.in_(ids), Fichier.campagne_id == campagne.id)
+            .with_for_update()
+        )
+    )
+    if len(lignes) != len(set(ids)) or any(
+        f.contenu_id is not None or f.miniature_de is not None for f in lignes
+    ):
+        raise _invalide("Un fichier joint n'est pas un support libre de cette campagne.")
+    for f in lignes:
+        f.contenu_id, f.pour_benevoles = contenu.id, True
+        f.revision += 1
+    if not nouveau:
+        contenu.version += 1
+        contenu.valide_direction = contenu.valide_medical = False
+        contenu.version_approuvee = contenu.approuve_le = contenu.approuve_par = None
+        contenu.revision += 1
+
+
+async def publier(
+    session: AsyncSession, ctx: Contexte, campagne: Campagne, donnees: PublicationEntree
+) -> PlanDigital:
+    """Le texte, les réseaux, quand : une mission prête pour les bénévoles. Publiée tout de suite
+    si l'auteur publie seul, sinon envoyée pour l'accord du propriétaire."""
+    seul = await publie_seul(session, ctx, campagne)
+    if donnees.contenu_id:
+        contenu = await session.get(Contenu, donnees.contenu_id, with_for_update=True)
+        if contenu is None or contenu.campagne_id != campagne.id:
+            raise _invalide("Ce texte n'appartient pas à cette campagne.")
+    else:
+        if not donnees.texte_publication.strip():
+            raise _invalide("Écrivez le texte que les bénévoles publieront.")
+        try:
+            lien = liens.lien_public(donnees.lien) if donnees.lien else ""
+        except liens.LienInvalide as exc:
+            raise _invalide(str(exc)) from exc
+        contenu = Contenu(
+            campagne_id=campagne.id,
+            titre=donnees.titre,
+            canal=", ".join(dict.fromkeys(nom_reseau(r.reseau) for r in donnees.reseaux))[:100],
+            texte_publication=donnees.texte_publication,
+            mots_cles=donnees.mots_cles,
+            lien=lien,
+            prevu_le=donnees.jour,
+            statut=StatutContenu.A_VALIDER,
+            version=1,
+            revision=1,
+        )
+        session.add(contenu)
+        await session.flush()
+    if donnees.fichiers:
+        await _joindre(session, campagne, contenu, donnees.fichiers, nouveau=not donnees.contenu_id)
+    if campagne.relecture_clinique_requise and not (
+        contenu.valide_medical and contenu.version_approuvee == contenu.version
+    ):
+        if not (donnees.relu_par_professionnel and donnees.relecteur):
+            raise _invalide(
+                "Cette campagne exige la relecture d'un professionnel : cochez-la et nommez-le."
+            )
+        contenu.valide_medical, contenu.relecteur = True, donnees.relecteur
+    if seul and not donnees.brouillon:
+        role = LIBELLES_ROLE[Role(ctx.role)] if ctx.role else ""
+        _approuver(contenu, ctx, f"Publiée par {role.lower()} le {horloge.aujourd_hui():%d/%m/%Y}")
+    nombre = len(donnees.reseaux)
+    entree = PlanEntree(
+        jour=donnees.jour,
+        fin=None if donnees.fin == donnees.jour else donnees.fin,
+        mode_choix=ModeChoix.MULTIPLE if nombre > 1 else ModeChoix.UNIQUE,
+        max_choix=nombre,
+        statut=StatutPlan.BROUILLON if donnees.brouillon else StatutPlan.PUBLIE,
+        ouvre_le=donnees.ouvre_le,
+        rapports_jusquau=donnees.rapports_jusquau,
+        offres=[
+            OffreEntree(
+                titre=f"{donnees.titre} · {nom_reseau(r.reseau)}"[:200],
+                reseau=r.reseau,
+                format=r.format,
+                consignes=donnees.consignes,
+                contenu_id=contenu.id,
+                contenu_version=contenu.version,
+            )
+            for r in donnees.reseaux
+        ],
+    )
+    plan = await enregistrer_plan(session, campagne, None, entree, sans_accord=seul)
+    plan.auteur_id, plan.auteur_role = ctx.compte_id, str(ctx.role or "")
+    if plan.statut == StatutPlan.PUBLIE:
+        plan.valide_par, plan.valide_le = ctx.compte_id, horloge.maintenant()
+    return plan
+
+
+async def donner_accord(
+    session: AsyncSession, ctx: Contexte, campagne: Campagne, plan: PlanDigital, accepte: bool
+) -> None:
+    """L'accord du propriétaire sur une mission « à valider » : publiée, avec ses textes validés,
+    ou renvoyée en brouillon à son auteur."""
+    if plan.statut != StatutPlan.A_VALIDER:
+        raise _conflit("Cette mission n'attend pas d'accord.")
+    if not accepte:
+        plan.statut = StatutPlan.BROUILLON
+        plan.revision += 1
+        return
+    reference = f"Accord du propriétaire le {horloge.aujourd_hui():%d/%m/%Y}"
+    for offre in plan.offres:
+        contenu = offre.contenu
+        if contenu.version != offre.contenu_version:
+            raise _conflit(f"« {offre.titre} » : le texte a changé depuis l'envoi. Rechargez.")
+        if campagne.relecture_clinique_requise and not contenu.valide_medical:
+            raise _invalide(
+                f"« {offre.titre} » : cette campagne exige la relecture d'un professionnel."
+            )
+        _approuver(contenu, ctx, reference)
+    plan.statut = StatutPlan.PUBLIE
+    plan.valide_par, plan.valide_le = ctx.compte_id, horloge.maintenant()
+    plan.revision += 1
+
+
 # --- Le choix du bénévole ---------------------------------------------------------------------
 
 
@@ -245,9 +429,8 @@ async def choisir(
     )
     if plan is None or not ctx.couvre(plan.campagne_id) or plan.statut != StatutPlan.PUBLIE:
         raise _conflit(INDISPONIBLE)
-    if plan.jour < horloge.aujourd_hui():
-        # Le relevé est daté du jour du plan : une publication prise après ce jour ne pourrait
-        # plus être déclarée.
+    aujourdhui = horloge.aujourd_hui()
+    if vues.dernier_jour(plan) < aujourdhui:
         raise _conflit(JOUR_PASSE)
     maintenant = horloge.maintenant()
     if plan.ouvre_le is not None and maintenant < plan.ouvre_le:
@@ -302,7 +485,8 @@ async def choisir(
                 plan_id=plan.id,
                 offre_id=offre_id,
                 titre=offres[offre_id].titre,
-                jour=plan.jour,
+                # Une mission de longue durée prise en cours de route : le jour de la prise.
+                jour=max(plan.jour, aujourdhui),
                 statut=StatutMission.ACCEPTEE,
                 presence=Presence.A_CONFIRMER,
                 reponse=Reponse.ACCEPTEE,

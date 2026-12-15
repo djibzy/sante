@@ -1,0 +1,267 @@
+"""« Publier une mission » : le texte, les réseaux, quand, en un envoi ; la longue durée ; qui
+publie seul et qui attend l'accord du propriétaire."""
+
+from datetime import UTC, datetime
+from typing import Any
+
+import pytest
+from fastapi import FastAPI
+from httpx import AsyncClient
+
+from campagnes import horloge
+
+from .aides import (
+    API,
+    JOUR,
+    PROPRIETAIRE,
+    benevole,
+    campagne,
+    compte,
+    habiliter,
+    journal,
+    lancer,
+    nommer_editeur,
+    ok,
+)
+
+ESPACE = f"{API}/espace-benevole/digital"
+
+
+def _mission(**autres: Any) -> dict[str, Any]:
+    return {
+        "titre": "Où se faire dépister",
+        "texte_publication": "Le dépistage est gratuit et confidentiel. Parlons-en.",
+        "mots_cles": "#ParlonsVIH",
+        "consignes": "Publiez le texte sans le modifier.",
+        "reseaux": [
+            {"reseau": "facebook", "format": "publication"},
+            {"reseau": "whatsapp", "format": "statut"},
+        ],
+        "jour": JOUR,
+        "relu_par_professionnel": True,
+        "relecteur": "Dr Keïta",
+        **autres,
+    }
+
+
+async def _publier(
+    client: AsyncClient, reference: str, entetes: dict[str, str], **autres: Any
+) -> Any:
+    return await client.post(
+        f"{API}/campagnes/{reference}/missions", json=_mission(**autres), headers=entetes
+    )
+
+
+def _il_est(monkeypatch: pytest.MonkeyPatch, jour: int, heure: int = 10) -> None:
+    instant = datetime(2026, 12, jour, heure, 0, tzinfo=UTC)
+    monkeypatch.setattr(horloge, "maintenant", lambda: instant)
+
+
+async def _plans_ouverts(client: AsyncClient, entetes: dict[str, str]) -> list[dict[str, Any]]:
+    espace = await ok(await client.get(ESPACE, headers=entetes))
+    return [p for c in espace["campagnes"] for p in c["plans"] if p["ouvert"]]
+
+
+async def test_une_mission_de_longue_duree_en_un_envoi(
+    app: FastAPI, client: AsyncClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    await nommer_editeur(client)
+    ca = await lancer(client, await campagne(client))
+    ref = ca["reference"]
+    awa, _ = await benevole(client, 10, [ref])
+
+    refus = [
+        {"texte_publication": ""},  # rien à publier
+        {"relu_par_professionnel": False},  # la campagne exige la relecture
+        {"relecteur": ""},
+        {"fin": "2026-11-30"},  # finit avant de commencer
+        {"fin": "2027-01-15"},  # hors des dates de la campagne
+        {"reseaux": []},
+        {"reseaux": [{"reseau": "myspace", "format": "publication"}]},
+    ]
+    for corps in refus:
+        assert (await _publier(client, ref, PROPRIETAIRE, **corps)).status_code == 422, corps
+
+    # Le propriétaire publie seul : la mission s'ouvre, son texte est validé du même geste.
+    mission = await ok(await _publier(client, ref, PROPRIETAIRE, fin="2026-12-10"), 201)
+    assert mission["statut"] == "publie" and mission["longue_duree"]
+    assert mission["fin"] == "2026-12-10" and mission["libelle_auteur"] == "Propriétaire"
+    assert mission["mode_choix"] == "multiple" and mission["max_choix"] == 2
+    assert mission["rapports_jusquau"].startswith("2026-12-13T23:59")  # trois jours après la fin
+    assert all(o["contenu_valide"] for o in mission["offres"])
+
+    # Une mission du jour peut s'ajouter le même jour : plusieurs missions par jour.
+    tiktok = [{"reseau": "tiktok", "format": "video"}]
+    du_jour = await ok(await _publier(client, ref, PROPRIETAIRE, reseaux=tiktok), 201)
+    assert du_jour["fin"] is None and not du_jour["longue_duree"]
+
+    # Le 5 décembre, la mission longue est toujours proposée ; celle du 1er ne l'est plus.
+    _il_est(monkeypatch, 5)
+    ouverts = await _plans_ouverts(client, awa)
+    assert [p["id"] for p in ouverts] == [mission["id"]]
+    prise = await client.post(
+        f"{ESPACE}/choix",
+        headers=awa,
+        json={"plan_id": mission["id"], "offres": [mission["offres"][0]["id"]]},
+    )
+    await ok(prise, 201)
+    espace = await ok(await client.get(ESPACE, headers=awa))
+    (affectation,) = [m for c in espace["campagnes"] for m in c["missions"]]
+    assert affectation["jour"] == "2026-12-05"  # le jour de la prise
+    releve = {
+        "affectation_id": affectation["id"],
+        "publie_le": "2026-12-05T09:00:00Z",
+        "observe_le": "2026-12-05T09:30:00Z",
+        "lien_publication": "https://www.facebook.com/awa/posts/77",
+        "mesures": {"vues": 40},
+        "revision_attendue": 0,
+    }
+    await ok(await client.post(f"{ESPACE}/releves", json=releve, headers=awa))
+
+    # Après sa fin, la mission ne se prend plus.
+    _il_est(monkeypatch, 11)
+    assert await _plans_ouverts(client, awa) == []
+    actions = await journal(app)
+    assert actions.count("digital.mission_publiee") == 2
+
+
+async def test_la_direction_publie_selon_la_regle_de_son_organisation(
+    app: FastAPI, client: AsyncClient
+) -> None:
+    await nommer_editeur(client)
+    # L'organisation qui porte la campagne fixe la règle de publication de sa direction.
+    structure = await ok(
+        await client.post(f"{API}/structures", json={"nom": "ONG Kènèya"}, headers=PROPRIETAIRE),
+        201,
+    )
+    ca = await lancer(client, await campagne(client, structure_id=structure["id"]))
+    ref = ca["reference"]
+    awa, _ = await benevole(client, 10, [ref])
+    direction = compte(20, "Fatou Traoré")
+    await habiliter(client, direction, "direction", campagnes=[ref])
+    regle = f"{API}/structures/{structure['id']}/regle-de-publication"
+
+    # Par défaut, la direction publie seule, comme avant.
+    seule = await ok(await _publier(client, ref, direction), 201)
+    assert seule["statut"] == "publie" and seule["libelle_auteur"] == "Direction"
+
+    # Le propriétaire seul règle l'organisation : « après mon accord ».
+    assert (
+        await client.put(regle, json={"validation_proprietaire": True}, headers=direction)
+    ).status_code == 403
+    reglee = await ok(
+        await client.put(regle, json={"validation_proprietaire": True}, headers=PROPRIETAIRE)
+    )
+    assert reglee["validation_proprietaire"] is True
+
+    attente = await ok(await _publier(client, ref, direction, titre="Les centres ouverts"), 201)
+    assert attente["statut"] == "a_valider" and attente["etat"] == "a_valider"
+    assert not any(o["contenu_valide"] for o in attente["offres"])
+    assert [p["id"] for p in await _plans_ouverts(client, awa)] == [seule["id"]]
+
+    # Republier par la modification du plan ne contourne pas l'accord.
+    corps = {
+        "jour": JOUR,
+        "statut": "publie",
+        "mode_choix": attente["mode_choix"],
+        "max_choix": attente["max_choix"],
+        "offres": [
+            {
+                "id": o["id"],
+                "titre": o["titre"],
+                "reseau": o["reseau"],
+                "format": o["format"],
+                "contenu_id": o["contenu_id"],
+                "contenu_version": o["contenu_version"],
+            }
+            for o in attente["offres"]
+        ],
+        "revision_attendue": attente["revision"],
+    }
+    url = f"{API}/plans-digitaux/{attente['id']}"
+    toujours = await ok(await client.put(url, json=corps, headers=direction))
+    assert toujours["statut"] == "a_valider"
+
+    # L'accord appartient au propriétaire.
+    accord = f"{url}/accord"
+    demande = {"accepte": True, "revision_attendue": toujours["revision"]}
+    assert (await client.post(accord, json=demande, headers=direction)).status_code == 403
+    publiee = await ok(await client.post(accord, json=demande, headers=PROPRIETAIRE))
+    assert publiee["statut"] == "publie" and publiee["valide_le"]
+    assert all(o["contenu_valide"] for o in publiee["offres"])
+    assert len(await _plans_ouverts(client, awa)) == 2
+    encore = {"accepte": True, "revision_attendue": publiee["revision"]}
+    assert (await client.post(accord, json=encore, headers=PROPRIETAIRE)).status_code == 409
+
+    # Une mission renvoyée redevient un brouillon de son auteur.
+    autre = await ok(await _publier(client, ref, direction, titre="Le quiz du vendredi"), 201)
+    renvoi = {"accepte": False, "revision_attendue": autre["revision"]}
+    renvoyee = await ok(
+        await client.post(
+            f"{API}/plans-digitaux/{autre['id']}/accord", json=renvoi, headers=PROPRIETAIRE
+        )
+    )
+    assert renvoyee["statut"] == "brouillon"
+
+    actions = await journal(app)
+    for action in (
+        "digital.mission_a_valider",
+        "digital.mission_validee",
+        "digital.mission_refusee",
+        "structure.reglee",
+    ):
+        assert action in actions
+
+
+def _png() -> bytes:
+    from io import BytesIO
+
+    from PIL import Image
+
+    sortie = BytesIO()
+    Image.new("RGB", (1080, 1080), (200, 30, 30)).save(sortie, "PNG")
+    return sortie.getvalue()
+
+
+async def test_le_visuel_depose_rejoint_la_mission(client: AsyncClient) -> None:
+    await nommer_editeur(client)
+    ca = await lancer(client, await campagne(client))
+    ref = ca["reference"]
+    awa, _ = await benevole(client, 10, [ref])
+
+    async def deposer() -> Any:
+        return await ok(
+            await client.post(
+                f"{API}/campagnes/{ref}/fichiers",
+                headers=PROPRIETAIRE,
+                files={"fichier": ("visuel.png", _png(), "image/png")},
+                data={"atteste": "true", "categorie": "support", "pour_benevoles": "true"},
+            ),
+            201,
+        )
+
+    visuel = await deposer()
+    mission = await ok(await _publier(client, ref, PROPRIETAIRE, fichiers=[visuel["id"]]), 201)
+    # Le fichier rejoint un texte neuf avant sa validation : la mission reste proposée.
+    assert mission["statut"] == "publie" and all(o["contenu_valide"] for o in mission["offres"])
+    (plan_,) = await _plans_ouverts(client, awa)
+    assert [s["id"] for o in plan_["offres"] for s in o["supports"]][:1] == [visuel["id"]]
+    # Un fichier déjà rattaché ne se joint pas une seconde fois.
+    encore = await _publier(client, ref, PROPRIETAIRE, fichiers=[visuel["id"]])
+    assert encore.status_code == 422
+
+    # Sur un texte déjà validé, un nouveau visuel fait une nouvelle version, validée du même geste
+    # par le propriétaire, et la relecture du professionnel est redemandée.
+    contenu_id = mission["offres"][0]["contenu_id"]
+    second = await deposer()
+    sans_relecture = await _publier(
+        client, ref, PROPRIETAIRE, contenu_id=contenu_id, fichiers=[second["id"]],
+        relu_par_professionnel=False,
+    )  # fmt: skip
+    assert sans_relecture.status_code == 422
+    reprise = await ok(
+        await _publier(client, ref, PROPRIETAIRE, contenu_id=contenu_id, fichiers=[second["id"]]),
+        201,
+    )
+    assert reprise["offres"][0]["contenu_version"] == 2
+    assert all(o["contenu_valide"] for o in reprise["offres"])

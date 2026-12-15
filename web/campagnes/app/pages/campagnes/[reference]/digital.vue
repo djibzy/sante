@@ -7,7 +7,7 @@ import type { Objectif, Plan, TableauDigital } from '~/types/campagnes'
 const { reference, campagne, chargerCampagne, erreurCampagne } = useCampagne()
 useSeoMeta({ title: 'Digital', robots: 'noindex' })
 const { appeler } = useApiCampagnes()
-const { quandPret, pilote } = useMoi()
+const { quandPret, pilote, a } = useMoi()
 const { referentiel, chargerReferentiel } = useReferentiel()
 const tableau = ref<TableauDigital | null>(null)
 const erreur = ref('')
@@ -78,8 +78,8 @@ const changerStatut = (p: Plan, statut: Plan['statut']) => ecrire(
   () => appeler(`/api/v1/plans-digitaux/${p.id}`, {
     method: 'PUT',
     body: {
-      jour: p.jour, mode_choix: p.mode_choix, max_choix: p.max_choix, statut, revision_attendue: p.revision,
-      ouvre_le: p.ouvre_le, ferme_le: p.ferme_le,
+      jour: p.jour, fin: p.fin, mode_choix: p.mode_choix, max_choix: p.max_choix, statut, revision_attendue: p.revision,
+      ouvre_le: p.ouvre_le, ferme_le: p.ferme_le, rapports_jusquau: p.rapports_choisis,
       offres: p.offres.map(o => ({
         id: o.id, titre: o.titre, reseau: o.reseau, format: o.format, consignes: o.consignes,
         lien_ressource: o.lien_ressource, contenu_id: o.contenu_id, contenu_version: o.contenu_version,
@@ -87,6 +87,12 @@ const changerStatut = (p: Plan, statut: Plan['statut']) => ecrire(
     },
   }),
   statut === 'publie' ? 'Plan publié : les bénévoles peuvent choisir.' : 'Plan fermé : plus de nouveau choix.',
+)
+
+/** L'accord du propriétaire sur une mission envoyée par une direction. */
+const accorder = (p: Plan, accepte: boolean) => ecrire(
+  () => appeler(`/api/v1/plans-digitaux/${p.id}/accord`, { method: 'POST', body: { accepte, revision_attendue: p.revision } }),
+  accepte ? 'Mission publiée : les bénévoles peuvent la prendre.' : 'Mission renvoyée en brouillon à son auteur.',
 )
 
 const enregistrerCibles = (objectifs: Objectif[]) => ecrire(
@@ -160,9 +166,11 @@ quandPret(async () => {
           />
           <article v-else class="carte ligne">
             <header>
-              <h3>{{ jourLong(p.jour) }}</h3>
-              <span class="pastille" :class="{ 'pastille-succes': p.etat === 'ouvert', 'pastille-accent': p.etat === 'programme', 'pastille-attente': p.etat === 'brouillon' || p.etat === 'ferme' }">{{ p.libelle_etat }}</span>
+              <h3>{{ p.fin ? `Du ${jourLong(p.jour)} au ${jourLong(p.fin)}` : jourLong(p.jour) }}</h3>
+              <span class="pastille" :class="{ 'pastille-succes': p.etat === 'ouvert', 'pastille-accent': p.etat === 'programme' || p.etat === 'a_valider', 'pastille-attente': p.etat === 'brouillon' || p.etat === 'ferme' }">{{ p.libelle_etat }}</span>
             </header>
+            <p v-if="tableau?.pilotage && p.libelle_auteur" class="aide">Publiée par : {{ p.libelle_auteur.toLowerCase() }}<template v-if="p.statut === 'a_valider'"> · attend l'accord du propriétaire</template></p>
+            <p v-if="tableau?.pilotage" class="aide">Preuves acceptées jusqu'au {{ instantCourt(p.rapports_jusquau).replace(/^le /, '') }}</p>
             <p v-if="p.ouvre_le || p.ferme_le" class="aide">
               <template v-if="p.ouvre_le">Ouvre {{ instantCourt(p.ouvre_le) }}</template><template v-if="p.ouvre_le && p.ferme_le"> · </template><template v-if="p.ferme_le">Ferme {{ instantCourt(p.ferme_le) }}</template>
             </p>
@@ -178,6 +186,10 @@ quandPret(async () => {
               <button type="button" class="bouton bouton-discret" @click="ouvrir(p.id)">Modifier</button>
               <button type="button" class="bouton bouton-discret" @click="ouvrir('nouveau', p)">Copier pour un autre jour</button>
               <button v-if="p.statut === 'brouillon'" type="button" class="bouton bouton-secondaire bouton-petit" :disabled="envoi" @click="changerStatut(p, 'publie')">Publier</button>
+              <template v-if="p.statut === 'a_valider' && a('proprietaire')">
+                <button type="button" class="bouton bouton-petit" :disabled="envoi" @click="accorder(p, true)">Donner mon accord et publier</button>
+                <button type="button" class="bouton bouton-discret" :disabled="envoi" @click="accorder(p, false)">Renvoyer à son auteur</button>
+              </template>
               <button v-if="p.statut === 'publie'" type="button" class="bouton bouton-discret" :disabled="envoi" @click="changerStatut(p, 'ferme')">Fermer aux nouveaux choix</button>
               <button v-if="p.statut === 'ferme'" type="button" class="bouton bouton-discret" :disabled="envoi" @click="changerStatut(p, 'publie')">Rouvrir</button>
               <BoutonSupprimer

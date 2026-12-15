@@ -162,6 +162,8 @@ export interface Structure {
   commune: string
   contact_nom: string
   contact_canal: string
+  /** La direction des campagnes de cette organisation publie après l'accord du propriétaire. */
+  validation_proprietaire: boolean
   revision: number
 }
 
@@ -413,9 +415,15 @@ export interface Offre {
 export interface Plan {
   id: string
   jour: string
+  /** Dernier jour d'une mission de longue durée ; vide : un seul jour. */
+  fin: string | null
+  longue_duree: boolean
+  auteur_role: string
+  libelle_auteur: string
+  valide_le: string | null
   mode_choix: 'unique' | 'multiple'
   max_choix: number
-  statut: 'brouillon' | 'publie' | 'ferme'
+  statut: 'brouillon' | 'a_valider' | 'publie' | 'ferme'
   libelle_statut: string
   // Programmation : vides, le plan ouvre dès sa publication et ferme à la fin de son jour.
   ouvre_le: string | null
@@ -423,7 +431,7 @@ export interface Plan {
   rapports_choisis: string | null
   rapports_jusquau: string
   rapports_ouverts: boolean
-  etat: 'brouillon' | 'programme' | 'ouvert' | 'ferme'
+  etat: 'brouillon' | 'a_valider' | 'programme' | 'ouvert' | 'ferme'
   libelle_etat: string
   revision: number
   offres: Offre[]

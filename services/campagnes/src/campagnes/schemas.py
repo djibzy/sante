@@ -389,6 +389,8 @@ class OffreEntree(Entree):
 
 class PlanEntree(Entree):
     jour: date
+    # Le dernier jour d'une mission de longue durée ; vide : un seul jour.
+    fin: date | None = None
     mode_choix: ModeChoix = ModeChoix.UNIQUE
     max_choix: Annotated[int, Field(ge=1, le=7)] = 1
     statut: StatutPlan = StatutPlan.BROUILLON
@@ -398,6 +400,43 @@ class PlanEntree(Entree):
     rapports_jusquau: datetime | None = None
     offres: list[OffreEntree] = Field(min_length=1, max_length=14)
     revision_attendue: Revision | None = None
+
+
+class ReseauFormat(Entree):
+    reseau: Annotated[str, StringConstraints(max_length=20)]
+    format: Annotated[str, StringConstraints(max_length=20)]
+
+
+class PublicationEntree(Entree):
+    """« Publier une mission » en un envoi : le texte (nouveau, ou un contenu déjà écrit), les
+    réseaux, puis quand. Le reste prend des valeurs par défaut."""
+
+    contenu_id: UUID | None = None
+    titre: Titre
+    texte_publication: Court = ""
+    mots_cles: Court = ""
+    lien: Lien = ""
+    consignes: Court = ""
+    reseaux: list[ReseauFormat] = Field(min_length=1, max_length=7)
+    jour: date
+    fin: date | None = None
+    ouvre_le: datetime | None = None
+    rapports_jusquau: datetime | None = None
+    # La relecture d'un professionnel, quand la campagne l'exige : cochée par l'auteur.
+    relu_par_professionnel: bool = False
+    relecteur: Nom = ""
+    # Les visuels, vidéos ou sons déjà déposés (sans contenu) à joindre au texte.
+    fichiers: list[UUID] = Field(default_factory=list, max_length=4)
+    brouillon: bool = False
+
+
+class AccordMission(Entree):
+    accepte: bool
+    revision_attendue: Revision
+
+
+class RegleDePublication(Entree):
+    validation_proprietaire: bool
 
 
 class ObjectifEntree(Entree):

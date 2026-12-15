@@ -103,6 +103,11 @@ class Structure(IdMixin, HorodatageMixin, Base):
     commune: Mapped[str] = mapped_column(String(100), nullable=False, default="")
     contact_nom: Mapped[str] = mapped_column(String(NOM), nullable=False, default="")
     contact_canal: Mapped[str] = mapped_column(String(TEXTE), nullable=False, default="")
+    # La règle de publication de l'organisation : sa direction publie seule (faux), ou ses
+    # missions attendent l'accord du propriétaire (vrai).
+    validation_proprietaire: Mapped[bool] = mapped_column(
+        nullable=False, default=False, server_default=false()
+    )
     revision: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
 
 
@@ -444,7 +449,9 @@ class DemandeAcces(IdMixin, HorodatageMixin, Base):
 
 
 class PlanDigital(IdMixin, HorodatageMixin, Base):
-    """Le plan d'un jour : les offres parmi lesquelles un bénévole choisit."""
+    """Une mission digitale publiée : les offres parmi lesquelles un bénévole choisit, pour un
+    jour (`jour`) ou une longue durée (du `jour` au `fin`). Plusieurs missions peuvent couvrir le
+    même jour."""
 
     __tablename__ = "plans_digitaux"
     __table_args__ = (
@@ -454,13 +461,16 @@ class PlanDigital(IdMixin, HorodatageMixin, Base):
         CheckConstraint(
             "ouvre_le IS NULL OR ferme_le IS NULL OR ferme_le > ouvre_le", name="programmation"
         ),
-        UniqueConstraint("campagne_id", "jour", name="uq_plans_digitaux_jour"),
+        CheckConstraint("fin IS NULL OR fin >= jour", name="duree"),
+        Index("ix_plans_digitaux_campagne_jour", "campagne_id", "jour"),
     )
 
     campagne_id: Mapped[UUID] = mapped_column(
         ForeignKey("campagnes.id", ondelete="CASCADE"), nullable=False
     )
     jour: Mapped[date] = mapped_column(Date, nullable=False)
+    # Le dernier jour d'une mission de longue durée ; vide : la mission dure un jour.
+    fin: Mapped[date | None] = mapped_column(Date)
     mode_choix: Mapped[str] = mapped_column(String(8), nullable=False, default=ModeChoix.UNIQUE)
     max_choix: Mapped[int] = mapped_column(SmallInteger, nullable=False, default=1)
     statut: Mapped[str] = mapped_column(String(10), nullable=False, default=StatutPlan.BROUILLON)
@@ -472,6 +482,13 @@ class PlanDigital(IdMixin, HorodatageMixin, Base):
     # La fenêtre des rapports : un bénévole envoie sa preuve et ses compteurs jusqu'à cet
     # instant. Vide : la fin du jour de la mission, plus `vues.DELAI_RAPPORTS`.
     rapports_jusquau: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # Qui l'a publiée (compte et rôle), puis qui a donné l'accord quand il en fallait un.
+    auteur_id: Mapped[UUID | None] = mapped_column(Uuid)
+    auteur_role: Mapped[str] = mapped_column(
+        String(24), nullable=False, default="", server_default=""
+    )
+    valide_par: Mapped[UUID | None] = mapped_column(Uuid)
+    valide_le: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     revision: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
 
     offres: Mapped[list["OffreDigitale"]] = relationship(
