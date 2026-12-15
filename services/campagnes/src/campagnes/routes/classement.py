@@ -5,6 +5,7 @@ du bénévole ne reçoit aucun champ de plus.
 """
 
 from collections import defaultdict
+from collections.abc import Iterable
 from typing import Any, Literal
 from uuid import UUID
 
@@ -15,15 +16,17 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from campagnes import acces, horloge, niveaux, vues
 from campagnes.acces import Contexte
 from campagnes.models import Affectation, Campagne, Profil, ReleveDigital
-from campagnes.referentiel import Genre, Presence, StatutMission, StatutReleve
+from campagnes.referentiel import Genre, Presence, StatutDemande, StatutMission, StatutReleve
 from campagnes.routes import COORDINATEUR, Recherche, contient, parametres
-from campagnes.routes.coordination import _habilites
+from campagnes.routes.coordination import _habilites, _visibles
 from socle.db import session_db
 
 routeur = APIRouter(prefix="/api/v1", tags=["coordination"])
 
 # Au-delà, la liste est tronquée : l'essai de charge porte sur 1 000 bénévoles par campagne.
 PLAFOND = 2000
+# Les premiers seulement : de quoi choisir, pas un second annuaire.
+PRIORITAIRES = 100
 
 
 @routeur.get(
@@ -99,13 +102,101 @@ async def classement(
     }
 
 
+@routeur.get(
+    "/campagnes/{reference}/prioritaires",
+    summary="Pour une campagne rémunérée : les bénévoles qui ont le plus de points",
+)
+async def prioritaires(
+    reference: str,
+    request: Request,
+    ctx: Contexte = Depends(COORDINATEUR),
+    session: AsyncSession = Depends(session_db),
+) -> dict[str, Any]:
+    """Les bénévoles approuvés de l'annuaire que je vois, classés par points toutes campagnes
+    réunies : ceux qui ont le plus tenu passent d'abord sur une campagne rémunérée. Rien n'est
+    gardé : les points se recalculent à chaque lecture."""
+    campagne = await acces.campagne(session, ctx, reference)
+    acces.nominatif_ouvert(campagne, parametres(request))
+    requete = select(Profil).where(
+        Profil.efface_le.is_(None), Profil.statut_demande == StatutDemande.APPROUVEE
+    )
+    perimetre = _visibles(ctx)
+    if perimetre is not None:
+        requete = requete.where(perimetre)
+    profils = list(await session.scalars(requete.limit(PLAFOND)))
+    points = await points_cumules(session, (p.id for p in profils))
+    dedans = set(
+        await session.scalars(
+            select(Affectation.profil_id)
+            .where(Affectation.campagne_id == campagne.id)
+            .union(_habilites([campagne.id]))
+        )
+    )
+    classes = sorted(
+        (p for p in profils if points.get(p.id)),
+        key=lambda p: (-points[p.id], p.nom.lower(), p.prenom.lower()),
+    )[:PRIORITAIRES]
+    return {
+        "remuneree": campagne.remuneree,
+        "benevoles": [
+            {
+                "id": p.id,
+                "prenom": p.prenom,
+                "nom": p.nom,
+                "telephone": p.telephone,
+                "zone": p.zone,
+                "points": points[p.id],
+                "dans_la_campagne": p.id in dedans,
+            }
+            for p in classes
+        ],
+        "regle": (
+            "Points gagnés dans toutes les campagnes : présence notée 3, publication relue 3, "
+            "déclarée 1 ; absence −2, publication sans preuve −1. Les plus hauts d'abord."
+        ),
+    }
+
+
 async def participations(
-    session: AsyncSession, campagne: Campagne, genres: tuple[Genre, ...]
+    session: AsyncSession,
+    campagne: Campagne,
+    genres: tuple[Genre, ...] = (Genre.PHYSIQUE, Genre.DIGITALE),
+    profil_id: UUID | None = None,
 ) -> dict[UUID, niveaux.Participation]:
     """Ce que chaque bénévole a fait dans la campagne, missions annulées exclues."""
+    conditions: list[Any] = [
+        Affectation.campagne_id == campagne.id,
+        Affectation.genre.in_([g.value for g in genres]),
+    ]
+    if profil_id is not None:
+        conditions.append(Affectation.profil_id == profil_id)
+    parts: dict[UUID, niveaux.Participation] = defaultdict(niveaux.Participation)
+    for (_, profil), part in (await _compter(session, conditions)).items():
+        parts[profil] = part
+    return parts
+
+
+async def points_cumules(session: AsyncSession, profil_ids: Iterable[UUID]) -> dict[UUID, int]:
+    """Les points de chaque bénévole, toutes campagnes réunies : la somme des points gagnés dans
+    chacune (une campagne mal partie ne retire rien aux autres). Ils départagent les bénévoles
+    pour une campagne rémunérée."""
+    ids = list(set(profil_ids))
+    if not ids:
+        return {}
+    totaux: dict[UUID, int] = dict.fromkeys(ids, 0)
+    for (_, profil), part in (await _compter(session, [Affectation.profil_id.in_(ids)])).items():
+        totaux[profil] += part.points
+    return totaux
+
+
+async def _compter(
+    session: AsyncSession, conditions: list[Any]
+) -> dict[tuple[UUID, UUID], niveaux.Participation]:
+    """La participation par campagne et par bénévole, missions annulées exclues."""
     aujourdhui = horloge.aujourd_hui()
     lignes = await session.execute(
         select(
+            Affectation.campagne_id,
             Affectation.profil_id,
             Affectation.genre,
             Affectation.jour,
@@ -114,15 +205,11 @@ async def participations(
             ReleveDigital.publie_le,
         )
         .outerjoin(ReleveDigital, ReleveDigital.affectation_id == Affectation.id)
-        .where(
-            Affectation.campagne_id == campagne.id,
-            Affectation.statut != StatutMission.ANNULEE,
-            Affectation.genre.in_([g.value for g in genres]),
-        )
+        .where(Affectation.statut != StatutMission.ANNULEE, *conditions)
     )
-    parts: dict[UUID, niveaux.Participation] = defaultdict(niveaux.Participation)
-    for profil_id, genre, jour, presence, statut_releve, publie_le in lignes:
-        p = parts[profil_id]
+    parts: dict[tuple[UUID, UUID], niveaux.Participation] = defaultdict(niveaux.Participation)
+    for campagne_id, profil_id, genre, jour, presence, statut_releve, publie_le in lignes:
+        p = parts[(campagne_id, profil_id)]
         passee = jour is not None and jour < aujourdhui
         fait: Any = None
         if genre == Genre.PHYSIQUE:

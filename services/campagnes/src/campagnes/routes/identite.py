@@ -33,6 +33,7 @@ from campagnes.referentiel import (
     LIBELLES_ROLE_LOGO,
     LOGOS_MAX,
     Cycle,
+    OuvertureAttestation,
     Role,
     RoleLogo,
 )
@@ -45,7 +46,7 @@ from campagnes.routes import (
     parametres,
 )
 from campagnes.routes.campagnes import _detail
-from campagnes.schemas import IdentiteEntree, LogosEntree
+from campagnes.schemas import IdentiteEntree, LogosEntree, RegleAttestationEntree
 from socle.db import session_db
 from socle.limites import LimiteDebit, LimiteParCompte
 
@@ -58,6 +59,7 @@ EXEMPLE = {
     "terrain": {"missions": 3, "heures": 7.5, "dernier_jour": None},
     "direct": {"missions": 1, "heures": 0.0, "dernier_jour": None},
     "publications": 12,
+    "jours": 8,
     "attestable": True,
 }
 
@@ -94,6 +96,49 @@ async def regler_l_identite(
     acces.tracer(
         session, ctx, request, "campagne.identite", "campagne", campagne.reference,
         {"logo": campagne.logo_id is not None, "couleur": campagne.couleur},
+    )  # fmt: skip
+    await session.commit()
+    return await _detail(session, ctx, request, campagne)
+
+
+@routeur.put(
+    "/campagnes/{reference}/regle-attestation",
+    summary="Quand l'attestation se débloque et s'ouvre, et si la campagne est rémunérée",
+)
+async def regler_l_attestation(
+    reference: str,
+    donnees: RegleAttestationEntree,
+    request: Request,
+    ctx: Contexte = Depends(PILOTE),
+    session: AsyncSession = Depends(session_db),
+) -> dict[str, Any]:
+    """`jours_requis` : jours de participation (présence notée ou publication déclarée) qui
+    débloquent l'attestation ; pas plus que la campagne n'a de jours. `ouverture` : dès le seuil,
+    à la fin de la campagne, ou quand la coordination ouvre (`ouverte`)."""
+    campagne = await acces.campagne(session, ctx, reference, verrou=True)
+    acces.verifier_revision(campagne, donnees.revision_attendue)
+    acces.evaluable(campagne)  # les téléchargements s'ouvrent aussi après la clôture
+    duree = engagements.duree(campagne)
+    if duree is not None and donnees.jours_requis > duree:
+        raise invalide(
+            f"La campagne dure {duree} jours : le seuil ne peut pas dépasser {duree} jours."
+        )
+    campagne.attestation_jours_requis = donnees.jours_requis
+    campagne.attestation_ouverture = donnees.ouverture
+    if donnees.ouverture == OuvertureAttestation.MANUELLE and donnees.ouverte:
+        campagne.attestation_ouverte_le = campagne.attestation_ouverte_le or horloge.maintenant()
+    else:
+        campagne.attestation_ouverte_le = None
+    campagne.remuneree = donnees.remuneree
+    campagne.revision += 1
+    acces.tracer(
+        session, ctx, request, "campagne.regle_attestation", "campagne", campagne.reference,
+        {
+            "jours_requis": campagne.attestation_jours_requis,
+            "ouverture": campagne.attestation_ouverture,
+            "ouverte": campagne.attestation_ouverte_le is not None,
+            "remuneree": campagne.remuneree,
+        },
     )  # fmt: skip
     await session.commit()
     return await _detail(session, ctx, request, campagne)
@@ -405,7 +450,11 @@ async def attestations_en_lot(
     pages = []
     for profil in profils:
         participation = await engagements.participation(session, campagne, profil)
-        if not participation["attestable"]:
+        # Le seuil de jours de la campagne vaut aussi pour le lot.
+        if not (
+            participation["attestable"]
+            and participation["jours"] >= campagne.attestation_jours_requis
+        ):
             continue
         emise = await identite.emettre(session, campagne, profil)
         pages.append(
@@ -421,8 +470,8 @@ async def attestations_en_lot(
         )
     if not pages:
         raise conflit(
-            "Aucun bénévole n'a encore de mission tenue ni de publication déclarée dans cette "
-            "campagne."
+            "Aucun bénévole n'a encore atteint le seuil de l'attestation dans cette campagne "
+            f"({campagne.attestation_jours_requis} jour(s) de participation)."
         )
     contenu = await run_in_threadpool(
         documents.attestations_pdf, pages, f"Attestations de la campagne {campagne.reference}"

@@ -17,6 +17,9 @@ const decline = ref<string | null>(null)
 
 // Campagnes finies dont l'attestation attend d'être téléchargée : rappelées en tête de page.
 const aTelecharger = computed(() => (engagements.value?.campagnes ?? []).filter(c => c.terminee && c.attestable))
+// La barre couvre la durée de la campagne (sinon le seuil) ; le trait marque le seuil.
+const largeur = (jours: number, c: EngagementCampagne) =>
+  Math.min(100, Math.round((100 * jours) / Math.max(1, c.progression.jours_campagne ?? c.progression.jours_requis)))
 const jusquAu = (c: EngagementCampagne) => (c.conservation_jusqu_au ? jourLong(c.conservation_jusqu_au) : null)
 
 const aVenir = computed(() => (espace.value?.missions ?? []).filter(m => m.statut !== 'annulee' && m.statut !== 'realisee'))
@@ -144,6 +147,25 @@ quandPret(charger, ['benevole'])
             <article v-for="c in engagements.campagnes" :key="c.reference" class="carte ligne">
               <header><MarqueCampagne :reference="c.reference" :nom="c.nom" :identite="identiteDe(c.reference)" niveau="h3" :taille="40" /></header>
               <p class="kit"><NuxtLink :to="`/kit/${c.reference}`">Kit de la campagne : cadres et bandeaux pour vos photos et vidéos</NuxtLink></p>
+              <div class="progression" :class="{ atteint: c.progression.seuil_atteint }">
+                <p class="progression-titre">
+                  <strong>Mon attestation : {{ c.progression.jours_faits }} jour{{ c.progression.jours_faits > 1 ? 's' : '' }} sur {{ c.progression.jours_requis }} requis</strong>
+                  <span v-if="c.progression.jours_campagne" class="aide"> · campagne de {{ c.progression.jours_campagne }} jours</span>
+                </p>
+                <div
+                  class="barre" role="progressbar" :aria-valuenow="c.progression.jours_faits" aria-valuemin="0"
+                  :aria-valuemax="c.progression.jours_campagne ?? c.progression.jours_requis"
+                  :aria-label="`Jours de participation : ${c.progression.jours_faits}`"
+                >
+                  <span class="rempli" :style="{ width: `${largeur(c.progression.jours_faits, c)}%` }" />
+                  <span v-if="c.progression.jours_campagne" class="seuil" :style="{ left: `${largeur(c.progression.jours_requis, c)}%` }" title="Seuil de l'attestation" />
+                </div>
+                <p class="progression-message">{{ c.progression.message }}</p>
+                <p class="aide">
+                  <strong>{{ c.progression.points }} point{{ c.progression.points > 1 ? 's' : '' }}</strong> dans cette campagne<template v-if="c.progression.points_cumules !== c.progression.points">, {{ c.progression.points_cumules }} en tout</template>.
+                  {{ c.progression.priorite }}
+                </p>
+              </div>
               <template v-if="c.attestable">
                 <ul class="participation"><li v-for="ligne in c.participation" :key="ligne">{{ ligne }}</li></ul>
                 <div class="boutons">
@@ -154,7 +176,7 @@ quandPret(charger, ['benevole'])
                   <template v-else>Téléchargez-la avant la fin de la conservation : vos missions sont effacées quelques semaines après la campagne.</template>
                 </p>
               </template>
-              <p v-else class="aide">Votre attestation de participation se téléchargera ici après une première mission tenue ou une première publication déclarée.</p>
+
 
               <form v-if="c.avis_ouvert && !c.avis_donne" class="avis" @submit.prevent="donnerAvis(c)">
                 <h4>Votre avis sur cette campagne</h4>
@@ -202,6 +224,13 @@ h1 { font-size: 1.6rem; }
 h2 { font-size: 1.2rem; margin: 1.6rem 0 0.6rem; }
 .passee { background: var(--fond-doux); box-shadow: none; }
 .participation { margin: 0; padding-left: 1.2em; }
+.progression { display: grid; gap: 6px; margin: 8px 0 12px; padding: 10px 12px; border-radius: 10px; background: var(--fond-doux); }
+.progression p { margin: 0; }
+.barre { position: relative; height: 12px; border-radius: 6px; background: var(--bordure); overflow: visible; }
+.rempli { display: block; height: 100%; border-radius: 6px; background: var(--accent, var(--primaire)); transition: width .3s; }
+.atteint .rempli { background: var(--primaire); }
+.seuil { position: absolute; top: -3px; width: 3px; height: 18px; margin-left: -1px; border-radius: 2px; background: var(--texte); }
+.progression-message { font-weight: 600; }
 .kit { margin: 4px 0 8px; font-weight: 600; }
 .avis { display: grid; gap: 4px; margin-top: 10px; padding-top: 12px; border-top: 1px solid var(--bordure); }
 .avis h4 { margin: 0; font-size: 1.02rem; }

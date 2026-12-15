@@ -48,6 +48,7 @@ from campagnes.referentiel import (
     LIBELLES_MISSION,
     LIBELLES_MOTIF,
     LIBELLES_NATURE,
+    LIBELLES_OUVERTURE,
     LIBELLES_PARTENARIAT,
     LIBELLES_PHASE,
     LIBELLES_PLAN,
@@ -73,6 +74,7 @@ from campagnes.referentiel import (
     NatureActivite,
     NaturePartenariat,
     NatureSignalement,
+    OuvertureAttestation,
     Phase,
     PosteBudget,
     Presence,
@@ -229,6 +231,18 @@ def campagne_detail(
             "logo_id": c.logo_id,
             "signataire_nom": c.signataire_nom,
             "signataire_fonction": c.signataire_fonction,
+            "attestation": {
+                "jours_requis": c.attestation_jours_requis,
+                "ouverture": c.attestation_ouverture,
+                "libelle_ouverture": LIBELLES_OUVERTURE[
+                    OuvertureAttestation(c.attestation_ouverture)
+                ],
+                "ouverte_le": c.attestation_ouverte_le,
+                "jours_campagne": (
+                    (c.fin_le - c.debut_le).days + 1 if c.debut_le and c.fin_le else None
+                ),
+            },
+            "remuneree": c.remuneree,
             "prerequis": prerequis(c, activites),
         }
     return vue
