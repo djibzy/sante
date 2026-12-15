@@ -4,7 +4,7 @@ import type { BenevoleDuJour, PublicationsDuJour } from '~/types/campagnes'
 // L'écran du jour de l'équipe : combien ont publié, et qui relancer. Le responsable des
 // bénévoles y voit son travail du jour ; la direction y trouve aussi ce qui attend sa main.
 const { reference, campagne, chargerCampagne, erreurCampagne } = useCampagne()
-useSeoMeta({ title: 'Aujourd\'hui', robots: 'noindex' })
+useSeoMeta({ title: 'Lancer la journée', robots: 'noindex' })
 const { appeler } = useApiCampagnes()
 const { quandPret, pilote } = useMoi()
 const jour = ref<PublicationsDuJour | null>(null)
@@ -45,13 +45,13 @@ quandPret(() => Promise.all([chargerCampagne(), charger()]), COORDINATION)
     <AccesRole :roles="COORDINATION">
       <EnteteCampagne :campagne="campagne" :reference="reference" :erreur="erreurCampagne" />
       <div v-if="erreur" class="alerte alerte-erreur" role="alert">{{ erreur }}</div>
+      <LancerJournee v-if="pilote && campagne && campagne.mode !== 'physique'" :campagne="campagne" :reference="reference" @lance="charger" />
       <p v-if="!jour && !erreur" class="aide" role="status">Chargement…</p>
 
       <template v-if="jour">
-        <h2>Publications du {{ jourLong(jour.jour) }}</h2>
-        <p v-if="!jour.plan_publie" class="alerte alerte-info" role="note">
+        <h2>Qui a publié, le {{ jourLong(jour.jour) }}</h2>
+        <p v-if="!jour.plan_publie && !pilote" class="alerte alerte-info" role="note">
           Aucune publication n'est proposée aujourd'hui : les bénévoles n'ont rien à faire.
-          <NuxtLink v-if="pilote" :to="`/campagnes/${reference}/digital`">Préparer le plan du jour</NuxtLink>
         </p>
 
         <div class="chiffres">
@@ -92,8 +92,7 @@ quandPret(() => Promise.all([chargerCampagne(), charger()]), COORDINATION)
         </template>
 
         <p v-if="pilote" class="suite">
-          <NuxtLink :to="`/campagnes/${reference}`">Ce qui attend votre validation</NuxtLink>
-          · <NuxtLink :to="`/campagnes/${reference}/releves`">Relevés à relire</NuxtLink>
+          Le soir : <NuxtLink :to="`/campagnes/${reference}`">confirmer les chiffres des bénévoles et valider les textes</NuxtLink>
         </p>
       </template>
     </AccesRole>
