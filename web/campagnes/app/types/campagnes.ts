@@ -420,6 +420,9 @@ export interface Plan {
   // Programmation : vides, le plan ouvre dès sa publication et ferme à la fin de son jour.
   ouvre_le: string | null
   ferme_le: string | null
+  rapports_choisis: string | null
+  rapports_jusquau: string
+  rapports_ouverts: boolean
   etat: 'brouillon' | 'programme' | 'ouvert' | 'ferme'
   libelle_etat: string
   revision: number
@@ -561,6 +564,8 @@ export interface MissionDigitale {
   nom_format: string
   mesures: Choix[]
   lien_possible: boolean
+  rapports_jusquau: string
+  rapports_ouverts: boolean
   releve: Releve | null
 }
 

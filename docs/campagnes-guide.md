@@ -269,7 +269,11 @@ Telegram rappelle à chacun les publications des sept derniers jours restées sa
 (validés avec le texte) et ses fichiers (vidéo, visuel, son) déposés dans **Fichiers** et
 rattachés au contenu, remis aux bénévoles : la mission les propose au téléchargement, et « Copier
 le texte » copie le texte avec ses mots-clés. Une publication d'un jour passé ne se
-prend plus : son relevé ne pourrait plus être daté. Avec le bot Telegram, les bénévoles qui
+prend plus. **La preuve, elle, s'envoie tant que la mission accepte les rapports** : par défaut
+jusqu'au troisième jour après le jour du plan (23 h 59), ou jusqu'à la date choisie dans le plan
+(« Rapports acceptés jusqu'au », que vous pouvez prolonger, ou avancer pour fermer). La
+publication peut dater du jour prévu ou d'après ; la mission affiche la date limite, et après
+elle le bénévole lit que les rapports sont fermés et que son référent peut les rouvrir. Avec le bot Telegram, les bénévoles qui
 n'ont encore rien pris reçoivent à 8 h « les publications du jour sont prêtes ». Dans
 **Relevés**, vous lisez le compte rendu, ouvrez le lien, puis « Confirmer ce relevé » ou « Ne
 pas retenir » avec un motif. Le compte rendu n'entre ni dans les totaux, ni dans le journal, ni
@@ -333,7 +337,7 @@ donner. Elle s'écrit pendant la campagne ou après sa clôture. **Clôturer** a
 les missions et les relevés ; le plan, les risques, les valeurs des indicateurs et l'évaluation
 se complètent encore, jusqu'à l'**archivage**, qui fige tout.
 
-**L'identité de la campagne.** Dans **Préparer → Cadrage**, rubrique « Identité et
+**L'identité de la campagne.** Dans **Programmation → Cadrage**, rubrique « Identité et
 attestations » : le logo (une image déposée, ou les initiales de la campagne), la couleur (une
 teinte assez foncée pour qu'un texte blanc se lise dessus), le slogan ou le mot-dièse, et la
 fonction et le nom de la personne qui signe les attestations. Ils apparaissent en tête des pages

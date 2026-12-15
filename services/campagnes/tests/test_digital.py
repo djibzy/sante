@@ -688,3 +688,61 @@ async def test_une_campagne_en_pause_ne_donne_plus_de_mission(client: AsyncClien
     assert espace["campagnes"][0]["plans"] == []
     refus = await _choisir(client, entetes, plan_, 0)
     assert refus.status_code == 409 and "pause" in refus.json()["detail"]
+
+
+async def test_la_preuve_s_envoie_tant_que_les_rapports_sont_ouverts(
+    client: AsyncClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    ca, contenu = await _decor(client)
+    awa, _ = await benevole(client, 10, [ca["reference"]])
+    plan_ = await plan(client, ca["reference"], [offre(contenu)])
+    assert plan_["rapports_choisis"] is None
+    assert plan_["rapports_jusquau"].startswith("2026-12-04T23:59")  # trois jours après
+    await ok(await _choisir(client, awa, plan_, 0), 201)
+
+    def il_est(jour: int, heure: int) -> None:
+        instant = datetime(2026, 12, jour, heure, 0, tzinfo=UTC)
+        monkeypatch.setattr(horloge, "maintenant", lambda: instant)
+
+    # Deux jours plus tard : la mission est encore là, la preuve aussi, même pour une
+    # publication faite le lendemain du jour prévu.
+    il_est(3, 10)
+    (mission,) = await _missions(client, awa)
+    assert mission["rapports_ouverts"] and mission["rapports_jusquau"].startswith("2026-12-04")
+    avant = _releve(mission, publie_le="2026-11-30T21:00:00Z", observe_le="2026-12-03T09:00:00Z")
+    assert (await _declarer(client, awa, avant)).status_code == 422  # avant le jour prévu
+    tard = _releve(mission, publie_le="2026-12-02T21:00:00Z", observe_le="2026-12-03T09:00:00Z")
+    releve = await ok(await _declarer(client, awa, tard))
+
+    # Après la fenêtre : refusé, avec la date et la marche à suivre.
+    il_est(5, 9)
+    (mission,) = await _missions(client, awa)
+    assert not mission["rapports_ouverts"]
+    suite = {**tard, "observe_le": "2026-12-05T08:00:00Z", "revision_attendue": 1}
+    ferme = await _declarer(client, awa, suite)
+    assert ferme.status_code == 409 and "fermés depuis le 04/12 à 23:59" in ferme.text
+    capture = await client.post(
+        f"{ESPACE}/releves/{releve['id']}/capture",
+        headers=awa,
+        files={"fichier": ("capture.png", b"\x89PNG\r\n", "image/png")},
+    )
+    assert capture.status_code == 409
+
+    # La direction prolonge les rapports : la preuve repasse, et la mission reste à l'écran
+    # du bénévole même au-delà des jours récents.
+    corps = {
+        "jour": JOUR,
+        "statut": "publie",
+        "offres": [{**offre(contenu), "id": plan_["offres"][0]["id"]}],
+        "rapports_jusquau": "2026-12-20T23:59:00Z",
+        "revision_attendue": plan_["revision"],
+    }
+    url = f"{API}/plans-digitaux/{plan_['id']}"
+    trop_tot = {**corps, "rapports_jusquau": "2026-11-30T23:59:00Z"}
+    assert (await client.put(url, json=trop_tot, headers=PROPRIETAIRE)).status_code == 422
+    prolonge = await ok(await client.put(url, json=corps, headers=PROPRIETAIRE))
+    assert prolonge["rapports_choisis"].startswith("2026-12-20")
+    await ok(await _declarer(client, awa, suite))
+    il_est(15, 9)
+    (mission,) = await _missions(client, awa)
+    assert mission["rapports_ouverts"]

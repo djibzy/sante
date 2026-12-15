@@ -43,17 +43,19 @@ const erreur = ref('')
 const message = ref('')
 const envoi = ref(false)
 const copie = ref(false)
-const saisie = reactive({ heure: '', observe: '', lien: '', compteRendu: '', mesures: {} as Record<string, Comptage> })
+const saisie = reactive({ jourPublie: '', heure: '', observe: '', lien: '', compteRendu: '', mesures: {} as Record<string, Comptage> })
 
 const releve = computed(() => props.mission.releve)
 const jourVenu = computed(() => props.mission.jour <= aujourdHui())
-const active = computed(() => props.ouverte && props.mission.statut !== 'annulee')
+// La preuve s'envoie tant que la mission accepte les rapports, pas seulement le jour même.
+const active = computed(() => props.ouverte && props.mission.statut !== 'annulee' && props.mission.rapports_ouverts)
 const id = (suffixe: string) => `${props.mission.id}-${suffixe}`
 
 function ouvrir() {
   erreur.value = message.value = ''
   const r = releve.value
   Object.assign(saisie, {
+    jourPublie: r ? new Date(r.publie_le).toISOString().slice(0, 10) : props.mission.jour,
     heure: r ? new Date(r.publie_le).toISOString().slice(11, 16) : '',
     observe: maintenantLocal(),
     lien: r?.lien_publication ?? '',
@@ -81,7 +83,7 @@ async function declarer() {
       method: 'POST',
       body: {
         affectation_id: props.mission.id,
-        publie_le: `${props.mission.jour}T${saisie.heure}:00Z`,
+        publie_le: `${saisie.jourPublie}T${saisie.heure}:00Z`,
         observe_le: instant(saisie.observe),
         lien_publication: props.mission.lien_possible ? saisie.lien.trim() : '',
         mesures: Object.fromEntries(Object.entries(saisie.mesures).filter(([, valeur]) => valeur !== null)),
@@ -113,6 +115,10 @@ async function declarer() {
       <span v-else class="pastille pastille-accent">À publier</span>
     </header>
     <p>{{ mission.titre }} · {{ jourLong(mission.jour) }}</p>
+    <p v-if="mission.statut !== 'annulee' && ouverte" class="aide fenetre">
+      <template v-if="mission.rapports_ouverts">Preuves acceptées jusqu'au {{ formaterDateHeure(mission.rapports_jusquau) }}.</template>
+      <template v-else>Les rapports de cette mission sont fermés depuis le {{ formaterDateHeure(mission.rapports_jusquau) }}. Votre référent peut les rouvrir.</template>
+    </p>
     <BoutonAlarme v-if="active && !releve && mission.jour >= aujourdHui()" :mission-id="mission.id" :jour="mission.jour" />
     <div v-if="erreur" class="alerte alerte-erreur" role="alert">{{ erreur }}</div>
     <div v-if="message" class="alerte alerte-succes" role="status">{{ message }}</div>
@@ -161,7 +167,12 @@ async function declarer() {
         <p class="rappel">Recopiez les compteurs affichés par {{ mission.nom_reseau }} pour cette publication. Laissez vide ce que vous ne voyez pas. N'écrivez rien sur la santé de quiconque.</p>
         <div class="grille-champs">
           <div class="champ">
-            <label :for="id('heure')">Heure de publication ({{ jourLong(mission.jour) }})</label>
+            <label :for="id('jour-publie')">Jour de publication</label>
+            <input :id="id('jour-publie')" v-model="saisie.jourPublie" type="date" required :min="mission.jour" :max="aujourdHui()" :disabled="!!releve">
+            <span class="aide">Le jour prévu ({{ jourLong(mission.jour) }}) ou plus tard.</span>
+          </div>
+          <div class="champ">
+            <label :for="id('heure')">Heure de publication</label>
             <input :id="id('heure')" v-model="saisie.heure" type="time" required :disabled="!!releve">
             <span class="aide">Heure de Bamako.</span>
           </div>
@@ -195,6 +206,7 @@ async function declarer() {
 
 <style scoped>
 blockquote { margin: 4px 0; padding: 8px 12px; border-left: 3px solid var(--primaire); background: var(--fond-doux); border-radius: 0 8px 8px 0; user-select: all; }
+.fenetre { margin: 2px 0 6px; }
 .compte-rendu { margin: 4px 0; font-style: italic; overflow-wrap: anywhere; }
 .releve { border-top: 1px dashed var(--bordure); margin-top: 8px; padding-top: 12px; }
 .definitions { grid-template-columns: repeat(auto-fit, minmax(min(100%, 150px), 1fr)); margin: 4px 0; }

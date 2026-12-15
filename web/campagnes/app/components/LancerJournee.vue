@@ -248,7 +248,7 @@ onMounted(charger)
             {{ envoi ? 'Envoi…' : aValider ? 'Valider le texte et lancer la mission' : 'Lancer la mission du jour' }}
           </button>
         </div>
-        <p class="aide">Pour programmer une heure ou écrire des consignes par réseau : <NuxtLink :to="`/campagnes/${reference}/digital`">Préparer → Publications</NuxtLink>.</p>
+        <p class="aide">Pour programmer une heure ou écrire des consignes par réseau : <NuxtLink :to="`/campagnes/${reference}/digital`">Programmation → Publications</NuxtLink>.</p>
       </template>
     </template>
   </div>

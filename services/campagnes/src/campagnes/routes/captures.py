@@ -15,9 +15,9 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 from starlette.concurrency import run_in_threadpool
 
-from campagnes import acces, fichiers, horloge, vues
+from campagnes import acces, digital, fichiers, horloge, vues
 from campagnes.acces import Contexte
-from campagnes.models import Affectation, ReleveDigital
+from campagnes.models import Affectation, PlanDigital, ReleveDigital
 from campagnes.referentiel import PILOTAGE, MotifRevue, Role, StatutMission, StatutReleve
 from campagnes.routes import BENEVOLE, conflit, introuvable, invalide, parametres
 from campagnes.routes.espaces import LIMITE_SAISIES
@@ -68,6 +68,9 @@ async def joindre_une_capture(
     acces.nominatif_ouvert(campagne, parametres(request))
     if mission.statut == StatutMission.ANNULEE:
         raise conflit("Cette mission est annulée : elle ne reçoit plus de preuve.")
+    plan = await session.get(PlanDigital, mission.plan_id) if mission.plan_id else None
+    if plan is not None:
+        digital.verifier_fenetre(plan, horloge.maintenant())
     octets = await fichier.read(CAPTURE_MAX + 1)
     if len(octets) > CAPTURE_MAX:
         raise invalide("Capture trop lourde : 5 Mo au plus.")
