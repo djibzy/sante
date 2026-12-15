@@ -91,9 +91,12 @@ from campagnes.referentiel import (
     StatutRisque,
     StatutSignalement,
     TypeDemande,
+    cibles_admises,
     mesures_admises,
     nom_reseau,
 )
+
+CIBLES = cibles_admises()
 
 
 def structure(s: Structure) -> dict[str, Any]:
@@ -714,6 +717,8 @@ def fichier(
         "type": f.type_mime,
         "taille": f.taille,
         "contenu": contenu_.titre if contenu_ else "",
+        "cibles": list(f.cibles),
+        "libelles_cibles": [CIBLES.get(c, c) for c in f.cibles],
         "miniature": (
             {"id": miniature.id, "nom": miniature.nom, "taille": miniature.taille}
             if miniature

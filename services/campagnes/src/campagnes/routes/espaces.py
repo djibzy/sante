@@ -152,9 +152,25 @@ async def _supports(session: AsyncSession, contenus: set[UUID]) -> dict[UUID, li
     ):
         assert f.contenu_id is not None
         remis.setdefault(f.contenu_id, []).append(
-            {"id": f.id, "nom": f.nom, "type_mime": f.type_mime, "taille": f.taille}
+            {
+                "id": f.id,
+                "nom": f.nom,
+                "type_mime": f.type_mime,
+                "taille": f.taille,
+                "cibles": list(f.cibles),
+            }
         )
     return remis
+
+
+def pour_le_reseau(
+    supports: list[dict[str, Any]], reseau: str, format_: str
+) -> list[dict[str, Any]]:
+    """La version faite pour ce réseau et ce format (ou pour tous) ; s'il n'y en a pas, toutes,
+    pour que le bénévole ait toujours de quoi publier."""
+    cible = f"{reseau}:{format_}"
+    propres = [s for s in supports if not s["cibles"] or cible in s["cibles"]]
+    return propres or supports
 
 
 def _mission_digitale(mission: Affectation) -> dict[str, Any]:
@@ -243,7 +259,14 @@ async def espace_digital(
                     {
                         **vues.offre(offre, offre.contenu, campagne, equipe=False),
                         # La vidéo, le visuel ou le son à publier : remis avec le texte validé.
-                        "supports": supports.get(offre.contenu_id, []) if valide else [],
+                        # La version faite pour le réseau et le format de l'offre.
+                        "supports": (
+                            pour_le_reseau(
+                                supports.get(offre.contenu_id, []), offre.reseau, offre.format
+                            )
+                            if valide
+                            else []
+                        ),
                         "choisie": propre is not None and propre.statut != StatutMission.ANNULEE,
                         "mission_id": propre.id if propre else None,
                     }

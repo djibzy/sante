@@ -338,6 +338,14 @@ RESEAUX: dict[str, dict[str, object]] = {
             "short": ["vues", "vues_engagees", "portee", *_INTERACTIONS],
         },
     },
+    "linkedin": {
+        "nom": "LinkedIn",
+        "hotes": ("linkedin.com", "lnkd.in"),
+        "formats": {
+            "publication": ["impressions", "reactions", "commentaires", "republications", "clics"],
+            "video": ["vues", "impressions", "reactions", "commentaires", "republications"],
+        },
+    },
     "x": {
         "nom": "X",
         "hotes": ("x.com", "twitter.com"),
@@ -363,6 +371,17 @@ def mesures_admises(reseau: str, format_: str) -> list[str]:
     assert isinstance(formats, dict)
     valeur = formats.get(format_, [])
     return list(valeur)
+
+
+def cibles_admises() -> dict[str, str]:
+    """Les déclinaisons possibles d'un support : « tiktok:video » → « TikTok · Vidéo »."""
+    cibles: dict[str, str] = {}
+    for reseau, fiche in RESEAUX.items():
+        formats = fiche["formats"]
+        assert isinstance(formats, dict)
+        for format_ in formats:
+            cibles[f"{reseau}:{format_}"] = f"{nom_reseau(reseau)} · {FORMATS[format_]}"
+    return cibles
 
 
 def nom_reseau(reseau: str) -> str:
