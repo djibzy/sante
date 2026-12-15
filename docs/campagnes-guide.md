@@ -349,6 +349,15 @@ et le relu. **Bilan** rassemble le terrain (séances, participations prévues et
 diffusion (contenus publiés, directs tenus), les bénévoles (missions, heures, bénévoles formés),
 l'avis des bénévoles et le digital ; il s'imprime et son tableau digital s'exporte en CSV.
 
+**Statistiques** (Résultats → Statistiques) montre chaque chaîne comme un tableau de bord de
+chaîne vidéo : YASAL, puis chaque partenaire qui a publié une mission. Sur 7, 28 ou 90 jours :
+les vues, les réactions, partages et commentaires, les publications (dont confirmées), les
+bénévoles mobilisés, les vues jour par jour, les missions qui ont le plus porté et la répartition
+par réseau. Les chiffres viennent des relevés (jour de publication) ; un total qui contient un
+« moins de 5 » se lit « au moins », et un nombre de publications ou de bénévoles sous 5 s'écrit
+« moins de 5 ». Le partenaire voit les mêmes chiffres pour sa seule chaîne (Espace partenaire →
+Statistiques de ma chaîne), jamais un nom de bénévole.
+
 **Le rapport de campagne** (PDF, depuis la vue d'ensemble ou le bilan) rassemble le cadrage, ce
 qui a été fait, les indicateurs par semaine, le plan d'action, les risques, le budget, les
 partenariats, l'avis des bénévoles et l'évaluation. Il ne contient aucune fiche de bénévole : il

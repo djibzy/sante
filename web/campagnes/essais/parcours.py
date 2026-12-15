@@ -490,6 +490,11 @@ def main() -> int:
         expect(vues).not_to_contain_text("90 000")
         controle.verifier(proprio, "synthèse digitale")
 
+        controle.aller(proprio, f"{base}/statistiques", "statistiques des chaînes")
+        expect(proprio.get_by_role("heading", name="YASAL")).to_be_visible()
+        expect(proprio.locator(".tuile", has_text="Vues")).to_contain_text("120")
+        controle.verifier(proprio, "statistiques des chaînes")
+
         # La mission est faite, l'activité comptée : le bilan.
         controle.aller(proprio, f"{base}/missions", "présence")
         faite = proprio.locator("article", has_text="Accueil des participants")

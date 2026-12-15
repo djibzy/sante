@@ -37,6 +37,7 @@ quandPret(async () => {
           <div class="boutons">
             <NuxtLink v-if="c.ouverte" :to="`/partenaire/publier?campagne=${c.reference}`" class="bouton bouton-petit">Publier une mission sur ma chaîne</NuxtLink>
             <NuxtLink :to="`/bibliotheque?campagne=${c.reference}`" class="bouton bouton-secondaire bouton-petit">Bibliothèque</NuxtLink>
+            <NuxtLink :to="`/partenaire/statistiques?campagne=${c.reference}`" class="bouton bouton-secondaire bouton-petit">Statistiques de ma chaîne</NuxtLink>
           </div>
           <p><NuxtLink :to="`/kit/${c.reference}`">Kit de la campagne : cadres et bandeaux pour vos photos et vidéos</NuxtLink></p>
 
