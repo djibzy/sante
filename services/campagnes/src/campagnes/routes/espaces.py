@@ -8,7 +8,7 @@ from typing import Any
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, Request, status
-from sqlalchemy import select
+from sqlalchemy import or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
@@ -21,6 +21,7 @@ from campagnes.models import (
     Fichier,
     OffreDigitale,
     Partenariat,
+    PlanDigital,
     Structure,
 )
 from campagnes.referentiel import (
@@ -191,6 +192,9 @@ def _mission_digitale(mission: Affectation) -> dict[str, Any]:
             for m in vues.mesures_admises(offre.reseau, offre.format)
         ],
         "lien_possible": (offre.reseau, offre.format) not in vues.SANS_LIEN,
+        # La preuve s'envoie jusqu'à cet instant, pas seulement le jour même.
+        "rapports_jusquau": vues.fin_des_rapports(offre.plan),
+        "rapports_ouverts": vues.rapports_ouverts(offre.plan),
         "releve": vues.releve(mission.releve, equipe=False) if mission.releve else None,
     }
 
@@ -218,14 +222,28 @@ async def espace_digital(
                 select(Affectation.id).where(*miennes, Affectation.jour < depuis).limit(1)
             )
         )
+    # Une mission plus ancienne dont les rapports restent ouverts (la direction les a prolongés)
+    # reste à l'écran : sa preuve peut encore être envoyée.
+    recentes = (
+        [
+            or_(
+                Affectation.jour >= depuis,
+                PlanDigital.rapports_jusquau >= horloge.maintenant(),
+            )
+        ]
+        if depuis
+        else []
+    )
     missions = list(
         await session.scalars(
             select(Affectation)
             .join(OffreDigitale, OffreDigitale.id == Affectation.offre_id)
-            .where(*miennes, *([Affectation.jour >= depuis] if depuis else []))
+            .join(PlanDigital, PlanDigital.id == OffreDigitale.plan_id)
+            .where(*miennes, *recentes)
             .options(
                 selectinload(Affectation.releve),
                 selectinload(Affectation.offre).selectinload(OffreDigitale.contenu),
+                selectinload(Affectation.offre).selectinload(OffreDigitale.plan),
             )
             # Dans l'ordre du plan : deux missions prises ensemble ne s'échangent pas d'un écran
             # à l'autre.

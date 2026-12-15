@@ -469,6 +469,9 @@ class PlanDigital(IdMixin, HorodatageMixin, Base):
     # la fin de son jour.
     ouvre_le: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     ferme_le: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # La fenêtre des rapports : un bénévole envoie sa preuve et ses compteurs jusqu'à cet
+    # instant. Vide : la fin du jour de la mission, plus `vues.DELAI_RAPPORTS`.
+    rapports_jusquau: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     revision: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
 
     offres: Mapped[list["OffreDigitale"]] = relationship(

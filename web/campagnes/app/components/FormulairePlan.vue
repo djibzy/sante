@@ -41,6 +41,7 @@ const fiche = reactive({
   // « AAAA-MM-JJTHH:MM », à l'heure du Mali (UTC) ; vide : dès la publication, jusqu'à la fin du jour.
   ouvre_le: copie ? '' : (props.plan?.ouvre_le ?? '').slice(0, 16),
   ferme_le: copie ? '' : (props.plan?.ferme_le ?? '').slice(0, 16),
+  rapports: copie ? '' : (props.plan?.rapports_choisis ?? '').slice(0, 10),
   offres: (source?.offres ?? []).map((o): OffreSaisie => ({
     ...(copie ? {} : { id: o.id }), titre: o.titre, reseau: o.reseau, format: o.format, consignes: o.consignes,
     contenu: cle(o.contenu_id ?? '', o.contenu_version ?? 0), lien_ressource: o.lien_ressource,
@@ -103,6 +104,7 @@ function envoyer() {
     statut: fiche.statut,
     ouvre_le: fiche.ouvre_le || null,
     ferme_le: fiche.ferme_le || null,
+    rapports_jusquau: fiche.rapports ? `${fiche.rapports}T23:59:00Z` : null,
     offres: fiche.offres.map((o) => {
       const [contenu_id, version] = o.contenu.split('|')
       return {
@@ -153,6 +155,11 @@ function envoyer() {
         <div class="champ">
           <label for="plan-ferme">Fermeture</label>
           <input id="plan-ferme" v-model="fiche.ferme_le" type="datetime-local" :min="fiche.ouvre_le || `${fiche.jour}T00:00`">
+        </div>
+        <div class="champ">
+          <label for="plan-rapports">Rapports acceptés jusqu'au</label>
+          <input id="plan-rapports" v-model="fiche.rapports" type="date" :min="fiche.jour" aria-describedby="plan-rapports-aide">
+          <span id="plan-rapports-aide" class="aide">Jusqu'à ce jour inclus, les bénévoles envoient leurs preuves. Vide : trois jours après le jour du plan.</span>
         </div>
       </div>
     </fieldset>

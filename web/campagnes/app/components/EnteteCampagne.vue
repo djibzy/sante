@@ -15,10 +15,10 @@ const couleur = computed(() => ({
 
 type Groupe = 'jour' | 'preparer' | 'equipe' | 'resultats'
 interface Rubrique { nom: string; chemin: string; mots: string; groupe: Groupe; aussi?: string }
-// Quatre groupes au lieu d'une douzaine d'onglets : ce qui se passe aujourd'hui, ce qui se
-// prépare, l'équipe, les résultats. Chacun ne voit que les rubriques de son rôle (l'API vérifie).
+// Quatre groupes au lieu d'une douzaine d'onglets : ce qui se passe aujourd'hui, ce qui est
+// programmé, l'équipe, les résultats. Chacun ne voit que les rubriques de son rôle (l'API vérifie).
 const GROUPES: { cle: Groupe; nom: string }[] = [
-  { cle: 'jour', nom: 'Aujourd\'hui' }, { cle: 'preparer', nom: 'Préparer' },
+  { cle: 'jour', nom: 'Aujourd\'hui' }, { cle: 'preparer', nom: 'Programmation' },
   { cle: 'equipe', nom: 'Équipe' }, { cle: 'resultats', nom: 'Résultats' },
 ]
 const rubriques = computed<Rubrique[]>(() => {

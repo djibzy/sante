@@ -116,6 +116,9 @@ async def enregistrer_plan(
         raise _invalide("Le plan ouvre au plus tard le jour de ses publications.")
     if ferme and ferme.date() < donnees.jour:
         raise _invalide("Le plan ferme au plus tôt le jour de ses publications.")
+    rapports = _utc(donnees.rapports_jusquau) if donnees.rapports_jusquau else None
+    if rapports and rapports.date() < donnees.jour:
+        raise _invalide("Les rapports se ferment au plus tôt le jour de la mission.")
     couples = [(o.reseau, o.format) for o in donnees.offres]
     if any(not mesures_admises(reseau, format_) for reseau, format_ in couples):
         raise _invalide("Réseau ou format non reconnu.")
@@ -173,6 +176,7 @@ async def enregistrer_plan(
     plan.jour, plan.mode_choix = donnees.jour, donnees.mode_choix
     plan.max_choix, plan.statut = donnees.max_choix, donnees.statut
     plan.ouvre_le, plan.ferme_le = ouvre, ferme
+    plan.rapports_jusquau = rapports
     plan.revision += 1
 
     anciennes = {o.id: o for o in plan.offres}
@@ -324,6 +328,19 @@ async def choisir(
 # --- Le relevé du bénévole ----------------------------------------------------------------------
 
 
+PUBLIE_AVANT = "La publication date du jour de la mission ou d'après, pas d'avant."
+
+
+def verifier_fenetre(plan: PlanDigital, maintenant: datetime) -> None:
+    """Une preuve s'envoie tant que la mission accepte les rapports, pas seulement le jour même."""
+    if not vues.rapports_ouverts(plan, maintenant):
+        fin = vues.fin_des_rapports(plan)
+        raise _conflit(
+            f"Les rapports de cette mission sont fermés depuis {_instant_en_clair(fin)}. "
+            "Votre référent peut les rouvrir."
+        )
+
+
 async def declarer(
     session: AsyncSession,
     ctx: Contexte,
@@ -334,7 +351,10 @@ async def declarer(
     mission = await session.scalar(
         select(Affectation)
         .where(Affectation.id == donnees.affectation_id)
-        .options(selectinload(Affectation.offre), selectinload(Affectation.releve))
+        .options(
+            selectinload(Affectation.offre).selectinload(OffreDigitale.plan),
+            selectinload(Affectation.releve),
+        )
         .with_for_update(of=Affectation)
     )
     if (
@@ -364,9 +384,10 @@ async def declarer(
             },
         )
     maintenant = horloge.maintenant()
+    verifier_fenetre(mission.offre.plan, maintenant)
     publie, observe = _utc(donnees.publie_le), _utc(donnees.observe_le)
-    if publie.date() != mission.jour:
-        raise _invalide("La publication est datée du jour prévu par le plan.")
+    if mission.jour is None or publie.date() < mission.jour:
+        raise _invalide(PUBLIE_AVANT)
     if observe < publie:
         raise _invalide("Les compteurs se relèvent après la publication, pas avant.")
     if observe > maintenant + AVANCE_TOLEREE:
@@ -379,8 +400,8 @@ async def declarer(
     juste = maintenant.replace(second=0, microsecond=0)
     observe = min(observe, juste)
     publie = min(publie, observe)
-    if publie.date() != mission.jour:
-        raise _invalide("La publication est datée du jour prévu par le plan.")
+    if publie.date() < mission.jour:
+        raise _invalide(PUBLIE_AVANT)
     if ancien and (publie != ancien.publie_le or observe < ancien.observe_le):
         raise _invalide(
             "Un nouveau relevé garde la date de publication et une observation plus récente."

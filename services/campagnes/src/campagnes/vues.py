@@ -2,7 +2,7 @@
 vue nomme — le bénévole sa fiche et ses missions, le partenaire ce qui lui est partagé."""
 
 from collections.abc import Mapping, Sequence
-from datetime import datetime
+from datetime import UTC, datetime, time, timedelta
 from typing import Any
 from uuid import UUID
 
@@ -584,6 +584,22 @@ def etat_plan(p: PlanDigital, maintenant: datetime | None = None) -> str:
     return "ouvert"
 
 
+# Sans date choisie, les rapports restent ouverts trois jours après le jour de la mission : le
+# réseau tombe, et les bénévoles publient souvent le soir.
+DELAI_RAPPORTS = timedelta(days=3)
+
+
+def fin_des_rapports(p: PlanDigital) -> datetime:
+    """L'instant jusqu'auquel un bénévole envoie sa preuve (heure de Bamako, c'est-à-dire UTC)."""
+    if p.rapports_jusquau is not None:
+        return p.rapports_jusquau
+    return datetime.combine(p.jour + DELAI_RAPPORTS, time(23, 59), tzinfo=UTC)
+
+
+def rapports_ouverts(p: PlanDigital, maintenant: datetime | None = None) -> bool:
+    return (maintenant or horloge.maintenant()) <= fin_des_rapports(p)
+
+
 def plan(p: PlanDigital, offres: list[dict[str, Any]]) -> dict[str, Any]:
     etat = etat_plan(p)
     return {
@@ -595,6 +611,10 @@ def plan(p: PlanDigital, offres: list[dict[str, Any]]) -> dict[str, Any]:
         "libelle_statut": LIBELLES_PLAN[StatutPlan(p.statut)],
         "ouvre_le": p.ouvre_le,
         "ferme_le": p.ferme_le,
+        # La date choisie (vide : la règle par défaut), puis la date qui s'applique.
+        "rapports_choisis": p.rapports_jusquau,
+        "rapports_jusquau": fin_des_rapports(p),
+        "rapports_ouverts": rapports_ouverts(p),
         "etat": etat,
         "libelle_etat": ETATS_PLAN[etat],
         "revision": p.revision,
