@@ -56,6 +56,8 @@ export interface Moi {
   toutes_campagnes: boolean
   campagnes: string[]
   gere_les_acces: boolean
+  /** Membre de l'équipe lié à sa propre fiche : il a aussi l'espace du bénévole. */
+  casquette_benevole: boolean
   editeur_annuaire: boolean
   annuaire_sans_editeur: boolean | null
   demande: Demande | null

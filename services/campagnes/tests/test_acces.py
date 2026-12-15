@@ -165,7 +165,8 @@ async def test_une_habilitation_est_bornee(client: AsyncClient) -> None:
     await refuse(25, 422, "direction")  # ni campagne, ni toutes
     await refuse(26, 422, "direction", campagnes=["CA-999"])
     await refuse(27, 422, "proprietaire", toutes=True)
-    await refuse(28, 422, "responsable_benevoles", campagnes=ref, profil_id=fiche["id"])
+    # Double casquette (D45) : un responsable se lie à une fiche approuvée, jamais en attente.
+    await refuse(28, 422, "responsable_benevoles", campagnes=ref, profil_id=attente["id"])
 
     await habiliter(client, compte(30), "benevole", campagnes=ref, profil_id=fiche["id"])
     # La même fiche ne se lie pas à un second compte.

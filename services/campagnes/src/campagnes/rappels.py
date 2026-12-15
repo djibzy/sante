@@ -47,13 +47,12 @@ from campagnes.referentiel import (
     Cycle,
     Genre,
     Reponse,
-    Role,
     StatutMembre,
     StatutMission,
     StatutPlan,
     nom_reseau,
 )
-from campagnes.routes.annonces import comptes_habilites
+from campagnes.routes.annonces import benevoles_habilites
 from socle.audit import journaliser
 from socle.db import creer_moteur, fabrique_sessions
 from socle.journaux import configurer_journaux
@@ -173,7 +172,7 @@ async def messages_du_matin(
             )
         )
         reseaux = ", ".join(dict.fromkeys(nom_reseau(o.reseau) for o in proposables))
-        for membre in await comptes_habilites(session, campagne, (Role.BENEVOLE,)):
+        for membre in await benevoles_habilites(session, campagne):
             if membre.profil_id is None or membre.profil_id in deja:
                 continue
             par_compte.setdefault(membre.compte_id, []).append(

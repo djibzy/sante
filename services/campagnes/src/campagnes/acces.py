@@ -9,7 +9,7 @@ sa propre demande.
 
 import re
 from collections.abc import Awaitable, Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import date, timedelta
 from typing import Any
 from uuid import UUID
@@ -22,7 +22,14 @@ from sqlalchemy.orm import selectinload
 from campagnes import horloge
 from campagnes.config import ROLE_PROPRIETAIRE, ParametresCampagnes
 from campagnes.models import Campagne, JournalAudit, Membre, Reglage
-from campagnes.referentiel import COORDINATION, FERMEES, Cycle, Role, StatutMembre
+from campagnes.referentiel import (
+    COORDINATION,
+    DOUBLE_CASQUETTE,
+    FERMEES,
+    Cycle,
+    Role,
+    StatutMembre,
+)
 from socle.audit import journaliser
 from socle.db import session_db
 from socle.security import Principal, principal_requis, refus_second_code
@@ -50,6 +57,11 @@ class Contexte:
 
     def couvre(self, campagne_id: UUID) -> bool:
         return self.toutes_campagnes or campagne_id in self.campagnes
+
+    @property
+    def casquette_benevole(self) -> bool:
+        """Un membre de l'équipe lié à sa propre fiche : il agit aussi comme bénévole."""
+        return self.role in DOUBLE_CASQUETTE and self.profil_id is not None
 
     @property
     def gere_les_acces(self) -> bool:
@@ -126,6 +138,26 @@ def exiger(*roles: Role) -> Callable[..., Awaitable[Contexte]]:
         return ctx
 
     return dependance
+
+
+async def comme_benevole(
+    ctx: Contexte = Depends(contexte), session: AsyncSession = Depends(session_db)
+) -> Contexte:
+    """Dépendance des écrans du bénévole. Un bénévole y entre tel quel ; un membre de l'équipe
+    lié à sa propre fiche y entre sous sa casquette de bénévole : le contexte rendu porte le rôle
+    de bénévole, si bien que chaque règle de ces écrans (ses missions, sa fiche, ses supports) le
+    traite comme les autres bénévoles. Ses campagnes sont celles de son accès ; s'il les a
+    toutes, elles sont nommées une à une (hors archivées), comme pour un bénévole."""
+    if ctx.role == Role.BENEVOLE:
+        return ctx
+    if not ctx.casquette_benevole:
+        raise HTTPException(status.HTTP_403_FORBIDDEN, REFUS)
+    campagnes = ctx.campagnes
+    if ctx.toutes_campagnes:
+        campagnes = frozenset(
+            await session.scalars(select(Campagne.id).where(Campagne.cycle != Cycle.ARCHIVEE))
+        )
+    return replace(ctx, role=Role.BENEVOLE, toutes_campagnes=False, campagnes=campagnes)
 
 
 def refuser(message: str = REFUS) -> HTTPException:
