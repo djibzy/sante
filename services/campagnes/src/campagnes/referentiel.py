@@ -53,6 +53,21 @@ LIBELLES_CYCLE = {
 FERMEES = (Cycle.CLOTUREE, Cycle.ARCHIVEE)
 # Lancée : prête, en cours ou en pause. Ses prérequis de lancement ne se retirent plus.
 LANCEES = (Cycle.PRET, Cycle.EN_COURS, Cycle.EN_PAUSE)
+
+
+class OuvertureAttestation(StrEnum):
+    """Quand un bénévole qui a atteint le seuil peut télécharger son attestation."""
+
+    AUTOMATIQUE = "automatique"  # dès le seuil atteint
+    FIN = "fin"  # à la fin de la campagne
+    MANUELLE = "manuelle"  # quand la coordination ouvre les téléchargements
+
+
+LIBELLES_OUVERTURE = {
+    OuvertureAttestation.AUTOMATIQUE: "Dès que le bénévole atteint le seuil",
+    OuvertureAttestation.FIN: "À la fin de la campagne, pour ceux qui ont atteint le seuil",
+    OuvertureAttestation.MANUELLE: "Quand j'ouvre les téléchargements",
+}
 # En pause : la coordination prépare toujours, mais aucun bénévole ne prend de nouvelle mission
 # et aucun rappel ne part.
 
@@ -705,6 +720,7 @@ LIBELLES_JOURNAL = {
     "attestation.emise": "Attestation de bénévolat émise",
     "attestation.lot": "Attestations de la campagne émises en lot",
     "campagne.identite": "Identité de la campagne réglée (logo, couleur, slogan, signataire)",
+    "campagne.regle_attestation": "Règle de l'attestation réglée (seuil, ouverture, rémunération)",
     "campagne.logos": "Logos de l'attestation réglés (structure, thème, partenaires)",
     "bilan.exporte": "Bilan exporté",
     "budget.cree": "Ligne de budget créée",

@@ -26,6 +26,7 @@ from campagnes.referentiel import (
     NaturePartenariat,
     NatureSignalement,
     Niveau,
+    OuvertureAttestation,
     Phase,
     PosteBudget,
     Presence,
@@ -236,6 +237,18 @@ class IdentiteEntree(Entree):
     logo_id: UUID | None = None
     signataire_nom: Nom = ""
     signataire_fonction: Mot = ""
+    revision_attendue: Revision
+
+
+class RegleAttestationEntree(Entree):
+    """Quand l'attestation se débloque et s'ouvre, et si la campagne est rémunérée."""
+
+    jours_requis: int = Field(ge=1, le=366, description="Jours de participation qui la débloquent")
+    ouverture: OuvertureAttestation = OuvertureAttestation.AUTOMATIQUE
+    ouverte: bool = Field(
+        default=False, description="En ouverture manuelle : les téléchargements sont ouverts"
+    )
+    remuneree: bool = False
     revision_attendue: Revision
 
 

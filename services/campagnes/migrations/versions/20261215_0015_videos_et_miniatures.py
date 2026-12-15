@@ -5,8 +5,8 @@ elle). `campagnes.cloturee_le` date la dernière clôture : les vidéos s'efface
 Les campagnes déjà clôturées ou archivées prennent la date de la migration : leurs vidéos
 partiront au premier entretien qui suit le délai.
 
-Révision : 0014
-Précédente : 0013
+Révision : 0015
+Précédente : 0014
 Créée le : 2026-12-15 12:00:00
 """
 
@@ -15,8 +15,8 @@ from collections.abc import Sequence
 import sqlalchemy as sa
 from alembic import op
 
-revision: str = "0014"
-down_revision: str | None = "0013"
+revision: str = "0015"
+down_revision: str | None = "0014"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 

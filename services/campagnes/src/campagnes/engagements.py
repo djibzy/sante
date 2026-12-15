@@ -6,7 +6,7 @@ part note seulement que ce compte a répondu. Les totaux ne se lisent qu'à part
 réponses.
 """
 
-from datetime import timedelta
+from datetime import UTC, timedelta
 from typing import Any
 
 from sqlalchemy import func, or_, select
@@ -32,6 +32,7 @@ from campagnes.referentiel import (
     Cycle,
     Genre,
     NatureActivite,
+    OuvertureAttestation,
     QuestionAvis,
     StatutMission,
     StatutReleve,
@@ -87,11 +88,146 @@ async def participation(
         )
         or 0
     )
+    # Les jours de participation : un jour compte une fois, qu'il porte une présence notée ou une
+    # publication déclarée (même règle que ci-dessus).
+    jours_terrain = await session.scalars(
+        select(Affectation.jour)
+        .where(
+            Affectation.campagne_id == campagne.id,
+            Affectation.profil_id == profil.id,
+            Affectation.genre == Genre.PHYSIQUE,
+            Affectation.statut == StatutMission.REALISEE,
+            Affectation.jour.is_not(None),
+        )
+        .distinct()
+    )
+    jours_publies = await session.scalars(
+        select(ReleveDigital.publie_le)
+        .join(Affectation, Affectation.id == ReleveDigital.affectation_id)
+        .where(
+            ReleveDigital.campagne_id == campagne.id,
+            Affectation.profil_id == profil.id,
+            or_(
+                ReleveDigital.statut != StatutReleve.REJETE,
+                ReleveDigital.approuve.is_not(None),
+            ),
+        )
+    )
+    jours = set(jours_terrain) | {moment.astimezone(UTC).date() for moment in jours_publies}
     return {
         **parts,
         "publications": publications,
+        "jours": len(jours),
         "attestable": bool(publications or any(p["missions"] for p in parts.values())),
     }
+
+
+def duree(campagne: Campagne) -> int | None:
+    """Le nombre de jours de la campagne, du premier au dernier inclus ; vide sans ses dates."""
+    if campagne.debut_le is None or campagne.fin_le is None:
+        return None
+    return (campagne.fin_le - campagne.debut_le).days + 1
+
+
+def _jours(nombre: int) -> str:
+    return f"{nombre} jour" + ("s" if nombre > 1 else "")
+
+
+def progression(
+    campagne: Campagne, participation: dict[str, Any], points: int, points_cumules: int
+) -> dict[str, Any]:
+    """Où en est le bénévole vers son attestation, et le mot qui l'encourage à aller au bout.
+
+    L'attestation se débloque à `attestation_jours_requis` jours de participation (au moins une
+    mission tenue ou une publication déclarée), puis s'ouvre au téléchargement selon la règle de
+    la campagne : dès le seuil, à la fin de la campagne, ou quand la coordination l'ouvre."""
+    faits = participation["jours"] if participation["attestable"] else 0
+    requis = campagne.attestation_jours_requis
+    total = duree(campagne)
+    seuil_atteint = participation["attestable"] and faits >= requis
+    ouverture = OuvertureAttestation(campagne.attestation_ouverture)
+    finie = terminee(campagne)
+    if ouverture == OuvertureAttestation.FIN:
+        ouverte = finie
+    elif ouverture == OuvertureAttestation.MANUELLE:
+        ouverte = campagne.attestation_ouverte_le is not None
+    else:
+        ouverte = True
+    priorite = (
+        "Chaque jour tenu vous donne des points : les bénévoles qui ont le plus de points sont "
+        "prioritaires sur les campagnes rémunérées organisées par l'organisation ou ses "
+        "partenaires."
+    )
+    if not seuil_atteint:
+        reste = requis - faits
+        if finie:
+            message = (
+                f"Votre attestation demandait {_jours(requis)} de participation ; vous en avez "
+                f"{_jours(faits)}. Ce sera pour la prochaine campagne : on compte sur vous !"
+            )
+        elif requis == 1:
+            message = (
+                "Votre attestation se débloque après une première mission tenue ou une première "
+                "publication déclarée. Lancez-vous !"
+            )
+        else:
+            message = (
+                f"Encore {_jours(reste)} de participation pour débloquer votre attestation "
+                f"({faits} sur {requis}). Courage, vous y êtes presque !"
+                if faits and reste <= max(2, requis // 4)
+                else f"Encore {_jours(reste)} de participation pour débloquer votre attestation "
+                f"({faits} sur {requis}). Chaque mission tenue vous en rapproche."
+            )
+    elif not ouverte:
+        quand = (
+            "à la fin de la campagne"
+            if ouverture == OuvertureAttestation.FIN
+            else "dès que la coordination ouvrira les téléchargements"
+        )
+        message = (
+            f"Bravo, vous avez atteint le seuil : votre attestation sera téléchargeable {quand}. "
+            "Continuez d'ici là : chaque jour de plus figure sur votre attestation."
+        )
+    elif total is not None and faits < total and not finie:
+        message = (
+            f"Votre attestation est débloquée. Allez jusqu'au bout de la campagne : vous avez "
+            f"{_jours(faits)} sur {total}, et chaque jour de plus figure sur votre attestation."
+        )
+    elif total is not None and faits >= total:
+        message = "Bravo : vous avez participé à chaque jour de la campagne. Merci !"
+    else:
+        message = "Votre attestation est prête. Merci pour votre engagement."
+    return {
+        "jours_faits": faits,
+        "jours_requis": requis,
+        "jours_campagne": total,
+        "seuil_atteint": seuil_atteint,
+        "ouverte": ouverte,
+        "telechargeable": seuil_atteint and ouverte,
+        "ouverture": ouverture.value,
+        "message": message,
+        "priorite": priorite,
+        "points": points,
+        "points_cumules": points_cumules,
+    }
+
+
+def refus(progression_: dict[str, Any]) -> str:
+    """Pourquoi l'attestation ne se télécharge pas encore."""
+    if not progression_["seuil_atteint"]:
+        requis = progression_["jours_requis"]
+        if requis == 1:
+            return (
+                "L'attestation se télécharge après une première mission tenue ou une première "
+                "publication déclarée."
+            )
+        return (
+            f"L'attestation se débloque à {_jours(requis)} de participation : "
+            f"{progression_['jours_faits']} pour le moment."
+        )
+    if progression_["ouverture"] == OuvertureAttestation.FIN:
+        return "L'attestation se télécharge à la fin de la campagne."
+    return "Les téléchargements de l'attestation ne sont pas encore ouverts par la coordination."
 
 
 def terminee(campagne: Campagne) -> bool:

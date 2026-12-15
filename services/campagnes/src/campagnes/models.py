@@ -54,6 +54,7 @@ from campagnes.referentiel import (
     NaturePartenariat,
     NatureSignalement,
     Niveau,
+    OuvertureAttestation,
     Phase,
     PosteBudget,
     Presence,
@@ -111,6 +112,8 @@ class Campagne(IdMixin, HorodatageMixin, Base):
         CheckConstraint(_dans("mode", Mode), name="mode_valide"),
         CheckConstraint(_dans("cycle", Cycle), name="cycle_valide"),
         CheckConstraint("fin_le IS NULL OR debut_le IS NULL OR fin_le >= debut_le", name="dates"),
+        CheckConstraint(_dans("attestation_ouverture", OuvertureAttestation), name="ouverture"),
+        CheckConstraint("attestation_jours_requis BETWEEN 1 AND 366", name="jours_requis"),
     )
 
     numero: Mapped[int] = mapped_column(Integer, Identity(start=101), unique=True, nullable=False)
@@ -193,6 +196,22 @@ class Campagne(IdMixin, HorodatageMixin, Base):
     signataire_fonction: Mapped[str] = mapped_column(
         String(100), nullable=False, default="", server_default=""
     )
+    # La règle de l'attestation : combien de jours de participation il faut (1 : dès une première
+    # mission tenue), et quand elle s'ouvre au téléchargement (`OuvertureAttestation`). En mode
+    # manuel, `attestation_ouverte_le` dit depuis quand la coordination l'a ouverte.
+    attestation_jours_requis: Mapped[int] = mapped_column(
+        SmallInteger, nullable=False, default=1, server_default="1"
+    )
+    attestation_ouverture: Mapped[str] = mapped_column(
+        String(12),
+        nullable=False,
+        default=OuvertureAttestation.AUTOMATIQUE,
+        server_default=OuvertureAttestation.AUTOMATIQUE.value,
+    )
+    attestation_ouverte_le: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # Une campagne rémunérée (organisée par un partenaire ou par l'organisation) : ses bénévoles
+    # se choisissent d'abord parmi ceux qui ont le plus de points. L'outil ne manie pas l'argent.
+    remuneree: Mapped[bool] = mapped_column(nullable=False, default=False, server_default=false())
     revision: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
     cree_par: Mapped[UUID | None] = mapped_column(Uuid)
 

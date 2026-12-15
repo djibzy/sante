@@ -334,6 +334,22 @@ bénévole qui a tenu une mission ou déclaré une publication : à imprimer, si
 Elle se télécharge avant la fin de conservation : ensuite, les missions sont effacées, et le
 numéro reste vérifiable sans le nom.
 
+**Quand l'attestation se débloque.** Dans **Cadrage**, rubrique « Quand l'attestation se
+débloque », le pilotage fixe le nombre de jours de participation qui la débloquent (par exemple
+8 pour une campagne de 15 jours ; 1 par défaut, dès une première mission). Un jour compte dès
+qu'une présence est notée ou qu'une publication est déclarée, une seule fois par jour. Puis il
+choisit quand le bénévole peut la télécharger : dès le seuil atteint, à la fin de la campagne, ou
+quand la coordination l'ouvre (bouton « Ouvrir les téléchargements »). Le bénévole voit sa
+progression dans **Mon engagement** (jours faits sur jours requis, une barre sur la durée de la
+campagne), ses points, et un message qui l'encourage à aller jusqu'au bout : chaque jour de plus
+figure sur l'attestation et lui donne des points. La coordination peut toujours remettre
+l'attestation d'un bénévole qui a atteint le seuil, même téléchargements fermés.
+
+**Campagne rémunérée.** Dans la même rubrique, cocher « Campagne rémunérée » (par un partenaire
+ou par l'organisation) affiche dans **Bénévoles** la liste des bénévoles prioritaires : ceux de
+l'annuaire qui ont le plus de points, toutes campagnes réunies, avec ceux déjà dans la campagne.
+L'outil ne gère pas les paiements.
+
 **L'avis des bénévoles.** La dernière semaine de la campagne, chaque bénévole peut répondre à
 quatre questions fermées. Ses réponses s'ajoutent à des totaux : l'outil note seulement qu'il a
 répondu. Le bilan les montre à partir de cinq réponses ; en dessous, « moins de 5 ».
