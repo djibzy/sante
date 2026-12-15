@@ -344,14 +344,16 @@ def main() -> int:
         proprio.get_by_role("button", name="Valider la version 1").click()
         succes(proprio, "version 1 : validée")
 
-        controle.aller(proprio, f"{base}/digital", "digital")
-        proprio.get_by_role("button", name="Composer un plan").click()
-        proprio.get_by_label("État").select_option("publie")
-        proprio.get_by_label("Réseau").select_option("facebook")
-        proprio.get_by_label("Consignes").fill("Publiez le visuel avec le texte validé.")
-        controle.verifier(proprio, "composer un plan")
-        proprio.get_by_role("button", name="Enregistrer le plan").click()
-        succes(proprio, "Plan publié")
+        # « Lancer la journée » : le texte du jour et les réseaux de la campagne, en un clic.
+        controle.aller(proprio, f"{base}/aujourdhui", "lancer la journée")
+        lancer = proprio.locator(".lancer")
+        expect(lancer).to_contain_text("Le dépistage est gratuit et confidentiel")
+        expect(lancer.get_by_label(re.compile("^Facebook"))).to_be_checked()
+        lancer.get_by_label(re.compile("^WhatsApp")).uncheck()
+        controle.verifier(proprio, "lancer la journée")
+        lancer.get_by_role("button", name="Lancer la mission du jour").click()
+        expect(lancer).to_contain_text("La mission du jour est lancée")
+        controle.verifier(proprio, "mission du jour lancée")
 
         # Le recrutement s'ouvre : la campagne a son lien d'inscription et un message à envoyer.
         controle.aller(proprio, base, "recrutement")
@@ -448,8 +450,14 @@ def main() -> int:
         expect(releve).to_contain_text("120")
         expect(releve).to_contain_text("moins de 5")
         controle.verifier(proprio, "relevés")
-        releve.get_by_role("button", name="Confirmer ce relevé").click()
-        succes(proprio, "relu, il entre dans les totaux relus")
+        # La confirmation se fait aussi depuis la liste « À valider », en un clic.
+        controle.aller(proprio, base, "à valider")
+        a_valider = proprio.locator(".a-valider")
+        expect(a_valider).to_contain_text(benevole)
+        controle.verifier(proprio, "à valider")
+        a_valider.get_by_role("button", name="Tout confirmer (1)").click()
+        succes(proprio, "Relevé confirmé : il compte dans les résultats")
+        expect(a_valider).to_contain_text("Rien n'attend votre validation")
 
         # Elle met ses compteurs à jour ; cette fois la direction ne retient pas le relevé : la
         # version confirmée reste comptée, dans le déclaré comme dans le relu.
@@ -711,7 +719,7 @@ def main() -> int:
         controle.verifier(proprio, "cibles")
         proprio.get_by_role("button", name="Enregistrer les cibles").click()
         succes(proprio, "Cibles enregistrées")
-        expect(proprio.locator("tr", has_text="Vues")).to_contain_text("500")
+        expect(proprio.locator("tr", has_text="Facebook · Publication")).to_contain_text("500")
         plan = proprio.locator("article", has_text="Publier sur Facebook")
         plan.get_by_role("button", name="Modifier").click()
         proprio.get_by_label(re.compile("Un bénévole peut prendre plusieurs offres")).check()
