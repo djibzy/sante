@@ -860,6 +860,8 @@ export interface FichierRemis {
   miniature: { id: string; nom: string; taille: number } | null
   /** Pour une vidéo d'une campagne clôturée : le moment où elle s'efface du serveur. */
   efface_le: string | null
+  /** Le jour de publication prévu (AAAA-MM-JJ), lu dans le dossier déposé ou choisi. */
+  jour: string | null
 }
 
 export interface Fichier extends FichierRemis {
@@ -870,6 +872,47 @@ export interface Fichier extends FichierRemis {
   pour_partenaires: boolean
   depose_le: string
   revision: number
+  /** Les dimensions mesurées au dépôt ; vides pour un PDF, un son ou un ancien fichier. */
+  largeur: number | null
+  hauteur: number | null
+  /** Au dépôt : le même fichier était déjà là (il a seulement été complété). */
+  deja_depose?: boolean
+}
+
+/** Ce que le serveur propose pour un fichier : sa forme, ce qu'elle permet, ce que le nom garde. */
+export interface Proposition {
+  forme: string | null
+  libelle_forme: string
+  compatibles: string[]
+  cibles: string[]
+  jour: string | null
+  /** Une image nommée « couverture » : la miniature de la vidéo de son dossier. */
+  couverture: boolean
+}
+
+export interface Analyse { fichiers: (Proposition & { chemin: string })[] }
+
+export interface Rattrapage {
+  fichiers: (Proposition & { id: string; nom: string; type: string; revision: number; largeur: number | null; hauteur: number | null })[]
+}
+
+/** Une ligne du tableau à vérifier avant de déposer ou d'enregistrer. */
+export interface LigneReseaux {
+  cle: string
+  nom: string
+  dossier: string
+  type: string
+  largeur: number | null
+  hauteur: number | null
+  libelle_forme: string
+  compatibles: string[]
+  cibles: string[]
+  jour: string | null
+  garder: boolean
+  /** Le nom de l'image qui partira comme miniature de cette vidéo. */
+  miniature: string
+  /** Vrai dès qu'une main a corrigé la ligne. */
+  corrigee: boolean
 }
 
 export interface ListeFichiers {

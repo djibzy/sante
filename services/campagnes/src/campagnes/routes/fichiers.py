@@ -6,22 +6,37 @@ qu'une fois cette version validée, et le déposer ou le retirer demande une nou
 
 Une vidéo s'écrit sur le disque au fil de l'envoi (jusqu'à `video_taille_max`) et peut porter
 une miniature ; toutes deux s'effacent un jour après la clôture de la campagne.
+
+Un dossier entier se dépose sans tri : le format de chaque fichier (vertical, carré, horizontal,
+PDF) et son chemin (« J16_Mer-16-dec/… ») proposent ses réseaux et son jour (`formats`). Le
+même fichier envoyé deux fois n'est gardé qu'une fois : le second envoi complète seulement les
+réseaux et le jour qui manquaient au premier, ce qui rattrape aussi les fichiers déjà déposés.
 """
 
 import hashlib
-from datetime import datetime, timedelta
+from datetime import date, datetime, timedelta
 from pathlib import Path
 from typing import Any
 from urllib.parse import quote
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, UploadFile, status
+from fastapi import (
+    APIRouter,
+    Depends,
+    File,
+    Form,
+    HTTPException,
+    Request,
+    Response,
+    UploadFile,
+    status,
+)
 from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import FileResponse
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from campagnes import acces, fichiers, vues
+from campagnes import acces, fichiers, formats, horloge, vues
 from campagnes.acces import Contexte
 from campagnes.config import ParametresCampagnes
 from campagnes.models import Campagne, Contenu, Fichier
@@ -45,7 +60,7 @@ from campagnes.routes import (
     invalide,
     parametres,
 )
-from campagnes.schemas import FichierReglages
+from campagnes.schemas import AnalyseEntree, FichierReglages, ReglagesGroupes
 from socle import uuid7
 from socle.db import session_db
 from socle.limites import LimiteParCompte
@@ -222,6 +237,157 @@ async def lister_les_fichiers(
     }
 
 
+def _proposition(a: formats.Analyse) -> dict[str, Any]:
+    return {
+        "forme": a.forme,
+        "libelle_forme": formats.FORMES.get(a.forme or "", ""),
+        "compatibles": a.compatibles,
+        "cibles": a.cibles,
+        "jour": a.jour,
+        "couverture": a.couverture,
+    }
+
+
+@routeur.post(
+    "/campagnes/{reference}/fichiers/analyse", summary="Proposer réseaux et jour avant l'envoi"
+)
+async def analyser_avant_envoi(
+    reference: str,
+    donnees: AnalyseEntree,
+    ctx: Contexte = Depends(PILOTE),
+    session: AsyncSession = Depends(session_db),
+) -> dict[str, Any]:
+    """Le navigateur mesure chaque fichier du dossier choisi (sans l'envoyer) ; le serveur dit
+    pour quels réseaux il est fait et pour quel jour. Rien n'est enregistré : c'est le tableau
+    que le pilotage vérifie et corrige avant de déposer."""
+    campagne = await acces.campagne(session, ctx, reference)
+    aujourd_hui = horloge.aujourd_hui()
+    return {
+        "fichiers": [
+            {"chemin": f.chemin}
+            | _proposition(
+                formats.analyser(
+                    f.chemin,
+                    f.type,
+                    f.largeur,
+                    f.hauteur,
+                    debut=campagne.debut_le,
+                    aujourd_hui=aujourd_hui,
+                )  # fmt: skip
+            )
+            for f in donnees.fichiers
+        ],
+        "formes": formats.FORMES,
+    }
+
+
+def _a_rattraper(f: Fichier) -> bool:
+    """Un support déposé sans réseau, qu'on peut mesurer : image, vidéo ou PDF."""
+    return (
+        f.miniature_de is None
+        and not f.cibles
+        and f.categorie == CategorieFichier.SUPPORT
+        and (f.type_mime.split("/")[0] in ("image", "video") or f.type_mime == "application/pdf")
+    )
+
+
+async def _dimensions(racine: Path, f: Fichier) -> tuple[int, int] | None:
+    if f.largeur and f.hauteur:
+        return f.largeur, f.hauteur
+    chemin = fichiers.chemin(racine, f)
+    if fichiers.est_video(f.type_mime):
+        return await run_in_threadpool(formats.dimensions_video, chemin)
+    if f.type_mime.startswith("image/"):
+        try:
+            octets = await run_in_threadpool(chemin.read_bytes)
+        except OSError:
+            return None
+        return await run_in_threadpool(formats.dimensions_image, octets)
+    return None
+
+
+@routeur.get(
+    "/campagnes/{reference}/fichiers/rattrapage", summary="Les supports déposés sans réseau"
+)
+async def supports_sans_reseau(
+    reference: str,
+    request: Request,
+    ctx: Contexte = Depends(PILOTE),
+    session: AsyncSession = Depends(session_db),
+) -> dict[str, Any]:
+    """Les supports déjà déposés sans case cochée, mesurés sur le disque, avec les réseaux que
+    leur format et leur nom proposent. Rien n'est enregistré avant la vérification."""
+    campagne = await acces.campagne(session, ctx, reference)
+    lignes = [
+        f
+        for f in await session.scalars(
+            select(Fichier).where(Fichier.campagne_id == campagne.id).order_by(Fichier.id)
+        )
+        if _a_rattraper(f)
+    ]
+    racine, aujourd_hui = dossier(request), horloge.aujourd_hui()
+    propositions = []
+    for f in lignes:
+        mesure = await _dimensions(racine, f)
+        lu = formats.analyser(
+            f.nom, f.type_mime, *(mesure or (None, None)),
+            debut=campagne.debut_le, aujourd_hui=aujourd_hui,
+        )  # fmt: skip
+        propositions.append(
+            {"id": f.id, "nom": f.nom, "type": f.type_mime, "revision": f.revision}
+            | _proposition(lu)
+            | {"jour": f.jour or lu.jour, "largeur": mesure[0] if mesure else None,
+               "hauteur": mesure[1] if mesure else None}
+        )  # fmt: skip
+    return {"fichiers": propositions, "formes": formats.FORMES}
+
+
+@routeur.post(
+    "/campagnes/{reference}/fichiers/reglages", summary="Régler les réseaux et le jour de plusieurs"
+)
+async def regler_plusieurs_fichiers(
+    reference: str,
+    donnees: ReglagesGroupes,
+    request: Request,
+    ctx: Contexte = Depends(PILOTE),
+    session: AsyncSession = Depends(session_db),
+) -> dict[str, Any]:
+    """Enregistre d'un coup ce que le tableau de rattrapage a vérifié : tout ou rien."""
+    campagne = await acces.campagne(session, ctx, reference, verrou=True)
+    acces.evaluable(campagne)
+    voulus = {r.id: r for r in donnees.fichiers}
+    lignes = {
+        f.id: f
+        for f in await session.scalars(
+            select(Fichier)
+            .where(Fichier.campagne_id == campagne.id, Fichier.id.in_(voulus))
+            .with_for_update()
+        )
+    }
+    if len(lignes) != len(voulus):
+        raise introuvable("Fichier inconnu")
+    racine = dossier(request)
+    for identifiant, reglage in voulus.items():
+        f = lignes[identifiant]
+        if f.miniature_de is not None:
+            raise invalide("Une miniature suit sa vidéo : réglez la vidéo.")
+        acces.verifier_revision(f, reglage.revision_attendue)
+        f.cibles = cibles_valides(reglage.cibles)
+        f.jour = reglage.jour
+        if f.largeur is None and (mesure := await _dimensions(racine, f)):
+            f.largeur, f.hauteur = mesure
+        f.revision += 1
+        acces.tracer(
+            session, ctx, request, "fichier.regle", "fichier", f.id,
+            {
+                "campagne": campagne.reference, "cibles": f.cibles,
+                "jour": f.jour.isoformat() if f.jour else None, "groupe": True,
+            },
+        )  # fmt: skip
+    await session.commit()
+    return {"regles": len(lignes)}
+
+
 @routeur.post(
     "/campagnes/{reference}/fichiers",
     status_code=status.HTTP_201_CREATED,
@@ -231,6 +397,7 @@ async def lister_les_fichiers(
 async def deposer_un_fichier(
     reference: str,
     request: Request,
+    reponse: Response,
     fichier: UploadFile = File(...),
     miniature: UploadFile | None = File(None),
     categorie: CategorieFichier = Form(CategorieFichier.SUPPORT),
@@ -238,10 +405,19 @@ async def deposer_un_fichier(
     pour_benevoles: bool = Form(False),
     pour_partenaires: bool = Form(False),
     cibles: list[str] = Form([]),
+    jour: date | None = Form(None),
+    chemin: str = Form("", max_length=500),
+    detecter: bool = Form(False),
+    une_fois: bool = Form(False),
     atteste: bool = Form(False),
     ctx: Contexte = Depends(PILOTE),
     session: AsyncSession = Depends(session_db),
 ) -> dict[str, Any]:
+    """`detecter` : sans réseau coché, le serveur les propose d'après les dimensions et le nom
+    (le `chemin` dans le dossier choisi, sinon le nom du fichier), et lit le jour dans le chemin.
+    `une_fois` : un fichier déjà déposé dans la campagne au même rangement (même empreinte)
+    n'est pas gardé deux fois (le même visuel peut être logo et support) ;
+    ce nouvel envoi complète seulement ses réseaux et son jour s'ils manquaient."""
     p = parametres(request)
     campagne = await acces.campagne(session, ctx, reference, verrou=True)
     acces.evaluable(campagne)
@@ -292,6 +468,7 @@ async def deposer_un_fichier(
         pour_benevoles=pour_benevoles,
         pour_partenaires=pour_partenaires,
         cibles=visees,
+        jour=jour,
         depose_par=ctx.compte_id,
     )
     cible = fichiers.chemin(dossier(request), depose)
@@ -310,6 +487,34 @@ async def deposer_un_fichier(
         except fichiers.FichierRefuse as exc:
             raise invalide(str(exc)) from exc
         depose.taille, depose.empreinte = len(reconnu.contenu), fichiers.empreinte(reconnu.contenu)
+
+    deja = await session.scalar(
+        select(Fichier).where(
+            Fichier.campagne_id == campagne.id,
+            Fichier.empreinte == depose.empreinte,
+            Fichier.categorie == depose.categorie,
+            Fichier.miniature_de.is_(None),
+        ).limit(1).with_for_update()
+    ) if une_fois else None  # fmt: skip
+    mesure = await _mesurer(depose, fichiers.partiel(cible) if video else None, reconnu)
+    if mesure:
+        depose.largeur, depose.hauteur = mesure
+    if detecter:
+        lu = formats.analyser(
+            chemin or fichier.filename or depose.nom, depose.type_mime, depose.largeur,
+            depose.hauteur, debut=campagne.debut_le, aujourd_hui=horloge.aujourd_hui(),
+        )  # fmt: skip
+        depose.cibles = depose.cibles or lu.cibles
+        depose.jour = depose.jour or lu.jour
+    if deja is not None:
+        if video:
+            await run_in_threadpool(fichiers.partiel(cible).unlink, missing_ok=True)
+        await _completer(session, ctx, request, campagne, deja, depose)
+        reponse.status_code = status.HTTP_200_OK
+        miniature_deja = (await _miniatures(session, [deja])).get(deja.id)
+        contenu_deja = await session.get(Contenu, deja.contenu_id) if deja.contenu_id else None
+        return vues.fichier(deja, contenu_deja, miniature=miniature_deja) | {"deja_depose": True}
+
     ajout = depose.taille + (len(image.contenu) if image else 0)
     if poids + ajout > p.fichiers_octets_max_par_campagne:
         if video:
@@ -331,7 +536,8 @@ async def deposer_un_fichier(
         {
             "campagne": campagne.reference, "categorie": depose.categorie,
             "type": depose.type_mime, "taille": depose.taille, "empreinte": depose.empreinte[:16],
-            "miniature": vignette is not None, "cibles": visees,
+            "miniature": vignette is not None, "cibles": depose.cibles,
+            "jour": depose.jour.isoformat() if depose.jour else None,
         },
     )  # fmt: skip
     # Le fichier s'écrit avant l'enregistrement : une ligne sans fichier ne doit pas exister.
@@ -343,7 +549,47 @@ async def deposer_un_fichier(
     if vignette is not None and image is not None:
         await run_in_threadpool(fichiers.ecrire, dossier(request), vignette, image.contenu)
     await session.commit()
-    return vues.fichier(depose, contenu, miniature=vignette)
+    return vues.fichier(depose, contenu, miniature=vignette) | {"deja_depose": False}
+
+
+async def _mesurer(
+    f: Fichier, video: Path | None, image: fichiers.Reconnu | None
+) -> tuple[int, int] | None:
+    """Largeur et hauteur d'une image (déjà lue) ou d'une vidéo (sur le disque)."""
+    if video is not None:
+        return await run_in_threadpool(formats.dimensions_video, video)
+    if image is not None and f.type_mime.startswith("image/"):
+        return await run_in_threadpool(formats.dimensions_image, image.contenu)
+    return None
+
+
+async def _completer(
+    session: AsyncSession,
+    ctx: Contexte,
+    request: Request,
+    campagne: Campagne,
+    deja: Fichier,
+    nouveau: Fichier,
+) -> None:
+    """Le même fichier, envoyé de nouveau : on ne le garde pas deux fois, mais ce que le nouvel
+    envoi sait de plus (réseaux, jour, dimensions) complète le premier, sans rien écraser."""
+    change = False
+    if not deja.cibles and nouveau.cibles:
+        deja.cibles, change = list(nouveau.cibles), True
+    if deja.jour is None and nouveau.jour is not None:
+        deja.jour, change = nouveau.jour, True
+    if deja.largeur is None and nouveau.largeur:
+        deja.largeur, deja.hauteur = nouveau.largeur, nouveau.hauteur
+    if change:
+        deja.revision += 1
+        acces.tracer(
+            session, ctx, request, "fichier.regle", "fichier", deja.id,
+            {
+                "campagne": campagne.reference, "cibles": deja.cibles,
+                "jour": deja.jour.isoformat() if deja.jour else None, "renvoi": True,
+            },
+        )  # fmt: skip
+    await session.commit()
 
 
 @routeur.put("/fichiers/{fichier_id}/miniature", summary="Donner une miniature à une vidéo")
@@ -458,12 +704,14 @@ async def regler_un_fichier(
     fichier.pour_benevoles = donnees.pour_benevoles
     fichier.pour_partenaires = donnees.pour_partenaires
     fichier.cibles = cibles_valides(donnees.cibles)
+    fichier.jour = donnees.jour
     fichier.revision += 1
     acces.tracer(
         session, ctx, request, "fichier.regle", "fichier", fichier.id,
         {
             "campagne": campagne.reference, "pour_benevoles": fichier.pour_benevoles,
             "pour_partenaires": fichier.pour_partenaires, "cibles": fichier.cibles,
+            "jour": fichier.jour.isoformat() if fichier.jour else None,
         },
     )  # fmt: skip
     await session.commit()

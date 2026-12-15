@@ -719,6 +719,7 @@ def fichier(
         "contenu": contenu_.titre if contenu_ else "",
         "cibles": list(f.cibles),
         "libelles_cibles": [CIBLES.get(c, c) for c in f.cibles],
+        "jour": f.jour,
         "miniature": (
             {"id": miniature.id, "nom": miniature.nom, "taille": miniature.taille}
             if miniature
@@ -735,6 +736,8 @@ def fichier(
             "pour_partenaires": f.pour_partenaires,
             "depose_le": f.cree_le,
             "revision": f.revision,
+            "largeur": f.largeur,
+            "hauteur": f.hauteur,
         }
     return vue
 

@@ -565,7 +565,36 @@ class FichierReglages(Entree):
     pour_partenaires: bool = False
     # Réseaux et formats visés (« tiktok:video ») ; vide : pour tous.
     cibles: list[str] = Field(default_factory=list, max_length=40)
+    # Le jour de publication prévu ; vide : aucun.
+    jour: date | None = None
     revision_attendue: Revision
+
+
+class FichierAAnalyser(Entree):
+    """Ce que le navigateur sait d'un fichier avant de l'envoyer : son chemin dans le dossier
+    choisi, son type et ses dimensions (aucune pour un PDF ou un son)."""
+
+    chemin: Annotated[str, StringConstraints(min_length=1, max_length=500)]
+    type: Annotated[str, StringConstraints(max_length=80)] = ""
+    largeur: Annotated[int, Field(ge=1, le=100_000)] | None = None
+    hauteur: Annotated[int, Field(ge=1, le=100_000)] | None = None
+
+
+class AnalyseEntree(Entree):
+    fichiers: list[FichierAAnalyser] = Field(min_length=1, max_length=500)
+
+
+class ReglageGroupe(Entree):
+    id: UUID
+    cibles: list[str] = Field(default_factory=list, max_length=40)
+    jour: date | None = None
+    revision_attendue: Revision
+
+
+class ReglagesGroupes(Entree):
+    """Le rattrapage : les réseaux et le jour de plusieurs fichiers, vérifiés dans un tableau."""
+
+    fichiers: list[ReglageGroupe] = Field(min_length=1, max_length=250)
 
 
 class LigneBudgetEntree(Entree):

@@ -825,6 +825,12 @@ class Fichier(IdMixin, HorodatageMixin, Base):
     # La miniature d'une vidéo est une image rangée à part : elle n'est pas listée seule, elle
     # suit sa vidéo (droits de lecture, effacement).
     miniature_de: Mapped[UUID | None] = mapped_column(ForeignKey("fichiers.id", ondelete="CASCADE"))
+    # Les dimensions mesurées au dépôt (image ou vidéo, rotation comprise) : elles disent pour
+    # quels réseaux le support est fait (vertical : TikTok, Reels, stories, statut WhatsApp).
+    largeur: Mapped[int | None] = mapped_column(Integer)
+    hauteur: Mapped[int | None] = mapped_column(Integer)
+    # Le jour de publication prévu, lu dans le dossier déposé (« J16_Mer-16-dec ») ou choisi.
+    jour: Mapped[date | None] = mapped_column(Date)
 
 
 class LigneBudget(IdMixin, HorodatageMixin, Base):
