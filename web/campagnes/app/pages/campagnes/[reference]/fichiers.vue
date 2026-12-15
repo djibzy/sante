@@ -272,9 +272,11 @@ async function deposer() {
       }
       avancement.value = { fait: avancement.value.fait + 1, total: parts.length }
     }
-    message.value = (reussis === 1 ? `« ${dernier} » déposé.` : `${reussis} fichiers déposés.`)
-      + (deja ? ` ${deja} ${deja > 1 ? 'étaient' : 'était'} déjà là : gardé${deja > 1 ? 's' : ''} une fois, réseaux et jour complétés s'il en manquait.` : '')
-      + (nouvelleVersion ? ` Le contenu « ${nouvelleVersion} » a une nouvelle version, à valider.` : '')
+    message.value = [
+      reussis === 1 && !deja ? `« ${dernier} » déposé.` : reussis ? `${reussis} fichier${reussis > 1 ? 's' : ''} déposé${reussis > 1 ? 's' : ''}.` : '',
+      deja ? `${deja} ${deja > 1 ? 'étaient' : 'était'} déjà sur le site : gardé${deja > 1 ? 's' : ''} une fois, réseaux et jour complétés s'il en manquait.` : '',
+      nouvelleVersion ? `Le contenu « ${nouvelleVersion} » a une nouvelle version, à valider.` : '',
+    ].filter(Boolean).join(' ')
     if (!echecs.value.length) {
       viderLeLot()
       Object.assign(depot, { miniature: null, contenu_id: '', atteste: false })

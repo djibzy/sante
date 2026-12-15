@@ -263,3 +263,8 @@ async def test_les_supports_deja_deposes_se_rattrapent(client: AsyncClient, app:
     assert renvoi["jour"] == "2026-12-20"
     assert renvoi["cibles"] == ["facebook:publication", "instagram:publication"]
     assert renvoi["revision"] == nouvelle["revision"] + 1
+    # Le même visuel rangé ailleurs (un logo, puis un support) : deux fichiers distincts.
+    logo = await _deposer(
+        client, ref, "logo.png", png(300, 300, (1, 2, 3)), "image/png", categorie="identite"
+    )
+    assert logo["statut"] == 201 and not logo["deja_depose"] and logo["id"] != nouvelle["id"]

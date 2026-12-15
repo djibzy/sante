@@ -415,8 +415,9 @@ async def deposer_un_fichier(
 ) -> dict[str, Any]:
     """`detecter` : sans réseau coché, le serveur les propose d'après les dimensions et le nom
     (le `chemin` dans le dossier choisi, sinon le nom du fichier), et lit le jour dans le chemin.
-    `une_fois` : un fichier déjà déposé dans la campagne (même empreinte) n'est pas gardé deux
-    fois ; ce nouvel envoi complète seulement ses réseaux et son jour s'ils manquaient."""
+    `une_fois` : un fichier déjà déposé dans la campagne au même rangement (même empreinte)
+    n'est pas gardé deux fois (le même visuel peut être logo et support) ;
+    ce nouvel envoi complète seulement ses réseaux et son jour s'ils manquaient."""
     p = parametres(request)
     campagne = await acces.campagne(session, ctx, reference, verrou=True)
     acces.evaluable(campagne)
@@ -491,6 +492,7 @@ async def deposer_un_fichier(
         select(Fichier).where(
             Fichier.campagne_id == campagne.id,
             Fichier.empreinte == depose.empreinte,
+            Fichier.categorie == depose.categorie,
             Fichier.miniature_de.is_(None),
         ).limit(1).with_for_update()
     ) if une_fois else None  # fmt: skip
