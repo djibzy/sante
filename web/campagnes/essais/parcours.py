@@ -1044,7 +1044,7 @@ def main() -> int:
 
         # Un fichier déposé, remis aux bénévoles et aux partenaires ; l'archive de la campagne.
         controle.aller(proprio, f"{base}/fichiers", "fichiers")
-        proprio.get_by_label("Fichier", exact=True).set_input_files(
+        proprio.get_by_label("Fichiers", exact=True).set_input_files(
             {"name": "Affiche de la campagne.png", "mimeType": "image/png", "buffer": IMAGE}
         )
         proprio.get_by_label("Le remettre aux bénévoles de la campagne.").check()

@@ -95,6 +95,7 @@ async function deposer() {
   envoi.value = true
   avancement.value = { fait: 0, total: envois.length }
   let reussis = 0
+  let dernier = ''
   let nouvelleVersion = ''
   try {
     // Un fichier à la fois : sur un réseau mobile, mieux vaut une file qu'un embouteillage.
@@ -111,6 +112,7 @@ async function deposer() {
       try {
         const depose = await appeler<Fichier>(`/api/v1/campagnes/${reference.value}/fichiers`, { method: 'POST', body: corps })
         reussis += 1
+        dernier = depose.nom
         if (depose.contenu) nouvelleVersion = depose.contenu
       } catch (err) {
         echecs.value.push(`${e.fichier.name} : ${messageApi(err)}`)
@@ -118,7 +120,7 @@ async function deposer() {
       }
       avancement.value = { fait: avancement.value.fait + 1, total: envois.length }
     }
-    message.value = `${reussis} fichier${reussis > 1 ? 's' : ''} déposé${reussis > 1 ? 's' : ''}.`
+    message.value = (reussis === 1 ? `« ${dernier} » déposé.` : `${reussis} fichiers déposés.`)
       + (nouvelleVersion ? ` Le contenu « ${nouvelleVersion} » a une nouvelle version, à valider.` : '')
     if (!echecs.value.length) {
       Object.assign(depot, { fichiers: [], miniature: null, contenu_id: '', atteste: false })
