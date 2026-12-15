@@ -27,6 +27,7 @@ from campagnes.routes import (
     pilotage,
     rappels_benevole,
     signalements,
+    statistiques,
     suppressions,
     tableau,
 )
@@ -46,6 +47,7 @@ def creer_app(parametres: ParametresCampagnes | None = None) -> FastAPI:
             tableau.routeur,
             missions_digitales.routeur,
             bibliotheque.routeur,
+            statistiques.routeur,
             captures.routeur,
             espaces.routeur,
             rappels_benevole.routeur,

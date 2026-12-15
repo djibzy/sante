@@ -1253,3 +1253,39 @@ export interface Bibliotheque {
     chaines: { id: string | null; nom: string; elements: ElementBibliotheque[] }[]
   }[]
 }
+
+/** Un nombre de publications ou de bénévoles : exact à partir de 5, sinon « moins de 5 ». */
+export interface Effectif {
+  valeur: number | null
+  affichage: string
+}
+
+export interface MesureChaine {
+  mesure: string
+  libelle: string
+  declare: Cumul
+  confirme: Cumul
+}
+
+export interface ChiffresChaine {
+  publications: Effectif
+  confirmees: Effectif
+  benevoles: Effectif
+  vues: Cumul
+  interactions: Cumul
+  mesures: MesureChaine[]
+}
+
+export interface StatistiquesChaine {
+  campagne: { reference: string; nom: string }
+  chaine: { id: string | null; nom: string }
+  chaines: { id: string | null; nom: string }[]
+  jours: number
+  periodes: number[]
+  debut: string
+  fin: string
+  totaux: ChiffresChaine
+  serie: { jour: string; vues: number; minimum: boolean; interactions: number }[]
+  reseaux: (ChiffresChaine & { reseau: string; nom_reseau: string })[]
+  missions: (ChiffresChaine & { offre_id: string; titre: string; reseau: string; nom_reseau: string })[]
+}

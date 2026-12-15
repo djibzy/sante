@@ -40,6 +40,7 @@ const rubriques = computed<Rubrique[]>(() => {
     { nom: 'Activités', chemin: `${b}/activites`, groupe: 'equipe', mots: 'séances, causeries, formations, directs, lieu, autorisation, matériel, participation, comptage' },
     { nom: 'Signalements', chemin: `${b}/signalements`, groupe: 'equipe', si: pilote.value, mots: 'problèmes signalés par les bénévoles, incidents, réponses' },
     { nom: 'Relevés', chemin: `${b}/releves`, groupe: 'resultats', si: pilote.value && digital.value, mots: 'publications déclarées, vues, partages, relecture, liens' },
+    { nom: 'Statistiques', chemin: `${b}/statistiques`, groupe: 'resultats', si: pilote.value && digital.value, mots: 'chaînes, partenaires, YASAL, vues, réactions, partages, publications, bénévoles mobilisés, 7 jours, 28 jours, 90 jours, analytics' },
     { nom: 'Indicateurs', chemin: `${b}/indicateurs`, groupe: 'resultats', mots: 'mesure, cibles, valeurs par semaine, suivi, résultats' },
     { nom: 'Bilan', chemin: `${b}/bilan`, groupe: 'resultats', si: pilote.value, mots: 'synthèse, totaux, avis des bénévoles, export, archive ZIP, PDF' },
   ]
