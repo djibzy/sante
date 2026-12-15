@@ -266,6 +266,11 @@ async def changer_le_cycle(
         if manquants:
             raise conflit("Prérequis manquants : " + " ; ".join(manquants))
     avant, campagne.cycle = campagne.cycle, donnees.cycle
+    # La clôture date l'effacement des vidéos (un jour après) ; rouverte, la campagne les garde.
+    if campagne.cycle == Cycle.CLOTUREE:
+        campagne.cloturee_le = horloge.maintenant()
+    elif campagne.cycle != Cycle.ARCHIVEE:
+        campagne.cloturee_le = None
     campagne.revision += 1
     acces.tracer(
         session,

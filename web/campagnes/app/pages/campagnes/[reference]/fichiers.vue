@@ -4,6 +4,8 @@ import type { Contenu, Fichier, ListeFichiers } from '~/types/campagnes'
 // Les fichiers de la campagne : supports à diffuser, scripts, quiz, logos, preuves en totaux.
 // Le pilotage dépose et décide à qui chaque fichier est remis ; la coordination lit. Un fichier
 // joint à un contenu fait partie de sa version : le déposer ou le retirer la remet à valider.
+// Une vidéo porte une miniature (l'aperçu montré aux bénévoles) ; vidéos et miniatures
+// s'effacent du serveur un jour après la clôture de la campagne.
 const { reference, campagne, chargerCampagne, erreurCampagne } = useCampagne()
 useSeoMeta({ title: 'Fichiers', robots: 'noindex' })
 const { appeler, telecharger } = useApiCampagnes()
@@ -15,13 +17,16 @@ const message = ref('')
 const envoi = ref(false)
 const edite = ref<string | null>(null)
 const champFichier = ref<HTMLInputElement | null>(null)
+const champMiniature = ref<HTMLInputElement | null>(null)
 const depot = reactive({
-  fichier: null as File | null, categorie: 'support', contenu_id: '', pour_benevoles: false,
+  fichier: null as File | null, miniature: null as File | null, categorie: 'support', contenu_id: '', pour_benevoles: false,
   pour_partenaires: false, atteste: false,
 })
 const reglages = reactive({ nom: '', categorie: 'support', pour_benevoles: false, pour_partenaires: false })
 const deposable = computed(() => pilote.value && campagne.value?.cycle !== 'archivee')
-const tropLourd = computed(() => !!depot.fichier && !!liste.value && depot.fichier.size > liste.value.taille_max)
+const estVideo = (f: File | null) => !!f && (f.type === 'video/mp4' || /\.(mp4|m4v)$/i.test(f.name))
+const plafond = computed(() => (liste.value ? (estVideo(depot.fichier) ? liste.value.video_taille_max : liste.value.taille_max) : 0))
+const tropLourd = computed(() => !!depot.fichier && !!liste.value && depot.fichier.size > plafond.value)
 
 async function charger() {
   try {
@@ -34,6 +39,11 @@ async function charger() {
 
 function choisir(evenement: Event) {
   depot.fichier = (evenement.target as HTMLInputElement).files?.[0] ?? null
+  if (!estVideo(depot.fichier)) depot.miniature = null
+}
+
+function choisirMiniature(evenement: Event) {
+  depot.miniature = (evenement.target as HTMLInputElement).files?.[0] ?? null
 }
 
 async function deposer() {
@@ -43,6 +53,7 @@ async function deposer() {
   try {
     const corps = new FormData()
     corps.append('fichier', depot.fichier)
+    if (depot.miniature && estVideo(depot.fichier)) corps.append('miniature', depot.miniature)
     corps.append('categorie', depot.categorie)
     if (depot.contenu_id) corps.append('contenu_id', depot.contenu_id)
     corps.append('pour_benevoles', String(depot.pour_benevoles))
@@ -50,8 +61,9 @@ async function deposer() {
     corps.append('atteste', String(depot.atteste))
     const depose = await appeler<Fichier>(`/api/v1/campagnes/${reference.value}/fichiers`, { method: 'POST', body: corps })
     message.value = `« ${depose.nom} » déposé.${depose.contenu ? ` Le contenu « ${depose.contenu} » a une nouvelle version, à valider.` : ''}`
-    Object.assign(depot, { fichier: null, contenu_id: '', atteste: false })
+    Object.assign(depot, { fichier: null, miniature: null, contenu_id: '', atteste: false })
     if (champFichier.value) champFichier.value.value = ''
+    if (champMiniature.value) champMiniature.value.value = ''
   } catch (e) {
     erreur.value = messageApi(e)
   } finally {
@@ -96,6 +108,19 @@ const regler = (f: Fichier) => envoyer(
   `« ${reglages.nom} » : réglages enregistrés.`,
 )
 
+function changerMiniature(f: Fichier, evenement: Event) {
+  const champ = evenement.target as HTMLInputElement
+  const image = champ.files?.[0]
+  if (!image) return
+  const corps = new FormData()
+  corps.append('miniature', image)
+  champ.value = ''
+  return envoyer(
+    () => appeler(`/api/v1/fichiers/${f.id}/miniature`, { method: 'PUT', body: corps }),
+    `« ${f.nom} » : miniature enregistrée.`,
+  )
+}
+
 const supprimer = (f: Fichier) => envoyer(
   () => appeler(`/api/v1/fichiers/${f.id}`, { method: 'DELETE' }),
   `« ${f.nom} » retiré.${f.contenu ? ` Le contenu « ${f.contenu} » est à valider de nouveau.` : ''}`,
@@ -122,8 +147,13 @@ quandPret(() => Promise.all([chargerCampagne(), charger()]), COORDINATION)
           <div class="champ large">
             <label for="fichier">Fichier</label>
             <input id="fichier" ref="champFichier" type="file" required accept="image/png,image/jpeg,image/webp,application/pdf,audio/mpeg,audio/mp4,audio/ogg,video/mp4,.m4a,.mp3,.ogg" @change="choisir">
-            <span class="aide">{{ liste.types_admis }}, {{ poids(liste.taille_max) }} au plus. Une image est réenregistrée sans ses métadonnées (position, appareil).</span>
+            <span class="aide">{{ liste.types_admis }}, {{ poids(liste.taille_max) }} au plus ({{ poids(liste.video_taille_max) }} pour une vidéo). Une image est réenregistrée sans ses métadonnées (position, appareil).</span>
             <span v-if="tropLourd" class="alerte alerte-erreur" role="alert">Ce fichier pèse {{ poids(depot.fichier!.size) }} : partagez-le plutôt par un lien.</span>
+          </div>
+          <div v-if="estVideo(depot.fichier)" class="champ large">
+            <label for="miniature">Miniature de la vidéo (facultatif)</label>
+            <input id="miniature" ref="champMiniature" type="file" accept="image/png,image/jpeg,image/webp" @change="choisirMiniature">
+            <span class="aide">L'image d'aperçu que les bénévoles voient avant de télécharger. La vidéo et sa miniature seront retirées du serveur {{ liste.videos_jours_apres_cloture > 1 ? `${liste.videos_jours_apres_cloture} jours` : 'un jour' }} après la clôture de la campagne.</span>
           </div>
           <div class="champ">
             <label for="categorie">Rangement</label>
@@ -151,6 +181,17 @@ quandPret(() => Promise.all([chargerCampagne(), charger()]), COORDINATION)
             <h3>{{ f.nom }}</h3>
             <span class="pastille">{{ poids(f.taille) }}</span>
           </header>
+          <div v-if="f.type.startsWith('video/')" class="video">
+            <MiniatureVideo v-if="f.miniature" :fichier-id="f.miniature.id" :nom="`Aperçu de ${f.nom}`" />
+            <div>
+              <p class="aide">{{ f.miniature ? 'Miniature montrée aux bénévoles.' : 'Pas encore de miniature.' }}</p>
+              <p v-if="f.efface_le" class="aide efface">Campagne clôturée : retirée du serveur à partir du {{ formaterDateHeure(f.efface_le) }}.</p>
+              <label v-if="deposable" class="bouton bouton-discret bouton-petit">
+                {{ f.miniature ? 'Changer la miniature' : 'Ajouter une miniature' }}
+                <input type="file" class="visuellement-cache" accept="image/png,image/jpeg,image/webp" :disabled="envoi" @change="changerMiniature(f, $event)">
+              </label>
+            </div>
+          </div>
           <p class="aide">
             {{ f.libelle_categorie }} · déposé le {{ formaterDate(f.depose_le) }}<template v-if="f.contenu"> · joint à « {{ f.contenu }} »</template>
           </p>
@@ -190,4 +231,7 @@ h2 { margin: 0 0 4px; }
 .attestation { margin-top: 6px; padding-top: 10px; border-top: 1px dashed var(--bordure); }
 .reglages { border-top: 1px dashed var(--bordure); margin-top: 8px; padding-top: 12px; }
 code { font-size: 0.85em; }
+.video { display: flex; gap: 12px; align-items: flex-start; margin: 4px 0 8px; }
+.video p { margin: 0 0 4px; }
+.efface { color: var(--alerte, #8a5a00); }
 </style>

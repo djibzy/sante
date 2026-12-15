@@ -5,6 +5,10 @@ dans son nom : image (PNG, JPEG, WebP), PDF, audio (MP3, M4A, Ogg) ou vidéo MP4
 réencodée : elle ne garde aucune métadonnée (position, appareil, auteur). Rien n'est servi par
 une adresse publique : chaque lecture passe par l'API, qui vérifie le rôle.
 
+Une vidéo peut porter une miniature (une image, nettoyée comme les autres) : rangée à part, elle
+suit sa vidéo. Les vidéos et leurs miniatures s'effacent un jour après la clôture de la campagne
+(`entretien.effacer_les_videos`), pour ne pas remplir le disque.
+
 Un fichier ne se relit pas tout seul : celui qui dépose atteste qu'il ne contient ni donnée
 personnelle ni information de santé sur une personne.
 """
@@ -93,6 +97,15 @@ def _image_nette(contenu: bytes, extension: str) -> bytes:
     return sortie.getvalue()
 
 
+def nature(debut: bytes) -> tuple[str, str] | None:
+    """L'extension et le type d'un fichier, lus dans ses 16 premiers octets."""
+    return _nature(debut[:16])
+
+
+def est_video(type_mime: str) -> bool:
+    return type_mime.startswith("video/")
+
+
 def reconnaitre(contenu: bytes) -> Reconnu:
     """Le type du fichier, lu dans son contenu ; une image revient nettoyée."""
     nature = _nature(contenu[:16])
@@ -144,15 +157,28 @@ def reconnaitre_capture(contenu: bytes) -> Reconnu:
     return reconnaitre(contenu)
 
 
+def reconnaitre_miniature(contenu: bytes) -> Reconnu:
+    """La miniature d'une vidéo : une image seulement, nettoyée de ses métadonnées."""
+    nature_ = _nature(contenu[:16])
+    if nature_ is None or not nature_[1].startswith("image/"):
+        raise FichierRefuse("Une miniature est une image : PNG, JPEG ou WebP.")
+    return reconnaitre(contenu)
+
+
+def partiel(cible: Path) -> Path:
+    """Le fichier en cours d'écriture : renommé en `cible` une fois complet."""
+    return cible.with_suffix(cible.suffix + ".partiel")
+
+
 def ecrire(dossier: Path, fichier: Fichier, contenu: bytes) -> None:
     ecrire_a(chemin(dossier, fichier), contenu)
 
 
 def ecrire_a(cible: Path, contenu: bytes) -> None:
     cible.parent.mkdir(parents=True, exist_ok=True)
-    partiel = cible.with_suffix(cible.suffix + ".partiel")
-    partiel.write_bytes(contenu)
-    partiel.replace(cible)
+    en_cours = partiel(cible)
+    en_cours.write_bytes(contenu)
+    en_cours.replace(cible)
 
 
 def retirer(dossier: Path, chemins: list[Path]) -> None:

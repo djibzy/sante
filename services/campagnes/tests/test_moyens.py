@@ -201,6 +201,7 @@ async def test_un_fichier_n_est_remis_qu_a_qui_il_est_destine(
                     "id": kit["id"], "nom": "kit.pdf", "categorie": "support",
                     "libelle_categorie": "Support à diffuser (visuel, audio, vidéo)",
                     "type": "application/pdf", "taille": len(PDF), "contenu": "",
+                    "miniature": None, "efface_le": None,
                 }
             ],
         }

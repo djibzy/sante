@@ -758,6 +758,8 @@ LIBELLES_JOURNAL = {
     "fichier.depose": "Fichier déposé",
     "fichier.regle": "Remise d'un fichier réglée",
     "fichier.supprime": "Fichier supprimé",
+    "fichier.miniature": "Miniature d'une vidéo déposée",
+    "fichier.videos_effacees": "Vidéos effacées après la clôture",
     "indicateur.cree": "Indicateur créé",
     "indicateur.jeu_type": "Jeu d'indicateurs proposé",
     "indicateur.modifie": "Indicateur modifié",

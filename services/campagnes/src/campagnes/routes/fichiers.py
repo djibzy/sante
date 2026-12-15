@@ -3,8 +3,13 @@
 Le pilotage dépose ; la coordination lit tout ; un bénévole ou un partenaire ne télécharge que ce
 qui lui est remis. Un fichier rattaché à un contenu fait partie de sa version : il n'est remis
 qu'une fois cette version validée, et le déposer ou le retirer demande une nouvelle validation.
+
+Une vidéo s'écrit sur le disque au fil de l'envoi (jusqu'à `video_taille_max`) et peut porter
+une miniature ; toutes deux s'effacent un jour après la clôture de la campagne.
 """
 
+import hashlib
+from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Any
 from urllib.parse import quote
@@ -18,9 +23,11 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from campagnes import acces, fichiers, vues
 from campagnes.acces import Contexte
+from campagnes.config import ParametresCampagnes
 from campagnes.models import Campagne, Contenu, Fichier
 from campagnes.referentiel import (
     COORDINATION,
+    FERMEES,
     LIBELLES_FICHIER,
     CategorieFichier,
     Cycle,
@@ -39,6 +46,7 @@ from campagnes.routes import (
     parametres,
 )
 from campagnes.schemas import FichierReglages
+from socle import uuid7
 from socle.db import session_db
 from socle.limites import LimiteParCompte
 
@@ -68,11 +76,105 @@ async def _contenus(session: AsyncSession, lignes: list[Fichier]) -> dict[UUID, 
     return {c.id: c for c in await session.scalars(select(Contenu).where(Contenu.id.in_(voulus)))}
 
 
-def _vues(lignes: list[Fichier], contenus: dict[UUID, Contenu], equipe: bool) -> list[Any]:
+async def _miniatures(session: AsyncSession, lignes: list[Fichier]) -> dict[UUID, Fichier]:
+    """La miniature de chacune de ces vidéos, si elle en a une."""
+    videos = [f.id for f in lignes if fichiers.est_video(f.type_mime)]
+    if not videos:
+        return {}
+    return {
+        m.miniature_de: m
+        for m in await session.scalars(select(Fichier).where(Fichier.miniature_de.in_(videos)))
+        if m.miniature_de
+    }
+
+
+def efface_le(campagne: Campagne, p: ParametresCampagnes) -> datetime | None:
+    """Le moment à partir duquel les vidéos de cette campagne clôturée s'effacent."""
+    if campagne.cycle not in FERMEES or campagne.cloturee_le is None:
+        return None
+    return campagne.cloturee_le + timedelta(days=p.videos_jours_apres_cloture)
+
+
+async def _vues(
+    session: AsyncSession,
+    lignes: list[Fichier],
+    campagne: Campagne,
+    p: ParametresCampagnes,
+    equipe: bool,
+) -> list[Any]:
+    contenus = await _contenus(session, lignes)
+    miniatures = await _miniatures(session, lignes)
+    fin = efface_le(campagne, p)
     return [
-        vues.fichier(f, contenus.get(f.contenu_id) if f.contenu_id else None, equipe=equipe)
+        vues.fichier(
+            f,
+            contenus.get(f.contenu_id) if f.contenu_id else None,
+            equipe=equipe,
+            miniature=miniatures.get(f.id),
+            efface_le=fin if fichiers.est_video(f.type_mime) else None,
+        )
         for f in lignes
     ]
+
+
+def _trop_lourd(octets_max: int) -> HTTPException:
+    return HTTPException(
+        status.HTTP_413_CONTENT_TOO_LARGE,
+        f"Fichier trop lourd : {octets_max // (1024 * 1024)} Mo au plus.",
+    )
+
+
+async def _lire_image(image: UploadFile, p: ParametresCampagnes) -> fichiers.Reconnu:
+    """Une miniature : lue en mémoire (une image), vérifiée et nettoyée."""
+    octets = await image.read(p.fichier_taille_max + 1)
+    if len(octets) > p.fichier_taille_max:
+        raise _trop_lourd(p.fichier_taille_max)
+    try:
+        return await run_in_threadpool(fichiers.reconnaitre_miniature, octets)
+    except fichiers.FichierRefuse as exc:
+        raise invalide(str(exc)) from exc
+
+
+async def _ecrire_en_flux(
+    envoi: UploadFile, debut: bytes, cible: Path, octets_max: int
+) -> tuple[int, str]:
+    """Une vidéo, écrite morceau par morceau à côté de sa place (jamais toute en mémoire) :
+    rend sa taille et son empreinte. Le fichier partiel est retiré si l'envoi échoue ; renommé
+    à sa place par l'appelant une fois la ligne enregistrée."""
+    en_cours = fichiers.partiel(cible)
+    await run_in_threadpool(en_cours.parent.mkdir, parents=True, exist_ok=True)
+    somme, taille = hashlib.sha256(), 0
+    sortie = await run_in_threadpool(en_cours.open, "wb")
+    try:
+        morceau = debut
+        while morceau:
+            taille += len(morceau)
+            if taille > octets_max:
+                raise _trop_lourd(octets_max)
+            somme.update(morceau)
+            await run_in_threadpool(sortie.write, morceau)
+            morceau = await envoi.read(1024 * 1024)
+    except BaseException:
+        sortie.close()
+        en_cours.unlink(missing_ok=True)
+        raise
+    await run_in_threadpool(sortie.close)
+    return taille, somme.hexdigest()
+
+
+def _miniature_de(video: Fichier, image: fichiers.Reconnu, ctx: Contexte) -> Fichier:
+    racine = video.nom.rsplit(".", 1)[0]
+    return Fichier(
+        campagne_id=video.campagne_id,
+        miniature_de=video.id,
+        categorie=video.categorie,
+        nom=fichiers.nom_propre(f"Miniature de {racine}", image.extension),
+        type_mime=image.type_mime,
+        extension=image.extension,
+        taille=len(image.contenu),
+        empreinte=fichiers.empreinte(image.contenu),
+        depose_par=ctx.compte_id,
+    )
 
 
 @routeur.get("/campagnes/{reference}/fichiers", summary="Les fichiers de la campagne")
@@ -89,13 +191,17 @@ async def lister_les_fichiers(
         )
     )
     p = parametres(request)
+    # Une miniature est montrée avec sa vidéo, pas seule ; elle compte dans la place prise.
+    listes = [f for f in lignes if f.miniature_de is None]
     return {
-        "fichiers": _vues(lignes, await _contenus(session, lignes), equipe=True),
+        "fichiers": await _vues(session, listes, campagne, p, equipe=True),
         "categories": [{"cle": c.value, "libelle": LIBELLES_FICHIER[c]} for c in CategorieFichier],
         "types_admis": fichiers.TYPES_ADMIS,
         "taille_max": p.fichier_taille_max,
+        "video_taille_max": p.video_taille_max,
+        "videos_jours_apres_cloture": p.videos_jours_apres_cloture,
         "place": {
-            "fichiers": len(lignes),
+            "fichiers": len(listes),
             "fichiers_max": p.fichiers_max_par_campagne,
             "octets": sum(f.taille for f in lignes),
             "octets_max": p.fichiers_octets_max_par_campagne,
@@ -114,6 +220,7 @@ async def deposer_un_fichier(
     reference: str,
     request: Request,
     fichier: UploadFile = File(...),
+    miniature: UploadFile | None = File(None),
     categorie: CategorieFichier = Form(CategorieFichier.SUPPORT),
     contenu_id: UUID | None = Form(None),
     pour_benevoles: bool = Form(False),
@@ -133,48 +240,75 @@ async def deposer_un_fichier(
         contenu = await session.get(Contenu, contenu_id, with_for_update=True)
         if contenu is None or contenu.campagne_id != campagne.id:
             raise invalide("Ce contenu n'appartient pas à cette campagne.")
-    octets = await fichier.read(p.fichier_taille_max + 1)
-    if len(octets) > p.fichier_taille_max:
-        raise HTTPException(
-            status.HTTP_413_CONTENT_TOO_LARGE,
-            f"Fichier trop lourd : {p.fichier_taille_max // (1024 * 1024)} Mo au plus.",
+    nombre = await session.scalar(
+        select(func.count()).where(
+            Fichier.campagne_id == campagne.id, Fichier.miniature_de.is_(None)
         )
-    if not octets:
-        raise invalide("Ce fichier est vide.")
-    try:
-        # Lire le type et réencoder une image : hors de la boucle, le temps du calcul.
-        reconnu = await run_in_threadpool(fichiers.reconnaitre, octets)
-    except fichiers.FichierRefuse as exc:
-        raise invalide(str(exc)) from exc
-    nombre, poids = (
-        await session.execute(
-            select(func.count(), func.coalesce(func.sum(Fichier.taille), 0)).where(
+    )
+    poids = (
+        await session.scalar(
+            select(func.coalesce(func.sum(Fichier.taille), 0)).where(
                 Fichier.campagne_id == campagne.id
             )
         )
-    ).one()
-    if nombre >= p.fichiers_max_par_campagne:
+        or 0
+    )
+    if (nombre or 0) >= p.fichiers_max_par_campagne:
         raise conflit("Cette campagne a atteint son nombre maximal de fichiers.")
-    if poids + len(reconnu.contenu) > p.fichiers_octets_max_par_campagne:
-        raise conflit(
-            "La place réservée aux fichiers de cette campagne est pleine : retirez-en, ou "
-            "partagez les plus lourds par un lien."
-        )
+
+    debut = await fichier.read(64 * 1024)
+    if not debut:
+        raise invalide("Ce fichier est vide.")
+    nature = fichiers.nature(debut)
+    if nature is None:
+        raise invalide(f"Type de fichier non admis. Déposez : {fichiers.TYPES_ADMIS}.")
+    video = fichiers.est_video(nature[1])
+    image = await _lire_image(miniature, p) if miniature is not None and miniature.size else None
+    if image is not None and not video:
+        raise invalide("Une miniature s'ajoute à une vidéo seulement.")
+
     depose = Fichier(
+        id=uuid7(),
         campagne_id=campagne.id,
         contenu_id=contenu.id if contenu else None,
         categorie=categorie,
-        nom=fichiers.nom_propre(fichier.filename or "", reconnu.extension),
-        type_mime=reconnu.type_mime,
-        extension=reconnu.extension,
-        taille=len(reconnu.contenu),
-        empreinte=fichiers.empreinte(reconnu.contenu),
+        nom=fichiers.nom_propre(fichier.filename or "", nature[0]),
+        type_mime=nature[1],
+        extension=nature[0],
         pour_benevoles=pour_benevoles,
         pour_partenaires=pour_partenaires,
         depose_par=ctx.compte_id,
     )
+    cible = fichiers.chemin(dossier(request), depose)
+    reconnu: fichiers.Reconnu | None = None
+    if video:
+        depose.taille, depose.empreinte = await _ecrire_en_flux(
+            fichier, debut, cible, p.video_taille_max
+        )
+    else:
+        octets = debut + await fichier.read(p.fichier_taille_max + 1 - len(debut))
+        if len(octets) > p.fichier_taille_max:
+            raise _trop_lourd(p.fichier_taille_max)
+        try:
+            # Lire le type et réencoder une image : hors de la boucle, le temps du calcul.
+            reconnu = await run_in_threadpool(fichiers.reconnaitre, octets)
+        except fichiers.FichierRefuse as exc:
+            raise invalide(str(exc)) from exc
+        depose.taille, depose.empreinte = len(reconnu.contenu), fichiers.empreinte(reconnu.contenu)
+    ajout = depose.taille + (len(image.contenu) if image else 0)
+    if poids + ajout > p.fichiers_octets_max_par_campagne:
+        if video:
+            await run_in_threadpool(fichiers.partiel(cible).unlink, missing_ok=True)
+        raise conflit(
+            "La place réservée aux fichiers de cette campagne est pleine : retirez-en, ou "
+            "partagez les plus lourds par un lien."
+        )
     session.add(depose)
     await session.flush()
+    vignette = _miniature_de(depose, image, ctx) if image else None
+    if vignette is not None:
+        session.add(vignette)
+        await session.flush()
     if contenu:
         _nouvelle_version(contenu)
     acces.tracer(
@@ -182,13 +316,61 @@ async def deposer_un_fichier(
         {
             "campagne": campagne.reference, "categorie": depose.categorie,
             "type": depose.type_mime, "taille": depose.taille, "empreinte": depose.empreinte[:16],
+            "miniature": vignette is not None,
         },
     )  # fmt: skip
     # Le fichier s'écrit avant l'enregistrement : une ligne sans fichier ne doit pas exister.
     # L'inverse (un fichier sans ligne, si l'enregistrement échoue) est ramassé par l'entretien.
-    await run_in_threadpool(fichiers.ecrire, dossier(request), depose, reconnu.contenu)
+    if reconnu is not None:
+        await run_in_threadpool(fichiers.ecrire, dossier(request), depose, reconnu.contenu)
+    else:
+        await run_in_threadpool(fichiers.partiel(cible).replace, cible)
+    if vignette is not None and image is not None:
+        await run_in_threadpool(fichiers.ecrire, dossier(request), vignette, image.contenu)
     await session.commit()
-    return vues.fichier(depose, contenu)
+    return vues.fichier(depose, contenu, miniature=vignette)
+
+
+@routeur.put("/fichiers/{fichier_id}/miniature", summary="Donner une miniature à une vidéo")
+async def donner_une_miniature(
+    fichier_id: UUID,
+    request: Request,
+    miniature: UploadFile = File(...),
+    ctx: Contexte = Depends(PILOTE),
+    session: AsyncSession = Depends(session_db),
+) -> dict[str, Any]:
+    """Ajoute ou remplace la miniature d'une vidéo. Elle ne change pas la version validée d'un
+    contenu : c'est l'aperçu de la vidéo, pas ce qui est publié."""
+    p = parametres(request)
+    video, campagne = await _fichier(session, ctx, fichier_id, verrou=True)
+    acces.evaluable(campagne)
+    if not fichiers.est_video(video.type_mime):
+        raise invalide("Une miniature s'ajoute à une vidéo seulement.")
+    image = await _lire_image(miniature, p)
+    ancienne = (await _miniatures(session, [video])).get(video.id)
+    poids = await session.scalar(
+        select(func.coalesce(func.sum(Fichier.taille), 0)).where(Fichier.campagne_id == campagne.id)
+    )
+    liberee = ancienne.taille if ancienne else 0
+    if (poids or 0) - liberee + len(image.contenu) > p.fichiers_octets_max_par_campagne:
+        raise conflit("La place réservée aux fichiers de cette campagne est pleine.")
+    a_retirer: list[Path] = []
+    if ancienne is not None:
+        a_retirer.append(fichiers.chemin(dossier(request), ancienne))
+        await session.delete(ancienne)
+        await session.flush()
+    vignette = _miniature_de(video, image, ctx)
+    session.add(vignette)
+    await session.flush()
+    acces.tracer(
+        session, ctx, request, "fichier.miniature", "fichier", video.id,
+        {"campagne": campagne.reference, "remplacee": ancienne is not None},
+    )  # fmt: skip
+    await run_in_threadpool(fichiers.ecrire, dossier(request), vignette, image.contenu)
+    await session.commit()
+    await run_in_threadpool(fichiers.retirer, dossier(request), a_retirer)
+    contenu = await session.get(Contenu, video.contenu_id) if video.contenu_id else None
+    return vues.fichier(video, contenu, miniature=vignette, efface_le=efface_le(campagne, p))
 
 
 async def _fichier(
@@ -222,8 +404,14 @@ async def telecharger_un_fichier(
     session: AsyncSession = Depends(session_db),
 ) -> FileResponse:
     fichier, campagne = await _fichier(session, ctx, fichier_id)
-    contenu = await session.get(Contenu, fichier.contenu_id) if fichier.contenu_id else None
-    if not remis(ctx, fichier, contenu, campagne):
+    # Une miniature se lit avec les droits de sa vidéo.
+    reference = (
+        await session.get(Fichier, fichier.miniature_de) if fichier.miniature_de else fichier
+    )
+    if reference is None:
+        raise introuvable("Fichier inconnu")
+    contenu = await session.get(Contenu, reference.contenu_id) if reference.contenu_id else None
+    if not remis(ctx, reference, contenu, campagne):
         raise introuvable("Fichier inconnu")
     cible = fichiers.chemin(dossier(request), fichier)
     if not await run_in_threadpool(cible.is_file):
@@ -264,7 +452,10 @@ async def regler_un_fichier(
     )  # fmt: skip
     await session.commit()
     contenu = await session.get(Contenu, fichier.contenu_id) if fichier.contenu_id else None
-    return vues.fichier(fichier, contenu)
+    miniature = (await _miniatures(session, [fichier])).get(fichier.id)
+    return vues.fichier(
+        fichier, contenu, miniature=miniature, efface_le=efface_le(campagne, parametres(request))
+    )
 
 
 @routeur.delete(
@@ -283,19 +474,26 @@ async def supprimer_un_fichier(
         contenu = await session.get(Contenu, fichier.contenu_id, with_for_update=True)
         if contenu is not None:
             _nouvelle_version(contenu)
-    cible = fichiers.chemin(dossier(request), fichier)
+    cibles = [fichiers.chemin(dossier(request), fichier)]
+    # La miniature part avec sa vidéo (en cascade dans la base, ici sur le disque).
+    cibles += [
+        fichiers.chemin(dossier(request), m)
+        for m in (await _miniatures(session, [fichier])).values()
+    ]
     acces.tracer(
         session, ctx, request, "fichier.supprime", "fichier", fichier.id,
         {"campagne": campagne.reference, "empreinte": fichier.empreinte[:16]},
     )  # fmt: skip
     await session.delete(fichier)
     await session.commit()
-    await run_in_threadpool(fichiers.retirer, dossier(request), [cible])
+    await run_in_threadpool(fichiers.retirer, dossier(request), cibles)
 
 
 @routeur.get("/espace-benevole/fichiers", summary="Les supports qui me sont remis")
 async def mes_supports(
-    ctx: Contexte = Depends(BENEVOLE), session: AsyncSession = Depends(session_db)
+    request: Request,
+    ctx: Contexte = Depends(BENEVOLE),
+    session: AsyncSession = Depends(session_db),
 ) -> dict[str, Any]:
     """Par campagne : le kit de la campagne et les fichiers des contenus validés."""
     await fiche_benevole(session, ctx)
@@ -320,7 +518,9 @@ async def mes_supports(
             {
                 "reference": campagne.reference,
                 "nom": campagne.nom,
-                "fichiers": _vues(remises, contenus, equipe=False),
+                "fichiers": await _vues(
+                    session, remises, campagne, parametres(request), equipe=False
+                ),
             }
         )
     return {"campagnes": campagnes}

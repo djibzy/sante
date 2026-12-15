@@ -78,8 +78,8 @@ n'encaisse rien, et les pièces comptables restent dans votre comptabilité. Le 
 un accès voit sa propre ligne dans son espace, jamais le budget ni les autres partenaires.
 
 **Les fichiers** (onglet **Fichiers**). Supports à diffuser, scripts, quiz, logos, preuves en
-totaux : image, PDF, audio (une version enregistrée en bambara, par exemple) ou courte vidéo,
-20 Mo au plus par fichier, 300 Mo par campagne. Seuls le propriétaire et la direction déposent,
+totaux : image, PDF, audio (une version enregistrée en bambara, par exemple) ou vidéo MP4,
+20 Mo au plus par fichier (200 Mo pour une vidéo), 2 Go par campagne. Seuls le propriétaire et la direction déposent,
 en attestant que le fichier ne contient ni donnée personnelle ni information de santé sur une
 personne : **jamais une liste de noms, une feuille de présence remplie ou une photo de personne
 sans son accord écrit**. Pour chaque fichier, vous décidez s'il est remis aux bénévoles (ils le
@@ -88,6 +88,15 @@ espace). Un fichier **joint à un contenu** fait partie de sa version : le dépo
 la remet à valider, et les bénévoles ne le reçoivent qu'une fois la version validée. Une image
 est réenregistrée sans ses métadonnées (position, appareil) ; l'empreinte affichée permet de
 vérifier qu'un fichier reçu est bien celui déposé. Aucun fichier n'a d'adresse publique.
+
+**Les vidéos et leurs miniatures.** En déposant une vidéo, ajoutez sa **miniature** (une image
+PNG, JPEG ou WebP) : c'est l'aperçu que les bénévoles voient avant de la télécharger. Elle se
+change ensuite avec **Changer la miniature** sur la fiche de la vidéo. Pour ne pas remplir le
+serveur, **les vidéos et leurs miniatures sont retirées un jour après la clôture** de la
+campagne (entretien de la nuit) : une fois la campagne clôturée, chaque bénévole voit jusqu'à
+quand la récupérer. Les autres fichiers (affiches, PDF, logos) restent. Rouvrir la campagne
+avant ce délai garde les vidéos ; le délai repart de la clôture suivante. Il se règle avec
+`CAMPAGNES_VIDEOS_JOURS_APRES_CLOTURE` dans `infra/.env`.
 
 **Le point du jour.** La vue d'ensemble s'ouvre sur **À traiter** : actions en retard ou
 bloquées, activités à préparer dans les sept jours, lieux sans autorisation, contenus à valider
