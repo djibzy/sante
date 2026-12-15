@@ -26,6 +26,7 @@ from campagnes.models import (
     Affectation,
     Campagne,
     Contenu,
+    Fichier,
     ObjectifDigital,
     OffreDigitale,
     PlanDigital,
@@ -279,6 +280,37 @@ def _approuver(contenu: Contenu, ctx: Contexte, reference: str) -> None:
     contenu.revision += 1
 
 
+async def _joindre(
+    session: AsyncSession,
+    campagne: Campagne,
+    contenu: Contenu,
+    ids: list[UUID],
+    *,
+    nouveau: bool,
+) -> None:
+    """Les fichiers déposés juste avant la publication rejoignent le texte, et sont remis aux
+    bénévoles avec lui. Sur un texte déjà validé, c'est une nouvelle version, à valider."""
+    lignes = list(
+        await session.scalars(
+            select(Fichier)
+            .where(Fichier.id.in_(ids), Fichier.campagne_id == campagne.id)
+            .with_for_update()
+        )
+    )
+    if len(lignes) != len(set(ids)) or any(
+        f.contenu_id is not None or f.miniature_de is not None for f in lignes
+    ):
+        raise _invalide("Un fichier joint n'est pas un support libre de cette campagne.")
+    for f in lignes:
+        f.contenu_id, f.pour_benevoles = contenu.id, True
+        f.revision += 1
+    if not nouveau:
+        contenu.version += 1
+        contenu.valide_direction = contenu.valide_medical = False
+        contenu.version_approuvee = contenu.approuve_le = contenu.approuve_par = None
+        contenu.revision += 1
+
+
 async def publier(
     session: AsyncSession, ctx: Contexte, campagne: Campagne, donnees: PublicationEntree
 ) -> PlanDigital:
@@ -310,6 +342,8 @@ async def publier(
         )
         session.add(contenu)
         await session.flush()
+    if donnees.fichiers:
+        await _joindre(session, campagne, contenu, donnees.fichiers, nouveau=not donnees.contenu_id)
     if campagne.relecture_clinique_requise and not (
         contenu.valide_medical and contenu.version_approuvee == contenu.version
     ):

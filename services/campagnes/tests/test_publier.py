@@ -211,3 +211,57 @@ async def test_la_direction_publie_selon_la_regle_de_son_organisation(
         "structure.reglee",
     ):
         assert action in actions
+
+
+def _png() -> bytes:
+    from io import BytesIO
+
+    from PIL import Image
+
+    sortie = BytesIO()
+    Image.new("RGB", (1080, 1080), (200, 30, 30)).save(sortie, "PNG")
+    return sortie.getvalue()
+
+
+async def test_le_visuel_depose_rejoint_la_mission(client: AsyncClient) -> None:
+    await nommer_editeur(client)
+    ca = await lancer(client, await campagne(client))
+    ref = ca["reference"]
+    awa, _ = await benevole(client, 10, [ref])
+
+    async def deposer() -> Any:
+        return await ok(
+            await client.post(
+                f"{API}/campagnes/{ref}/fichiers",
+                headers=PROPRIETAIRE,
+                files={"fichier": ("visuel.png", _png(), "image/png")},
+                data={"atteste": "true", "categorie": "support", "pour_benevoles": "true"},
+            ),
+            201,
+        )
+
+    visuel = await deposer()
+    mission = await ok(await _publier(client, ref, PROPRIETAIRE, fichiers=[visuel["id"]]), 201)
+    # Le fichier rejoint un texte neuf avant sa validation : la mission reste proposée.
+    assert mission["statut"] == "publie" and all(o["contenu_valide"] for o in mission["offres"])
+    (plan_,) = await _plans_ouverts(client, awa)
+    assert [s["id"] for o in plan_["offres"] for s in o["supports"]][:1] == [visuel["id"]]
+    # Un fichier déjà rattaché ne se joint pas une seconde fois.
+    encore = await _publier(client, ref, PROPRIETAIRE, fichiers=[visuel["id"]])
+    assert encore.status_code == 422
+
+    # Sur un texte déjà validé, un nouveau visuel fait une nouvelle version, validée du même geste
+    # par le propriétaire, et la relecture du professionnel est redemandée.
+    contenu_id = mission["offres"][0]["contenu_id"]
+    second = await deposer()
+    sans_relecture = await _publier(
+        client, ref, PROPRIETAIRE, contenu_id=contenu_id, fichiers=[second["id"]],
+        relu_par_professionnel=False,
+    )  # fmt: skip
+    assert sans_relecture.status_code == 422
+    reprise = await ok(
+        await _publier(client, ref, PROPRIETAIRE, contenu_id=contenu_id, fichiers=[second["id"]]),
+        201,
+    )
+    assert reprise["offres"][0]["contenu_version"] == 2
+    assert all(o["contenu_valide"] for o in reprise["offres"])

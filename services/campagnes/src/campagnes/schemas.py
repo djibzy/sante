@@ -425,6 +425,8 @@ class PublicationEntree(Entree):
     # La relecture d'un professionnel, quand la campagne l'exige : cochée par l'auteur.
     relu_par_professionnel: bool = False
     relecteur: Nom = ""
+    # Les visuels, vidéos ou sons déjà déposés (sans contenu) à joindre au texte.
+    fichiers: list[UUID] = Field(default_factory=list, max_length=4)
     brouillon: bool = False
 
 

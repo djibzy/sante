@@ -16,7 +16,6 @@ const erreur = ref('')
 const envoi = ref(false)
 const publiee = ref<Plan | null>(null)
 const champFichier = ref<HTMLInputElement | null>(null)
-const fichierNote = ref('')
 
 type Quand = 'aujourdhui' | 'programmer' | 'longue'
 const VIDE = () => ({
@@ -51,7 +50,9 @@ const textes = computed<ContenuValide[]>(() => tableau.value?.contenus_valides ?
 const texteChoisi = computed(() => textes.value.find(c => c.id === fiche.contenu) ?? null)
 const choixReseaux = computed(() => (referentiel.value?.reseaux ?? []).flatMap(r =>
   Object.keys(r.formats).map(f => ({ valeur: `${r.cle}|${f}`, libelle: `${r.nom} · ${referentiel.value?.formats[f] ?? f}` }))))
-const relectureExigee = computed(() => !!campagne.value?.relecture_clinique_requise && fiche.source === 'nouveau')
+// Un nouveau texte, ou un fichier ajouté à un texte validé (nouvelle version) : à relire.
+const aFichier = ref(false)
+const relectureExigee = computed(() => !!campagne.value?.relecture_clinique_requise && (fiche.source === 'nouveau' || aFichier.value))
 const fichierChoisi = () => champFichier.value?.files?.[0] ?? null
 
 const dates = computed(() => {
@@ -69,7 +70,7 @@ const resume = computed(() => {
 })
 
 async function publier(brouillon = false) {
-  erreur.value = fichierNote.value = ''
+  erreur.value = ''
   const fichier = fichierChoisi()
   if (fichier && !fiche.atteste) {
     erreur.value = 'Cochez l\'attestation avant de joindre le fichier.'
@@ -77,6 +78,18 @@ async function publier(brouillon = false) {
   }
   envoi.value = true
   try {
+    // Le visuel, la vidéo ou le son d'abord : la mission le remet aux bénévoles avec le texte.
+    const fichiers: string[] = []
+    if (fichier) {
+      const corps = new FormData()
+      corps.append('fichier', fichier)
+      corps.append('categorie', 'support')
+      corps.append('pour_benevoles', 'true')
+      corps.append('detecter', 'true')
+      corps.append('atteste', 'true')
+      const depose = await appeler<{ id: string }>(`/api/v1/campagnes/${reference.value}/fichiers`, { method: 'POST', body: corps })
+      fichiers.push(depose.id)
+    }
     const d = dates.value
     const plan = await appeler<Plan>(`/api/v1/campagnes/${reference.value}/missions`, {
       method: 'POST',
@@ -95,28 +108,14 @@ async function publier(brouillon = false) {
         rapports_jusquau: fiche.rapports ? `${fiche.rapports}T23:59:00Z` : null,
         relu_par_professionnel: relectureExigee.value ? fiche.relu : false,
         relecteur: relectureExigee.value ? fiche.relecteur.trim() : '',
+        fichiers,
         brouillon,
       },
     })
-    // Le visuel, la vidéo ou le son : rattaché au texte, remis aux bénévoles avec la mission.
-    const contenuId = plan.offres[0]?.contenu_id
-    if (fichier && contenuId) {
-      const corps = new FormData()
-      corps.append('fichier', fichier)
-      corps.append('categorie', 'support')
-      corps.append('contenu_id', contenuId)
-      corps.append('pour_benevoles', 'true')
-      corps.append('detecter', 'true')
-      corps.append('atteste', 'true')
-      try {
-        await appeler(`/api/v1/campagnes/${reference.value}/fichiers`, { method: 'POST', body: corps })
-      } catch (e) {
-        fichierNote.value = `La mission est publiée, mais le fichier n'est pas passé : ${messageApi(e)} Déposez-le dans « Fichiers ».`
-      }
-    }
     publiee.value = plan
     Object.assign(fiche, { ...VIDE(), reseaux: fiche.reseaux })
     if (champFichier.value) champFichier.value.value = ''
+    aFichier.value = false
     await charger()
   } catch (e) {
     erreur.value = messageApi(e)
@@ -144,7 +143,6 @@ quandPret(() => Promise.all([chargerCampagne(), charger()]), PILOTAGE)
       <h2>Publier une mission</h2>
       <p class="aide">Quatre gestes : le texte, les réseaux, quand, puis publier. Pour une mission du jour, programmée ou de longue durée.</p>
       <div v-if="message" class="alerte alerte-succes" role="status">{{ message }}</div>
-      <div v-if="fichierNote" class="alerte alerte-info" role="note">{{ fichierNote }}</div>
       <div v-if="erreur" class="alerte alerte-erreur" role="alert">{{ erreur }}</div>
       <p v-if="campagne && !campagne.ouverte" class="alerte alerte-info" role="note">Cette campagne est clôturée : plus de nouvelle mission.</p>
 
@@ -182,7 +180,7 @@ quandPret(() => Promise.all([chargerCampagne(), charger()]), PILOTAGE)
           </template>
           <div class="champ">
             <label for="pub-fichier">Visuel, vidéo ou son (facultatif)</label>
-            <input id="pub-fichier" ref="champFichier" type="file" accept="image/png,image/jpeg,image/webp,video/mp4,audio/mpeg,audio/mp4,audio/ogg,application/pdf">
+            <input id="pub-fichier" ref="champFichier" type="file" @change="aFichier = !!champFichier?.files?.length" accept="image/png,image/jpeg,image/webp,video/mp4,audio/mpeg,audio/mp4,audio/ogg,application/pdf">
           </div>
           <label class="case">
             <input v-model="fiche.atteste" type="checkbox">
