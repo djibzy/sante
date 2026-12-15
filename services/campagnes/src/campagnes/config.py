@@ -44,8 +44,14 @@ class ParametresCampagnes(ParametresService):
     # publique, lus par l'API seulement, selon le rôle.
     dossier_fichiers: str = "fichiers"
     fichier_taille_max: int = 20 * 1024 * 1024
+    # Une vidéo MP4 peut peser plus : elle s'écrit sur le disque au fil de l'envoi, jamais en
+    # mémoire. Caddy laisse passer 210 Mo (infra/Caddyfile).
+    video_taille_max: int = 200 * 1024 * 1024
     fichiers_max_par_campagne: int = 200
-    fichiers_octets_max_par_campagne: int = 300 * 1024 * 1024
+    fichiers_octets_max_par_campagne: int = 2 * 1024 * 1024 * 1024
+    # Les vidéos et leurs miniatures s'effacent ce nombre de jours après la clôture de la
+    # campagne, pour ne pas remplir le disque : le temps pour les bénévoles de les récupérer.
+    videos_jours_apres_cloture: int = 1
     # L'export d'une campagne embarque ses fichiers tant qu'ils pèsent moins que ceci.
     export_fichiers_octets_max: int = 60 * 1024 * 1024
 

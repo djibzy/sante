@@ -681,9 +681,17 @@ def risque(r: Risque) -> dict[str, Any]:
     }
 
 
-def fichier(f: Fichier, contenu_: Contenu | None = None, *, equipe: bool = True) -> dict[str, Any]:
+def fichier(
+    f: Fichier,
+    contenu_: Contenu | None = None,
+    *,
+    equipe: bool = True,
+    miniature: Fichier | None = None,
+    efface_le: datetime | None = None,
+) -> dict[str, Any]:
     """`equipe` : la coordination voit le rangement et les réglages ; un bénévole ou un
-    partenaire, seulement de quoi reconnaître et télécharger le fichier."""
+    partenaire, seulement de quoi reconnaître et télécharger le fichier. Une vidéo dit sa
+    miniature, et, la campagne clôturée, le jour où elle s'efface du serveur."""
     vue: dict[str, Any] = {
         "id": f.id,
         "nom": f.nom,
@@ -692,6 +700,12 @@ def fichier(f: Fichier, contenu_: Contenu | None = None, *, equipe: bool = True)
         "type": f.type_mime,
         "taille": f.taille,
         "contenu": contenu_.titre if contenu_ else "",
+        "miniature": (
+            {"id": miniature.id, "nom": miniature.nom, "taille": miniature.taille}
+            if miniature
+            else None
+        ),
+        "efface_le": efface_le,
     }
     if equipe:
         vue |= {

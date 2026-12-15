@@ -270,6 +270,8 @@ async def _effacer(session: AsyncSession, campagne: Campagne) -> Bilan:
     avant = campagne.cycle
     if campagne.cycle not in FERMEES:
         campagne.cycle = Cycle.CLOTUREE
+    if campagne.cloturee_le is None:
+        campagne.cloturee_le = horloge.maintenant()
     campagne.nominatif_efface_le = horloge.maintenant()
     campagne.revision += 1
     journaliser(

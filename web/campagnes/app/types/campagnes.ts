@@ -798,6 +798,10 @@ export interface FichierRemis {
   taille: number
   /** Le titre du contenu auquel il est joint, s'il l'est. */
   contenu: string
+  /** L'image d'aperçu d'une vidéo, téléchargée avec les droits de la vidéo. */
+  miniature: { id: string; nom: string; taille: number } | null
+  /** Pour une vidéo d'une campagne clôturée : le moment où elle s'efface du serveur. */
+  efface_le: string | null
 }
 
 export interface Fichier extends FichierRemis {
@@ -815,6 +819,10 @@ export interface ListeFichiers {
   categories: Choix[]
   types_admis: string
   taille_max: number
+  /** Une vidéo MP4 peut peser plus qu'un autre fichier. */
+  video_taille_max: number
+  /** Les vidéos et leurs miniatures s'effacent ce nombre de jours après la clôture. */
+  videos_jours_apres_cloture: number
   place: { fichiers: number; fichiers_max: number; octets: number; octets_max: number }
   attestation: string
 }

@@ -147,6 +147,9 @@ class Campagne(IdMixin, HorodatageMixin, Base):
     )
     evaluee_le: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     cycle: Mapped[str] = mapped_column(String(10), nullable=False, default=Cycle.BROUILLON)
+    # Date de la dernière clôture : les vidéos de la campagne s'effacent un jour après
+    # (`videos_jours_apres_cloture`). Remise à vide si la campagne est rouverte.
+    cloturee_le: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     # Validations consignées : l'accord lui-même se donne hors de l'outil, on en garde la trace.
     relecture_clinique_requise: Mapped[bool] = mapped_column(
         nullable=False, default=True, server_default=true()
@@ -776,6 +779,7 @@ class Fichier(IdMixin, HorodatageMixin, Base):
         CheckConstraint("taille > 0", name="taille_positive"),
         Index("ix_fichiers_campagne", "campagne_id"),
         Index("ix_fichiers_contenu", "contenu_id"),
+        Index("ix_fichiers_miniature_de", "miniature_de"),
     )
 
     campagne_id: Mapped[UUID] = mapped_column(
@@ -794,6 +798,9 @@ class Fichier(IdMixin, HorodatageMixin, Base):
     pour_partenaires: Mapped[bool] = mapped_column(nullable=False, default=False)
     depose_par: Mapped[UUID] = mapped_column(Uuid, nullable=False)
     revision: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
+    # La miniature d'une vidéo est une image rangée à part : elle n'est pas listée seule, elle
+    # suit sa vidéo (droits de lecture, effacement).
+    miniature_de: Mapped[UUID | None] = mapped_column(ForeignKey("fichiers.id", ondelete="CASCADE"))
 
 
 class LigneBudget(IdMixin, HorodatageMixin, Base):
