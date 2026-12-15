@@ -1044,14 +1044,17 @@ def main() -> int:
 
         # Un fichier déposé, remis aux bénévoles et aux partenaires ; l'archive de la campagne.
         controle.aller(proprio, f"{base}/fichiers", "fichiers")
-        proprio.get_by_label("Fichiers", exact=True).set_input_files(
+        proprio.get_by_label("Ou des fichiers :").set_input_files(
             {"name": "Affiche de la campagne.png", "mimeType": "image/png", "buffer": IMAGE}
         )
-        proprio.get_by_label("Le remettre aux bénévoles de la campagne.").check()
-        proprio.get_by_label("Le remettre aux partenaires, dans leur espace.").check()
+        # Le format est mesuré, les réseaux proposés : un tableau à vérifier avant l'envoi.
+        tableau = proprio.get_by_role("region", name=re.compile("Fichiers à déposer"))
+        expect(tableau).to_contain_text("Affiche de la campagne.png")
+        proprio.get_by_label("Les remettre aux bénévoles de la campagne.").check()
+        proprio.get_by_label("Les remettre aux partenaires, dans leur espace.").check()
         proprio.get_by_label(re.compile("Ce fichier ne contient ni donnée personnelle")).check()
         controle.verifier(proprio, "fichiers")
-        proprio.get_by_role("button", name="Déposer").click()
+        proprio.get_by_role("button", name="Valider et déposer").click()
         succes(proprio, "« Affiche de la campagne.png » déposé")
         expect(proprio.locator("article", has_text="Affiche de la campagne.png")).to_contain_text(
             "aux bénévoles et aux partenaires"

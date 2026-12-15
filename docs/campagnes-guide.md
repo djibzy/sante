@@ -89,14 +89,36 @@ la remet à valider, et les bénévoles ne le reçoivent qu'une fois la version 
 est réenregistrée sans ses métadonnées (position, appareil) ; l'empreinte affichée permet de
 vérifier qu'un fichier reçu est bien celui déposé. Aucun fichier n'a d'adresse publique.
 
-**Plusieurs fichiers, un dossier, un réseau.** Le dépôt accepte plusieurs fichiers d'un coup, ou
-tout un dossier (**Ou tout un dossier**) : ils reçoivent les mêmes réglages et partent un par un,
-avec l'avancement affiché ; ceux qui échouent sont listés, les autres sont déposés. Dans
-**Pour quels réseaux ?**, cochez les réseaux et formats pour lesquels le support est fait (par
-exemple une vidéo verticale pour TikTok, les Reels Instagram et Facebook ; un visuel carré pour
-LinkedIn). Sans case cochée, il vaut pour tous. Une mission digitale remet au bénévole la
-version faite pour son réseau et son format, et dans **Supports à télécharger** il peut filtrer
-par son réseau. Astuce : déposez un dossier par réseau, avec ses cases cochées.
+**Un dossier entier, sans tri.** Choisissez tout le dossier de la semaine (**Tout un dossier,
+sans le trier**), ou quelques fichiers. Le site mesure chaque fichier et propose ses réseaux :
+
+- vertical (9:16) : TikTok, Reels Instagram et Facebook, stories, Shorts YouTube, statut WhatsApp ;
+- portrait (4:5) ou carré : fils Instagram et Facebook ;
+- horizontal (16:9) : Facebook, LinkedIn, YouTube, X ;
+- PDF : LinkedIn.
+
+Le nom du fichier affine la proposition (« Instagram-Facebook_STORY_… » garde les stories
+d'Instagram et de Facebook ; « TikTok-Reels-…_VIDEO » garde TikTok et les Reels). Le jour de
+publication se lit dans le dossier (« J16_Mer-16-dec », « 2026-12-16 », ou « J16 » compté depuis
+le début de la campagne). Un fichier présent deux fois (le dossier du jour et sa copie triée) ne
+part qu'une fois ; une image « COUVERTURE » devient la miniature de la vidéo de son dossier ; les
+légendes et fiches en texte sont laissées de côté.
+
+**À vérifier avant de déposer** montre un tableau : chaque réseau proposé est une pastille,
+pleine s'il est retenu ; touchez-la pour l'enlever ou la remettre, ou ajoutez-en un avec
+**+ autre**. Corrigez le jour si besoin, décochez un fichier à ne pas envoyer, puis **Valider et
+déposer**. Les fichiers partent un par un, avec l'avancement affiché ; ceux qui échouent sont
+listés. Un fichier déjà sur le site n'est pas copié une seconde fois : ce nouvel envoi complète
+seulement ses réseaux et son jour s'ils manquaient. La liste des fichiers est rangée par jour.
+
+Sans réseau retenu, un support vaut pour tous. Une mission digitale remet au bénévole la version
+faite pour son réseau et son format, et dans **Supports à télécharger** il peut filtrer par son
+réseau et par jour.
+
+**Rattrapage.** Les supports déjà déposés sans réseau apparaissent dans **Supports déposés sans
+réseau** : **Proposer leurs réseaux** les mesure et remplit le même tableau, à vérifier, puis
+**Valider et enregistrer**. Pour leur donner leur jour, déposez de nouveau le dossier de la
+semaine.
 
 **Les vidéos et leurs miniatures.** En déposant une vidéo, ajoutez sa **miniature** (une image
 PNG, JPEG ou WebP) : c'est l'aperçu que les bénévoles voient avant de la télécharger. Elle se
