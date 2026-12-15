@@ -124,11 +124,11 @@ function envoyer() {
   <form class="carte fiche" @submit.prevent="envoyer">
     <h3>{{ plan ? `Plan du ${jourLong(plan.jour)}` : copie ? `Copie du plan du ${jourLong(modele!.jour)}` : 'Nouveau plan' }}</h3>
     <p v-if="copie" class="aide">
-      Mêmes réseaux, formats et consignes. Choisissez le jour : le contenu prévu ce jour-là dans « Contenus » est repris
+      Mêmes réseaux, formats et consignes. Choisissez le jour : le contenu prévu ce jour-là dans « Textes et versions » est repris
       sur chaque offre<template v-if="!contenuDuJour"> (aucun contenu validé n'est prévu ce jour : choisissez-le ci-dessous)</template>.
     </p>
     <p v-if="!contenus.length" class="alerte alerte-info" role="note">
-      Aucun contenu validé : un plan ne se publie qu'avec des textes validés. Passez par « Contenus ».
+      Aucun contenu validé : un plan ne se publie qu'avec des textes validés. Passez par « Textes et versions ».
     </p>
     <div class="grille-champs">
       <div class="champ">

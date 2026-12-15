@@ -404,6 +404,8 @@ async def espace_partenaire(
                 "fin_le": campagne.fin_le,
                 "commune": campagne.commune,
                 "objectif_partenaire": campagne.objectif_partenaire,
+                "relecture_clinique_requise": campagne.relecture_clinique_requise,
+                "ouverte": campagne.cycle not in FERMEES,
                 "activites": [vues.activite_partagee(a) for a in activites],
                 # Seulement ce que la direction a relu, en totaux : ni noms, ni liens.
                 "digital": [

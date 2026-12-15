@@ -777,6 +777,8 @@ LIBELLES_JOURNAL = {
     "digital.plan_modifie": "Plan du jour modifié",
     "digital.plan_supprime": "Plan du jour supprimé",
     "digital.mission_publiee": "Mission publiée",
+    "contenu.retire": "Contenu retiré de la Bibliothèque",
+    "contenu.remis": "Contenu remis dans la Bibliothèque",
     "digital.mission_a_valider": "Mission envoyée pour validation",
     "digital.mission_validee": "Mission validée et publiée",
     "digital.mission_refusee": "Mission renvoyée à son auteur",

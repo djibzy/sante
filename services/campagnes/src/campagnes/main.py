@@ -7,6 +7,7 @@ from fastapi import FastAPI, Request, Response
 from campagnes.config import ParametresCampagnes
 from campagnes.routes import (
     annonces,
+    bibliotheque,
     bilan,
     campagnes,
     captures,
@@ -44,6 +45,7 @@ def creer_app(parametres: ParametresCampagnes | None = None) -> FastAPI:
             classement.routeur,
             tableau.routeur,
             missions_digitales.routeur,
+            bibliotheque.routeur,
             captures.routeur,
             espaces.routeur,
             rappels_benevole.routeur,

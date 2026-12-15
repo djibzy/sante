@@ -23,6 +23,7 @@ from campagnes.referentiel import (
     FORMATS,
     PILOTAGE,
     Genre,
+    Role,
     StatutMission,
     StatutPlan,
     StatutReleve,
@@ -40,6 +41,8 @@ from campagnes.schemas import (
 from socle.db import session_db
 
 routeur = APIRouter(prefix="/api/v1", tags=["missions digitales"])
+# Publient une mission : le pilotage, et les partenaires sur leur propre chaîne.
+PUBLIENT = acces.exiger(*PILOTAGE, Role.PARTENAIRE)
 
 
 @routeur.get("/campagnes/{reference}/digital", summary="Plans, objectifs et synthèse digitale")
@@ -222,11 +225,12 @@ async def publier_une_mission(
     reference: str,
     donnees: PublicationEntree,
     request: Request,
-    ctx: Contexte = Depends(PILOTE),
+    ctx: Contexte = Depends(PUBLIENT),
     session: AsyncSession = Depends(session_db),
 ) -> dict[str, Any]:
     """Une mission du jour, programmée ou de longue durée, en un envoi. Publiée tout de suite par
-    le propriétaire et par une direction qui publie seule ; sinon « à valider »."""
+    le propriétaire et par une direction qui publie seule ; sinon « à valider » (toujours pour un
+    partenaire, qui publie sur sa chaîne)."""
     campagne = await acces.campagne(session, ctx, reference, verrou=True)
     acces.ouverte(campagne)
     plan = await digital.publier(session, ctx, campagne, donnees)

@@ -5,7 +5,7 @@ import type { Contenu } from '~/types/campagnes'
 // validation de sa version par la direction (et par le professionnel désigné si la campagne
 // l'exige). Corriger le texte crée une nouvelle version, à faire valider de nouveau.
 const { reference, campagne, chargerCampagne, erreurCampagne } = useCampagne()
-useSeoMeta({ title: 'Contenus', robots: 'noindex' })
+useSeoMeta({ title: 'Textes et versions', robots: 'noindex' })
 const { appeler } = useApiCampagnes()
 const { quandPret } = useMoi()
 const contenus = ref<Contenu[] | null>(null)
@@ -136,7 +136,7 @@ quandPret(() => Promise.all([chargerCampagne(), charger()]), PILOTAGE)
     <AccesRole :roles="PILOTAGE">
       <EnteteCampagne :campagne="campagne" :reference="reference" :erreur="erreurCampagne" />
       <div class="entete-page">
-        <h2>Contenus</h2>
+        <h2>Textes et versions</h2>
         <button v-if="campagne?.ouverte && edite !== 'nouveau'" type="button" class="bouton" @click="editer(null)">Ajouter un contenu</button>
       </div>
       <p class="rappel">Un bénévole ne reçoit que le texte d'une version validée. Les supports (visuel, vidéo) se partagent par un lien public. Les contenus sont rangés dans l'ordre de leur jour prévu : c'est le calendrier des publications.</p>

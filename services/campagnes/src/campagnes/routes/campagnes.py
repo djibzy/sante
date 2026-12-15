@@ -487,7 +487,10 @@ async def creer_un_contenu(
     campagne = await acces.campagne(session, ctx, reference)
     acces.ouverte(campagne)
     contenu = Contenu(
-        campagne_id=campagne.id, version=1, **donnees.model_dump(exclude={"revision_attendue"})
+        campagne_id=campagne.id,
+        version=1,
+        depose_par=ctx.compte_id,
+        **donnees.model_dump(exclude={"revision_attendue"}),
     )
     _controler_contenu(contenu, campagne)
     session.add(contenu)

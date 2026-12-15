@@ -114,7 +114,8 @@ def vue_plan(plan: PlanDigital, campagne: Campagne, *, equipe: bool) -> dict[str
 
 async def publie_seul(session: AsyncSession, ctx: Contexte, campagne: Campagne) -> bool:
     """Le propriétaire publie sans accord. La direction aussi, sauf si l'organisation qui porte
-    la campagne demande l'accord du propriétaire (`Structure.validation_proprietaire`)."""
+    la campagne demande l'accord du propriétaire (`Structure.validation_proprietaire`). Un
+    partenaire (une chaîne) passe toujours par l'accord du propriétaire."""
     if ctx.role == Role.PROPRIETAIRE:
         return True
     if ctx.role != Role.DIRECTION:
@@ -282,6 +283,7 @@ def _approuver(contenu: Contenu, ctx: Contexte, reference: str) -> None:
 
 async def _joindre(
     session: AsyncSession,
+    ctx: Contexte,
     campagne: Campagne,
     contenu: Contenu,
     ids: list[UUID],
@@ -298,7 +300,11 @@ async def _joindre(
         )
     )
     if len(lignes) != len(set(ids)) or any(
-        f.contenu_id is not None or f.miniature_de is not None for f in lignes
+        f.contenu_id is not None
+        or f.miniature_de is not None
+        # Un partenaire joint seulement ce qu'il a lui-même déposé.
+        or (ctx.role == Role.PARTENAIRE and f.depose_par != ctx.compte_id)
+        for f in lignes
     ):
         raise _invalide("Un fichier joint n'est pas un support libre de cette campagne.")
     for f in lignes:
@@ -317,10 +323,20 @@ async def publier(
     """Le texte, les réseaux, quand : une mission prête pour les bénévoles. Publiée tout de suite
     si l'auteur publie seul, sinon envoyée pour l'accord du propriétaire."""
     seul = await publie_seul(session, ctx, campagne)
+    # La chaîne : celle du partenaire qui publie, sinon celle de YASAL.
+    chaine = ctx.structure_id if ctx.role == Role.PARTENAIRE else None
+    if ctx.role == Role.PARTENAIRE and chaine is None:
+        raise HTTPException(
+            status.HTTP_403_FORBIDDEN, "Votre accès n'est rattaché à aucune structure."
+        )
     if donnees.contenu_id:
         contenu = await session.get(Contenu, donnees.contenu_id, with_for_update=True)
         if contenu is None or contenu.campagne_id != campagne.id:
             raise _invalide("Ce texte n'appartient pas à cette campagne.")
+        if ctx.role == Role.PARTENAIRE and contenu.structure_id != chaine:
+            raise _invalide("Un partenaire publie les textes de sa propre chaîne.")
+        if contenu.retire_le is not None:
+            raise _invalide("Ce texte a été retiré de la Bibliothèque.")
     else:
         if not donnees.texte_publication.strip():
             raise _invalide("Écrivez le texte que les bénévoles publieront.")
@@ -339,11 +355,15 @@ async def publier(
             statut=StatutContenu.A_VALIDER,
             version=1,
             revision=1,
+            structure_id=chaine,
+            depose_par=ctx.compte_id,
         )
         session.add(contenu)
         await session.flush()
     if donnees.fichiers:
-        await _joindre(session, campagne, contenu, donnees.fichiers, nouveau=not donnees.contenu_id)
+        await _joindre(
+            session, ctx, campagne, contenu, donnees.fichiers, nouveau=not donnees.contenu_id
+        )
     if campagne.relecture_clinique_requise and not (
         contenu.valide_medical and contenu.version_approuvee == contenu.version
     ):
@@ -378,6 +398,7 @@ async def publier(
     )
     plan = await enregistrer_plan(session, campagne, None, entree, sans_accord=seul)
     plan.auteur_id, plan.auteur_role = ctx.compte_id, str(ctx.role or "")
+    plan.structure_id = chaine
     if plan.statut == StatutPlan.PUBLIE:
         plan.valide_par, plan.valide_le = ctx.compte_id, horloge.maintenant()
     return plan
