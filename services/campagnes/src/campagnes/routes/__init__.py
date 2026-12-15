@@ -19,7 +19,7 @@ Recherche = Annotated[str, Query(max_length=80)]
 
 PILOTE = acces.exiger(*PILOTAGE)
 COORDINATEUR = acces.exiger(*COORDINATION)
-BENEVOLE = acces.exiger(Role.BENEVOLE)
+BENEVOLE = acces.comme_benevole
 PARTENAIRE = acces.exiger(Role.PARTENAIRE)
 
 

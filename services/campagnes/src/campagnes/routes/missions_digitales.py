@@ -23,14 +23,13 @@ from campagnes.referentiel import (
     FORMATS,
     PILOTAGE,
     Genre,
-    Role,
     StatutMission,
     StatutPlan,
     StatutReleve,
     nom_reseau,
 )
 from campagnes.routes import COORDINATEUR, PILOTE, introuvable, parametres
-from campagnes.routes.annonces import comptes_habilites
+from campagnes.routes.annonces import benevoles_habilites
 from campagnes.schemas import ObjectifsEntree, PlanEntree, RevueEntree
 from socle.db import session_db
 
@@ -94,7 +93,7 @@ async def publications_du_jour(
     Seules les huit données de coordination servent : nom, téléphone, zone, équipe."""
     campagne = await acces.campagne(session, ctx, reference)
     jour = horloge.aujourd_hui()
-    membres = await comptes_habilites(session, campagne, (Role.BENEVOLE,))
+    membres = await benevoles_habilites(session, campagne)
     ids = {m.profil_id for m in membres if m.profil_id}
     profils = (
         list(

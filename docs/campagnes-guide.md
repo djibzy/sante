@@ -148,6 +148,15 @@ rappelez-le. « Examiner », puis :
 Un accès se modifie, reçoit une échéance ou se retire dans **Accès → Accès donnés** (recherche
 par nom). Personne ne décide de sa propre demande ni ne modifie son propre accès.
 
+**Double casquette : l'équipe publie aussi.** Un membre de la direction ou un responsable des
+bénévoles qui veut publier et rendre ses missions comme un bénévole n'a pas besoin d'un second
+compte. Le responsable de l'annuaire crée sa fiche (approuvée), puis, dans **Accès → Accès
+donnés**, celui qui gère les accès modifie son accès et choisit « Sa fiche de bénévole ». La
+personne garde son rôle et voit en plus **Mon espace bénévole** dans le menu : elle y choisit ses
+publications, les déclare, joint ses captures et répond à ses missions de terrain. Elle compte
+dans l'écran du jour et les rappels, comme les autres bénévoles. Le propriétaire, lui, n'a pas
+cette casquette : pour publier, il demande un accès de bénévole avec un autre compte.
+
 **Mot de passe oublié.** Avec un compte SMS, la personne reçoit un code. Sans, l'exploitant du
 serveur lui lit un code de secours (`docs/exploitation.md`) : elle choisit « J'ai déjà un code ».
 

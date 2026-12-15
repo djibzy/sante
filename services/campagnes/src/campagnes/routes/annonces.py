@@ -15,7 +15,7 @@ from campagnes import acces, horloge
 from campagnes.acces import Contexte
 from campagnes.messager import messager_pour
 from campagnes.models import Campagne, Membre, membres_campagnes
-from campagnes.referentiel import Role, StatutMembre
+from campagnes.referentiel import DOUBLE_CASQUETTE, Role, StatutMembre
 from campagnes.routes import COORDINATEUR, parametres
 from socle.db import session_db
 from socle.limites import LimiteDebit
@@ -62,6 +62,13 @@ async def comptes_habilites(
             )
         )
     )
+
+
+async def benevoles_habilites(session: AsyncSession, campagne: Campagne) -> list[Membre]:
+    """Ceux qui agissent comme bénévoles sur la campagne : les bénévoles, et les membres de
+    l'équipe liés à leur propre fiche (double casquette)."""
+    membres = await comptes_habilites(session, campagne, (Role.BENEVOLE, *DOUBLE_CASQUETTE))
+    return [m for m in membres if m.role == Role.BENEVOLE or m.profil_id is not None]
 
 
 @routeur.get("/annonces", summary="Les annonces par Telegram sont-elles possibles ?")

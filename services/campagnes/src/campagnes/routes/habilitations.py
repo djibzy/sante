@@ -20,6 +20,7 @@ from campagnes.models import Campagne, DemandeAcces, Membre, Profil, Reglage, St
 from campagnes.notice import COORDONNEES, coordonnees, notice
 from campagnes.referentiel import (
     COORDINATION,
+    DOUBLE_CASQUETTE,
     FERMEES,
     LIBELLES_ROLE,
     ROLES_LOCAUX,
@@ -93,6 +94,8 @@ async def moi(
         "toutes_campagnes": ctx.toutes_campagnes,
         "campagnes": references,
         "gere_les_acces": ctx.gere_les_acces,
+        # Membre de l'équipe lié à sa propre fiche : il a aussi l'espace du bénévole.
+        "casquette_benevole": ctx.casquette_benevole,
         "editeur_annuaire": editeur is not None and editeur == ctx.compte_id,
         "annuaire_sans_editeur": editeur is None if ctx.role in COORDINATION else None,
         "demande": await _ma_demande(session, demande) if demande else None,
@@ -387,19 +390,14 @@ async def _habiliter(
     elif habilitation.role == Role.BENEVOLE:
         if habilitation.profil_id is None or habilitation.structure_id is not None:
             raise invalide("Un bénévole est rattaché à sa fiche de l'annuaire, et à elle seule.")
-        profil = await session.get(Profil, habilitation.profil_id)
-        if profil is None or profil.statut_demande != StatutDemande.APPROUVEE:
-            raise invalide("La fiche du bénévole doit exister et être approuvée.")
-        deja = await session.scalar(
-            select(Membre.id).where(
-                Membre.profil_id == profil.id,
-                Membre.statut == StatutMembre.ACTIF,
-                Membre.compte_id != compte_id,
-            )
-        )
-        if deja:
-            raise conflit("Cette fiche est déjà liée à un autre compte.")
-        profil_id = profil.id
+        profil_id = await _fiche_a_lier(session, compte_id, habilitation.profil_id)
+    elif habilitation.role in DOUBLE_CASQUETTE:
+        # Double casquette : la direction ou le responsable des bénévoles peut aussi publier et
+        # rendre ses missions comme un bénévole, une fois lié à sa propre fiche (facultatif).
+        if habilitation.structure_id is not None:
+            raise invalide("Ce rôle ne se rattache pas à une structure.")
+        if habilitation.profil_id is not None:
+            profil_id = await _fiche_a_lier(session, compte_id, habilitation.profil_id)
     elif habilitation.structure_id or habilitation.profil_id:
         raise invalide("Ce rôle ne se rattache ni à une structure ni à une fiche de bénévole.")
 
@@ -419,6 +417,23 @@ async def _habiliter(
     membre.expire_le = habilitation.expire_le
     await session.flush()
     return membre
+
+
+async def _fiche_a_lier(session: AsyncSession, compte_id: UUID, profil_id: UUID) -> UUID:
+    """La fiche de l'annuaire à lier à ce compte : approuvée, et liée à aucun autre compte."""
+    profil = await session.get(Profil, profil_id)
+    if profil is None or profil.statut_demande != StatutDemande.APPROUVEE:
+        raise invalide("La fiche du bénévole doit exister et être approuvée.")
+    deja = await session.scalar(
+        select(Membre.id).where(
+            Membre.profil_id == profil.id,
+            Membre.statut == StatutMembre.ACTIF,
+            Membre.compte_id != compte_id,
+        )
+    )
+    if deja:
+        raise conflit("Cette fiche est déjà liée à un autre compte.")
+    return profil.id
 
 
 def _details(membre: Membre) -> dict[str, Any]:

@@ -25,6 +25,9 @@ LIBELLES_ROLE = {
 ROLES_LOCAUX = (Role.DIRECTION, Role.RESPONSABLE, Role.BENEVOLE, Role.PARTENAIRE)
 PILOTAGE = (Role.PROPRIETAIRE, Role.DIRECTION)
 COORDINATION = (Role.PROPRIETAIRE, Role.DIRECTION, Role.RESPONSABLE)
+# Rôles d'équipe qui peuvent aussi agir comme bénévoles, une fois liés à leur propre fiche de
+# l'annuaire (« double casquette ») : ils publient et rendent leurs missions comme les autres.
+DOUBLE_CASQUETTE = (Role.DIRECTION, Role.RESPONSABLE)
 
 
 class Mode(StrEnum):

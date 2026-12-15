@@ -18,6 +18,7 @@ from campagnes import acces, annuaire, capacite, documents, horloge, vues
 from campagnes.acces import Contexte
 from campagnes.models import Activite, Affectation, Campagne, Membre, Profil, membres_campagnes
 from campagnes.referentiel import (
+    DOUBLE_CASQUETTE,
     LIBELLES_NATURE,
     Genre,
     NatureActivite,
@@ -62,16 +63,16 @@ LOT = 200
 
 
 def _habilites(campagnes: Any) -> Any:
-    """Les fiches des bénévoles dont l'accès, actif, nomme l'une de ces campagnes."""
-    return (
-        select(Membre.profil_id)
-        .join(membres_campagnes, membres_campagnes.c.membre_id == Membre.id)
-        .where(
-            membres_campagnes.c.campagne_id.in_(campagnes),
-            Membre.profil_id.is_not(None),
-            Membre.role == Role.BENEVOLE,
-            Membre.statut == StatutMembre.ACTIF,
-        )
+    """Les fiches des bénévoles dont l'accès, actif, nomme l'une de ces campagnes, et celles des
+    membres de l'équipe qui y agissent aussi comme bénévoles (double casquette)."""
+    sur_ces_campagnes = select(membres_campagnes.c.membre_id).where(
+        membres_campagnes.c.campagne_id.in_(campagnes)
+    )
+    return select(Membre.profil_id).where(
+        Membre.profil_id.is_not(None),
+        Membre.role.in_([Role.BENEVOLE, *DOUBLE_CASQUETTE]),
+        Membre.statut == StatutMembre.ACTIF,
+        or_(Membre.toutes_campagnes, Membre.id.in_(sur_ces_campagnes)),
     )
 
 

@@ -7,7 +7,10 @@ const props = defineProps<{ roles: Role[] }>()
 const route = useRoute()
 const { moi, pret, erreurMoi, charger, utilisateur } = useMoi()
 onMounted(() => charger())
-const permis = computed(() => !!moi.value?.role && props.roles.includes(moi.value.role))
+// Un membre de l'équipe lié à sa propre fiche ouvre aussi les écrans du bénévole.
+const permis = computed(() => !!moi.value?.role && (
+  props.roles.includes(moi.value.role) || (props.roles.includes('benevole') && moi.value.casquette_benevole)
+))
 </script>
 
 <template>

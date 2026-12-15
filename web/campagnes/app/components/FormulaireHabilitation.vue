@@ -56,6 +56,9 @@ const cherche = ref(false)
 const erreur = ref('')
 
 const nominatif = computed(() => fiche.role === 'benevole' || fiche.role === 'partenaire')
+// Double casquette : la direction ou le responsable des bénévoles peut aussi agir comme
+// bénévole (publier, rendre ses missions), une fois lié à sa propre fiche. C'est facultatif.
+const casquette = computed(() => fiche.role === 'direction' || fiche.role === 'responsable_benevoles')
 const ouvertes = computed(() => props.campagnes.filter(c => c.ouverte || fiche.campagnes.includes(c.reference)))
 const id = (suffixe: string) => `${props.identifiant}-${suffixe}`
 
@@ -71,7 +74,8 @@ async function chercher() {
     })
     trouvees.value = page.profils
     cherche.value = true
-    if (!trouvees.value.some(p => p.id === fiche.profil_id)) fiche.profil_id = trouvees.value.length === 1 ? trouvees.value[0]!.id : ''
+    // Une fiche facultative (double casquette) ne se choisit jamais d'office.
+    if (!trouvees.value.some(p => p.id === fiche.profil_id)) fiche.profil_id = !casquette.value && trouvees.value.length === 1 ? trouvees.value[0]!.id : ''
   } catch (e) {
     erreur.value = messageApi(e)
   }
@@ -92,13 +96,14 @@ onMounted(async () => {
 
 function envoyer() {
   const benevole = fiche.role === 'benevole'
+  const saFiche = casquette.value ? fiche.profil_id || null : null
   emit('valider', {
     role: fiche.role,
     toutes_campagnes: !nominatif.value && fiche.toutes_campagnes,
     campagnes: !nominatif.value && fiche.toutes_campagnes ? [] : [...fiche.campagnes],
     structure_id: fiche.role === 'partenaire' ? fiche.structure_id || null : null,
     profil_id: !benevole
-      ? null
+      ? saFiche
       : mode.value === 'trouvee' ? trouvee!.id : mode.value === 'existante' ? fiche.profil_id || null : null,
     expire_le: fiche.echeance ? `${fiche.echeance}T23:59:59Z` : null,
   }, benevole && mode.value === 'nouvelle' ? { ...nouvelle } : null, benevole && mode.value === 'demande')
@@ -201,6 +206,29 @@ function envoyer() {
           {{ editeur ? 'Choisissez « Créer sa fiche ».' : 'Le responsable de l\'annuaire doit d\'abord créer sa fiche.' }}
         </p>
       </template>
+    </fieldset>
+
+    <fieldset v-if="casquette">
+      <legend>Sa fiche de bénévole (facultatif)</legend>
+      <p class="aide">
+        Liée à sa propre fiche de l'annuaire, cette personne garde son rôle et peut aussi publier et rendre ses
+        missions comme un bénévole (« Mon espace bénévole »). Sa fiche doit être approuvée dans l'annuaire.
+      </p>
+      <div class="grille-champs">
+        <div class="champ">
+          <label :for="id('recherche-casquette')">Chercher dans l'annuaire</label>
+          <input :id="id('recherche-casquette')" v-model="recherche" type="search" maxlength="80" @keydown.enter.prevent="chercher">
+        </div>
+        <div class="champ">
+          <label :for="id('profil-casquette')">Fiche</label>
+          <select :id="id('profil-casquette')" v-model="fiche.profil_id">
+            <option value="">Aucune : pas d'espace bénévole</option>
+            <option v-for="p in trouvees" :key="p.id" :value="p.id">{{ p.prenom }} {{ p.nom }}<template v-if="p.zone"> – {{ p.zone }}</template></option>
+          </select>
+        </div>
+      </div>
+      <div class="boutons"><button type="button" class="bouton bouton-secondaire bouton-petit" @click="chercher">Chercher</button></div>
+      <p v-if="cherche && !trouvees.length" class="aide">Aucune fiche approuvée à ce nom : créez-la d'abord dans l'annuaire.</p>
     </fieldset>
 
     <div class="boutons">
