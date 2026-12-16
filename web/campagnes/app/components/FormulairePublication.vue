@@ -218,7 +218,7 @@ const message = computed(() => {
     <!-- Où l'on en est : les étapes faites se rouvrent d'un appui. -->
     <ol class="progression" aria-label="Étapes de la publication">
       <li v-for="(nom, i) in ETAPES" :key="nom" :class="{ courante: i === etape, faite: faite(i) }" :aria-current="i === etape ? 'step' : undefined">
-        <button v-if="faite(i)" type="button" class="lien-etape" @click="aller(i)">
+        <button v-if="faite(i)" type="button" class="lien-etape" :aria-label="`Revenir à l'étape ${i + 1} : ${nom}`" @click="aller(i)">
           <span class="numero" aria-hidden="true">✓</span><span>{{ nom }}</span>
         </button>
         <span v-else class="lien-etape"><span class="numero">{{ i + 1 }}</span><span>{{ nom }}</span></span>
