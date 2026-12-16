@@ -159,3 +159,73 @@ async def test_une_structure_liee_reste(client: AsyncClient) -> None:
     assert await _supprimer(client, f"/structures/{libre['id']}") == 204
     noms = [s["nom"] for s in await ok(await client.get(f"{API}/structures", headers=PROPRIETAIRE))]
     assert noms == ["Lycée de Lafiabougou"]
+
+
+async def _definitivement(
+    client: AsyncClient, reference: str, confirmation: str, par: dict[str, str] = PROPRIETAIRE
+) -> int:
+    reponse = await client.post(
+        f"{API}/campagnes/{reference}/suppression-definitive",
+        json={"confirmation": confirmation},
+        headers=par,
+    )
+    return int(reponse.status_code)
+
+
+async def test_le_proprietaire_supprime_une_campagne_qui_a_servi(
+    app: FastAPI, client: AsyncClient
+) -> None:
+    """Lancée, avec missions, choix digitaux, accès et demandes : tout part, sauf les bénévoles."""
+    await nommer_editeur(client)
+    ca = await lancer(client, await campagne(client, nom="Ancienne campagne"))
+    ref = ca["reference"]
+    gardee = await campagne(client, nom="Celle qu'on garde")
+    seance = (await ok(await client.get(f"{API}/campagnes/{ref}/activites", headers=PROPRIETAIRE)))[
+        0
+    ]
+    contenu = await contenu_valide(client, ref)
+    du_jour = await plan(client, ref, [offre(contenu)])
+    awa, fiche = await benevole(client, 20, [ref, gardee["reference"]])
+    await mission(client, ref, fiche, seance)
+    choix = {"plan_id": du_jour["id"], "offres": [du_jour["offres"][0]["id"]]}
+    await ok(
+        await client.post(f"{API}/espace-benevole/digital/choix", json=choix, headers=awa), 201
+    )
+    direction = compte(3, "Direction")
+    await habiliter(client, direction, "direction", campagnes=[ref], nom="Direction")
+    fiches_avant = await ok(await client.get(f"{API}/profils", headers=PROPRIETAIRE))
+
+    # La suppression ordinaire refuse ; seule la définitive, retapée, passe.
+    assert await _supprimer(client, f"/campagnes/{ref}") == 409
+    assert await _definitivement(client, ref, ref, direction) == 403
+    assert await _definitivement(client, ref, "autre chose") == 422
+    assert await _definitivement(client, ref, ref.lower()) == 204
+
+    assert (await client.get(f"{API}/campagnes/{ref}", headers=PROPRIETAIRE)).status_code == 404
+    restantes = await ok(await client.get(f"{API}/campagnes", headers=PROPRIETAIRE))
+    assert [c["reference"] for c in restantes] == [gardee["reference"]]
+    # Les bénévoles restent : la fiche, et le compte qui garde l'autre campagne.
+    assert await ok(await client.get(f"{API}/profils", headers=PROPRIETAIRE)) == fiches_avant
+    assert (await client.get(f"{API}/espace-benevole", headers=awa)).status_code == 200
+    assert "campagne.supprimee_definitivement" in await journal(app)
+
+
+async def test_une_campagne_supprimee_definitivement_garde_les_demandes(
+    client: AsyncClient,
+) -> None:
+    ca = await campagne(client)
+    await ok(
+        await client.patch(
+            f"{API}/campagnes/{ca['reference']}",
+            headers=PROPRIETAIRE,
+            json={"nom": ca["nom"], "recrutement_ouvert": True, "revision_attendue": 1},
+        )
+    )
+    await demander(client, compte(10), campagne=ca["reference"])
+    assert await _definitivement(client, ca["reference"], ca["reference"]) == 204
+    demandes = await ok(
+        await client.get(
+            f"{API}/admin/demandes", params={"statut": "en_attente"}, headers=PROPRIETAIRE
+        )
+    )
+    assert demandes["en_attente"] == 1

@@ -1,5 +1,6 @@
 """Retirer ce qui a été créé par erreur : une campagne en brouillon, une activité, un contenu, un
-plan digital, une structure.
+plan digital, une structure. Seul le propriétaire supprime définitivement une campagne qui a
+servi, en retapant sa référence ; les bénévoles restent.
 
 Rien de ce qui a servi ne se supprime : une campagne lancée se clôture puis s'archive, une
 activité tenue garde son comptage, un plan où des bénévoles ont choisi se ferme. Chaque
@@ -15,7 +16,7 @@ from fastapi.concurrency import run_in_threadpool
 from sqlalchemy import delete, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from campagnes import acces, fichiers
+from campagnes import acces, capacite, fichiers
 from campagnes.acces import Contexte
 from campagnes.models import (
     Activite,
@@ -28,6 +29,7 @@ from campagnes.models import (
     OffreDigitale,
     Partenariat,
     PlanDigital,
+    ReleveDigital,
     Structure,
     membres_campagnes,
 )
@@ -39,7 +41,16 @@ from campagnes.referentiel import (
     StatutContenu,
     StatutDemande,
 )
-from campagnes.routes import COORDINATEUR, PILOTE, conflit, introuvable, parametres
+from campagnes.routes import (
+    COORDINATEUR,
+    PILOTE,
+    PROPRIETAIRE_SEUL,
+    conflit,
+    introuvable,
+    invalide,
+    parametres,
+)
+from campagnes.schemas import SuppressionDefinitive
 from socle.db import session_db
 
 routeur = APIRouter(prefix="/api/v1", tags=["suppressions"])
@@ -116,6 +127,60 @@ async def supprimer_une_campagne(
     await session.delete(campagne)
     await session.commit()
     await retirer()
+
+
+@routeur.post(
+    "/campagnes/{reference}/suppression-definitive",
+    status_code=SANS_CONTENU,
+    summary="Supprimer définitivement une campagne, quel que soit son état (propriétaire)",
+)
+async def supprimer_definitivement(
+    reference: str,
+    corps: SuppressionDefinitive,
+    request: Request,
+    ctx: Contexte = Depends(PROPRIETAIRE_SEUL),
+    session: AsyncSession = Depends(session_db),
+) -> None:
+    """Le geste du propriétaire, sans retour : la campagne part avec ses missions, relevés,
+    activités, contenus, plans, fichiers, budget, partenariats, indicateurs, messagerie et
+    attestations. Les bénévoles restent : leurs fiches de l'annuaire, leurs comptes et leurs
+    accès (qui ne nomment plus la campagne), comme les demandes reçues et les structures."""
+    campagne = await acces.campagne(session, ctx, reference, verrou=True)
+    if corps.confirmation.upper() != campagne.reference.upper():
+        raise invalide(
+            f"Pour confirmer, retapez la référence de la campagne : {campagne.reference}."
+        )
+    missions = int(
+        await session.scalar(
+            select(func.count(Affectation.id)).where(Affectation.campagne_id == campagne.id)
+        )
+        or 0
+    )
+    acces.tracer(
+        session, ctx, request, "campagne.supprimee_definitivement", "campagne",
+        campagne.reference, {"nom": campagne.nom, "cycle": campagne.cycle, "missions": missions},
+    )  # fmt: skip
+    retirer = await _fichiers_a_retirer(session, request, Fichier.campagne_id == campagne.id)
+    dossier = fichiers.dossier(parametres(request))
+    captures = [
+        chemin
+        for releve in await session.scalars(
+            select(ReleveDigital).where(
+                ReleveDigital.campagne_id == campagne.id, ReleveDigital.capture_id.is_not(None)
+            )
+        )
+        if (chemin := fichiers.chemin_capture(dossier, releve)) is not None
+    ]
+    # Dans cet ordre : les missions citent les activités, les plans et leurs offres ; les offres
+    # citent les contenus. Le reste part avec la campagne, en cascade.
+    await session.execute(delete(ReleveDigital).where(ReleveDigital.campagne_id == campagne.id))
+    await session.execute(delete(Affectation).where(Affectation.campagne_id == campagne.id))
+    await session.execute(delete(PlanDigital).where(PlanDigital.campagne_id == campagne.id))
+    await capacite.liberer(session, "affectations", missions)
+    await session.delete(campagne)
+    await session.commit()
+    await retirer()
+    await run_in_threadpool(fichiers.retirer, dossier, captures)
 
 
 @routeur.delete(
