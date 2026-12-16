@@ -77,6 +77,9 @@ caisse (reçu moins payé). Ce sont des montants que vous déclarez : l'outil ne
 n'encaisse rien, et les pièces comptables restent dans votre comptabilité. Le partenaire qui a
 un accès voit sa propre ligne dans son espace, jamais le budget ni les autres partenaires.
 
+**Pour les bénévoles** : `docs/campagnes-benevole-en-bref.md` tient sur une page, à imprimer ou à
+envoyer en photo. Le reste de ce guide est pour l'équipe.
+
 **Les fichiers** (onglet **Fichiers**). Supports à diffuser, scripts, quiz, logos, preuves en
 totaux : image, PDF, audio (une version enregistrée en bambara, par exemple) ou vidéo MP4,
 20 Mo au plus par fichier (200 Mo pour une vidéo), 2 Go par campagne. Seuls le propriétaire et la direction déposent,
@@ -122,7 +125,9 @@ semaine.
 
 **Les vidéos et leurs miniatures.** En déposant une vidéo, ajoutez sa **miniature** (une image
 PNG, JPEG ou WebP) : c'est l'aperçu que les bénévoles voient avant de la télécharger. Elle se
-change ensuite avec **Changer la miniature** sur la fiche de la vidéo. Pour ne pas remplir le
+change ensuite avec **Changer la miniature** sur la fiche de la vidéo. Sur la vidéo d'un texte
+déjà validé, changer la miniature remet le texte à valider, comme un fichier ajouté : tout ce que
+voient les bénévoles et les partenaires passe par la relecture. Pour ne pas remplir le
 serveur, **les vidéos et leurs miniatures sont retirées un jour après la clôture** de la
 campagne (entretien de la nuit) : une fois la campagne clôturée, chaque bénévole voit jusqu'à
 quand la récupérer. Les autres fichiers (affiches, PDF, logos) restent. Rouvrir la campagne
@@ -530,7 +535,7 @@ une structure que rien ne cite. Le reste se clôture, s'annule ou se ferme.
 |---|---|
 | Notifications par SMS | Les alertes Telegram de la messagerie et des rappels ; le message prêt à copier de la campagne pour qui n'a pas Telegram |
 | Numéro vérifié par SMS à la création du compte | Rappeler le numéro du compte avant d'accepter une demande |
-| Vidéos longues (plus de 20 Mo) | Un lien public dans le contenu ou dans l'offre |
+| Vidéos de plus de 200 Mo | Un lien public dans le contenu ou dans l'offre ; mieux, une version allégée (une vidéo de 15 Mo se télécharge sur un petit forfait) |
 | Comptabilité (pièces, paiements) | Votre comptabilité : l'outil ne garde que des montants déclarés |
 | Hors ligne | La feuille de présence imprimée ; la saisie se fait au retour du réseau |
 | Notice et charte validées, déclaration à l'APDP | Elles se présentent comme des projets : essais seulement, pas de collecte réelle à grande échelle |

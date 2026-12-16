@@ -610,13 +610,19 @@ async def donner_une_miniature(
     ctx: Contexte = Depends(PILOTE),
     session: AsyncSession = Depends(session_db),
 ) -> dict[str, Any]:
-    """Ajoute ou remplace la miniature d'une vidéo. Elle ne change pas la version validée d'un
-    contenu : c'est l'aperçu de la vidéo, pas ce qui est publié."""
+    """Ajoute ou remplace la miniature d'une vidéo. Les bénévoles et les partenaires la voient :
+    sur la vidéo d'un texte validé, elle fait une nouvelle version, à valider comme un fichier
+    ajouté. Tant que la version n'est pas validée, rien ne change pour personne."""
     p = parametres(request)
     video, campagne = await _fichier(session, ctx, fichier_id, verrou=True)
     acces.evaluable(campagne)
     if not fichiers.est_video(video.type_mime):
         raise invalide("Une miniature s'ajoute à une vidéo seulement.")
+    contenu = (
+        await session.get(Contenu, video.contenu_id, with_for_update=True)
+        if video.contenu_id
+        else None
+    )
     image = await _lire_image(miniature, p)
     ancienne = (await _miniatures(session, [video])).get(video.id)
     poids = await session.scalar(
@@ -632,15 +638,18 @@ async def donner_une_miniature(
         await session.flush()
     vignette = _miniature_de(video, image, ctx)
     session.add(vignette)
+    revalider = contenu is not None and contenu.version_approuvee == contenu.version
+    if contenu is not None and revalider:
+        _nouvelle_version(contenu)
     await session.flush()
     acces.tracer(
         session, ctx, request, "fichier.miniature", "fichier", video.id,
-        {"campagne": campagne.reference, "remplacee": ancienne is not None},
+        {"campagne": campagne.reference, "remplacee": ancienne is not None,
+         "nouvelle_version": revalider},
     )  # fmt: skip
     await run_in_threadpool(fichiers.ecrire, dossier(request), vignette, image.contenu)
     await session.commit()
     await run_in_threadpool(fichiers.retirer, dossier(request), a_retirer)
-    contenu = await session.get(Contenu, video.contenu_id) if video.contenu_id else None
     return vues.fichier(video, contenu, miniature=vignette, efface_le=efface_le(campagne, p))
 
 
