@@ -4,7 +4,8 @@ Le bot sert à trois choses, construites l'une après l'autre (décision D39) :
 
 1. **Codes de connexion** (fait) : une personne relie son compte au bot depuis « Mon compte » ;
    quand elle oublie son mot de passe, le code arrive dans Telegram, gratuitement, au lieu d'un SMS.
-2. **Rappels et annonces de Campagnes** (fait) : chaque matin à 8 h, les publications du jour
+2. **Rappels et annonces de Campagnes** (fait) : chaque matin à 10 h, l'heure où les missions
+   ouvrent, les publications du jour
    sont annoncées aux bénévoles qui n'en ont pas encore pris ; chaque soir à 18 h, chaque bénévole relié reçoit
    ses missions du lendemain ; la coordination envoie une annonce aux bénévoles ou à l'équipe
    d'une campagne (onglet « Missions », bouton « Envoyer une annonce par Telegram »).
@@ -71,11 +72,16 @@ donne un nouveau code. Relancez `sudo bash infra/installer.sh --telegram` avec c
 - Rappels : service `campagnes-rappels` (`python -m campagnes.rappels`), à `HEURE_RAPPELS`
   (18 par défaut, heure de Bamako) ; une fois par jour (réglage `rappels_telegram`) ; ni mission
   refusée ou annulée, ni campagne close.
-- Message du matin : même service, à `HEURE_RAPPEL_MATIN` (8 par défaut) : « les publications
+- Message du matin : même service, à `HEURE_RAPPEL_MATIN` (10 par défaut, l'heure d'ouverture
+  des missions) : « les publications
   du jour sont prêtes », aux bénévoles d'une campagne qui a un plan digital publié ce jour-là
   (avec au moins un texte validé) et qui n'y ont encore rien pris ; lien vers « Missions
   digitales » (`https://campagnes.<domaine>`) ; une fois par jour (réglage
-  `rappels_matin_telegram`).
+  `rappels_matin_telegram`). Tant qu'aucune mission n'est publiée, rien ne part et le service
+  réessaie toutes les cinq minutes jusqu'à `HEURE_RAPPELS` : une mission lancée à la main à
+  10 h 05 est annoncée quand même. Une mission déjà fermée (22 h passées) ne l'est pas.
+- Preuves manquantes : même service, à `HEURE_RAPPELS` ; seules les publications dont la mission
+  accepte encore les rapports sont rappelées (par défaut jusqu'au lendemain à 10 h).
 
 ### Mini-app de vente (Bibou)
 

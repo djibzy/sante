@@ -211,11 +211,20 @@ lancée, elle passe en dernier. Chacun ne voit que les rubriques de son rôle.
 ligne. 1. *Ajouter* : un nouveau texte (titre, texte, mots-dièse) ou un texte déjà validé, et si
 l'on veut un visuel, une vidéo ou un son. 2. *Décrire* : les réseaux (ceux de la dernière
 mission sont cochés d'avance) et des consignes. 3. *Quand* : **Publier maintenant** (les
-bénévoles la voient tout de suite) ou **Programmer** (un jour et une heure de Bamako : elle
-s'ouvre seule) ; « Laisser la mission ouverte plusieurs jours » la garde ouverte jusqu'à une date
-(par exemple tout le mois) ; « Preuves acceptées jusqu'au » se règle dans le même écran.
+bénévoles la voient tout de suite) ou **Programmer** (un jour et une heure de Bamako, 10 h
+proposée : elle s'ouvre seule) ; « Laisser la mission ouverte plusieurs jours » la garde ouverte
+jusqu'à une date (par exemple tout le mois) ; « Preuves acceptées jusqu'au » (un jour et une
+heure) se règle dans le même écran.
 4. *Publier maintenant* ou *Programmer*. Une heure déjà passée est refusée. Un texte déjà validé
 repart sans nouvelle validation ; seul un texte nouveau ou modifié la demande.
+
+**Les heures d'une mission**, à l'heure de Bamako, quand rien d'autre n'est choisi : elle ouvre à
+la publication (ou à l'heure programmée, 10 h d'habitude), **ne prend plus de choix à 22 h** son
+dernier jour, et **ses preuves sont acceptées jusqu'au lendemain à 10 h**, juste avant l'ouverture
+de la mission suivante. Qui publie le soir garde donc la nuit et le début de matinée pour envoyer
+sa preuve. Passé 22 h, une mission du jour ne se publie plus sans heure de fermeture : l'outil
+propose de la programmer pour le lendemain. Dans « Calendrier », « Modifier » un plan permet de
+choisir une autre heure de fermeture ou une autre limite pour les rapports.
 Plusieurs missions peuvent couvrir le même jour. Une mission de longue durée se prend une fois par
 bénévole, n'importe quel jour de sa période.
 
@@ -284,7 +293,8 @@ rappels que le bot Telegram, calculés à l'ouverture : rien n'est envoyé ni ga
 mission à venir, **⏰ Me prévenir** ajoute la mission à l'agenda de son téléphone avec une
 alarme (à l'heure, 15 ou 30 minutes, 1 ou 2 heures avant, ou la veille) : le téléphone sonne même
 application fermée et sans réseau. Une mission digitale commence à l'ouverture de son plan, sinon
-à 9 h.
+à 10 h. Le rappel d'une preuve dit jusqu'à quand elle est acceptée (« avant demain 10:00 ») et
+disparaît quand les rapports sont fermés.
 
 **Tableau du jour.** Dans **Suivi → Tableau du jour**, toute la coordination (direction
 et responsable des bénévoles) voit ce qui attend une action, chaque ligne avec son bouton :
@@ -308,7 +318,8 @@ et par format, chacune avec un contenu validé ; un bénévole prend une offre, 
 le permettez. « Publié » ouvre le choix, « Fermé » l'arrête. **Programmer** : donnez au plan une
 heure d'ouverture et une heure de fermeture (heure du Mali) ; publié à l'avance, il reste
 « Programmé » et caché aux bénévoles jusqu'à l'ouverture, puis ne prend plus de choix à la
-fermeture (ceux qui ont choisi déclarent toujours leur publication). L'annonce Telegram du matin
+fermeture, à 22 h si vous n'en avez pas choisi (ceux qui ont choisi déclarent toujours leur
+publication, tant que les rapports sont ouverts). L'annonce Telegram du matin
 dit l'heure d'ouverture d'un plan programmé plus tard dans la journée. Pour les jours suivants,
 « Copier pour un autre jour » reprend les offres d'un plan sur le premier jour libre ; le contenu
 prévu ce jour-là dans **Contenus** (avec son lien) est mis sur chaque offre, sinon « Le même
@@ -319,17 +330,19 @@ prend une publication, copie le texte, publie sur son propre compte, puis décla
 quelques mots (200 caractères) sur ce qui a marché ou une difficulté, jamais un nom ni une
 information de santé. Il peut joindre **une capture d'écran** de sa publication ; la direction
 l'ouvre dans **Relevés** (« Voir la capture d'écran »). Chaque soir à l'heure des rappels, le bot
-Telegram rappelle à chacun les publications des sept derniers jours restées sans preuve.
+Telegram rappelle à chacun ses publications restées sans preuve, tant que leur mission accepte
+encore les rapports.
 **Contenu complet de la mission** : un contenu a un titre, un texte, des mots-clés et mots-dièse
 (validés avec le texte) et ses fichiers (vidéo, visuel, son) déposés dans **Fichiers** et
 rattachés au contenu, remis aux bénévoles : la mission les propose au téléchargement, et « Copier
 le texte » copie le texte avec ses mots-clés. Une publication d'un jour passé ne se
 prend plus. **La preuve, elle, s'envoie tant que la mission accepte les rapports** : par défaut
-jusqu'au troisième jour après le jour du plan (23 h 59), ou jusqu'à la date choisie dans le plan
-(« Rapports acceptés jusqu'au », que vous pouvez prolonger, ou avancer pour fermer). La
+jusqu'au lendemain du dernier jour du plan, à 10 h, ou jusqu'au jour et à l'heure choisis dans le
+plan (« Rapports acceptés jusqu'au », que vous pouvez prolonger, ou avancer pour fermer). La
 publication peut dater du jour prévu ou d'après ; la mission affiche la date limite, et après
 elle le bénévole lit que les rapports sont fermés et que son référent peut les rouvrir. Avec le bot Telegram, les bénévoles qui
-n'ont encore rien pris reçoivent à 8 h « les publications du jour sont prêtes ». Dans
+n'ont encore rien pris reçoivent à 10 h « les publications du jour sont prêtes » ; si la mission
+est lancée un peu plus tard, le message part dès qu'elle est publiée. Dans
 **Relevés**, vous lisez le compte rendu, ouvrez le lien, puis « Confirmer ce relevé » ou « Ne
 pas retenir » avec un motif. Le compte rendu n'entre ni dans les totaux, ni dans le journal, ni
 dans l'export ; il s'efface avec le relevé.
