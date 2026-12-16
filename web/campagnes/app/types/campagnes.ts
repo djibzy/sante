@@ -425,9 +425,12 @@ export interface Plan {
   max_choix: number
   statut: 'brouillon' | 'a_valider' | 'publie' | 'ferme'
   libelle_statut: string
-  // Programmation : vides, le plan ouvre dès sa publication et ferme à la fin de son jour.
+  // Programmation : vides, le plan ouvre dès sa publication et ne prend plus de choix à 22 h son
+  // dernier jour. `fermeture` est l'heure qui s'applique : celle choisie, sinon cette règle.
   ouvre_le: string | null
   ferme_le: string | null
+  fermeture: string
+  // Vide : les preuves sont acceptées jusqu'au lendemain du dernier jour, à 10 h.
   rapports_choisis: string | null
   rapports_jusquau: string
   rapports_ouverts: boolean
@@ -1121,6 +1124,8 @@ export interface PlanResume {
   libelle_etat: string
   ouvre_le: string | null
   ferme_le: string | null
+  /** L'heure de fermeture qui s'applique : celle choisie, sinon 22 h le dernier jour. */
+  fermeture: string
 }
 
 export interface TableauDuJour {

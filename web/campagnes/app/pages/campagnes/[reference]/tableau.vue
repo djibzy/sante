@@ -68,14 +68,14 @@ quandPret(() => Promise.all([chargerCampagne(), charger()]), COORDINATION)
             <p v-if="tableau.digital.plan_du_jour">
               Aujourd'hui : <strong>{{ tableau.digital.plan_du_jour.libelle_etat }}</strong>
               <template v-if="tableau.digital.plan_du_jour.etat === 'programme'"> (ouvre à {{ heure(tableau.digital.plan_du_jour.ouvre_le) }})</template>
-              <template v-else-if="tableau.digital.plan_du_jour.ferme_le && tableau.digital.plan_du_jour.etat === 'ouvert'"> jusqu'à {{ heure(tableau.digital.plan_du_jour.ferme_le) }}</template>
+              <template v-else-if="tableau.digital.plan_du_jour.etat === 'ouvert' && estAujourdHui(tableau.digital.plan_du_jour.fermeture)"> jusqu'à {{ heure(tableau.digital.plan_du_jour.fermeture) }}</template>
             </p>
             <p v-else>Aucune publication prévue aujourd'hui.</p>
             <p>{{ pluriel(tableau.digital.prises_aujourdhui, 'publication') }} prise{{ tableau.digital.prises_aujourdhui > 1 ? 's' : '' }} aujourd'hui, {{ tableau.digital.declarees_aujourdhui }} déclarée{{ tableau.digital.declarees_aujourdhui > 1 ? 's' : '' }}.</p>
             <template v-if="tableau.digital.programmes.length">
               <p class="aide">Programmées :</p>
               <ul>
-                <li v-for="p in tableau.digital.programmes" :key="p.id">{{ jourLong(p.jour) }}, ouverture à {{ heure(p.ouvre_le) }}<template v-if="p.ferme_le">, fermeture à {{ heure(p.ferme_le) }}</template></li>
+                <li v-for="p in tableau.digital.programmes" :key="p.id">{{ jourLong(p.jour) }}, ouverture à {{ heure(p.ouvre_le) }}<template v-if="p.ferme_le || p.fermeture.slice(0, 10) === p.jour">, fermeture à {{ heure(p.fermeture) }}</template></li>
               </ul>
             </template>
             <NuxtLink :to="`${b}/aujourdhui`">Publications du jour →</NuxtLink>

@@ -29,15 +29,24 @@ const champFichier = ref<HTMLInputElement | null>(null)
 // Une mission peut en plus rester ouverte plusieurs jours.
 type Quand = 'maintenant' | 'programmer'
 const commenceApres = () => !!props.debut && props.debut > aujourdHui()
+// Programmer propose la prochaine ouverture : aujourd'hui tant que l'heure d'ouverture n'est pas
+// passée, sinon demain (si la campagne dure encore).
+function prochaineOuverture(): string {
+  if (commenceApres()) return props.debut!
+  const demain = lendemain(aujourdHui())
+  const passee = maintenantLocal().slice(11, 16) >= HEURE_OUVERTURE
+  return passee && (!props.fin || demain <= props.fin) ? demain : aujourdHui()
+}
 const VIDE = () => ({
   source: 'nouveau' as 'nouveau' | 'existant',
   contenu: '', // identifiant d'un texte déjà validé
   titre: '', texte: '', motsCles: '', consignes: '',
   reseaux: [...(props.reseauxParDefaut ?? [])],
   quand: (commenceApres() ? 'programmer' : 'maintenant') as Quand,
-  jour: commenceApres() ? props.debut! : aujourdHui(), heure: '08:00',
+  jour: prochaineOuverture(), heure: HEURE_OUVERTURE,
   plusieursJours: false, fin: '',
-  rapports: '',
+  // Vide : la règle par défaut (le lendemain du dernier jour, à 10 h).
+  rapports: '', heureRapports: HEURE_FIN_RAPPORTS,
   relu: false, relecteur: '',
   atteste: false,
 })
@@ -73,6 +82,15 @@ const resume = computed(() => {
   const duree = d.fin ? `, ouverte jusqu'au ${jourLong(d.fin)}` : ''
   const n = fiche.reseaux.length
   return `${n} réseau${n > 1 ? 'x' : ''}, ${quand}${duree}.`
+})
+// Ce que la mission fera sans autre réglage, dit avant l'envoi : jusqu'à quand les bénévoles la
+// prennent, et jusqu'à quand ils envoient leurs preuves.
+const horaires = computed(() => {
+  const d = dates.value
+  const preuves = fiche.rapports
+    ? `${jourLong(fiche.rapports)} à ${heureCourte(fiche.heureRapports || HEURE_FIN_RAPPORTS)}`
+    : `${jourLong(lendemain(d.fin ?? d.jour))} à ${heureCourte(HEURE_FIN_RAPPORTS)}`
+  return `Les bénévoles la prennent jusqu'à ${heureCourte(HEURE_FERMETURE)}${d.fin ? `, le ${jourLong(d.fin)}` : ''} ; leurs preuves sont acceptées jusqu'au ${preuves}.`
 })
 const libelleEnvoi = computed(() => fiche.quand === 'maintenant' ? 'Publier maintenant' : 'Programmer')
 
@@ -116,7 +134,8 @@ async function publier(brouillon = false) {
         jour: d.jour,
         fin: d.fin,
         ouvre_le: d.ouvre,
-        rapports_jusquau: fiche.rapports ? `${fiche.rapports}T23:59:00Z` : null,
+        // L'heure de Bamako est l'heure UTC.
+        rapports_jusquau: fiche.rapports ? `${fiche.rapports}T${fiche.heureRapports || HEURE_FIN_RAPPORTS}:00Z` : null,
         relu_par_professionnel: relectureExigee.value ? fiche.relu : false,
         relecteur: relectureExigee.value ? fiche.relecteur.trim() : '',
         fichiers,
@@ -211,11 +230,11 @@ const message = computed(() => {
       <div class="quand" role="radiogroup" aria-label="Quand">
         <label class="option" :class="{ choisie: fiche.quand === 'maintenant' }">
           <input v-model="fiche.quand" type="radio" value="maintenant" :disabled="commenceApres()">
-          <span><strong>Publier maintenant</strong><span class="aide">Les bénévoles la voient tout de suite.</span></span>
+          <span><strong>Publier maintenant</strong><span class="aide">Les bénévoles la voient tout de suite, jusqu'à {{ heureCourte(HEURE_FERMETURE) }}.</span></span>
         </label>
         <label class="option" :class="{ choisie: fiche.quand === 'programmer' }">
           <input v-model="fiche.quand" type="radio" value="programmer">
-          <span><strong>Programmer</strong><span class="aide">Elle s'ouvre seule au jour et à l'heure choisis.</span></span>
+          <span><strong>Programmer</strong><span class="aide">Elle s'ouvre seule au jour et à l'heure choisis ({{ heureCourte(HEURE_OUVERTURE) }} d'habitude).</span></span>
         </label>
       </div>
       <div v-if="fiche.quand === 'programmer'" class="grille-champs">
@@ -236,13 +255,23 @@ const message = computed(() => {
         <label for="pub-fin">Ouverte jusqu'au</label>
         <ChampDate id="pub-fin" v-model="fiche.fin" required :min="dates.jour" :max="fin ?? undefined" />
       </div>
+      <p class="aide">
+        Sans autre réglage, la mission ne prend plus de choix à {{ heureCourte(HEURE_FERMETURE) }}{{ fiche.plusieursJours ? ', son dernier jour' : '' }},
+        et les preuves des bénévoles sont acceptées jusqu'au lendemain à {{ heureCourte(HEURE_FIN_RAPPORTS) }}, juste avant l'ouverture de la mission suivante.
+      </p>
       <details>
-        <summary>Rapports des bénévoles</summary>
-        <div class="champ">
-          <label for="pub-rapports">Preuves acceptées jusqu'au</label>
-          <ChampDate id="pub-rapports" v-model="fiche.rapports" :min="dates.fin ?? dates.jour" />
-          <span class="aide">Vide : trois jours après le dernier jour de la mission.</span>
+        <summary>Rapports des bénévoles : choisir une autre limite</summary>
+        <div class="grille-champs">
+          <div class="champ">
+            <label for="pub-rapports">Preuves acceptées jusqu'au</label>
+            <ChampDate id="pub-rapports" v-model="fiche.rapports" :min="dates.fin ?? dates.jour" aria-describedby="pub-rapports-aide" />
+          </div>
+          <div class="champ">
+            <label for="pub-rapports-heure">Heure limite (heure de Bamako)</label>
+            <input id="pub-rapports-heure" v-model="fiche.heureRapports" type="time" :required="!!fiche.rapports">
+          </div>
         </div>
+        <span id="pub-rapports-aide" class="aide">Date vide : le lendemain du dernier jour de la mission, à {{ heureCourte(HEURE_FIN_RAPPORTS) }}.</span>
       </details>
     </fieldset>
 
@@ -258,7 +287,7 @@ const message = computed(() => {
           <input id="pub-relecteur" v-model="fiche.relecteur" type="text" maxlength="120" required>
         </div>
       </template>
-      <p class="rappel">{{ resume }}</p>
+      <p class="rappel">{{ resume }} {{ horaires }}</p>
       <div class="boutons">
         <button type="submit" class="bouton" :disabled="envoi || !fiche.reseaux.length">{{ libelleEnvoi }}</button>
         <button type="button" class="bouton bouton-discret" :disabled="envoi || !fiche.reseaux.length" @click="publier(true)">Enregistrer en brouillon</button>

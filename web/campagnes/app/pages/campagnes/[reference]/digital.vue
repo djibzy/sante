@@ -171,8 +171,8 @@ quandPret(async () => {
             </header>
             <p v-if="tableau?.pilotage && p.libelle_auteur" class="aide">Publiée par : {{ p.libelle_auteur.toLowerCase() }}<template v-if="p.statut === 'a_valider'"> · attend l'accord du propriétaire</template></p>
             <p v-if="tableau?.pilotage" class="aide">Preuves acceptées jusqu'au {{ instantCourt(p.rapports_jusquau).replace(/^le /, '') }}</p>
-            <p v-if="p.ouvre_le || p.ferme_le" class="aide">
-              <template v-if="p.ouvre_le">Ouvre {{ instantCourt(p.ouvre_le) }}</template><template v-if="p.ouvre_le && p.ferme_le"> · </template><template v-if="p.ferme_le">Ferme {{ instantCourt(p.ferme_le) }}</template>
+            <p class="aide">
+              <template v-if="p.ouvre_le">Ouvre {{ instantCourt(p.ouvre_le) }} · </template>Ferme {{ instantCourt(p.fermeture) }}
             </p>
             <p class="aide">{{ p.mode_choix === 'unique' ? 'Une offre par bénévole' : `Jusqu'à ${p.max_choix} offres par bénévole` }}</p>
             <ul class="offres">

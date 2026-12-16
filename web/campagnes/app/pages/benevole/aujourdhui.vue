@@ -170,6 +170,7 @@ quandPret(charger, ['benevole'])
         <!-- Rien de choisi encore : les publications proposées pour aujourd'hui. -->
         <template v-if="aChoisir(c).length">
           <h2 class="choix">{{ duJour(c).length ? 'Vous pouvez en publier une autre' : 'Choisissez votre publication du jour' }}</h2>
+          <p v-if="estAujourdHui(planDuJour(c)?.fermeture)" class="aide">À choisir avant {{ heureDe(planDuJour(c)?.fermeture) }}.</p>
           <article v-for="o in aChoisir(c)" :key="o.id" class="carte publication">
             <p class="sur-titre">{{ c.nom }} · {{ o.nom_reseau }}</p>
             <h3>{{ o.titre }}</h3>
