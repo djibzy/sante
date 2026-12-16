@@ -36,28 +36,29 @@ const VIDE = () => ({
   titre: '', texte: '', motsCles: '', consignes: '',
   reseaux: [...(props.reseauxParDefaut ?? [])],
   quand: (commenceApres() ? 'programmer' : 'maintenant') as Quand,
-  jour: commenceApres() ? props.debut! : aujourdHui(), heure: '08:00',
+  jour: commenceApres() ? props.debut! : aujourdHui(), heure: HEURE_OUVERTURE,
   plusieursJours: false, fin: '',
-  rapports: '',
+  // Vide : la règle par défaut (le lendemain du dernier jour, à 10 h).
+  rapports: '', heureRapports: HEURE_FIN_RAPPORTS,
   relu: false, relecteur: '',
   atteste: false,
 })
 const fiche = reactive(VIDE())
-// « Programmer » choisi : si l'heure proposée est déjà passée aujourd'hui, on propose la
-// prochaine heure pleine (ou demain à 8 h, en fin de soirée), plutôt qu'une heure refusée.
+// « Programmer » choisi : si l'heure proposée (10 h, l'ouverture) est déjà passée aujourd'hui, on
+// propose la prochaine ouverture, demain à 10 h, plutôt qu'une heure refusée. Le dernier jour de
+// la campagne, il n'y a pas de lendemain : on propose la prochaine heure pleine, tant qu'elle
+// vient avant la fermeture de 22 h.
 watch(() => fiche.quand, (quand) => {
   if (quand !== 'programmer' || fiche.jour !== aujourdHui()) return
   const maintenant = new Date()
   if (new Date(`${fiche.jour}T${fiche.heure}:00Z`).getTime() > maintenant.getTime()) return
+  const demain = lendemain(aujourdHui())
   const prochaine = maintenant.getUTCHours() + 1
-  if (prochaine <= 23) {
+  if (!props.fin || demain <= props.fin) {
+    fiche.jour = demain
+    fiche.heure = HEURE_OUVERTURE
+  } else if (prochaine < Number(HEURE_FERMETURE.slice(0, 2))) {
     fiche.heure = `${String(prochaine).padStart(2, '0')}:00`
-  } else {
-    const demain = new Date(maintenant.getTime() + 86_400_000).toISOString().slice(0, 10)
-    if (!props.fin || demain <= props.fin) {
-      fiche.jour = demain
-      fiche.heure = '08:00'
-    }
   }
 })
 watch(() => props.reseauxParDefaut, (r) => {
@@ -135,6 +136,15 @@ const resume = computed(() => {
   const n = fiche.reseaux.length
   return `${n} réseau${n > 1 ? 'x' : ''}, ${quand}${duree}.`
 })
+// Ce que la mission fera sans autre réglage, dit avant l'envoi : jusqu'à quand les bénévoles la
+// prennent, et jusqu'à quand ils envoient leurs preuves.
+const horaires = computed(() => {
+  const d = dates.value
+  const preuves = fiche.rapports
+    ? `${jourLong(fiche.rapports)} à ${heureCourte(fiche.heureRapports || HEURE_FIN_RAPPORTS)}`
+    : `${jourLong(lendemain(d.fin ?? d.jour))} à ${heureCourte(HEURE_FIN_RAPPORTS)}`
+  return `Les bénévoles la prennent jusqu'à ${heureCourte(HEURE_FERMETURE)}${d.fin ? `, le ${jourLong(d.fin)}` : ''} ; leurs preuves sont acceptées jusqu'au ${preuves}.`
+})
 const libelleEnvoi = computed(() => fiche.quand === 'maintenant' ? 'Publier maintenant' : 'Programmer')
 
 async function publier(brouillon = false) {
@@ -179,7 +189,8 @@ async function publier(brouillon = false) {
         jour: d.jour,
         fin: d.fin,
         ouvre_le: d.ouvre,
-        rapports_jusquau: fiche.rapports ? `${fiche.rapports}T23:59:00Z` : null,
+        // L'heure de Bamako est l'heure UTC.
+        rapports_jusquau: fiche.rapports ? `${fiche.rapports}T${fiche.heureRapports || HEURE_FIN_RAPPORTS}:00Z` : null,
         relu_par_professionnel: relectureExigee.value ? fiche.relu : false,
         relecteur: relectureExigee.value ? fiche.relecteur.trim() : '',
         fichiers,
@@ -297,11 +308,11 @@ const message = computed(() => {
         <div class="quand" role="radiogroup" aria-label="Quand">
           <label class="option" :class="{ choisie: fiche.quand === 'maintenant' }">
             <input v-model="fiche.quand" type="radio" value="maintenant" :disabled="commenceApres()">
-            <span><strong>Publier maintenant</strong><span class="aide">Les bénévoles la voient dès l'envoi.</span></span>
+            <span><strong>Publier maintenant</strong><span class="aide">Les bénévoles la voient dès l'envoi, jusqu'à {{ heureCourte(HEURE_FERMETURE) }}.</span></span>
           </label>
           <label class="option" :class="{ choisie: fiche.quand === 'programmer' }">
             <input v-model="fiche.quand" type="radio" value="programmer">
-            <span><strong>Programmer</strong><span class="aide">Elle s'ouvre seule au jour et à l'heure choisis.</span></span>
+            <span><strong>Programmer</strong><span class="aide">Elle s'ouvre seule au jour et à l'heure choisis ({{ heureCourte(HEURE_OUVERTURE) }} d'habitude).</span></span>
           </label>
         </div>
         <div v-if="fiche.quand === 'programmer'" class="grille-champs">
@@ -322,13 +333,23 @@ const message = computed(() => {
           <label for="pub-fin">Ouverte jusqu'au</label>
           <ChampDate id="pub-fin" v-model="fiche.fin" :min="dates.jour" :max="fin ?? undefined" />
         </div>
+        <p class="aide">
+          Sans autre réglage, la mission ne prend plus de choix à {{ heureCourte(HEURE_FERMETURE) }}{{ fiche.plusieursJours ? ', son dernier jour' : '' }},
+          et les preuves des bénévoles sont acceptées jusqu'au lendemain à {{ heureCourte(HEURE_FIN_RAPPORTS) }}, juste avant l'ouverture de la mission suivante.
+        </p>
         <details>
-          <summary>Rapports des bénévoles</summary>
-          <div class="champ">
-            <label for="pub-rapports">Preuves acceptées jusqu'au</label>
-            <ChampDate id="pub-rapports" v-model="fiche.rapports" :min="dates.fin ?? dates.jour" />
-            <span class="aide">Vide : trois jours après le dernier jour de la mission.</span>
+          <summary>Rapports des bénévoles : choisir une autre limite</summary>
+          <div class="grille-champs">
+            <div class="champ">
+              <label for="pub-rapports">Preuves acceptées jusqu'au</label>
+              <ChampDate id="pub-rapports" v-model="fiche.rapports" :min="dates.fin ?? dates.jour" aria-describedby="pub-rapports-aide" />
+            </div>
+            <div class="champ">
+              <label for="pub-rapports-heure">Heure limite (heure de Bamako)</label>
+              <input id="pub-rapports-heure" v-model="fiche.heureRapports" type="time">
+            </div>
           </div>
+          <span id="pub-rapports-aide" class="aide">Date vide : le lendemain du dernier jour de la mission, à {{ heureCourte(HEURE_FIN_RAPPORTS) }}.</span>
         </details>
       </div>
 
@@ -348,6 +369,7 @@ const message = computed(() => {
           <div>
             <dt>Moment <button type="button" class="bouton-lien" @click="aller(2)">Modifier</button></dt>
             <dd>{{ resume }}</dd>
+            <dd class="aide">{{ horaires }}</dd>
           </div>
         </dl>
         <template v-if="relectureExigee">

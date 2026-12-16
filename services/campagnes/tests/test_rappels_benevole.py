@@ -49,7 +49,9 @@ async def test_mes_rappels_et_l_alarme(
     # À 19 h, le plan est ouvert ; une fois la publication prise, la preuve est attendue.
     monkeypatch.setattr(horloge, "maintenant", lambda: datetime(2026, 12, 1, 19, 0, tzinfo=UTC))
     vue = await ok(await client.get(RAPPELS, headers=awa))
-    assert "Les publications du jour sont prêtes" in [r["titre"] for r in vue["rappels"]]
+    assert "Les publications du jour sont prêtes jusqu'à 22:00" in [
+        r["titre"] for r in vue["rappels"]
+    ]
     await ok(
         await client.post(
             f"{API}/espace-benevole/digital/choix",
@@ -61,6 +63,20 @@ async def test_mes_rappels_et_l_alarme(
     vue = await ok(await client.get(RAPPELS, headers=awa))
     natures = [r["nature"] for r in vue["rappels"]]
     assert natures.count("preuve") == 1 and "publication" not in natures
+    # La preuve est attendue jusqu'au lendemain 10 h, et le rappel le dit.
+    [preuve] = [r for r in vue["rappels"] if r["nature"] == "preuve"]
+    assert preuve["titre"] == (
+        "Envoyez la preuve de votre publication (aujourd'hui), avant demain 10:00"
+    )
+    monkeypatch.setattr(horloge, "maintenant", lambda: datetime(2026, 12, 2, 9, 0, tzinfo=UTC))
+    vue = await ok(await client.get(RAPPELS, headers=awa))
+    [preuve] = [r for r in vue["rappels"] if r["nature"] == "preuve"]
+    assert preuve["titre"] == "Envoyez la preuve de votre publication (le 01/12), avant 10:00"
+    # Passé 10 h, les rapports sont fermés : la preuve n'est plus réclamée.
+    monkeypatch.setattr(horloge, "maintenant", lambda: datetime(2026, 12, 2, 10, 5, tzinfo=UTC))
+    vue = await ok(await client.get(RAPPELS, headers=awa))
+    assert "preuve" not in [r["nature"] for r in vue["rappels"]]
+    monkeypatch.setattr(horloge, "maintenant", lambda: datetime(2026, 12, 1, 19, 0, tzinfo=UTC))
 
     # L'alarme : un fichier d'agenda pour la mission, avec son lieu et l'alarme demandée.
     ics = await client.get(

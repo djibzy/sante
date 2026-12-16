@@ -6,14 +6,16 @@ liste ses missions du lendemain : heure, titre, lieu, référent, campagne. Une 
 annulée, ou d'une campagne close n'est pas rappelée. Les rappels d'un jour ne partent qu'une fois
 (réglage « rappels_telegram »), même si le service redémarre.
 
-À `heure_rappel_matin` (8 h par défaut), chaque bénévole d'une campagne qui a un plan digital
-publié ce jour-là, et qui n'y a encore rien pris, reçoit « les publications du jour sont prêtes ».
-Une fois par jour aussi (réglage « rappels_matin_telegram »).
+À `heure_rappel_matin` (10 h par défaut, l'heure d'ouverture des missions), chaque bénévole d'une
+campagne qui a un plan digital publié ce jour-là, et qui n'y a encore rien pris, reçoit « les
+publications du jour sont prêtes ». Une fois par jour aussi (réglage « rappels_matin_telegram ») ;
+tant qu'aucune mission n'est publiée, rien ne part et le service réessaie : une mission lancée à
+la main quelques minutes après l'heure est annoncée quand même.
 
-À `heure_rappels` aussi, chaque bénévole qui a pris une publication ces sept derniers jours sans
-en déclarer la preuve (lien, chiffres, capture) reçoit « il manque la preuve de vos
-publications ». Une fois par jour (réglage « rappels_preuves_telegram »). Rien ne part pour une
-campagne en pause.
+À `heure_rappels` aussi, chaque bénévole qui a pris une publication sans en déclarer la preuve
+(lien, chiffres, capture), et dont la mission accepte encore les rapports, reçoit « il manque la
+preuve de vos publications ». Une fois par jour (réglage « rappels_preuves_telegram »). Rien ne
+part pour une campagne en pause.
 
 Les bénévoles sans Telegram reçoivent les deux premiers par SMS, en version courte (un rappel et
 un lien, ni titre ni lieu), si le relais SMS du service Comptes est allumé (SMS_RELAIS=true).
@@ -151,7 +153,7 @@ async def messages_du_matin(
     par_compte: dict[UUID, list[str]] = {}
     maintenant = horloge.maintenant()
     for plan, campagne in plans.all():
-        if plan.ferme_le is not None and plan.ferme_le <= maintenant:
+        if vues.fermeture(plan) <= maintenant:
             continue  # déjà fermé : rien à proposer
         # Programmé plus tard dans la journée : le message dit l'heure d'ouverture.
         ouverture = (
@@ -199,7 +201,8 @@ async def messages_des_preuves(
     session: AsyncSession, jour: date, adresse_site: str = ""
 ) -> list[tuple[UUID, str]]:
     """Un message par bénévole qui a pris une publication ces sept derniers jours (aujourd'hui
-    compris) sans en avoir encore déclaré la preuve. Rien pour une campagne close ou en pause."""
+    compris) sans en avoir encore déclaré la preuve, tant que sa mission accepte les rapports.
+    Rien pour une campagne close ou en pause."""
     lignes = await session.execute(
         select(Affectation, Campagne, Membre.compte_id)
         .join(Campagne, Campagne.id == Affectation.campagne_id)
@@ -216,10 +219,16 @@ async def messages_des_preuves(
             Campagne.cycle.not_in([c.value for c in (*FERMEES, Cycle.EN_PAUSE)]),
             Campagne.nominatif_efface_le.is_(None),
         )
+        .options(selectinload(Affectation.offre).selectinload(OffreDigitale.plan))
         .order_by(Membre.compte_id, Affectation.jour, Affectation.id)
     )
     par_compte: dict[UUID, list[str]] = {}
+    maintenant = horloge.maintenant()
     for mission, campagne, compte_id in lignes:
+        # Rapports fermés : la preuve ne passerait plus, inutile de la réclamer.
+        plan = mission.offre.plan if mission.offre else None
+        if plan is not None and not vues.rapports_ouverts(plan, maintenant):
+            continue
         quand = "aujourd'hui" if mission.jour == jour else jour_en_clair(mission.jour or jour)
         par_compte.setdefault(compte_id, []).append(
             f"• {mission.titre} — {quand} ({campagne.nom}, {campagne.reference})"
@@ -244,14 +253,20 @@ async def _une_fois(
     action: str,
     composer: Callable[[AsyncSession], Awaitable[list[tuple[UUID, str]]]],
     texte_sms: str | None = None,
+    *,
+    attendre: bool = False,
 ) -> Bilan | None:
     """Envoie les messages d'un jour sous la clé `cle`, s'ils ne sont pas déjà partis.
-    `texte_sms` : le rappel court que reçoivent par SMS ceux qui n'ont pas Telegram."""
+    `texte_sms` : le rappel court que reçoivent par SMS ceux qui n'ont pas Telegram.
+    `attendre` : tant qu'il n'y a rien à dire, le jour n'est pas compté comme fait, et le
+    prochain passage réessaie."""
     async with sessions() as session:
         reglage = await session.get(Reglage, cle, with_for_update=True)
         if reglage is not None and reglage.valeur.get("jour") == jour.isoformat():
             return None
         messages = await composer(session)
+        if attendre and not messages:
+            return None
         bilan = await messager.ecrire(messages, texte_sms) if messages else Bilan()
         if reglage is None:
             session.add(Reglage(cle=cle, valeur={"jour": jour.isoformat()}))
@@ -318,6 +333,7 @@ async def rappeler_le_matin(
         "rappels.matin_envoyes",
         lambda session: messages_du_matin(session, jour, adresse_site),
         sms_matin(adresse_site),
+        attendre=True,
     )
 
 
@@ -344,7 +360,8 @@ async def veiller(
     messager: Messager,
 ) -> None:
     """Toutes les cinq minutes : passé l'heure du matin, le message des publications du jour part
-    une fois (jusqu'à l'heure du soir) ; passé l'heure du soir, les rappels du lendemain aussi."""
+    une fois, dès qu'une mission est publiée (jusqu'à l'heure du soir) ; passé l'heure du soir,
+    les rappels du lendemain aussi."""
     while True:
         maintenant = horloge.maintenant()
         if parametres.heure_rappel_matin <= maintenant.hour < parametres.heure_rappels:

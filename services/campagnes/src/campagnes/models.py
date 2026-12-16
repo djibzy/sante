@@ -484,11 +484,11 @@ class PlanDigital(IdMixin, HorodatageMixin, Base):
     statut: Mapped[str] = mapped_column(String(10), nullable=False, default=StatutPlan.BROUILLON)
     # La programmation : un plan publié ne se montre aux bénévoles qu'à partir de « ouvre_le »,
     # et ne prend plus de choix à partir de « ferme_le ». Vides : dès la publication, et jusqu'à
-    # la fin de son jour.
+    # 22 h son dernier jour (`vues.fermeture`).
     ouvre_le: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     ferme_le: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     # La fenêtre des rapports : un bénévole envoie sa preuve et ses compteurs jusqu'à cet
-    # instant. Vide : la fin du jour de la mission, plus `vues.DELAI_RAPPORTS`.
+    # instant. Vide : 10 h le lendemain de son dernier jour (`vues.fin_des_rapports`).
     rapports_jusquau: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     # Qui l'a publiée (compte et rôle), puis qui a donné l'accord quand il en fallait un.
     auteur_id: Mapped[UUID | None] = mapped_column(Uuid)

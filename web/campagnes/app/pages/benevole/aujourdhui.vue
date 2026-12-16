@@ -121,10 +121,14 @@ const prenom = computed(() => (moi.value?.nom ?? '').split(/[ ,]/)[0])
 // Les « J'ai publié » faits sans réseau partent dès qu'il revient.
 const { enAttente, relire, mettreDeCote, envoyer, attend } = useEnvoisEnAttente()
 const reseauRevenu = ref(0)
+// Une marque arrivée trop tard (les rapports ferment à 10 h le lendemain) : le bénévole le lit,
+// au lieu de croire sa publication comptée.
+const refusEnvoi = ref<string[]>([])
 async function rattraper() {
   relire()
   if (!enAttente.value.length) return
-  const parties = await envoyer()
+  const { parties, refus } = await envoyer()
+  refusEnvoi.value = refus
   if (parties) {
     reseauRevenu.value = parties
     await charger()
@@ -149,6 +153,9 @@ quandPret(async () => {
       <MesRappels />
       <p v-if="reseauRevenu" class="alerte alerte-succes" role="status">
         Le réseau est revenu : {{ reseauRevenu }} publication{{ reseauRevenu > 1 ? 's' : '' }} notée{{ reseauRevenu > 1 ? 's' : '' }} sans réseau {{ reseauRevenu > 1 ? 'sont parties' : 'est partie' }}.
+      </p>
+      <p v-if="refusEnvoi.length" class="alerte alerte-erreur" role="alert">
+        {{ refusEnvoi.length > 1 ? `${refusEnvoi.length} publications notées sans réseau n'ont pas été enregistrées` : 'Une publication notée sans réseau n\'a pas été enregistrée' }} : {{ refusEnvoi[0] }}
       </p>
 
       <template v-for="c in ouvertes" :key="c.reference">
@@ -180,7 +187,7 @@ quandPret(async () => {
 
           <div v-if="!m.releve && attend(m.id)" class="fait attente" role="status">
             <strong>✓ Noté sur votre téléphone.</strong>
-            <span>Pas de réseau pour l'instant : ce sera envoyé tout seul dès qu'il revient. Gardez cette page ouverte ou revenez plus tard.</span>
+            <span>Pas de réseau pour l'instant : ce sera envoyé tout seul dès qu'il revient. Gardez cette page ouverte ou revenez plus tard, avant le {{ formaterDateHeure(m.rapports_jusquau) }}.</span>
           </div>
           <div v-else-if="m.releve" class="fait" role="status">
             <strong>✓ {{ recue === m.id ? 'Merci ! C\'est noté.' : 'Publié. Merci !' }}</strong>
@@ -197,6 +204,7 @@ quandPret(async () => {
         <!-- Rien de choisi encore : les publications proposées pour aujourd'hui. -->
         <template v-if="aChoisir(c).length">
           <h2 class="choix">{{ duJour(c).length ? 'Vous pouvez en publier une autre' : 'Choisissez votre publication du jour' }}</h2>
+          <p v-if="estAujourdHui(planDuJour(c)?.fermeture)" class="aide">À choisir avant {{ heureDe(planDuJour(c)?.fermeture) }}.</p>
           <article v-for="o in aChoisir(c)" :key="o.id" class="carte publication">
             <p class="sur-titre">{{ c.nom }} · {{ o.nom_reseau }}</p>
             <h3>{{ o.titre }}</h3>

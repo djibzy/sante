@@ -38,10 +38,11 @@ const fiche = reactive({
   multiple: source?.mode_choix === 'multiple',
   max_choix: source?.max_choix ?? 1,
   statut: props.plan?.statut ?? 'brouillon',
-  // « AAAA-MM-JJTHH:MM », à l'heure du Mali (UTC) ; vide : dès la publication, jusqu'à la fin du jour.
+  // « AAAA-MM-JJTHH:MM », à l'heure du Mali (UTC) ; vides : dès la publication, jusqu'à 22 h le
+  // dernier jour, et des preuves acceptées jusqu'au lendemain à 10 h.
   ouvre_le: copie ? '' : (props.plan?.ouvre_le ?? '').slice(0, 16),
   ferme_le: copie ? '' : (props.plan?.ferme_le ?? '').slice(0, 16),
-  rapports: copie ? '' : (props.plan?.rapports_choisis ?? '').slice(0, 10),
+  rapports: copie ? '' : (props.plan?.rapports_choisis ?? '').slice(0, 16),
   // Dernier jour d'une mission de longue durée ; vide : un seul jour.
   fin: copie ? '' : (props.plan?.fin ?? ''),
   offres: (source?.offres ?? []).map((o): OffreSaisie => ({
@@ -107,7 +108,7 @@ function envoyer() {
     statut: fiche.statut,
     ouvre_le: fiche.ouvre_le || null,
     ferme_le: fiche.ferme_le || null,
-    rapports_jusquau: fiche.rapports ? `${fiche.rapports}T23:59:00Z` : null,
+    rapports_jusquau: fiche.rapports || null,
     offres: fiche.offres.map((o) => {
       const [contenu_id, version] = o.contenu.split('|')
       return {
@@ -152,7 +153,8 @@ function envoyer() {
       <legend>Programmation (facultatif, heure du Mali)</legend>
       <p class="aide">
         Publiez le plan à l'avance : les bénévoles ne le voient qu'à partir de l'heure d'ouverture, et ne peuvent plus
-        choisir à partir de l'heure de fermeture. Sans heure, le plan s'ouvre dès sa publication et se ferme à la fin de son jour.
+        choisir à partir de l'heure de fermeture. Sans heure, le plan s'ouvre dès sa publication et ne prend plus de choix
+        à {{ heureCourte(HEURE_FERMETURE) }}, son dernier jour. D'habitude, une mission ouvre à {{ heureCourte(HEURE_OUVERTURE) }}.
       </p>
       <div class="grille-champs">
         <div class="champ">
@@ -165,8 +167,8 @@ function envoyer() {
         </div>
         <div class="champ">
           <label for="plan-rapports">Rapports acceptés jusqu'au</label>
-          <input id="plan-rapports" v-model="fiche.rapports" type="date" :min="fiche.jour" aria-describedby="plan-rapports-aide">
-          <span id="plan-rapports-aide" class="aide">Jusqu'à ce jour inclus, les bénévoles envoient leurs preuves. Vide : trois jours après le jour du plan.</span>
+          <input id="plan-rapports" v-model="fiche.rapports" type="datetime-local" :min="`${fiche.jour}T00:00`" aria-describedby="plan-rapports-aide">
+          <span id="plan-rapports-aide" class="aide">Jusqu'à cette heure, les bénévoles envoient leurs preuves. Vide : le lendemain du dernier jour, à {{ heureCourte(HEURE_FIN_RAPPORTS) }}, juste avant l'ouverture de la mission suivante.</span>
         </div>
       </div>
     </fieldset>

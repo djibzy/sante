@@ -47,7 +47,11 @@ async def test_le_tableau_du_jour(client: AsyncClient, monkeypatch: pytest.Monke
     tableau: dict[str, Any] = await ok(await client.get(lien, headers=PROPRIETAIRE))
     numerique = tableau["digital"]
     assert numerique["plan_du_jour"]["etat"] == "ouvert"
+    # Sans heure choisie, le tableau dit l'heure à laquelle la mission ne prend plus de choix.
+    assert numerique["plan_du_jour"]["ferme_le"] is None
+    assert numerique["plan_du_jour"]["fermeture"].startswith("2026-12-01T22:00")
     assert [p["jour"] for p in numerique["programmes"]] == ["2026-12-02"]
+    assert numerique["programmes"][0]["fermeture"].startswith("2026-12-02T22:00")
     assert numerique["prises_aujourdhui"] == 1 and numerique["declarees_aujourdhui"] == 0
     assert numerique["preuves_manquantes"] == 1  # le jour même, la preuve est attendue
     assert "2026-12-03" in numerique["jours_sans_plan"]

@@ -607,34 +607,46 @@ def couvre(p: PlanDigital, jour: date) -> bool:
     return p.jour <= jour <= dernier_jour(p)
 
 
+# Les horaires d'une mission digitale, à l'heure de Bamako (UTC), quand rien d'autre n'est choisi.
+# Les missions se suivent de jour en jour : l'une ouvre à 10 h, ne prend plus de choix à 22 h, et
+# ses rapports sont acceptés jusqu'à 10 h le lendemain, juste avant l'ouverture de la suivante.
+HEURE_OUVERTURE = time(10, 0)  # l'heure proposée quand on programme une mission
+HEURE_FERMETURE = time(22, 0)
+HEURE_FIN_RAPPORTS = time(10, 0)
+DELAI_RAPPORTS = timedelta(days=1)
+
+
+def fermeture(p: PlanDigital) -> datetime:
+    """L'instant à partir duquel la mission ne prend plus de choix : l'heure choisie, sinon
+    22 h son dernier jour."""
+    if p.ferme_le is not None:
+        return p.ferme_le
+    return datetime.combine(dernier_jour(p), HEURE_FERMETURE, tzinfo=UTC)
+
+
 def etat_plan(p: PlanDigital, maintenant: datetime | None = None) -> str:
     """« programme » : publié, pas encore ouvert ; « ferme » : fermé à la main, passé son heure
-    de fermeture ou passé son dernier jour ; « ouvert » sinon."""
+    de fermeture (22 h par défaut) ou passé son dernier jour ; « ouvert » sinon."""
     if p.statut in (StatutPlan.BROUILLON, StatutPlan.A_VALIDER):
         return str(p.statut)
     instant = maintenant or horloge.maintenant()
-    if (
-        p.statut == StatutPlan.FERME
-        or (p.ferme_le is not None and instant >= p.ferme_le)
-        or dernier_jour(p) < instant.date()
-    ):
+    if p.statut == StatutPlan.FERME or instant >= fermeture(p) or dernier_jour(p) < instant.date():
         return "ferme"
     if p.ouvre_le is not None and instant < p.ouvre_le:
         return "programme"
     return "ouvert"
 
 
-# Sans date choisie, les rapports restent ouverts trois jours après le jour de la mission : le
-# réseau tombe, et les bénévoles publient souvent le soir.
-DELAI_RAPPORTS = timedelta(days=3)
-
-
 def fin_des_rapports(p: PlanDigital) -> datetime:
     """L'instant jusqu'auquel un bénévole envoie sa preuve (heure de Bamako, c'est-à-dire UTC) :
-    sans date choisie, trois jours après le dernier jour de la mission."""
+    sans date choisie, 10 h le lendemain du dernier jour de la mission. Qui publie le soir garde
+    la nuit et le début de matinée pour envoyer sa preuve."""
     if p.rapports_jusquau is not None:
         return p.rapports_jusquau
-    return datetime.combine(dernier_jour(p) + DELAI_RAPPORTS, time(23, 59), tzinfo=UTC)
+    # Une heure de fermeture choisie après le dernier jour repousse d'autant la fin des
+    # rapports : un bénévole qui prend une publication peut toujours en envoyer la preuve.
+    jour = max(dernier_jour(p), fermeture(p).astimezone(UTC).date())
+    return datetime.combine(jour + DELAI_RAPPORTS, HEURE_FIN_RAPPORTS, tzinfo=UTC)
 
 
 def rapports_ouverts(p: PlanDigital, maintenant: datetime | None = None) -> bool:
@@ -657,7 +669,9 @@ def plan(p: PlanDigital, offres: list[dict[str, Any]]) -> dict[str, Any]:
         "statut": p.statut,
         "libelle_statut": LIBELLES_PLAN[StatutPlan(p.statut)],
         "ouvre_le": p.ouvre_le,
+        # L'heure de fermeture choisie (vide : la règle par défaut), puis celle qui s'applique.
         "ferme_le": p.ferme_le,
+        "fermeture": fermeture(p),
         # La date choisie (vide : la règle par défaut), puis la date qui s'applique.
         "rapports_choisis": p.rapports_jusquau,
         "rapports_jusquau": fin_des_rapports(p),

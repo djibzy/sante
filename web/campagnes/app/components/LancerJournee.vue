@@ -148,8 +148,8 @@ async function publier(p: Plan) {
     await appeler(`/api/v1/plans-digitaux/${p.id}`, {
       method: 'PUT',
       body: {
-        jour: p.jour, mode_choix: p.mode_choix, max_choix: p.max_choix, statut: 'publie', revision_attendue: p.revision,
-        ouvre_le: p.ouvre_le, ferme_le: p.ferme_le,
+        jour: p.jour, fin: p.fin, mode_choix: p.mode_choix, max_choix: p.max_choix, statut: 'publie', revision_attendue: p.revision,
+        ouvre_le: p.ouvre_le, ferme_le: p.ferme_le, rapports_jusquau: p.rapports_choisis,
         offres: p.offres.map(o => ({
           id: o.id, titre: o.titre, reseau: o.reseau, format: o.format, consignes: o.consignes,
           lien_ressource: o.lien_ressource, contenu_id: o.contenu_id, contenu_version: o.contenu_version,
@@ -187,10 +187,14 @@ onMounted(charger)
         La mission du jour est envoyée : les bénévoles la verront à {{ heure(planDuJour.ouvre_le) }}.
       </p>
       <p v-else-if="planDuJour.etat === 'ouvert'" class="alerte alerte-succes" role="status">
-        La mission du jour est lancée : les bénévoles peuvent la prendre
+        La mission du jour est lancée : les bénévoles peuvent la prendre<template v-if="estAujourdHui(planDuJour.fermeture)"> jusqu'à {{ heure(planDuJour.fermeture) }}</template>
         ({{ planDuJour.offres.map(o => o.nom_reseau).filter((n, i, t) => t.indexOf(n) === i).join(', ') }}).
+        Preuves acceptées jusqu'au {{ formaterDateHeure(planDuJour.rapports_jusquau) }}.
       </p>
-      <p v-else class="aide">La mission du jour est fermée aux nouveaux choix.</p>
+      <p v-else class="aide">
+        La mission du jour est fermée aux nouveaux choix.
+        <template v-if="planDuJour.rapports_ouverts">Les preuves sont acceptées jusqu'au {{ formaterDateHeure(planDuJour.rapports_jusquau) }}.</template>
+      </p>
     </template>
 
     <template v-else-if="tableau">

@@ -76,6 +76,7 @@ class ParametresCampagnes(ParametresService):
     heure_rappels: int = 18
     # Heure (UTC) du message du matin : « les publications du jour sont prêtes », aux bénévoles
     # d'une campagne qui a un plan digital publié ce jour-là et qui n'y ont encore rien pris.
-    heure_rappel_matin: int = 8
+    # C'est l'heure d'ouverture des missions (`vues.HEURE_OUVERTURE`).
+    heure_rappel_matin: int = 10
     # Adresse publique de Campagnes, citée dans ce message (vide : pas de lien).
     adresse_site: str = ""

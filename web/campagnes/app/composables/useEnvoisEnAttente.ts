@@ -35,12 +35,15 @@ export function useEnvoisEnAttente() {
     ecrire([...enAttente.value.filter(m => m.affectation_id !== marque.affectation_id), marque])
   }
 
-  /** Envoie ce qui attend ; rend le nombre de marques parties. Un refus du serveur (déjà
-   * déclarée, mission fermée) retire la marque : il n'y a plus rien à envoyer. */
-  async function envoyer(): Promise<number> {
+  /** Envoie ce qui attend ; rend le nombre de marques parties, et les refus du serveur à dire au
+   * bénévole (rapports fermés depuis 10 h le lendemain, mission annulée…). Une marque refusée est
+   * retirée : il n'y a plus rien à envoyer. Une publication déjà déclarée ailleurs n'est pas un
+   * refus à signaler. */
+  async function envoyer(): Promise<{ parties: number; refus: string[] }> {
     relire()
     let parties = 0
     const restent: MarqueEnAttente[] = []
+    const refus: string[] = []
     for (const m of enAttente.value) {
       try {
         await appeler('/api/v1/espace-benevole/digital/releves', {
@@ -50,10 +53,11 @@ export function useEnvoisEnAttente() {
         parties++
       } catch (e) {
         if (estSansReseau(e)) restent.push(m)
+        else if (!estConflit(e)) refus.push(messageApi(e))
       }
     }
     ecrire(restent)
-    return parties
+    return { parties, refus }
   }
 
   const attend = (affectationId: string) => enAttente.value.some(m => m.affectation_id === affectationId)

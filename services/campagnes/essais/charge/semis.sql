@@ -24,8 +24,11 @@ SELECT gen_random_uuid(), c.id, 'Activité ' || n, current_date - 10 + (n % 30),
   CASE WHEN n % 3 = 0 THEN 'realisee' ELSE 'confirmee' END, n % 2 = 0, 1
 FROM campagnes c, generate_series(1, 60) n;
 -- 11 plans : dix jours passés, plus celui d'aujourd'hui, encore sans choix.
-INSERT INTO plans_digitaux (id, campagne_id, jour, mode_choix, max_choix, statut, revision)
-SELECT gen_random_uuid(), c.id, current_date - 10 + n, 'multiple', 3, 'publie', 1
+-- Chaque plan ferme à la fin de son jour, par une heure de fermeture choisie : sans elle, il ne
+-- prendrait plus de choix à 22 h, et les pointes ne se rejoueraient pas à toute heure.
+INSERT INTO plans_digitaux (id, campagne_id, jour, mode_choix, max_choix, statut, revision, ferme_le)
+SELECT gen_random_uuid(), c.id, current_date - 10 + n, 'multiple', 3, 'publie', 1,
+  (current_date - 9 + n)::timestamp AT TIME ZONE 'UTC'
 FROM campagnes c, generate_series(0, 10) n;
 INSERT INTO offres_digitales (id, plan_id, position, titre, reseau, format, consignes, contenu_id, contenu_version, lien_ressource)
 SELECT gen_random_uuid(), p.id, o.position, 'Publier sur ' || o.reseau, o.reseau, o.format, '', k.id, 1, ''

@@ -87,7 +87,7 @@ quandPret(async () => {
           <p v-if="!ouvertes.length" class="aide">Aucune mission ouverte en ce moment.</p>
           <ul v-else class="liste">
             <li v-for="p in ouvertes" :key="p.id" class="carte ligne">
-              <span class="moment">{{ p.fin ? `jusqu'au ${jourLong(p.fin)}` : 'aujourd\'hui' }}</span>
+              <span class="moment">{{ estAujourdHui(p.fermeture) ? `jusqu'à ${heure(p.fermeture)}` : p.fin ? `jusqu'au ${jourLong(p.fin)}` : 'aujourd\'hui' }}</span>
               <span class="quoi"><strong>{{ titre(p) }}</strong><span class="aide">{{ reseaux(p) }}</span></span>
             </li>
           </ul>

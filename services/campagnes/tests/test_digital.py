@@ -1,7 +1,7 @@
 """Missions digitales : le plan et ses offres, le choix borné, le relevé cumulatif, la relecture,
 la synthèse sans petits nombres — et qui voit quoi."""
 
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 from typing import Any
 
 import pytest
@@ -9,7 +9,8 @@ from fastapi import FastAPI
 from httpx import AsyncClient
 from sqlalchemy import text
 
-from campagnes import horloge
+from campagnes import horloge, vues
+from campagnes.models import PlanDigital
 
 from .aides import (
     API,
@@ -672,6 +673,50 @@ async def test_plan_programme_ouvre_et_ferme_a_l_heure(
     assert len(await _missions(client, entetes)) == 1
 
 
+async def test_sans_heure_choisie_la_mission_ferme_a_22_h(
+    client: AsyncClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    ca, contenu = await _decor(client)
+    reference = ca["reference"]
+    awa, _ = await benevole(client, 11, [reference])
+
+    def il_est(heure: int, minute: int = 0) -> None:
+        instant = datetime(2026, 12, 1, heure, minute, tzinfo=UTC)
+        monkeypatch.setattr(horloge, "maintenant", lambda: instant)
+
+    # Publiée à midi, sans heure : ouverte tout de suite, elle ne prend plus de choix à 22 h.
+    plan_ = await plan(client, reference, [offre(contenu)])
+    assert plan_["ferme_le"] is None and plan_["fermeture"].startswith("2026-12-01T22:00")
+    assert plan_["etat"] == "ouvert"
+    il_est(21, 59)
+    assert (await _choisir(client, awa, plan_, 0)).status_code == 201
+    il_est(22)
+    fanta, _ = await benevole(client, 12, [reference], prenom="Fanta", telephone="76 00 00 12")
+    trop_tard = await _choisir(client, fanta, plan_, 0)
+    assert trop_tard.status_code == 409 and "fermés depuis le 01/12 à 22:00" in trop_tard.text
+    espace = await ok(await client.get(ESPACE, headers=fanta))
+    assert espace["campagnes"][0]["plans"] == []  # plus rien à prendre ce soir
+    # Awa, qui a choisi à temps, publie dans la soirée et garde jusqu'au lendemain 10 h.
+    (mission,) = await _missions(client, awa)
+    assert mission["rapports_ouverts"] and mission["rapports_jusquau"].startswith(
+        "2026-12-02T10:00"
+    )
+
+    # Après 22 h, une mission publiée pour le jour même se fermerait aussitôt : refusée, sauf
+    # avec une heure de fermeture. De même une ouverture programmée à 22 h ou après.
+    il_est(22, 30)
+    tiktok = [offre(contenu, "tiktok", "video")]
+    refus = await plan(client, reference, tiktok, attendu=422)
+    assert "plus de 22 h" in refus["detail"]
+    tardive = await plan(client, reference, tiktok, ferme_le=f"{JOUR}T23:30:00Z")
+    assert tardive["etat"] == "ouvert" and tardive["fermeture"].startswith("2026-12-01T23:30")
+    il_est(12)
+    instagram = [offre(contenu, "instagram", "reel")]
+    refus = await plan(client, reference, instagram, attendu=422, ouvre_le=f"{JOUR}T22:00:00Z")
+    assert "22 h" in refus["detail"]
+    await plan(client, reference, instagram, ouvre_le=f"{JOUR}T21:00:00Z")
+
+
 async def test_une_campagne_en_pause_ne_donne_plus_de_mission(client: AsyncClient) -> None:
     ca, contenu = await _decor(client)
     reference = ca["reference"]
@@ -698,30 +743,31 @@ async def test_la_preuve_s_envoie_tant_que_les_rapports_sont_ouverts(
     awa, _ = await benevole(client, 10, [ca["reference"]])
     plan_ = await plan(client, ca["reference"], [offre(contenu)])
     assert plan_["rapports_choisis"] is None
-    assert plan_["rapports_jusquau"].startswith("2026-12-04T23:59")  # trois jours après
+    assert plan_["rapports_jusquau"].startswith("2026-12-02T10:00")  # le lendemain à 10 h
     await ok(await _choisir(client, awa, plan_, 0), 201)
 
-    def il_est(jour: int, heure: int) -> None:
-        instant = datetime(2026, 12, jour, heure, 0, tzinfo=UTC)
+    def il_est(jour: int, heure: int, minute: int = 0) -> None:
+        instant = datetime(2026, 12, jour, heure, minute, tzinfo=UTC)
         monkeypatch.setattr(horloge, "maintenant", lambda: instant)
 
-    # Deux jours plus tard : la mission est encore là, la preuve aussi, même pour une
-    # publication faite le lendemain du jour prévu.
-    il_est(3, 10)
+    # Le lendemain matin, avant 10 h : la mission est encore là, la preuve aussi, pour une
+    # publication faite la veille au soir.
+    il_est(2, 9)
     (mission,) = await _missions(client, awa)
-    assert mission["rapports_ouverts"] and mission["rapports_jusquau"].startswith("2026-12-04")
-    avant = _releve(mission, publie_le="2026-11-30T21:00:00Z", observe_le="2026-12-03T09:00:00Z")
+    assert mission["rapports_ouverts"] and mission["rapports_jusquau"].startswith("2026-12-02")
+    avant = _releve(mission, publie_le="2026-11-30T21:00:00Z", observe_le="2026-12-02T08:30:00Z")
     assert (await _declarer(client, awa, avant)).status_code == 422  # avant le jour prévu
-    tard = _releve(mission, publie_le="2026-12-02T21:00:00Z", observe_le="2026-12-03T09:00:00Z")
+    tard = _releve(mission, publie_le="2026-12-01T21:30:00Z", observe_le="2026-12-02T08:30:00Z")
     releve = await ok(await _declarer(client, awa, tard))
 
-    # Après la fenêtre : refusé, avec la date et la marche à suivre.
-    il_est(5, 9)
+    # À 10 h passées, juste quand s'ouvre la mission suivante : refusé, avec l'heure et la
+    # marche à suivre.
+    il_est(2, 10, 1)
     (mission,) = await _missions(client, awa)
     assert not mission["rapports_ouverts"]
-    suite = {**tard, "observe_le": "2026-12-05T08:00:00Z", "revision_attendue": 1}
+    suite = {**tard, "observe_le": "2026-12-02T10:00:00Z", "revision_attendue": 1}
     ferme = await _declarer(client, awa, suite)
-    assert ferme.status_code == 409 and "fermés depuis le 04/12 à 23:59" in ferme.text
+    assert ferme.status_code == 409 and "fermés depuis le 02/12 à 10:00" in ferme.text
     capture = await client.post(
         f"{ESPACE}/releves/{releve['id']}/capture",
         headers=awa,
@@ -744,6 +790,28 @@ async def test_la_preuve_s_envoie_tant_que_les_rapports_sont_ouverts(
     prolonge = await ok(await client.put(url, json=corps, headers=PROPRIETAIRE))
     assert prolonge["rapports_choisis"].startswith("2026-12-20")
     await ok(await _declarer(client, awa, suite))
+    # Une heure choisie se garde telle quelle : « jusqu'au 3 à 10 h » n'est pas « jusqu'au soir ».
+    precis = {**corps, "rapports_jusquau": "2026-12-03T10:00:00Z", "revision_attendue": 2}
+    precis = await ok(await client.put(url, json=precis, headers=PROPRIETAIRE))
+    assert precis["rapports_jusquau"].startswith("2026-12-03T10:00")
+    await ok(await client.put(url, json={**corps, "revision_attendue": 3}, headers=PROPRIETAIRE))
     il_est(15, 9)
     (mission,) = await _missions(client, awa)
     assert mission["rapports_ouverts"]
+
+
+def test_une_fermeture_tardive_repousse_la_fin_des_rapports() -> None:
+    # Sans heure choisie : rapports jusqu'au lendemain du dernier jour, à 10 h.
+    p = PlanDigital(jour=date(2026, 12, 1), statut="publie")
+    assert vues.fin_des_rapports(p) == datetime(2026, 12, 2, 10, tzinfo=UTC)
+    # Une fermeture choisie le même jour ne change rien.
+    p.ferme_le = datetime(2026, 12, 1, 18, tzinfo=UTC)
+    assert vues.fin_des_rapports(p) == datetime(2026, 12, 2, 10, tzinfo=UTC)
+    # Une fermeture choisie le lendemain à midi : les choix restent ouverts après 10 h, donc les
+    # rapports aussi, jusqu'au surlendemain à 10 h.
+    p.ferme_le = datetime(2026, 12, 2, 12, tzinfo=UTC)
+    assert vues.fin_des_rapports(p) == datetime(2026, 12, 3, 10, tzinfo=UTC)
+    assert vues.fin_des_rapports(p) > vues.fermeture(p)
+    # Une limite choisie l'emporte toujours.
+    p.rapports_jusquau = datetime(2026, 12, 2, 11, tzinfo=UTC)
+    assert vues.fin_des_rapports(p) == datetime(2026, 12, 2, 11, tzinfo=UTC)

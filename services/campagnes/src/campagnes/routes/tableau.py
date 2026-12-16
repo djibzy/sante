@@ -85,6 +85,7 @@ async def tableau_du_jour(
             "libelle_etat": vues.ETATS_PLAN[etat],
             "ouvre_le": p.ouvre_le,
             "ferme_le": p.ferme_le,
+            "fermeture": vues.fermeture(p),
         }
 
     du_jour = next((p for p in plans if vues.couvre(p, aujourdhui)), None)

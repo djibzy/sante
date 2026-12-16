@@ -1,7 +1,7 @@
 """Annonces de la coordination et rappels des missions par le bot Telegram (tenu par Comptes)."""
 
 import json
-from datetime import date
+from datetime import UTC, date, datetime
 from typing import Any
 from uuid import UUID
 
@@ -11,8 +11,8 @@ from fastapi import FastAPI
 from httpx import AsyncClient
 from pydantic import SecretStr
 
+from campagnes import horloge, rappels
 from campagnes import messager as messager_module
-from campagnes import rappels
 from campagnes.config import ParametresCampagnes
 from campagnes.messager import Bilan
 
@@ -204,6 +204,34 @@ async def test_les_publications_du_jour_sont_annoncees_le_matin(
     await rappels.rappeler_le_matin(app.state.sessions, messager, DEMAIN)
     assert len(messager.messages) == 1
     assert "rappels.matin_envoyes" in await journal(app)
+
+
+async def test_l_annonce_du_matin_attend_qu_une_mission_soit_publiee(
+    app: FastAPI,
+    client: AsyncClient,
+    messager: FauxMessager,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    await nommer_editeur(client)
+    ca = await lancer(client, await campagne(client))
+    contenu = await contenu_valide(client, ca["reference"])
+    await benevole(client, 11, [ca["reference"]])
+    jour = date.fromisoformat(JOUR)
+
+    # 10 h, rien de publié : rien ne part, et le jour n'est pas compté comme fait.
+    assert await rappels.rappeler_le_matin(app.state.sessions, messager, jour) is None
+    assert messager.messages == [] and "rappels.matin_envoyes" not in await journal(app)
+    # La mission est lancée à la main un peu après : le passage suivant l'annonce, une fois.
+    await plan(client, ca["reference"], [offre(contenu)])
+    assert await rappels.rappeler_le_matin(app.state.sessions, messager, jour) is not None
+    assert len(messager.messages) == 1
+    assert await rappels.rappeler_le_matin(app.state.sessions, messager, jour) is None
+    assert len(messager.messages) == 1
+
+    # Passé 22 h, la mission ne prend plus de choix : elle n'est plus annoncée.
+    monkeypatch.setattr(horloge, "maintenant", lambda: datetime(2026, 12, 1, 22, 0, tzinfo=UTC))
+    async with app.state.sessions() as session:
+        assert await rappels.messages_du_matin(session, jour) == []
 
 
 async def test_l_annonce_du_matin_dit_l_heure_d_ouverture_et_se_tait_en_pause(

@@ -64,6 +64,9 @@ from campagnes.schemas import (
 AVEC_OFFRES = selectinload(PlanDigital.offres).selectinload(OffreDigitale.contenu)
 INDISPONIBLE = "Ces offres ne sont plus disponibles."
 JOUR_PASSE = "Ce jour est passé : choisissez une publication d'aujourd'hui ou d'un jour à venir."
+# « 22 h », dans les messages qui citent l'heure de fermeture par défaut.
+HEURE_FERMETURE = f"{vues.HEURE_FERMETURE.hour} h"
+TROP_TARD = f"Il est plus de {HEURE_FERMETURE} : cette mission se fermerait aussitôt."
 # Avance admise sur l'horloge d'un téléphone qui déclare ses compteurs.
 AVANCE_TOLEREE = timedelta(minutes=10)
 
@@ -79,6 +82,16 @@ def _conflit(message: str) -> HTTPException:
 def _utc(instant: datetime) -> datetime:
     """Une heure sans fuseau est lue à l'heure du Mali, qui est l'heure UTC."""
     return instant.replace(tzinfo=UTC) if instant.tzinfo is None else instant.astimezone(UTC)
+
+
+def _se_fermerait_aussitot(dernier: date, ferme: datetime | None) -> bool:
+    """Une mission sans heure de fermeture, dont le dernier jour est aujourd'hui, publiée après
+    l'heure de fermeture par défaut : les bénévoles ne la verraient jamais ouverte."""
+    return (
+        ferme is None
+        and dernier == horloge.aujourd_hui()
+        and horloge.maintenant() >= datetime.combine(dernier, vues.HEURE_FERMETURE, tzinfo=UTC)
+    )
 
 
 def _instant_en_clair(instant: datetime) -> str:
@@ -157,6 +170,20 @@ async def enregistrer_plan(
         raise _invalide("Le plan ouvre au plus tard le jour de ses publications.")
     if ferme and ferme.date() < donnees.jour:
         raise _invalide("Le plan ferme au plus tôt le jour de ses publications.")
+    # Sans heure choisie, la mission ne prend plus de choix à 22 h son dernier jour.
+    fermeture = ferme or datetime.combine(dernier, vues.HEURE_FERMETURE, tzinfo=UTC)
+    if ouvre and ferme is None and ouvre >= fermeture:
+        raise _invalide(
+            f"Sans heure de fermeture, la mission ne prend plus de choix à {HEURE_FERMETURE} : "
+            "faites-la ouvrir avant, ou donnez-lui une heure de fermeture."
+        )
+    devient_publiee = donnees.statut == StatutPlan.PUBLIE and (
+        plan is None or plan.statut != StatutPlan.PUBLIE
+    )
+    if devient_publiee and _se_fermerait_aussitot(dernier, ferme):
+        raise _invalide(
+            f"{TROP_TARD} Programmez-la pour demain, ou donnez-lui une heure de fermeture."
+        )
     rapports = _utc(donnees.rapports_jusquau) if donnees.rapports_jusquau else None
     if rapports and rapports.date() < donnees.jour:
         raise _invalide("Les rapports se ferment au plus tôt le jour de la mission.")
@@ -423,6 +450,10 @@ async def donner_accord(
         plan.statut = StatutPlan.BROUILLON
         plan.revision += 1
         return
+    if _se_fermerait_aussitot(vues.dernier_jour(plan), plan.ferme_le):
+        raise _conflit(
+            f"{TROP_TARD} Renvoyez-la à son auteur, ou donnez-lui une heure de fermeture."
+        )
     reference = f"Accord du propriétaire le {horloge.aujourd_hui():%d/%m/%Y}"
     for offre in plan.offres:
         contenu = offre.contenu
@@ -464,8 +495,9 @@ async def choisir(
     maintenant = horloge.maintenant()
     if plan.ouvre_le is not None and maintenant < plan.ouvre_le:
         raise _conflit(f"Ces publications ouvrent {_instant_en_clair(plan.ouvre_le)}.")
-    if plan.ferme_le is not None and maintenant >= plan.ferme_le:
-        raise _conflit(f"Les choix sont fermés depuis {_instant_en_clair(plan.ferme_le)}.")
+    ferme = vues.fermeture(plan)
+    if maintenant >= ferme:
+        raise _conflit(f"Les choix sont fermés depuis {_instant_en_clair(ferme)}.")
     campagne = await acces.campagne_par_id(session, ctx, plan.campagne_id)
     acces.ouverte(campagne)
     acces.active(campagne)
