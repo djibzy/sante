@@ -43,6 +43,23 @@ const VIDE = () => ({
   atteste: false,
 })
 const fiche = reactive(VIDE())
+// « Programmer » choisi : si l'heure proposée est déjà passée aujourd'hui, on propose la
+// prochaine heure pleine (ou demain à 8 h, en fin de soirée), plutôt qu'une heure refusée.
+watch(() => fiche.quand, (quand) => {
+  if (quand !== 'programmer' || fiche.jour !== aujourdHui()) return
+  const maintenant = new Date()
+  if (new Date(`${fiche.jour}T${fiche.heure}:00Z`).getTime() > maintenant.getTime()) return
+  const prochaine = maintenant.getUTCHours() + 1
+  if (prochaine <= 23) {
+    fiche.heure = `${String(prochaine).padStart(2, '0')}:00`
+  } else {
+    const demain = new Date(maintenant.getTime() + 86_400_000).toISOString().slice(0, 10)
+    if (!props.fin || demain <= props.fin) {
+      fiche.jour = demain
+      fiche.heure = '08:00'
+    }
+  }
+})
 watch(() => props.reseauxParDefaut, (r) => {
   if (r?.length && !fiche.reseaux.length) fiche.reseaux = [...r]
 })
