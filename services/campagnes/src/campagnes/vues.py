@@ -643,7 +643,10 @@ def fin_des_rapports(p: PlanDigital) -> datetime:
     la nuit et le début de matinée pour envoyer sa preuve."""
     if p.rapports_jusquau is not None:
         return p.rapports_jusquau
-    return datetime.combine(dernier_jour(p) + DELAI_RAPPORTS, HEURE_FIN_RAPPORTS, tzinfo=UTC)
+    # Une heure de fermeture choisie après le dernier jour repousse d'autant la fin des
+    # rapports : un bénévole qui prend une publication peut toujours en envoyer la preuve.
+    jour = max(dernier_jour(p), fermeture(p).astimezone(UTC).date())
+    return datetime.combine(jour + DELAI_RAPPORTS, HEURE_FIN_RAPPORTS, tzinfo=UTC)
 
 
 def rapports_ouverts(p: PlanDigital, maintenant: datetime | None = None) -> bool:

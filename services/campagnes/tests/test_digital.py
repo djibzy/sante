@@ -1,7 +1,7 @@
 """Missions digitales : le plan et ses offres, le choix borné, le relevé cumulatif, la relecture,
 la synthèse sans petits nombres — et qui voit quoi."""
 
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 from typing import Any
 
 import pytest
@@ -9,7 +9,8 @@ from fastapi import FastAPI
 from httpx import AsyncClient
 from sqlalchemy import text
 
-from campagnes import horloge
+from campagnes import horloge, vues
+from campagnes.models import PlanDigital
 
 from .aides import (
     API,
@@ -797,3 +798,20 @@ async def test_la_preuve_s_envoie_tant_que_les_rapports_sont_ouverts(
     il_est(15, 9)
     (mission,) = await _missions(client, awa)
     assert mission["rapports_ouverts"]
+
+
+def test_une_fermeture_tardive_repousse_la_fin_des_rapports() -> None:
+    # Sans heure choisie : rapports jusqu'au lendemain du dernier jour, à 10 h.
+    p = PlanDigital(jour=date(2026, 12, 1), statut="publie")
+    assert vues.fin_des_rapports(p) == datetime(2026, 12, 2, 10, tzinfo=UTC)
+    # Une fermeture choisie le même jour ne change rien.
+    p.ferme_le = datetime(2026, 12, 1, 18, tzinfo=UTC)
+    assert vues.fin_des_rapports(p) == datetime(2026, 12, 2, 10, tzinfo=UTC)
+    # Une fermeture choisie le lendemain à midi : les choix restent ouverts après 10 h, donc les
+    # rapports aussi, jusqu'au surlendemain à 10 h.
+    p.ferme_le = datetime(2026, 12, 2, 12, tzinfo=UTC)
+    assert vues.fin_des_rapports(p) == datetime(2026, 12, 3, 10, tzinfo=UTC)
+    assert vues.fin_des_rapports(p) > vues.fermeture(p)
+    # Une limite choisie l'emporte toujours.
+    p.rapports_jusquau = datetime(2026, 12, 2, 11, tzinfo=UTC)
+    assert vues.fin_des_rapports(p) == datetime(2026, 12, 2, 11, tzinfo=UTC)
