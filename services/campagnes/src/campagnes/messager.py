@@ -21,10 +21,14 @@ PAR_ENVOI = 2000  # au plus par appel à Comptes
 class Bilan:
     relies: int = 0
     non_relies: int = 0
+    # Comptes sans Telegram qui recevront `texte_sms` par SMS (relais allumé dans Comptes).
+    par_sms: int = 0
 
 
 class Messager(Protocol):
-    async def ecrire(self, messages: list[tuple[UUID, str]]) -> Bilan: ...
+    async def ecrire(
+        self, messages: list[tuple[UUID, str]], texte_sms: str | None = None
+    ) -> Bilan: ...
 
 
 class MessagerComptes:
@@ -32,7 +36,9 @@ class MessagerComptes:
         self.adresse = parametres.url_comptes.rstrip("/") + "/interne/v1/telegram/messages"
         self.cle = parametres.cle_services.get_secret_value()
 
-    async def ecrire(self, messages: list[tuple[UUID, str]]) -> Bilan:
+    async def ecrire(self, messages: list[tuple[UUID, str]], texte_sms: str | None = None) -> Bilan:
+        """`texte_sms` : un texte court, le même pour tous (un rappel et un lien), que Comptes
+        envoie par SMS aux comptes non reliés au bot si son relais SMS est allumé."""
         bilan = Bilan()
         async with httpx.AsyncClient(timeout=30) as client:
             for debut in range(0, len(messages), PAR_ENVOI):
@@ -43,12 +49,14 @@ class MessagerComptes:
                     json={
                         "source": "campagnes",
                         "messages": [{"compte_id": str(c), "texte": t} for c, t in lot],
+                        **({"texte_sms": texte_sms} if texte_sms else {}),
                     },
                 )
                 reponse.raise_for_status()
                 corps = reponse.json()
                 bilan.relies += int(corps["relies"])
                 bilan.non_relies += int(corps["non_relies"])
+                bilan.par_sms += int(corps.get("par_sms", 0))
         return bilan
 
 

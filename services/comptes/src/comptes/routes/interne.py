@@ -10,14 +10,15 @@ en a le droit ; Comptes journalise qui l'a demandé.
 """
 
 import hmac
+from datetime import UTC, datetime, timedelta
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, Header, HTTPException, Request, status
 from pydantic import BaseModel, Field
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from comptes.models import JournalAudit, LiaisonTelegram, MessageTelegram, Utilisateur
+from comptes.models import JournalAudit, LiaisonTelegram, MessageSms, MessageTelegram, Utilisateur
 from comptes.routes.auth import _parametres
 from socle.audit import journaliser
 from socle.db import session_db
@@ -40,13 +41,18 @@ class MessagePourCompte(BaseModel):
 class EnvoiTelegram(BaseModel):
     source: str = Field(pattern=r"^[a-z]{3,30}$")
     messages: list[MessagePourCompte] = Field(min_length=1, max_length=2000)
+    # Un texte court (un SMS), le même pour tous : envoyé par SMS aux comptes non reliés au bot,
+    # si le relais est allumé. Jamais d'information de santé ni de nom : un rappel et un lien.
+    texte_sms: str | None = Field(default=None, min_length=1, max_length=160)
 
 
 class BilanEnvoi(BaseModel):
-    """Combien de messages partiront (comptes reliés) et combien non (comptes sans Telegram)."""
+    """Combien de messages partiront par Telegram (comptes reliés), combien non, et combien de
+    ces derniers recevront le texte court par SMS."""
 
     relies: int
     non_relies: int
+    par_sms: int = 0
 
 
 @routeur.post(
@@ -58,17 +64,19 @@ async def ecrire(
     envoi: EnvoiTelegram, request: Request, session: AsyncSession = Depends(session_db)
 ) -> BilanEnvoi:
     """Les messages vont dans la boîte d'envoi ; le service comptes-telegram les remet. Un compte
-    non relié est compté, sans plus : la réponse ne dit pas lesquels."""
-    if not _parametres(request).telegram_actif:
-        return BilanEnvoi(relies=0, non_relies=len(envoi.messages))
+    non relié est compté, sans plus : la réponse ne dit pas lesquels. Avec `texte_sms` et le
+    relais allumé, il reçoit ce texte par SMS, dans la limite de `sms_relais_par_jour`."""
+    p = _parametres(request)
     comptes = {m.compte_id for m in envoi.messages}
-    relies = set(
-        await session.scalars(
-            select(LiaisonTelegram.utilisateur_id).where(
-                LiaisonTelegram.utilisateur_id.in_(comptes)
+    relies: set[UUID] = set()
+    if p.telegram_actif:
+        relies = set(
+            await session.scalars(
+                select(LiaisonTelegram.utilisateur_id).where(
+                    LiaisonTelegram.utilisateur_id.in_(comptes)
+                )
             )
         )
-    )
     nombre = 0
     for message in envoi.messages:
         if message.compte_id in relies:
@@ -78,8 +86,41 @@ async def ecrire(
                 )
             )
             nombre += 1
+    par_sms = 0
+    if envoi.texte_sms and p.sms_relais_actif:
+        par_sms = await _relayer_par_sms(session, envoi, comptes - relies, p.sms_relais_par_jour)
     await session.commit()
-    return BilanEnvoi(relies=nombre, non_relies=len(envoi.messages) - nombre)
+    return BilanEnvoi(relies=nombre, non_relies=len(envoi.messages) - nombre, par_sms=par_sms)
+
+
+async def _relayer_par_sms(
+    session: AsyncSession, envoi: EnvoiTelegram, comptes: set[UUID], par_jour: int
+) -> int:
+    """Met le texte court en boîte d'envoi SMS pour ces comptes : actifs, sous le plafond du jour
+    (dernières 24 heures, toutes sources). Une seule fois par compte et par appel."""
+    if not comptes or not envoi.texte_sms:
+        return 0
+    actifs = set(
+        await session.scalars(
+            select(Utilisateur.id).where(
+                Utilisateur.id.in_(comptes), Utilisateur.est_actif.is_(True)
+            )
+        )
+    )
+    depuis = datetime.now(UTC) - timedelta(days=1)
+    lignes = await session.execute(
+        select(MessageSms.utilisateur_id, func.count())
+        .where(MessageSms.utilisateur_id.in_(actifs), MessageSms.cree_le >= depuis)
+        .group_by(MessageSms.utilisateur_id)
+    )
+    deja: dict[UUID, int] = {compte: nombre for compte, nombre in lignes.all()}
+    nombre = 0
+    for compte in sorted(actifs):
+        if deja.get(compte, 0) >= par_jour:
+            continue
+        session.add(MessageSms(utilisateur_id=compte, source=envoi.source, texte=envoi.texte_sms))
+        nombre += 1
+    return nombre
 
 
 # Rôles qu'un service peut donner depuis son propre espace d'équipe.

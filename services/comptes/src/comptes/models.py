@@ -224,3 +224,30 @@ class MessageTelegram(IdMixin, Base):
     cree_le: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), nullable=False
     )
+
+
+class MessageSms(IdMixin, Base):
+    """Boîte d'envoi du relais SMS : le texte court d'un rappel, pour un compte qui n'est pas
+    relié au bot. Le numéro n'est pas recopié : il est lu sur le compte au moment de l'envoi.
+    Gardé sept jours (comptes.entretien), pour le plafond par jour et le bilan."""
+
+    __tablename__ = "messages_sms"
+    __table_args__ = (
+        Index(
+            "ix_messages_sms_a_envoyer",
+            "cree_le",
+            postgresql_where=text("envoye_le IS NULL AND abandonne_le IS NULL"),
+        ),
+    )
+
+    utilisateur_id: Mapped[UUID] = mapped_column(
+        ForeignKey("utilisateurs.id", ondelete="CASCADE"), index=True, nullable=False
+    )
+    source: Mapped[str] = mapped_column(String(30), nullable=False)
+    texte: Mapped[str] = mapped_column(String(160), nullable=False)
+    essais: Mapped[int] = mapped_column(nullable=False, default=0, server_default="0")
+    envoye_le: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    abandonne_le: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    cree_le: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), nullable=False
+    )
