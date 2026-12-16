@@ -71,6 +71,11 @@ const valides = computed(() => String(config.public.textesJuridiquesValides) ===
             <td>Le service des comptes Yasal, seul à savoir quel compte est relié. Les messages envoyés sont effacés après 7 jours.</td>
           </tr>
           <tr>
+            <th scope="row">Si l'équipe active les rappels par SMS et que votre compte n'est pas relié à Telegram : les rappels envoyés au numéro de votre compte, deux par jour au plus</th>
+            <td>Vous prévenir que votre publication du jour est prête, ou que vous avez une mission le lendemain. Le SMS ne porte ni titre, ni lieu, ni information de santé. Il passe par un opérateur de téléphonie. Relier votre compte à Telegram remplace ces SMS par des messages Telegram.</td>
+            <td>Le service des comptes Yasal. Les rappels envoyés sont effacés après 7 jours ; d'ici là, ils figurent dans vos données, à télécharger depuis « Mon compte ».</td>
+          </tr>
+          <tr>
             <th scope="row">Vos signalements : la nature du problème, un texte de 200 caractères au plus, la réponse reçue</th>
             <td>Prévenir la direction d'un danger, d'un comportement déplacé, d'un souci de matériel ou d'organisation.</td>
             <td>Le propriétaire et la direction, et vous. Pas votre référent.</td>

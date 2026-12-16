@@ -52,7 +52,8 @@ def notice(parametres: ParametresCampagnes, coordonnees_: dict[str, str]) -> dic
         "publication (lue par vous, le propriétaire et la direction), vos messages dans "
         "« Messages » et, si vous en envoyez, vos signalements (un texte court, lu par la "
         "direction). Votre avis de fin de campagne est compté sans votre nom : l'outil note "
-        "seulement que vous avez répondu.",
+        "seulement que vous avez répondu. Si l'équipe active les rappels par SMS, un rappel "
+        "court peut être envoyé au numéro de votre compte.",
         "N'écrivez jamais de statut VIH, de résultat de test ou de dépistage, de diagnostic, de "
         "traitement, d'orientation sexuelle, d'appartenance à une population clé, ni "
         "d'information sur une personne sensibilisée. Cette règle vaut aussi pour vous-même, "

@@ -64,6 +64,7 @@ async def test_notice_accord_puis_decision(app: FastAPI, client: AsyncClient) ->
     assert "statut VIH" in texte
     # La notice dit tout ce que l'outil garde d'un bénévole, y compris ce qui est facultatif.
     assert "capture d'écran" in texte and "compte rendu" in texte and "« Messages »" in texte
+    assert "rappels par SMS" in texte
     corps = {
         "nom": "Awa Diallo",
         "type": "equipe",
