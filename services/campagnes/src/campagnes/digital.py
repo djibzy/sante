@@ -136,13 +136,9 @@ async def enregistrer_plan(
     sans_accord: bool = True,
 ) -> PlanDigital:
     """`sans_accord` faux : l'auteur ne publie pas seul ; une mission qui n'était pas déjà
-    publiée attend l'accord du propriétaire au lieu de s'ouvrir."""
-    if (
-        not sans_accord
-        and donnees.statut == StatutPlan.PUBLIE
-        and (plan is None or plan.statut != StatutPlan.PUBLIE)
-    ):
-        donnees.statut = StatutPlan.A_VALIDER
+    publiée et qui porte un texte nouveau ou modifié attend l'accord du propriétaire. Une
+    mission faite de textes déjà validés, à leur version validée, s'ouvre sans nouvel accord :
+    on valide un message une fois, pas à chaque publication."""
     debut, fin = campagne.debut_le, campagne.fin_le
     dernier = donnees.fin or donnees.jour
     if donnees.fin is not None and donnees.fin < donnees.jour:
@@ -178,10 +174,22 @@ async def enregistrer_plan(
             )
         )
     }
+    if any(contenus.get(o.contenu_id) is None for o in donnees.offres):
+        raise _invalide("Une offre cite un contenu qui n'est pas dans cette campagne.")
+    deja_valides = all(
+        vues.contenu_approuve(contenus[o.contenu_id], campagne)
+        and contenus[o.contenu_id].version == o.contenu_version
+        for o in donnees.offres
+    )
+    if (
+        not sans_accord
+        and not deja_valides
+        and donnees.statut == StatutPlan.PUBLIE
+        and (plan is None or plan.statut != StatutPlan.PUBLIE)
+    ):
+        donnees.statut = StatutPlan.A_VALIDER
     for entree in donnees.offres:
-        contenu = contenus.get(entree.contenu_id)
-        if contenu is None:
-            raise _invalide("Une offre cite un contenu qui n'est pas dans cette campagne.")
+        contenu = contenus[entree.contenu_id]
         try:
             entree.lien_ressource = liens.lien_public(entree.lien_ressource)
         except liens.LienInvalide as exc:

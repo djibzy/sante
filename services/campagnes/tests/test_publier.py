@@ -193,6 +193,18 @@ async def test_la_direction_publie_selon_la_regle_de_son_organisation(
     encore = {"accepte": True, "revision_attendue": publiee["revision"]}
     assert (await client.post(accord, json=encore, headers=PROPRIETAIRE)).status_code == 409
 
+    # Un texte déjà validé repart sans nouvel accord : on valide un message une fois, pas à
+    # chaque publication.
+    texte_valide = publiee["offres"][0]["contenu_id"]
+    reprise = await ok(
+        await _publier(
+            client, ref, direction, titre="Les centres ouverts", contenu_id=texte_valide
+        ),
+        201,
+    )
+    assert reprise["statut"] == "publie" and all(o["contenu_valide"] for o in reprise["offres"])
+    assert len(await _plans_ouverts(client, awa)) == 3
+
     # Une mission renvoyée redevient un brouillon de son auteur.
     autre = await ok(await _publier(client, ref, direction, titre="Le quiz du vendredi"), 201)
     renvoi = {"accepte": False, "revision_attendue": autre["revision"]}

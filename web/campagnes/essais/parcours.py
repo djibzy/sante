@@ -1170,6 +1170,10 @@ def main() -> int:
         parties = nav.get_by_role("link")
         expect(parties).to_have_text(["Programmation", "Suivi", "Évaluation", "Préparation"])
         expect(proprio.get_by_label("Chercher une rubrique de la campagne")).to_have_count(0)
+        # Lancée, la campagne replie sa préparation : elle est faite une fois, avant le lancement.
+        repli = proprio.get_by_text("Préparation faite avant le lancement")
+        expect(repli).to_be_visible()
+        expect(proprio.get_by_role("heading", name="Accords obtenus")).not_to_be_visible()
         controle.verifier(proprio, "parties de la campagne")
 
         # Publier ou programmer, comme une vidéo en ligne : deux choix, le bouton suit.

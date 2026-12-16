@@ -222,9 +222,17 @@ bénévole, n'importe quel jour de sa période.
 **Qui publie seul.** Le propriétaire publie sans accord : sa publication vaut validation du texte.
 La direction aussi, sauf si l'organisation qui porte la campagne demande l'accord du propriétaire
 (**Structures**, case « Les missions publiées par la direction de ses campagnes attendent mon
-accord », que seul le propriétaire coche). Ses missions passent alors « À valider » : le
-propriétaire les trouve dans la liste **À valider**, ou dans **Publications**, et les publie ou
-les renvoie en brouillon. Quand la campagne exige la relecture d'un professionnel de santé,
+accord », que seul le propriétaire coche). Ses missions qui portent un texte nouveau ou modifié
+passent alors « À valider » : le propriétaire les trouve dans la liste **À valider**, ou dans
+**Calendrier**, et les publie ou les renvoie en brouillon. Une mission faite d'un texte déjà
+validé, à sa version validée, s'ouvre sans nouvel accord.
+
+**Valider une fois, pas à chaque publication.** Après le lancement, la validation ne reste qu'à
+trois endroits : un message de santé avant sa première publication (et après toute
+modification), un relevé déclaré par un bénévole avant qu'il compte dans les chiffres, la fiche
+d'un nouveau bénévole. Les prérequis et les accords du lancement se font une fois : sur la vue
+d'ensemble d'une campagne lancée, ils se replient sous « Préparation faite avant le
+lancement ». Quand la campagne exige la relecture d'un professionnel de santé,
 l'auteur la coche et nomme le professionnel dans l'écran de publication.
 
 **Les chaînes.** Chaque structure partenaire qui a un accès à la campagne a sa chaîne, comme un
