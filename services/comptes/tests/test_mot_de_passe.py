@@ -5,6 +5,7 @@ from typing import Any
 import pytest
 from fastapi import FastAPI
 from httpx import AsyncClient
+from pydantic import SecretStr
 from sqlalchemy import select, update
 
 from comptes.models import CodeVerification, JournalAudit, Utilisateur
@@ -99,6 +100,21 @@ async def test_meme_reponse_sans_compte(client: AsyncClient, sms: FauxSms) -> No
     invalide = await client.post("/api/v1/auth/mot-de-passe-oublie", json={"telephone": "12 34 56"})
     assert invalide.status_code == 422
     assert (await reinitialiser(client, "123456", telephone="66 00 00 01")).status_code == 400
+
+
+async def test_sans_sms_la_reponse_ne_promet_pas_de_sms(app: FastAPI, client: AsyncClient) -> None:
+    # Aucun compte SMS branché (SMS_FOURNISSEUR=journal) ni bot Telegram : rien ne part, et la
+    # réponse le dit, avec la marche à suivre.
+    await inscrire(client)
+    sans_envoi = (await demander_code(client))["message"]
+    assert "Aucun code n'est envoyé" in sans_envoi and "à l'équipe" in sans_envoi
+    # Même réponse pour un numéro sans compte : elle ne dépend que des réglages du serveur.
+    assert (await demander_code(client, "66 00 00 01"))["message"] == sans_envoi
+    # Avec le bot Telegram, la réponse dit ce qui part vraiment : toujours pas de SMS.
+    app.state.parametres.telegram_jeton = SecretStr("123456:jeton-d-essai")
+    app.state.parametres.telegram_bot = "YasalEssaiBot"
+    avec_telegram = (await demander_code(client))["message"]
+    assert "relié à Telegram" in avec_telegram and "Aucun SMS n'est envoyé" in avec_telegram
 
 
 async def test_trois_codes_par_heure_au_plus(client: AsyncClient, sms: FauxSms) -> None:

@@ -71,7 +71,8 @@ quandPret(charger, ['benevole'])
     <AccesRole :roles="['benevole']">
       <h1>Missions digitales</h1>
       <p class="rappel">
-        Vous publiez sur votre propre compte, avec le texte validé. Personne ne vous demande votre mot de passe ni une capture d'écran.
+        Vous publiez sur votre propre compte, avec le texte validé. Personne ne vous demande votre mot de passe.
+        Vous pouvez joindre une capture d'écran de votre publication en preuve : c'est facultatif.
         <NuxtLink to="/benevole">Missions de terrain</NuxtLink>
       </p>
       <div v-if="erreur" class="alerte alerte-erreur" role="alert">{{ erreur }}</div>

@@ -14,7 +14,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from campagnes.config import ParametresCampagnes
 from campagnes.models import Reglage
 
-VERSION = "2026-12-05.1"
+VERSION = "2026-12-16.1"
 TITRE = "Avant de demander votre espace"
 # Réglage de l'instance : le responsable et le contact saisis par le propriétaire dans « Accès ».
 # Ils l'emportent sur CAMPAGNES_RESPONSABLE_TRAITEMENT et CAMPAGNES_CONTACT_DONNEES (infra/.env).
@@ -48,13 +48,17 @@ def notice(parametres: ParametresCampagnes, coordonnees_: dict[str, str]) -> dic
         "votre inscription.",
         "Pendant la campagne, l'outil garde aussi vos missions, vos présences et vos heures "
         "déclarées par la coordination, les compteurs que vous déclarez pour vos publications "
-        "et, si vous en envoyez, vos signalements (un texte court, lu par la direction). Votre "
-        "avis de fin de campagne est compté sans votre nom : l'outil note seulement que vous "
-        "avez répondu.",
+        "avec, si vous les ajoutez, un court compte rendu et une capture d'écran de votre "
+        "publication (lue par vous, le propriétaire et la direction), vos messages dans "
+        "« Messages » et, si vous en envoyez, vos signalements (un texte court, lu par la "
+        "direction). Votre avis de fin de campagne est compté sans votre nom : l'outil note "
+        "seulement que vous avez répondu. Si l'équipe active les rappels par SMS, un rappel "
+        "court peut être envoyé au numéro de votre compte.",
         "N'écrivez jamais de statut VIH, de résultat de test ou de dépistage, de diagnostic, de "
         "traitement, d'orientation sexuelle, d'appartenance à une population clé, ni "
-        "d'information sur une personne sensibilisée. Cette règle vaut aussi pour vous-même. Les "
-        "personnes touchées par une campagne ne sont suivies que par des nombres anonymes.",
+        "d'information sur une personne sensibilisée. Cette règle vaut aussi pour vous-même, "
+        "pour vos messages et pour les captures d'écran que vous joignez. Les personnes "
+        "touchées par une campagne ne sont suivies que par des nombres anonymes.",
         f"Une demande refusée ou restée sans suite n'est plus gardée après "
         f"{parametres.demandes_conservation_jours} jours. Les coordonnées et les missions d'une "
         f"campagne ne sont plus modifiables {parametres.conservation_jours} jours après sa fin, "

@@ -60,7 +60,11 @@ async def test_notice_accord_puis_decision(app: FastAPI, client: AsyncClient) ->
     lue = lecture["notice"]
     assert lecture["peut_demander"] and lecture["demande"] is None
     assert lue["a_valider"] and "Projet de notice" in lue["paragraphes"][-1]
-    assert "statut VIH" in " ".join(lue["paragraphes"])
+    texte = " ".join(lue["paragraphes"])
+    assert "statut VIH" in texte
+    # La notice dit tout ce que l'outil garde d'un bénévole, y compris ce qui est facultatif.
+    assert "capture d'écran" in texte and "compte rendu" in texte and "« Messages »" in texte
+    assert "rappels par SMS" in texte
     corps = {
         "nom": "Awa Diallo",
         "type": "equipe",
