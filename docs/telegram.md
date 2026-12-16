@@ -96,3 +96,20 @@ donne un nouveau code. Relancez `sudo bash infra/installer.sh --telegram` avec c
 - Telegram sur le web affiche la mini-app dans un cadre : les pages de Bibou autorisent
   `https://web.telegram.org` (`frame-ancestors`, réglage `cadresParents`) et Caddy n'envoie pas
   `X-Frame-Options` pour Bibou. Les autres sites et toutes les API restent non encadrables.
+
+## Relais SMS des rappels (pour qui n'a pas Telegram)
+
+Les rappels de Campagnes (missions du lendemain, publication du jour) peuvent aussi partir par
+SMS aux comptes qui ne sont pas reliés au bot. Éteint par défaut, parce qu'un SMS coûte.
+
+1. Ouvrir le compte SMS (Orange Developer) et le régler dans `infra/.env` (`SMS_FOURNISSEUR`,
+   `SMS_EXPEDITEUR`, `ORANGE_CLIENT_ID`, `ORANGE_CLIENT_SECRET`).
+2. Mettre `SMS_RELAIS=true` (et, si besoin, `SMS_RELAIS_PAR_JOUR`, 2 par défaut), puis relancer
+   `sudo bash infra/installer.sh`.
+
+Ce qui part : un texte court, le même pour tous (« Yasal Campagnes. Votre publication du jour
+est prête : <lien> »), ni titre, ni lieu, ni information de santé. Le service Comptes le met dans
+la boîte `messages_sms` (au plus `SMS_RELAIS_PAR_JOUR` par compte sur 24 heures), le service
+`comptes-telegram` l'envoie (`comptes.relais_sms`), cinq essais au plus. Le numéro est lu sur le
+compte au moment de l'envoi. Les lignes s'effacent après sept jours ; la personne les voit dans
+« Télécharger mes données » et elles partent avec la suppression du compte.

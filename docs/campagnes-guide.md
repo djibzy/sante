@@ -528,7 +528,7 @@ une structure que rien ne cite. Le reste se clôture, s'annule ou se ferme.
 
 | Manque | En attendant |
 |---|---|
-| Notifications par SMS | Les alertes Telegram de la messagerie et des rappels ; le message prêt à copier de la campagne pour qui n'a pas Telegram |
+| SMS pour tout | Les rappels (missions du lendemain, publication du jour) partent par SMS à qui n'a pas Telegram, une fois le compte SMS ouvert et `SMS_RELAIS=true` dans `infra/.env` (deux SMS au plus par personne et par jour, version courte : le jour et un lien, ni titre ni lieu). Les annonces et la messagerie restent sur Telegram ; pour les autres, le message prêt à copier |
 | Numéro vérifié par SMS à la création du compte | Rappeler le numéro du compte avant d'accepter une demande |
 | Vidéos longues (plus de 20 Mo) | Un lien public dans le contenu ou dans l'offre |
 | Comptabilité (pièces, paiements) | Votre comptabilité : l'outil ne garde que des montants déclarés |

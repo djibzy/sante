@@ -21,7 +21,7 @@ import hmac
 import json
 import logging
 import time
-from collections.abc import Callable
+from collections.abc import Awaitable, Callable
 from datetime import UTC, datetime
 from typing import Any
 from urllib.parse import parse_qsl
@@ -32,12 +32,13 @@ from fastapi import FastAPI
 from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
-from comptes import codes
+from comptes import codes, relais_sms
 from comptes.config import ParametresComptes
 from comptes.models import JournalAudit, LiaisonTelegram, MessageTelegram, Utilisateur
 from socle.audit import journaliser
 from socle.db import creer_moteur, fabrique_sessions
 from socle.journaux import configurer_journaux
+from socle.sms import expediteur_pour
 
 journal = logging.getLogger("comptes.telegram")
 # httpx écrit l'adresse de chaque requête dans ses journaux (niveau INFO) : elle contient le jeton.
@@ -435,16 +436,23 @@ async def principal() -> None:
     parametres = ParametresComptes()
     configurer_journaux("comptes-telegram")
     logging.getLogger("httpx").setLevel(logging.WARNING)
-    if not parametres.telegram_actif:
-        journal.info("Bot Telegram non réglé (TELEGRAM_JETON et TELEGRAM_BOT dans infra/.env)")
-        await asyncio.Event().wait()  # rien à faire : le service reste là, sans redémarrer
     moteur = creer_moteur(parametres.database_url)
+    sessions = fabrique_sessions(moteur)
     async with httpx.AsyncClient(timeout=70) as client:
-        bot = client_pour(parametres, client)
-        moi = await bot.appeler("getMe")
-        journal.info("Bot Telegram prêt : @%s", moi.get("username"))
-        sessions = fabrique_sessions(moteur)
-        await asyncio.gather(ecouter(parametres, sessions, bot), distribuer(sessions, bot))
+        taches: list[Awaitable[None]] = []
+        if parametres.sms_relais_actif:
+            journal.info("Relais SMS des rappels allumé (%s)", parametres.sms_fournisseur)
+            taches.append(relais_sms.distribuer(sessions, expediteur_pour(parametres, client)))
+        if parametres.telegram_actif:
+            bot = client_pour(parametres, client)
+            moi = await bot.appeler("getMe")
+            journal.info("Bot Telegram prêt : @%s", moi.get("username"))
+            taches += [ecouter(parametres, sessions, bot), distribuer(sessions, bot)]
+        else:
+            journal.info("Bot Telegram non réglé (TELEGRAM_JETON et TELEGRAM_BOT dans infra/.env)")
+        if not taches:
+            await asyncio.Event().wait()  # rien à faire : le service reste là, sans redémarrer
+        await asyncio.gather(*taches)
 
 
 if __name__ == "__main__":

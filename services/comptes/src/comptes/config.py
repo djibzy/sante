@@ -62,6 +62,12 @@ class ParametresComptes(ParametresService, ParametresSms):
     # bot (route /interne, fermée par Caddy depuis l'extérieur). Vide : la route refuse tout.
     cle_services: SecretStr = SecretStr("")
 
+    # Relais SMS des rappels (voir comptes.relais_sms) : un service qui écrit par le bot peut
+    # joindre un texte court ; les comptes non reliés à Telegram le reçoivent par SMS. Éteint par
+    # défaut : un SMS coûte. Plafond par compte et par jour, toutes sources confondues.
+    sms_relais_actif: bool = False
+    sms_relais_par_jour: int = 2
+
     @property
     def telegram_actif(self) -> bool:
         return bool(self.telegram_jeton.get_secret_value() and self.telegram_bot)

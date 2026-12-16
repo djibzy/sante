@@ -31,9 +31,11 @@ M = f"{API}/messagerie"
 class FauxMessager:
     def __init__(self) -> None:
         self.messages: list[tuple[UUID, str]] = []
+        self.sms: list[str | None] = []
 
-    async def ecrire(self, messages: list[tuple[UUID, str]]) -> Bilan:
+    async def ecrire(self, messages: list[tuple[UUID, str]], texte_sms: str | None = None) -> Bilan:
         self.messages.extend(messages)
+        self.sms.append(texte_sms)
         return Bilan(relies=len(messages))
 
 

@@ -25,6 +25,7 @@ from comptes.models import (
     JetonRafraichissement,
     JournalAudit,
     LiaisonTelegram,
+    MessageSms,
     MessageTelegram,
     Organisation,
     Utilisateur,
@@ -85,6 +86,9 @@ async def mes_donnees(
         .where(MessageTelegram.utilisateur_id == u.id)
         .order_by(MessageTelegram.cree_le)
     )
+    sms = await session.scalars(
+        select(MessageSms).where(MessageSms.utilisateur_id == u.id).order_by(MessageSms.cree_le)
+    )
     journal = await session.scalars(
         select(JournalAudit)
         .where(or_(JournalAudit.acteur_id == u.id, JournalAudit.objet_id == str(u.id)))
@@ -137,6 +141,16 @@ async def mes_donnees(
                 "envoye": m.envoye_le is not None,
             }
             for m in messages
+        ],
+        # Rappels reçus par SMS (comptes sans Telegram) ces 7 derniers jours.
+        "rappels_sms": [
+            {
+                "source": m.source,
+                "texte": m.texte,
+                "le": m.cree_le.isoformat(),
+                "envoye": m.envoye_le is not None,
+            }
+            for m in sms
         ],
         "sessions_ouvertes": [
             {
@@ -201,6 +215,7 @@ async def supprimer(
         CodeVerification,
         LiaisonTelegram,
         MessageTelegram,
+        MessageSms,
     ):
         await session.execute(delete(modele).where(modele.utilisateur_id == u.id))
     await session.execute(
