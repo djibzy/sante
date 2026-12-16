@@ -661,3 +661,9 @@ class PartenariatEntree(Entree):
     contrepartie: Court = ""
     contrepartie_rendue: bool = False
     revision_attendue: Revision | None = None
+
+
+class SuppressionDefinitive(Entree):
+    """La référence de la campagne, retapée : c'est ce qui confirme une suppression sans retour."""
+
+    confirmation: str = Field(max_length=40)

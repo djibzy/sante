@@ -759,6 +759,7 @@ LIBELLES_JOURNAL = {
     "campagne.modifiee": "Cadrage modifié",
     "campagne.nominatif_efface": "Données nominatives effacées (fin de conservation)",
     "campagne.supprimee": "Campagne supprimée",
+    "campagne.supprimee_definitivement": "Campagne supprimée définitivement (bénévoles gardés)",
     "campagne.validations": "Validations consignées",
     "compte.oublie": "Effacement demandé par la personne elle-même",
     "contenu.cree": "Contenu créé",

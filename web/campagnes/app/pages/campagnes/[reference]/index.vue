@@ -6,7 +6,11 @@ import type { Campagne, Cycle, PointDuJour } from '~/types/campagnes'
 const { reference, campagne, chargerCampagne, erreurCampagne } = useCampagne()
 useSeoMeta({ title: () => campagne.value?.nom ?? 'Campagne', robots: 'noindex' })
 const { appeler, telecharger } = useApiCampagnes()
-const { quandPret, pilote } = useMoi()
+const { quandPret, pilote, moi } = useMoi()
+// Le propriétaire seul supprime définitivement une campagne qui a servi, en retapant sa référence.
+const proprietaire = computed(() => moi.value?.role === 'proprietaire')
+const suppressionOuverte = ref(false)
+const confirmation = ref('')
 const point = ref<PointDuJour | null>(null)
 const evaluation = reactive({ lecons: '', suites: '' })
 const erreur = ref('')
@@ -191,6 +195,21 @@ async function supprimer() {
   }
 }
 
+async function supprimerDefinitivement() {
+  erreur.value = message.value = ''
+  envoi.value = true
+  try {
+    await appeler(`/api/v1/campagnes/${reference.value}/suppression-definitive`, {
+      method: 'POST', body: { confirmation: confirmation.value },
+    })
+    await navigateTo({ path: '/campagnes', query: { supprimee: reference.value } })
+  } catch (e) {
+    erreur.value = messageApi(e)
+  } finally {
+    envoi.value = false
+  }
+}
+
 quandPret(async () => {
   await chargerCampagne()
   recopier(campagne.value)
@@ -339,6 +358,23 @@ quandPret(async () => {
               />
             </div>
             <p v-if="campagne.cycle === 'brouillon'" class="aide">Un brouillon créé par erreur se supprime tant qu'il n'a ni mission, ni accès, ni demande en attente.</p>
+            <div v-if="proprietaire" class="suppression">
+              <button v-if="!suppressionOuverte" type="button" class="bouton bouton-discret" @click="suppressionOuverte = true">Supprimer définitivement cette campagne…</button>
+              <form v-else class="definitive" @submit.prevent="supprimerDefinitivement">
+                <p class="alerte alerte-erreur" role="alert">
+                  <strong>Sans retour.</strong> La campagne part avec ses missions, relevés, activités, publications, fichiers,
+                  budget, partenariats, indicateurs et messages. Les bénévoles restent : leurs fiches dans l'annuaire et leurs comptes.
+                </p>
+                <div class="champ">
+                  <label for="confirmation-suppression">Pour confirmer, retapez la référence : <strong>{{ campagne.reference }}</strong></label>
+                  <input id="confirmation-suppression" v-model="confirmation" maxlength="40" autocomplete="off">
+                </div>
+                <div class="boutons">
+                  <button type="submit" class="bouton bouton-danger" :disabled="envoi || confirmation.trim().toUpperCase() !== campagne.reference.toUpperCase()">Supprimer définitivement</button>
+                  <button type="button" class="bouton bouton-discret" @click="suppressionOuverte = false; confirmation = ''">Annuler</button>
+                </div>
+              </form>
+            </div>
           </div>
 
           <form v-if="campagne.evaluable" class="carte fiche" @submit.prevent="evaluer">

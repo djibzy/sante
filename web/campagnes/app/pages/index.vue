@@ -14,6 +14,9 @@ const demandes = ref<number | null>(null) // demandes en attente
 const erreur = ref('')
 const message = ref('')
 
+// Le tableau de bord montre les campagnes de travail ; les clôturées et archivées sont rangées.
+const actives = computed(() => (campagnes.value ?? []).filter(c => !estArchivee(c)))
+const rangees = computed(() => (campagnes.value ?? []).filter(estArchivee).length)
 const enCours = computed(() => (campagnes.value ?? []).filter(c => c.cycle === 'en_cours').length)
 const prenom = computed(() => (moi.value?.nom || utilisateur.value?.nom || '').split(/[ ,]/)[0])
 
@@ -86,7 +89,7 @@ watch(() => utilisateur.value?.id, ouvrir)
       <div class="tuiles">
         <NuxtLink to="/campagnes" class="carte tuile">
           <span class="chiffre">{{ campagnes ? enCours : '…' }}</span>
-          <span>campagne{{ enCours > 1 ? 's' : '' }} en cours, sur {{ campagnes?.length ?? '…' }}</span>
+          <span>campagne{{ enCours > 1 ? 's' : '' }} en cours<template v-if="rangees"> · {{ rangees }} aux archives</template></span>
         </NuxtLink>
         <NuxtLink v-if="moi.gere_les_acces" to="/acces" class="carte tuile">
           <span class="chiffre">{{ demandes ?? '…' }}</span>
@@ -101,9 +104,9 @@ watch(() => utilisateur.value?.id, ouvrir)
         <h2>Campagnes</h2>
         <NuxtLink v-if="moi.toutes_campagnes && moi.role !== 'responsable_benevoles'" to="/campagnes/nouvelle" class="bouton bouton-secondaire bouton-petit">Ouvrir une campagne</NuxtLink>
       </div>
-      <p v-if="campagnes && !campagnes.length" class="aide">Aucune campagne pour le moment.</p>
+      <p v-if="campagnes && !actives.length" class="aide">Aucune campagne en cours ou à venir.</p>
       <div class="liste-cartes">
-        <NuxtLink v-for="c in campagnes ?? []" :key="c.reference" :to="`/campagnes/${c.reference}`" class="carte ligne lien-carte">
+        <NuxtLink v-for="c in actives" :key="c.reference" :to="`/campagnes/${c.reference}`" class="carte ligne lien-carte">
           <header>
             <h3>{{ c.nom }}</h3>
             <span class="pastille" :class="{ 'pastille-succes': c.cycle === 'en_cours', 'pastille-accent': c.cycle === 'pret', 'pastille-attente': !['en_cours', 'pret'].includes(c.cycle) }">{{ c.libelle_cycle }}</span>
@@ -111,6 +114,7 @@ watch(() => utilisateur.value?.id, ouvrir)
           <p class="aide">{{ c.reference }} · {{ periode(c.debut_le, c.fin_le) }}<template v-if="c.commune"> · {{ c.commune }}</template></p>
         </NuxtLink>
       </div>
+      <p v-if="rangees" class="aide"><NuxtLink :to="{ path: '/campagnes', query: { vue: 'archives' } }">Voir les archives ({{ rangees }})</NuxtLink></p>
       </template>
     </template>
 
