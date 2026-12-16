@@ -193,12 +193,29 @@ serveur lui lit un code de secours (`docs/exploitation.md`) : elle choisit « J'
 
 ## 5. Pendant la campagne
 
-**Publier une mission** (groupe « Aujourd'hui », propriétaire et direction) : quatre gestes,
-comme on met une vidéo en ligne. 1. *Ajouter* : un nouveau texte (titre, texte, mots-dièse) ou un
-texte déjà validé, et si l'on veut un visuel, une vidéo ou un son. 2. *Décrire* : les réseaux
-(ceux de la dernière mission sont cochés d'avance) et des consignes. 3. *Quand* :
-**aujourd'hui**, **programmer** (un jour et une heure) ou **longue durée** (du … au …, par
-exemple tout le mois) ; « Preuves acceptées jusqu'au » se règle dans le même écran. 4. *Publier*.
+**Quatre parties.** Une campagne s'ouvre sur quatre parties, dans l'ordre du cycle d'une
+campagne de santé (P-Process) : on prépare une fois, puis on ne fait que programmer, suivre et
+évaluer.
+
+| Partie | Rubriques |
+| --- | --- |
+| **Programmation** | Publier ou programmer, Calendrier, Lancer la journée, Activités, Missions |
+| **Suivi** | Tableau du jour, À valider, Relevés, Indicateurs, Bénévoles, Signalements |
+| **Évaluation** | Statistiques, Bilan et rapport |
+| **Préparation** | Cadrage, Plan, Textes à valider, Bibliothèque, Fichiers, Budget et partenaires |
+
+Tant que la campagne est en brouillon ou prête, **Préparation** vient en premier ; une fois
+lancée, elle passe en dernier. Chacun ne voit que les rubriques de son rôle.
+
+**Publier ou programmer** (Programmation, propriétaire et direction) : comme on met une vidéo en
+ligne. 1. *Ajouter* : un nouveau texte (titre, texte, mots-dièse) ou un texte déjà validé, et si
+l'on veut un visuel, une vidéo ou un son. 2. *Décrire* : les réseaux (ceux de la dernière
+mission sont cochés d'avance) et des consignes. 3. *Quand* : **Publier maintenant** (les
+bénévoles la voient tout de suite) ou **Programmer** (un jour et une heure de Bamako : elle
+s'ouvre seule) ; « Laisser la mission ouverte plusieurs jours » la garde ouverte jusqu'à une date
+(par exemple tout le mois) ; « Preuves acceptées jusqu'au » se règle dans le même écran.
+4. *Publier maintenant* ou *Programmer*. Une heure déjà passée est refusée. Un texte déjà validé
+repart sans nouvelle validation ; seul un texte nouveau ou modifié la demande.
 Plusieurs missions peuvent couvrir le même jour. Une mission de longue durée se prend une fois par
 bénévole, n'importe quel jour de sa période.
 
@@ -215,7 +232,7 @@ vidéaste a la sienne ; YASAL a la sienne aussi. Dans son espace, le partenaire 
 une mission sur ma chaîne » : même écran en quatre gestes. Sa mission attend toujours l'accord
 du propriétaire, qui veille à ce qu'un message de santé soit juste.
 
-**La Bibliothèque** (Programmation → Bibliothèque ; pour un bénévole, en bas de « Aujourd'hui » ;
+**La Bibliothèque** (Préparation → Bibliothèque ; pour un bénévole, en bas de « Aujourd'hui » ;
 pour un partenaire, dans son espace) : les textes publiés et leurs visuels, vidéos et sons,
 rangés par chaîne. Chacun les lit, copie le texte et télécharge les fichiers qui lui sont remis,
 sans prendre de mission. Celui qui a déposé un texte le retire ; le propriétaire peut tout
@@ -261,7 +278,7 @@ alarme (à l'heure, 15 ou 30 minutes, 1 ou 2 heures avant, ou la veille) : le t�
 application fermée et sans réseau. Une mission digitale commence à l'ouverture de son plan, sinon
 à 9 h.
 
-**Tableau du jour.** Dans **Aujourd'hui → Tableau du jour**, toute la coordination (direction
+**Tableau du jour.** Dans **Suivi → Tableau du jour**, toute la coordination (direction
 et responsable des bénévoles) voit ce qui attend une action, chaque ligne avec son bouton :
 demandes d'accès, publications sans preuve sur sept jours, bénévoles à relancer, relevés à relire
 (pilotage), présences à noter, jours de la semaine sans publication prévue. En dessous : l'état
@@ -269,7 +286,7 @@ des publications du jour et celles programmées, les activités de terrain des t
 jours avec le nombre de bénévoles confiés (en rouge s'il n'y en a aucun), et le nombre de
 bénévoles. Aucun nom sur ce tableau : ils sont un clic plus loin.
 
-**Bénévoles par niveau.** Dans **Équipe → Bénévoles par niveau**, chaque bénévole de la
+**Bénévoles par niveau.** Dans **Suivi → Bénévoles**, chaque bénévole de la
 campagne a un niveau calculé à partir de ce qu'il a fait : Nouveau (aucune mission), À démarrer,
 Débutant, Actif, Pilier. Barème : présence notée 3 points, publication relue 3, déclarée pas
 encore relue 1, absence −2, publication passée sans preuve −1. La fiabilité est la part des
@@ -349,7 +366,7 @@ et le relu. **Bilan** rassemble le terrain (séances, participations prévues et
 diffusion (contenus publiés, directs tenus), les bénévoles (missions, heures, bénévoles formés),
 l'avis des bénévoles et le digital ; il s'imprime et son tableau digital s'exporte en CSV.
 
-**Statistiques** (Résultats → Statistiques) montre chaque chaîne comme un tableau de bord de
+**Statistiques** (Évaluation → Statistiques) montre chaque chaîne comme un tableau de bord de
 chaîne vidéo : YASAL, puis chaque partenaire qui a publié une mission. Sur 7, 28 ou 90 jours :
 les vues, les réactions, partages et commentaires, les publications (dont confirmées), les
 bénévoles mobilisés, les vues jour par jour, les missions qui ont le plus porté et la répartition
@@ -376,7 +393,7 @@ donner. Elle s'écrit pendant la campagne ou après sa clôture. **Clôturer** a
 les missions et les relevés ; le plan, les risques, les valeurs des indicateurs et l'évaluation
 se complètent encore, jusqu'à l'**archivage**, qui fige tout.
 
-**L'identité de la campagne.** Dans **Programmation → Cadrage**, rubrique « Identité et
+**L'identité de la campagne.** Dans **Préparation → Cadrage**, rubrique « Identité et
 attestations » : le logo (une image déposée, ou les initiales de la campagne), la couleur (une
 teinte assez foncée pour qu'un texte blanc se lise dessus), le slogan ou le mot-dièse, et la
 fonction et le nom de la personne qui signe les attestations. Ils apparaissent en tête des pages
@@ -486,8 +503,6 @@ une structure que rien ne cite. Le reste se clôture, s'annule ou se ferme.
   (fermeture pour inactivité, coupure, onglet fermé par erreur), l'outil propose au retour
   « Reprendre cette saisie ». La copie reste sur l'appareil, sept jours au plus ; elle s'efface
   à l'enregistrement et à la déconnexion. Les fiches de bénévoles ne sont jamais gardées ainsi.
-- **Aller à…** : sous les onglets d'une campagne, tapez un mot (« budget », « présences »,
-  « export ») : la rubrique qui en parle s'ouvre.
 - **Second code de connexion** (« Mon compte ») : en plus du mot de passe, la connexion demande
   le code à 6 chiffres d'une application d'authentification installée sur le téléphone (Google
   Authenticator, Microsoft Authenticator, Aegis…), sans SMS ni réseau. À activer par le
