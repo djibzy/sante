@@ -13,36 +13,40 @@ const couleur = computed(() => ({
   'pastille-succes': props.campagne?.cycle === 'en_cours',
 }))
 
-type Groupe = 'jour' | 'preparer' | 'equipe' | 'resultats'
-interface Rubrique { nom: string; chemin: string; mots: string; groupe: Groupe; aussi?: string }
-// Quatre groupes au lieu d'une douzaine d'onglets : ce qui se passe aujourd'hui, ce qui est
-// programmé, l'équipe, les résultats. Chacun ne voit que les rubriques de son rôle (l'API vérifie).
-const GROUPES: { cle: Groupe; nom: string }[] = [
-  { cle: 'jour', nom: 'Aujourd\'hui' }, { cle: 'preparer', nom: 'Programmation' },
-  { cle: 'equipe', nom: 'Équipe' }, { cle: 'resultats', nom: 'Résultats' },
-]
+type Groupe = 'programmation' | 'suivi' | 'evaluation' | 'preparation'
+interface Rubrique { nom: string; chemin: string; groupe: Groupe; aussi?: string }
+// Le cycle d'une campagne (P-Process) : on prépare une fois, puis on ne fait que programmer,
+// suivre et évaluer. Une campagne lancée montre d'abord ces trois parties ; la préparation passe
+// en dernier. Chacun ne voit que les rubriques de son rôle (l'API vérifie).
+const NOMS: Record<Groupe, string> = {
+  programmation: 'Programmation', suivi: 'Suivi', evaluation: 'Évaluation', preparation: 'Préparation',
+}
+const enPreparation = computed(() => props.campagne?.cycle === 'brouillon' || props.campagne?.cycle === 'pret')
+const ORDRE = computed<Groupe[]>(() => enPreparation.value
+  ? ['preparation', 'programmation', 'suivi', 'evaluation']
+  : ['programmation', 'suivi', 'evaluation', 'preparation'])
 const rubriques = computed<Rubrique[]>(() => {
   const b = base.value
   const toutes: (Rubrique & { si?: boolean })[] = [
-    { nom: 'Publier une mission', chemin: `${b}/publier`, groupe: 'jour', si: pilote.value && digital.value, mots: 'publier, nouvelle mission, texte, visuel, vidéo, réseaux, programmer, longue durée, mission du jour' },
-    { nom: pilote.value ? 'Lancer la journée' : 'Publications du jour', chemin: `${b}/aujourdhui`, groupe: 'jour', si: digital.value, mots: 'mission du jour, envoyer, texte du jour, qui a publié, relancer, bénévoles du jour, WhatsApp' },
-    { nom: pilote.value ? 'À valider' : 'Vue d\'ensemble', chemin: b, groupe: 'jour', mots: 'étape, lancement, prérequis, validations, textes à valider, chiffres déclarés, relevés à confirmer, tout confirmer, à traiter aujourd\'hui, invitation des bénévoles, évaluation, rapport PDF, supprimer' },
-    { nom: 'Tableau du jour', chemin: `${b}/tableau`, groupe: 'jour', mots: 'coordinateurs, à faire, demandes, preuves manquantes, relancer, programmées, jours sans plan' },
-    { nom: 'Cadrage', chemin: `${b}/cadrage`, groupe: 'preparer', si: pilote.value, mots: 'nom, dates, public, objectif, lieux, canaux, structure, recrutement, conservation des données' },
-    { nom: 'Plan', chemin: `${b}/plan`, groupe: 'preparer', mots: 'actions, tâches, responsables, échéances, retards, blocages, risques' },
-    { nom: 'Bibliothèque', chemin: `${b}/bibliotheque`, groupe: 'preparer', mots: 'chaînes, partenaires, textes publiés, visuels, vidéos, télécharger, retirer' },
-    { nom: 'Textes et versions', chemin: `${b}/contenus`, groupe: 'preparer', si: pilote.value, mots: 'contenus, messages, textes, validation, relecture, versions, calendrier des publications, pré-test' },
-    { nom: 'Publications', chemin: `${b}/digital`, groupe: 'preparer', si: digital.value, mots: 'plan du jour, offres, missions digitales, réseaux sociaux, objectifs' },
-    { nom: 'Fichiers', chemin: `${b}/fichiers`, groupe: 'preparer', mots: 'supports, kits, visuels, vidéos, scripts, quiz, questionnaire, logo, identité visuelle, preuves, téléchargement' },
-    { nom: 'Budget', chemin: `${b}/moyens`, groupe: 'preparer', si: pilote.value, mots: 'moyens, budget, dépenses, postes, financement, partenariats, promesses, contreparties, relances' },
-    { nom: 'Bénévoles par niveau', chemin: `${b}/benevoles`, groupe: 'equipe', mots: 'classement, niveau, priorité, actifs, fiabilité, relancer, preuves manquantes, base des bénévoles' },
-    { nom: 'Missions', chemin: `${b}/missions`, groupe: 'equipe', aussi: '/presences', mots: 'bénévoles affectés, équipe, présences, heures, feuille de présence, attestation' },
-    { nom: 'Activités', chemin: `${b}/activites`, groupe: 'equipe', mots: 'séances, causeries, formations, directs, lieu, autorisation, matériel, participation, comptage' },
-    { nom: 'Signalements', chemin: `${b}/signalements`, groupe: 'equipe', si: pilote.value, mots: 'problèmes signalés par les bénévoles, incidents, réponses' },
-    { nom: 'Relevés', chemin: `${b}/releves`, groupe: 'resultats', si: pilote.value && digital.value, mots: 'publications déclarées, vues, partages, relecture, liens' },
-    { nom: 'Statistiques', chemin: `${b}/statistiques`, groupe: 'resultats', si: pilote.value && digital.value, mots: 'chaînes, partenaires, YASAL, vues, réactions, partages, publications, bénévoles mobilisés, 7 jours, 28 jours, 90 jours, analytics' },
-    { nom: 'Indicateurs', chemin: `${b}/indicateurs`, groupe: 'resultats', mots: 'mesure, cibles, valeurs par semaine, suivi, résultats' },
-    { nom: 'Bilan', chemin: `${b}/bilan`, groupe: 'resultats', si: pilote.value, mots: 'synthèse, totaux, avis des bénévoles, export, archive ZIP, PDF' },
+    { nom: 'Publier ou programmer', chemin: `${b}/publier`, groupe: 'programmation', si: pilote.value && digital.value },
+    { nom: 'Calendrier', chemin: `${b}/digital`, groupe: 'programmation', si: digital.value },
+    { nom: pilote.value ? 'Lancer la journée' : 'Publications du jour', chemin: `${b}/aujourdhui`, groupe: 'programmation', si: digital.value },
+    { nom: 'Activités', chemin: `${b}/activites`, groupe: 'programmation' },
+    { nom: 'Missions', chemin: `${b}/missions`, groupe: 'programmation', aussi: '/presences' },
+    { nom: 'Tableau du jour', chemin: `${b}/tableau`, groupe: 'suivi' },
+    { nom: pilote.value ? 'À valider' : 'Vue d\'ensemble', chemin: b, groupe: 'suivi' },
+    { nom: 'Relevés', chemin: `${b}/releves`, groupe: 'suivi', si: pilote.value && digital.value },
+    { nom: 'Indicateurs', chemin: `${b}/indicateurs`, groupe: 'suivi' },
+    { nom: 'Bénévoles', chemin: `${b}/benevoles`, groupe: 'suivi' },
+    { nom: 'Signalements', chemin: `${b}/signalements`, groupe: 'suivi', si: pilote.value },
+    { nom: 'Statistiques', chemin: `${b}/statistiques`, groupe: 'evaluation', si: pilote.value && digital.value },
+    { nom: 'Bilan et rapport', chemin: `${b}/bilan`, groupe: 'evaluation', si: pilote.value },
+    { nom: 'Cadrage', chemin: `${b}/cadrage`, groupe: 'preparation', si: pilote.value },
+    { nom: 'Plan', chemin: `${b}/plan`, groupe: 'preparation' },
+    { nom: 'Textes à valider', chemin: `${b}/contenus`, groupe: 'preparation', si: pilote.value },
+    { nom: 'Bibliothèque', chemin: `${b}/bibliotheque`, groupe: 'preparation' },
+    { nom: 'Fichiers', chemin: `${b}/fichiers`, groupe: 'preparation' },
+    { nom: 'Budget et partenaires', chemin: `${b}/moyens`, groupe: 'preparation', si: pilote.value },
   ]
   return toutes.filter(r => r.si !== false)
 })
@@ -54,33 +58,11 @@ function actif(r: Rubrique): boolean {
   return chemin.value.startsWith(ici) || (!!r.aussi && chemin.value.endsWith(r.aussi))
 }
 
-const groupeActif = computed<Groupe>(() => rubriques.value.find(r => actif(r))?.groupe ?? 'jour')
-const groupes = computed(() => GROUPES
-  .map(g => ({ ...g, rubriques: rubriques.value.filter(r => r.groupe === g.cle) }))
+const groupeActif = computed<Groupe>(() => rubriques.value.find(r => actif(r))?.groupe ?? 'suivi')
+const groupes = computed(() => ORDRE.value
+  .map(cle => ({ cle, nom: NOMS[cle], rubriques: rubriques.value.filter(r => r.groupe === cle) }))
   .filter(g => g.rubriques.length))
 const sousRubriques = computed(() => groupes.value.find(g => g.cle === groupeActif.value)?.rubriques ?? [])
-
-// « Aller à… » : la personne tape ce qu'elle cherche (« budget », « présences », « export »),
-// la rubrique qui en parle s'ouvre.
-const recherche = ref('')
-const introuvable = ref(false)
-const sansAccent = (texte: string) => texte.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase()
-const proposition = (r: Rubrique) => `${r.nom} : ${r.mots}`
-
-async function aller() {
-  const cherche = sansAccent(recherche.value.trim())
-  introuvable.value = false
-  if (!cherche) return
-  const trouvee = rubriques.value.find(r => sansAccent(proposition(r)) === cherche)
-    ?? rubriques.value.find(r => sansAccent(r.nom).startsWith(cherche))
-    ?? rubriques.value.find(r => sansAccent(proposition(r)).includes(cherche))
-  if (!trouvee) {
-    introuvable.value = true
-    return
-  }
-  recherche.value = ''
-  await navigateTo(trouvee.chemin)
-}
 </script>
 
 <template>
@@ -115,17 +97,6 @@ async function aller() {
       <nav v-if="sousRubriques.length > 1" class="onglets" aria-label="Rubriques">
         <NuxtLink v-for="r in sousRubriques" :key="r.chemin" :to="r.chemin" :class="{ actif: actif(r) }">{{ r.nom }}</NuxtLink>
       </nav>
-      <form class="aller" role="search" @submit.prevent="aller">
-        <label for="aller-a" class="visuellement-cache">Chercher une rubrique de la campagne</label>
-        <input
-          id="aller-a" v-model="recherche" type="search" list="rubriques-campagne" maxlength="60" autocomplete="off"
-          placeholder="Aller à… (budget, présences, export)" @change="aller"
-        >
-        <datalist id="rubriques-campagne">
-          <option v-for="r in rubriques" :key="r.chemin" :value="proposition(r)" />
-        </datalist>
-        <span v-if="introuvable" class="aide" role="status">Aucune rubrique ne parle de cela. Essayez un autre mot.</span>
-      </form>
     </template>
   </div>
 </template>
@@ -140,12 +111,5 @@ async function aller() {
 .groupes a { padding: 9px 10px; border-radius: 9px; text-align: center; font-weight: 700; color: var(--texte); text-decoration: none; }
 .groupes a:hover { background: var(--surface); }
 .groupes a.actif { background: var(--surface); color: var(--campagne); box-shadow: var(--ombre); }
-.aller { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; margin: -4px 0 16px; }
-.aller input {
-  width: min(100%, 330px); min-height: 38px; padding: 0 0.9em; border: 1.5px solid var(--bordure);
-  border-radius: 999px; background: var(--surface); font: inherit; font-size: 0.95rem; color: inherit;
-}
-.aller input:focus { outline: 3px solid var(--primaire-clair); border-color: var(--primaire); }
-.aller .aide { margin: 0; }
-@media print { .aller { display: none; } }
+.onglets { margin-bottom: 16px; }
 </style>

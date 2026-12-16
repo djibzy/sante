@@ -1,10 +1,10 @@
 <script setup lang="ts">
 import type { TableauDigital } from '~/types/campagnes'
 
-// « Publier une mission », côté coordination : le formulaire en quatre gestes, avec les textes
+// « Publier ou programmer », côté coordination : le formulaire en quatre gestes, avec les textes
 // déjà validés et les réseaux de la dernière mission cochés d'avance.
 const { reference, campagne, chargerCampagne, erreurCampagne } = useCampagne()
-useSeoMeta({ title: 'Publier une mission', robots: 'noindex' })
+useSeoMeta({ title: 'Publier ou programmer', robots: 'noindex' })
 const { appeler } = useApiCampagnes()
 const { quandPret } = useMoi()
 const tableau = ref<TableauDigital | null>(null)
@@ -30,8 +30,8 @@ quandPret(() => Promise.all([chargerCampagne(), charger()]), PILOTAGE)
   <section class="conteneur">
     <AccesRole :roles="PILOTAGE">
       <EnteteCampagne :campagne="campagne" :reference="reference" :erreur="erreurCampagne" />
-      <h2>Publier une mission</h2>
-      <p class="aide">Quatre gestes : le texte, les réseaux, quand, puis publier. Pour une mission du jour, programmée ou de longue durée.</p>
+      <h2>Publier ou programmer</h2>
+      <p class="aide">Le texte, les réseaux, puis publier tout de suite ou programmer un jour et une heure. Les textes déjà validés repartent sans nouvelle validation.</p>
       <div v-if="erreur" class="alerte alerte-erreur" role="alert">{{ erreur }}</div>
       <p v-if="campagne && !campagne.ouverte" class="alerte alerte-info" role="note">Cette campagne est clôturée : plus de nouvelle mission.</p>
       <FormulairePublication

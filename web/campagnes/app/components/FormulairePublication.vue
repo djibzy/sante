@@ -1,9 +1,9 @@
 <script setup lang="ts">
 import type { ContenuValide, Plan } from '~/types/campagnes'
 
-// « Publier une mission » en quatre gestes, comme on met une vidéo en ligne : ajouter le texte
-// (et son visuel), choisir les réseaux, dire quand, publier. Une mission du jour, programmée ou
-// de longue durée. L'API décide si elle s'ouvre tout de suite (le propriétaire, une direction
+// « Publier ou programmer » en quatre gestes, comme on met une vidéo en ligne : ajouter le texte
+// (et son visuel), choisir les réseaux, publier maintenant ou programmer un jour et une heure,
+// avec si l'on veut plusieurs jours d'ouverture. L'API décide si elle s'ouvre tout de suite (le propriétaire, une direction
 // qui publie seule) ou si elle attend l'accord du propriétaire (« à valider » : une direction
 // dont l'organisation le demande, un partenaire qui publie sur sa chaîne).
 const props = defineProps<{
@@ -25,14 +25,18 @@ const envoi = ref(false)
 const publiee = ref<Plan | null>(null)
 const champFichier = ref<HTMLInputElement | null>(null)
 
-type Quand = 'aujourdhui' | 'programmer' | 'longue'
+// Comme une vidéo en ligne : publier tout de suite, ou programmer une date et une heure.
+// Une mission peut en plus rester ouverte plusieurs jours.
+type Quand = 'maintenant' | 'programmer'
+const commenceApres = () => !!props.debut && props.debut > aujourdHui()
 const VIDE = () => ({
   source: 'nouveau' as 'nouveau' | 'existant',
   contenu: '', // identifiant d'un texte déjà validé
   titre: '', texte: '', motsCles: '', consignes: '',
   reseaux: [...(props.reseauxParDefaut ?? [])],
-  quand: 'aujourdhui' as Quand,
-  jour: props.debut && props.debut > aujourdHui() ? props.debut : aujourdHui(), heure: '08:00', fin: '',
+  quand: (commenceApres() ? 'programmer' : 'maintenant') as Quand,
+  jour: commenceApres() ? props.debut! : aujourdHui(), heure: '08:00',
+  plusieursJours: false, fin: '',
   rapports: '',
   relu: false, relecteur: '',
   atteste: false,
@@ -53,24 +57,34 @@ const relectureExigee = computed(() => props.relecture && (fiche.source === 'nou
 const fichierChoisi = () => champFichier.value?.files?.[0] ?? null
 
 const dates = computed(() => {
-  if (fiche.quand === 'aujourdhui') return { jour: aujourdHui(), fin: null, ouvre: null }
-  if (fiche.quand === 'programmer') return { jour: fiche.jour, fin: null, ouvre: `${fiche.jour}T${fiche.heure}:00Z` }
-  return { jour: fiche.jour, fin: fiche.fin || null, ouvre: null }
+  const maintenant = fiche.quand === 'maintenant'
+  const jour = maintenant ? aujourdHui() : fiche.jour
+  return {
+    jour,
+    fin: fiche.plusieursJours && fiche.fin ? fiche.fin : null,
+    // L'heure de Bamako est l'heure UTC.
+    ouvre: maintenant ? null : `${jour}T${fiche.heure}:00Z`,
+  }
 })
+const heurePassee = computed(() => !!dates.value.ouvre && new Date(dates.value.ouvre).getTime() <= Date.now())
 const resume = computed(() => {
   const d = dates.value
-  const quand = fiche.quand === 'aujourdhui' ? 'aujourd\'hui'
-    : fiche.quand === 'programmer' ? `le ${jourLong(d.jour)} à ${fiche.heure}`
-      : `du ${jourLong(d.jour)} au ${jourLong(d.fin)}`
+  const quand = fiche.quand === 'maintenant' ? 'publiée tout de suite' : `programmée le ${jourLong(d.jour)} à ${fiche.heure}`
+  const duree = d.fin ? `, ouverte jusqu'au ${jourLong(d.fin)}` : ''
   const n = fiche.reseaux.length
-  return `${n} réseau${n > 1 ? 'x' : ''}, ${quand}.`
+  return `${n} réseau${n > 1 ? 'x' : ''}, ${quand}${duree}.`
 })
+const libelleEnvoi = computed(() => fiche.quand === 'maintenant' ? 'Publier maintenant' : 'Programmer')
 
 async function publier(brouillon = false) {
   erreur.value = ''
   const fichier = fichierChoisi()
   if (fichier && !fiche.atteste) {
     erreur.value = 'Cochez l\'attestation avant de joindre le fichier.'
+    return
+  }
+  if (!brouillon && heurePassee.value) {
+    erreur.value = 'Cette heure est déjà passée : choisissez une heure à venir, ou « Publier maintenant ».'
     return
   }
   envoi.value = true
@@ -194,24 +208,33 @@ const message = computed(() => {
 
     <fieldset class="carte etape">
       <legend><span class="numero">3</span> Quand</legend>
-      <div class="choix-source" role="radiogroup" aria-label="Quand">
-        <label class="case"><input v-model="fiche.quand" type="radio" value="aujourdhui"> Aujourd'hui</label>
-        <label class="case"><input v-model="fiche.quand" type="radio" value="programmer"> Programmer</label>
-        <label class="case"><input v-model="fiche.quand" type="radio" value="longue"> Longue durée</label>
+      <div class="quand" role="radiogroup" aria-label="Quand">
+        <label class="option" :class="{ choisie: fiche.quand === 'maintenant' }">
+          <input v-model="fiche.quand" type="radio" value="maintenant" :disabled="commenceApres()">
+          <span><strong>Publier maintenant</strong><span class="aide">Les bénévoles la voient tout de suite.</span></span>
+        </label>
+        <label class="option" :class="{ choisie: fiche.quand === 'programmer' }">
+          <input v-model="fiche.quand" type="radio" value="programmer">
+          <span><strong>Programmer</strong><span class="aide">Elle s'ouvre seule au jour et à l'heure choisis.</span></span>
+        </label>
       </div>
-      <div v-if="fiche.quand !== 'aujourdhui'" class="grille-champs">
+      <div v-if="fiche.quand === 'programmer'" class="grille-champs">
         <div class="champ">
-          <label for="pub-jour">{{ fiche.quand === 'longue' ? 'Du' : 'Le' }}</label>
-          <ChampDate id="pub-jour" v-model="fiche.jour" required :min="debut ?? undefined" :max="fin ?? undefined" />
+          <label for="pub-jour">Le</label>
+          <ChampDate id="pub-jour" v-model="fiche.jour" required :min="debut && debut > aujourdHui() ? debut : aujourdHui()" :max="fin ?? undefined" />
         </div>
-        <div v-if="fiche.quand === 'programmer'" class="champ">
+        <div class="champ">
           <label for="pub-heure">À (heure de Bamako)</label>
           <input id="pub-heure" v-model="fiche.heure" type="time" required>
         </div>
-        <div v-else class="champ">
-          <label for="pub-fin">Au</label>
-          <ChampDate id="pub-fin" v-model="fiche.fin" required :min="fiche.jour" :max="fin ?? undefined" />
-        </div>
+      </div>
+      <label class="case">
+        <input v-model="fiche.plusieursJours" type="checkbox">
+        <span>Laisser la mission ouverte plusieurs jours</span>
+      </label>
+      <div v-if="fiche.plusieursJours" class="champ">
+        <label for="pub-fin">Ouverte jusqu'au</label>
+        <ChampDate id="pub-fin" v-model="fiche.fin" required :min="dates.jour" :max="fin ?? undefined" />
       </div>
       <details>
         <summary>Rapports des bénévoles</summary>
@@ -237,7 +260,7 @@ const message = computed(() => {
       </template>
       <p class="rappel">{{ resume }}</p>
       <div class="boutons">
-        <button type="submit" class="bouton" :disabled="envoi || !fiche.reseaux.length">Publier la mission</button>
+        <button type="submit" class="bouton" :disabled="envoi || !fiche.reseaux.length">{{ libelleEnvoi }}</button>
         <button type="button" class="bouton bouton-discret" :disabled="envoi || !fiche.reseaux.length" @click="publier(true)">Enregistrer en brouillon</button>
       </div>
     </fieldset>
@@ -254,4 +277,10 @@ const message = computed(() => {
 .reseaux { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 210px), 1fr)); gap: 4px 12px; margin-bottom: 8px; }
 blockquote { margin: 4px 0; padding: 8px 12px; border-left: 3px solid var(--primaire); background: var(--fond-doux); border-radius: 0 8px 8px 0; }
 details { margin-top: 8px; }
+.quand { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr)); gap: 8px; margin-bottom: 10px; }
+.option { display: flex; align-items: flex-start; gap: 10px; padding: 12px; border: 1.5px solid var(--bordure); border-radius: 12px; cursor: pointer; }
+.option.choisie { border-color: var(--primaire); background: var(--fond-doux); }
+.option input { margin-top: 4px; }
+.option strong { display: block; }
+.option .aide { display: block; margin: 2px 0 0; }
 </style>

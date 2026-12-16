@@ -14,6 +14,8 @@ const message = ref('')
 const envoi = ref(false)
 const confirme = ref<Cycle | null>(null)
 const copie = ref(false)
+// Après le lancement, les prérequis et les accords se replient : ils sont faits une fois.
+const replie = computed(() => pilote.value && !!campagne.value && !['brouillon', 'pret'].includes(campagne.value.cycle))
 const accords = reactive({
   validation_direction: false, validation_medicale: false, validation_structure: false,
   relecteur_clinique: '', reference_validations: '',
@@ -219,6 +221,27 @@ quandPret(async () => {
           </ul>
         </div>
 
+        <div v-if="pilote && campagne.ouverte && campagne.prerequis" class="carte fiche">
+          <h2>Recrutement des bénévoles : {{ campagne.recrutement_ouvert ? 'ouvert' : 'fermé' }}</h2>
+          <template v-if="campagne.recrutement_ouvert">
+            <p>Toute personne qui a ce lien peut créer son compte et demander à rejoindre cette campagne. Rien ne lui est ouvert avant votre décision.</p>
+            <div class="champ invitation">
+              <label for="invitation">Message à envoyer</label>
+              <textarea id="invitation" readonly rows="3" :value="invitation" />
+            </div>
+            <p v-if="copie" class="aide" role="status">Message copié.</p>
+            <div class="boutons">
+              <button type="button" class="bouton bouton-secondaire bouton-petit" @click="copierInvitation">Copier le message</button>
+              <NuxtLink :to="{ path: '/acces', query: { onglet: 'demandes', campagne: reference } }" class="bouton bouton-discret">Voir les demandes</NuxtLink>
+              <button type="button" class="bouton bouton-discret" :disabled="envoi" @click="recruter(false)">Fermer le recrutement</button>
+            </div>
+          </template>
+          <template v-else>
+            <p>La campagne n'est pas proposée aux personnes qui demandent un espace de bénévole.</p>
+            <div class="boutons"><button type="button" class="bouton bouton-secondaire bouton-petit" :disabled="envoi" @click="recruter(true)">Ouvrir le recrutement</button></div>
+          </template>
+        </div>
+
         <div class="carte fiche">
           <div class="entete-page">
             <h2>Cadrage</h2>
@@ -241,28 +264,12 @@ quandPret(async () => {
           </dl>
         </div>
 
-        <div v-if="pilote && campagne.ouverte && campagne.prerequis" class="carte fiche">
-          <h2>Recrutement des bénévoles : {{ campagne.recrutement_ouvert ? 'ouvert' : 'fermé' }}</h2>
-          <template v-if="campagne.recrutement_ouvert">
-            <p>Toute personne qui a ce lien peut créer son compte et demander à rejoindre cette campagne. Rien ne lui est ouvert avant votre décision.</p>
-            <div class="champ invitation">
-              <label for="invitation">Message à envoyer</label>
-              <textarea id="invitation" readonly rows="3" :value="invitation" />
-            </div>
-            <p v-if="copie" class="aide" role="status">Message copié.</p>
-            <div class="boutons">
-              <button type="button" class="bouton bouton-secondaire bouton-petit" @click="copierInvitation">Copier le message</button>
-              <NuxtLink :to="{ path: '/acces', query: { onglet: 'demandes', campagne: reference } }" class="bouton bouton-discret">Voir les demandes</NuxtLink>
-              <button type="button" class="bouton bouton-discret" :disabled="envoi" @click="recruter(false)">Fermer le recrutement</button>
-            </div>
-          </template>
-          <template v-else>
-            <p>La campagne n'est pas proposée aux personnes qui demandent un espace de bénévole.</p>
-            <div class="boutons"><button type="button" class="bouton bouton-secondaire bouton-petit" :disabled="envoi" @click="recruter(true)">Ouvrir le recrutement</button></div>
-          </template>
-        </div>
 
-        <template v-if="pilote && campagne.prerequis">
+        <!-- Une campagne lancée ne montre plus sa préparation en grand : elle est faite une fois,
+             avant le lancement ; elle reste lisible d'un clic. -->
+        <component :is="replie ? 'details' : 'div'" :class="{ 'carte preparation-faite': replie }">
+          <summary v-if="replie">Préparation faite avant le lancement : prérequis et accords</summary>
+          <template v-if="pilote && campagne.prerequis">
           <div class="carte fiche">
             <h2>Avant le lancement</h2>
             <ul class="controles">
@@ -301,6 +308,10 @@ quandPret(async () => {
             <div class="boutons"><button type="submit" class="bouton bouton-secondaire" :disabled="envoi">Consigner les accords</button></div>
           </form>
 
+          </template>
+        </component>
+
+        <template v-if="pilote && campagne.prerequis">
           <div class="carte fiche">
             <h2>État : {{ campagne.libelle_cycle }}</h2>
             <p v-if="campagne.cycle === 'brouillon'">En brouillon, rien n'est proposé aux bénévoles. « Prête » fige les prérequis ; « En cours » ouvre les missions.</p>
@@ -369,4 +380,7 @@ quandPret(async () => {
 .attentes { margin: 0; padding-left: 1.2em; display: grid; gap: 4px; }
 .fiche .large-champ { max-width: 640px; }
 .large-champ textarea { width: 100%; }
+.preparation-faite { padding: 12px 16px; }
+.preparation-faite > summary { cursor: pointer; font-weight: 700; }
+.preparation-faite[open] > summary { margin-bottom: 12px; }
 </style>

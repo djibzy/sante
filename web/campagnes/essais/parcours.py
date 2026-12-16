@@ -785,7 +785,7 @@ def main() -> int:
         expect(mariam.get_by_text("Vous voyez les plans publiés.")).to_be_visible()
         controle.aller(mariam, f"{base}/aujourdhui", "publications du jour, côté équipe")
         expect(mariam.get_by_text("ont publié", exact=True)).to_be_visible()
-        expect(mariam.get_by_role("link", name="Aujourd'hui", exact=True)).to_be_visible()
+        expect(mariam.get_by_role("link", name="Programmation", exact=True)).to_be_visible()
         controle.verifier(mariam, "publications du jour, côté équipe")
         controle.aller(mariam, "/annuaire", "annuaire lu par la responsable")
         expect(mariam.locator("article", has_text=benevole)).to_be_visible()
@@ -1164,15 +1164,25 @@ def main() -> int:
         salif.wait_for_url(f"{ADRESSE}/compte")
         expect(salif.locator("#second-code").get_by_text("Actif", exact=True)).to_be_visible()
 
-        # « Aller à… » : un mot suffit pour trouver la rubrique qui en parle.
-        controle.aller(proprio, base, "recherche d'une rubrique")
-        for mot, arrivee in (("budget", "moyens"), ("présences", "missions"), ("export", "bilan")):
-            champ = proprio.get_by_label("Chercher une rubrique de la campagne")
-            champ.fill(mot)
-            champ.press("Enter")
-            proprio.wait_for_url(re.compile(f"{base}/{arrivee}$"))
-            proprio.wait_for_load_state("networkidle")
-        controle.verifier(proprio, "recherche d'une rubrique")
+        # Quatre parties dans l'ordre du cycle : une campagne lancée commence par Programmation.
+        controle.aller(proprio, base, "parties de la campagne")
+        nav = proprio.get_by_role("navigation", name="Parties de la campagne")
+        parties = nav.get_by_role("link")
+        expect(parties).to_have_text(["Programmation", "Suivi", "Évaluation", "Préparation"])
+        expect(proprio.get_by_label("Chercher une rubrique de la campagne")).to_have_count(0)
+        # Lancée, la campagne replie sa préparation : elle est faite une fois, avant le lancement.
+        repli = proprio.get_by_text("Préparation faite avant le lancement")
+        expect(repli).to_be_visible()
+        expect(proprio.get_by_role("heading", name="Accords obtenus")).not_to_be_visible()
+        controle.verifier(proprio, "parties de la campagne")
+
+        # Publier ou programmer, comme une vidéo en ligne : deux choix, le bouton suit.
+        controle.aller(proprio, f"{base}/publier", "publier ou programmer")
+        expect(proprio.get_by_role("button", name="Publier maintenant")).to_be_visible()
+        proprio.get_by_role("radio", name=re.compile("^Programmer")).check()
+        expect(proprio.get_by_label("À (heure de Bamako)")).to_be_visible()
+        expect(proprio.get_by_role("button", name="Programmer", exact=True)).to_be_visible()
+        controle.verifier(proprio, "publier ou programmer")
 
         # Installation sur l'écran d'accueil : le manifeste et ses icônes sont servis.
         manifeste = visiteur.request.get(f"{ADRESSE}/site.webmanifest").json()
