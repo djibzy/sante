@@ -72,7 +72,10 @@ async function valider() {
       <h1>Mot de passe oublié</h1>
       <div v-if="erreur" class="alerte alerte-erreur" role="alert">{{ erreur }}</div>
       <form v-if="etape === 'numero'" @submit.prevent="envoyerCode">
-        <p class="aide">Nous envoyons un code dans Telegram si votre compte y est relié, sinon par SMS au numéro de votre compte.</p>
+        <p class="aide">
+          Vous recevez un code dans Telegram si votre compte y est relié, sinon par SMS quand ce service est en place.
+          Sans code reçu, demandez-en un à l'équipe, puis choisissez «&nbsp;J'ai déjà un code&nbsp;».
+        </p>
         <div class="champ">
           <label for="telephone">Numéro de téléphone</label>
           <input id="telephone" v-model="telephone" type="tel" inputmode="tel" autocomplete="tel" placeholder="76 12 34 56" required>

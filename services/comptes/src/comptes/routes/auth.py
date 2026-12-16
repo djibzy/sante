@@ -416,6 +416,17 @@ CODE_ENVOYE = (
     "Si un compte existe pour ce numéro, un code vient d'être envoyé par SMS, ou dans "
     "Telegram si le compte y est relié. Il est valable 10 minutes."
 )
+# Sans compte SMS (SMS_FOURNISSEUR=journal), rien ne part par SMS : la réponse ne le promet pas
+# et dit quoi faire. Elle ne dépend que des réglages du serveur, jamais du numéro demandé.
+CODE_SANS_SMS = (
+    "Si un compte existe pour ce numéro et qu'il est relié à Telegram, un code vient d'y être "
+    "envoyé. Il est valable 10 minutes. Aucun SMS n'est envoyé pour le moment : sans Telegram, "
+    "demandez un code à l'équipe et saisissez-le ici."
+)
+CODE_SANS_ENVOI = (
+    "Aucun code n'est envoyé pour le moment, ni par SMS ni dans Telegram : demandez un code à "
+    "l'équipe et saisissez-le ici."
+)
 CODE_INVALIDE = "Code incorrect ou expiré. Demandez un nouveau code si besoin."
 
 
@@ -489,7 +500,12 @@ async def mot_de_passe_oublie(
                 taches.add_task(bot.envoyer_code, request.app, chat_id, texte, telephone)
             else:
                 taches.add_task(codes.envoyer_sms, request.app, telephone, texte)
-    return Message(message=CODE_ENVOYE)
+    sms_en_place = p.sms_fournisseur != "journal" or getattr(
+        request.app.state, "expediteur_sms", None
+    )
+    if sms_en_place:
+        return Message(message=CODE_ENVOYE)
+    return Message(message=CODE_SANS_SMS if p.telegram_actif else CODE_SANS_ENVOI)
 
 
 @routeur.post(
