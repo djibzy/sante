@@ -532,5 +532,5 @@ une structure que rien ne cite. Le reste se clôture, s'annule ou se ferme.
 | Numéro vérifié par SMS à la création du compte | Rappeler le numéro du compte avant d'accepter une demande |
 | Vidéos longues (plus de 20 Mo) | Un lien public dans le contenu ou dans l'offre |
 | Comptabilité (pièces, paiements) | Votre comptabilité : l'outil ne garde que des montants déclarés |
-| Hors ligne | La feuille de présence imprimée ; la saisie se fait au retour du réseau |
+| Hors ligne complet | « J'ai publié » marche sans réseau : la marque reste sur le téléphone (identifiant de la mission et heure, rien d'autre) et part seule au retour du réseau, page ouverte ou rouverte. Le reste demande le réseau ; pour le terrain, la feuille de présence imprimée |
 | Notice et charte validées, déclaration à l'APDP | Elles se présentent comme des projets : essais seulement, pas de collecte réelle à grande échelle |
