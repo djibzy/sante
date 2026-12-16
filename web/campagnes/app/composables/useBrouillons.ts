@@ -3,7 +3,8 @@
  * l'enregistrement (fermeture pour inactivité, coupure, onglet fermé par erreur), la saisie se
  * retrouve au retour, pour le même compte.
  *
- * Réservé aux formulaires sans donnée nominative : aujourd'hui le cadrage d'une campagne. Une
+ * Réservé aux formulaires sans donnée nominative : aujourd'hui le cadrage d'une campagne, et les
+ * « J'ai publié » faits sans réseau (identifiant de mission et heure, `useEnvoisEnAttente`). Une
  * fiche de bénévole ou une demande d'espace ne se garde jamais ainsi. Une copie vit sept jours au
  * plus et disparaît à l'enregistrement, au refus de la reprendre ou à la déconnexion.
  */

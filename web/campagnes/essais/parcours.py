@@ -425,9 +425,18 @@ def main() -> int:
         expect(jour.get_by_role("button", name="Copier le texte")).to_be_visible()
         expect(jour.get_by_role("button", name="J'ai publié")).to_be_visible()
         controle.verifier(awa, "publication du jour")
+        # Sans réseau, « J'ai publié » reste sur le téléphone et part seul au retour du réseau.
+        controle.tolere = ("ERR_INTERNET_DISCONNECTED",)  # coupure voulue par l'étape
+        awa.context.set_offline(True)
+        jour.get_by_role("button", name="J'ai publié").click()
+        expect(jour.get_by_text("Noté sur votre téléphone.")).to_be_visible()
+        awa.context.set_offline(False)
+        expect(awa.get_by_text(re.compile("Le réseau est revenu"))).to_be_visible()
+        controle.tolere = ()
+        expect(jour.get_by_text("Merci", exact=False)).to_be_visible()
         controle.aller(awa, "/benevole/digital", "missions digitales")
-        awa.get_by_role("button", name="J'ai publié : déclarer mes compteurs").click()
-        awa.get_by_label(re.compile("Heure de publication")).fill("00:00")
+        awa.get_by_role("button", name="Mettre à jour mes compteurs").click()
+        expect(awa.get_by_label(re.compile("Heure de publication"))).to_be_disabled()
         awa.get_by_label("Lien public de votre publication").fill(
             f"https://www.facebook.com/parcours/posts/{numero}?fbclid=suivi"
         )
