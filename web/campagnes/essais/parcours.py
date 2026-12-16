@@ -240,6 +240,9 @@ def telephone_au_hasard() -> str:
 def main() -> int:
     numero = random.randint(1000, 9999)
     aujourd_hui = datetime.now(UTC).date()
+    # L'heure de Bamako est l'heure UTC. Une mission sans heure de fermeture ne prend plus de
+    # choix à 22 h : passé 21 h, le parcours lui en donne une, pour se rejouer à toute heure.
+    le_soir = datetime.now(UTC).hour >= 21
     nom_campagne = f"Parlons VIH {numero}"
     benevole, partenaire = f"Awa Parcours{numero}", f"Moussa Fondation{numero}"
     responsable = f"Mariam Coordination{numero}"
@@ -351,7 +354,22 @@ def main() -> int:
         expect(lancer.get_by_label(re.compile("^Facebook"))).to_be_checked()
         lancer.get_by_label(re.compile("^WhatsApp")).uncheck()
         controle.verifier(proprio, "lancer la journée")
-        lancer.get_by_role("button", name="Lancer la mission du jour").click()
+        if le_soir:
+            # Lancée d'un clic, la mission du jour ne prend plus de choix à 22 h : le soir, elle
+            # se compose dans le calendrier, avec une heure de fermeture.
+            controle.aller(proprio, f"{base}/digital", "mission du soir")
+            proprio.get_by_role("button", name="Composer un plan").click()
+            fiche = proprio.locator("#plan-nouveau")
+            fiche.get_by_label("État").select_option("publie")
+            fiche.get_by_label("Fermeture").fill(f"{aujourd_hui.isoformat()}T23:59")
+            fiche.get_by_label("Réseau").select_option("facebook")
+            fiche.get_by_label("Format").select_option("reel")
+            controle.verifier(proprio, "mission du soir")
+            fiche.get_by_role("button", name="Enregistrer le plan").click()
+            succes(proprio, "Plan publié")
+            controle.aller(proprio, f"{base}/aujourdhui", "lancer la journée")
+        else:
+            lancer.get_by_role("button", name="Lancer la mission du jour").click()
         expect(lancer).to_contain_text("La mission du jour est lancée")
         controle.verifier(proprio, "mission du jour lancée")
 
