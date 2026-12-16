@@ -426,11 +426,13 @@ def main() -> int:
         expect(jour.get_by_role("button", name="J'ai publié")).to_be_visible()
         controle.verifier(awa, "publication du jour")
         # Sans réseau, « J'ai publié » reste sur le téléphone et part seul au retour du réseau.
+        controle.tolere = ("ERR_INTERNET_DISCONNECTED",)  # coupure voulue par l'étape
         awa.context.set_offline(True)
         jour.get_by_role("button", name="J'ai publié").click()
         expect(jour.get_by_text("Noté sur votre téléphone.")).to_be_visible()
         awa.context.set_offline(False)
         expect(awa.get_by_text(re.compile("Le réseau est revenu"))).to_be_visible()
+        controle.tolere = ()
         expect(jour.get_by_text("Merci", exact=False)).to_be_visible()
         controle.aller(awa, "/benevole/digital", "missions digitales")
         awa.get_by_role("button", name="Mettre à jour mes compteurs").click()
