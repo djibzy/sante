@@ -17,6 +17,9 @@ la main quelques minutes après l'heure est annoncée quand même.
 preuve de vos publications ». Une fois par jour (réglage « rappels_preuves_telegram »). Rien ne
 part pour une campagne en pause.
 
+Les bénévoles sans Telegram reçoivent les deux premiers par SMS, en version courte (un rappel et
+un lien, ni titre ni lieu), si le relais SMS du service Comptes est allumé (SMS_RELAIS=true).
+
     python -m campagnes.rappels    (service campagnes-rappels)
 """
 
@@ -249,10 +252,12 @@ async def _une_fois(
     jour: date,
     action: str,
     composer: Callable[[AsyncSession], Awaitable[list[tuple[UUID, str]]]],
+    texte_sms: str | None = None,
     *,
     attendre: bool = False,
 ) -> Bilan | None:
     """Envoie les messages d'un jour sous la clé `cle`, s'ils ne sont pas déjà partis.
+    `texte_sms` : le rappel court que reçoivent par SMS ceux qui n'ont pas Telegram.
     `attendre` : tant qu'il n'y a rien à dire, le jour n'est pas compté comme fait, et le
     prochain passage réessaie."""
     async with sessions() as session:
@@ -262,7 +267,7 @@ async def _une_fois(
         messages = await composer(session)
         if attendre and not messages:
             return None
-        bilan = await messager.ecrire(messages) if messages else Bilan()
+        bilan = await messager.ecrire(messages, texte_sms) if messages else Bilan()
         if reglage is None:
             session.add(Reglage(cle=cle, valeur={"jour": jour.isoformat()}))
         else:
@@ -273,14 +278,33 @@ async def _une_fois(
             action=action,
             objet_type="rappels",
             objet_id=jour.isoformat(),
-            details={"benevoles": len(messages), "sur_telegram": bilan.relies},
+            details={
+                "benevoles": len(messages),
+                "sur_telegram": bilan.relies,
+                "par_sms": bilan.par_sms,
+            },
         )
         await session.commit()
         return bilan
 
 
+def sms_lendemain(demain: date, adresse_site: str = "") -> str:
+    """Le SMS des missions du lendemain : sans titre ni lieu (le détail est dans l'espace)."""
+    lien = f" : {adresse_site.rstrip('/')}/benevole" if adresse_site else "."
+    return f"Yasal Campagnes. Rappel : vous avez une mission {jour_en_clair(demain)}{lien}"[:160]
+
+
+def sms_matin(adresse_site: str = "") -> str:
+    """Le SMS du matin : la publication du jour est prête."""
+    lien = f" : {adresse_site.rstrip('/')}/benevole/aujourdhui" if adresse_site else "."
+    return f"Yasal Campagnes. Votre publication du jour est prête{lien}"[:160]
+
+
 async def rappeler(
-    sessions: async_sessionmaker[AsyncSession], messager: Messager, demain: date
+    sessions: async_sessionmaker[AsyncSession],
+    messager: Messager,
+    demain: date,
+    adresse_site: str = "",
 ) -> Bilan | None:
     """Envoie les rappels pour `demain`, s'ils ne sont pas déjà partis ; rien sinon."""
     return await _une_fois(
@@ -290,6 +314,7 @@ async def rappeler(
         demain,
         "rappels.envoyes",
         lambda session: messages_du_jour(session, demain),
+        sms_lendemain(demain, adresse_site),
     )
 
 
@@ -307,6 +332,7 @@ async def rappeler_le_matin(
         jour,
         "rappels.matin_envoyes",
         lambda session: messages_du_matin(session, jour, adresse_site),
+        sms_matin(adresse_site),
         attendre=True,
     )
 
@@ -344,14 +370,25 @@ async def veiller(
                     sessions, messager, maintenant.date(), parametres.adresse_site
                 )
                 if bilan is not None:
-                    journal.info("Rappels du matin envoyés : %s par Telegram", bilan.relies)
+                    journal.info(
+                        "Rappels du matin envoyés : %s par Telegram, %s par SMS",
+                        bilan.relies,
+                        bilan.par_sms,
+                    )
             except Exception:  # noqa: BLE001 - Comptes injoignable : nouvel essai plus tard
                 journal.exception("Rappels du matin non envoyés")
         if maintenant.hour >= parametres.heure_rappels:
             try:
-                bilan = await rappeler(sessions, messager, maintenant.date() + timedelta(days=1))
+                bilan = await rappeler(
+                    sessions,
+                    messager,
+                    maintenant.date() + timedelta(days=1),
+                    parametres.adresse_site,
+                )
                 if bilan is not None:
-                    journal.info("Rappels envoyés : %s par Telegram", bilan.relies)
+                    journal.info(
+                        "Rappels envoyés : %s par Telegram, %s par SMS", bilan.relies, bilan.par_sms
+                    )
             except Exception:  # noqa: BLE001 - Comptes injoignable : nouvel essai plus tard
                 journal.exception("Rappels non envoyés")
             try:

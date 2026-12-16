@@ -295,12 +295,45 @@ async def test_un_fichier_fait_partie_de_la_version_du_contenu(
     remis = await ok(await client.get(f"{API}/espace-benevole/fichiers", headers=awa))
     assert [f["contenu"] for f in remis["campagnes"][0]["fichiers"]] == ["Où se faire dépister"]
 
+    # La miniature d'une vidéo d'un texte validé se voit aussi : la changer demande une
+    # nouvelle validation, et la vidéo n'est plus remise d'ici là.
+    video = await _deposer(
+        client, ref, "clip.mp4", MP4, contenu_id=valide["id"], pour_benevoles=True
+    )
+    contenus = await ok(await client.get(f"{API}/campagnes/{ref}/contenus", headers=PROPRIETAIRE))
+    await ok(
+        await client.post(
+            f"{API}/contenus/{valide['id']}/validation",
+            headers=PROPRIETAIRE,
+            json={
+                "valide_direction": True, "valide_medical": True, "relecteur": "Dr Keïta",
+                "reference": "Validation du 2 décembre",
+                "revision_attendue": contenus[0]["revision"],
+            },
+        )
+    )  # fmt: skip
+    assert (await client.get(f"{API}/fichiers/{video['id']}", headers=awa)).status_code == 200
+    await ok(
+        await client.put(
+            f"{API}/fichiers/{video['id']}/miniature",
+            headers=PROPRIETAIRE,
+            files={"miniature": ("vignette.jpg", _photo(), "image/jpeg")},
+        )
+    )
+    contenus = await ok(await client.get(f"{API}/campagnes/{ref}/contenus", headers=PROPRIETAIRE))
+    assert contenus[0]["approuve"] is False
+    assert (await client.get(f"{API}/fichiers/{video['id']}", headers=awa)).status_code == 404
+    assert (
+        await client.delete(f"{API}/fichiers/{video['id']}", headers=PROPRIETAIRE)
+    ).status_code == 204
+    version = contenus[0]["version"] + 1
+
     # Le retirer change encore la version. Un contenu d'une autre campagne est refusé.
     assert (
         await client.delete(f"{API}/fichiers/{visuel['id']}", headers=PROPRIETAIRE)
     ).status_code == 204
     contenus = await ok(await client.get(f"{API}/campagnes/{ref}/contenus", headers=PROPRIETAIRE))
-    assert contenus[0]["version"] == 3 and contenus[0]["approuve"] is False
+    assert contenus[0]["version"] == version + 1 and contenus[0]["approuve"] is False
     autre = await campagne(client, nom="Autre campagne")
     await _deposer(client, autre["reference"], "v.jpg", _photo(), 422, contenu_id=valide["id"])
 

@@ -133,9 +133,11 @@ async def test_la_capture_jointe_au_releve(app: FastAPI, client: AsyncClient) ->
 class FauxMessager:
     def __init__(self) -> None:
         self.messages: list[tuple[Any, str]] = []
+        self.sms: list[str | None] = []
 
-    async def ecrire(self, messages: list[tuple[Any, str]]) -> Bilan:
+    async def ecrire(self, messages: list[tuple[Any, str]], texte_sms: str | None = None) -> Bilan:
         self.messages.extend(messages)
+        self.sms.append(texte_sms)
         return Bilan(relies=len(messages), non_relies=0)
 
 

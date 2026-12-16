@@ -1,14 +1,19 @@
 """Annonces de la coordination et rappels des missions par le bot Telegram (tenu par Comptes)."""
 
+import json
 from datetime import UTC, date, datetime
 from typing import Any
 from uuid import UUID
 
+import httpx
 import pytest
 from fastapi import FastAPI
 from httpx import AsyncClient
+from pydantic import SecretStr
 
 from campagnes import horloge, rappels
+from campagnes import messager as messager_module
+from campagnes.config import ParametresCampagnes
 from campagnes.messager import Bilan
 
 from .aides import (
@@ -39,10 +44,12 @@ class FauxMessager:
 
     def __init__(self) -> None:
         self.messages: list[tuple[UUID, str]] = []
+        self.sms: list[str | None] = []
         self.relies: set[UUID] = set()
 
-    async def ecrire(self, messages: list[tuple[UUID, str]]) -> Bilan:
+    async def ecrire(self, messages: list[tuple[UUID, str]], texte_sms: str | None = None) -> Bilan:
         self.messages.extend(messages)
+        self.sms.append(texte_sms)
         nombre = sum(1 for c, _ in messages if c in self.relies)
         return Bilan(relies=nombre, non_relies=len(messages) - nombre)
 
@@ -150,6 +157,10 @@ async def test_rappel_des_missions_du_lendemain(
     assert "mercredi 2 décembre" in texte
     assert "08:30–11:30 · Accueil des participants, Marché de Médine" in texte
     assert "Référent : Mariam" in texte and ca["reference"] in texte
+    # Pour qui n'a pas Telegram, un SMS court : le jour, sans titre ni lieu.
+    [sms] = messager.sms
+    assert sms is not None and "mercredi 2 décembre" in sms and len(sms) <= 160
+    assert "Médine" not in sms and "Accueil" not in sms
     # Une seule fois par jour, même si le service redémarre.
     assert await rappels.rappeler(app.state.sessions, messager, DEMAIN) is None
     assert len(messager.messages) == 1
@@ -184,6 +195,10 @@ async def test_les_publications_du_jour_sont_annoncees_le_matin(
     assert "publications du jour sont prêtes" in texte and "mardi 1 décembre" in texte
     assert "Facebook, TikTok" in texte and ca["reference"] in texte
     assert "https://campagnes.exemple.ml/benevole/aujourdhui" in texte
+    assert messager.sms == [
+        "Yasal Campagnes. Votre publication du jour est prête : "
+        "https://campagnes.exemple.ml/benevole/aujourdhui"
+    ]
     # Une seule fois par jour ; rien un jour sans plan publié.
     assert await rappels.rappeler_le_matin(app.state.sessions, messager, jour) is None
     await rappels.rappeler_le_matin(app.state.sessions, messager, DEMAIN)
@@ -242,3 +257,31 @@ async def test_l_annonce_du_matin_dit_l_heure_d_ouverture_et_se_tait_en_pause(
     )
     async with app.state.sessions() as session:
         assert await rappels.messages_du_matin(session, date.fromisoformat(JOUR)) == []
+
+
+async def test_le_messager_transmet_le_texte_court_a_comptes(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Le texte SMS part avec les messages ; Comptes répond combien partiront par SMS."""
+    recus: list[dict[str, Any]] = []
+
+    def repondre(requete: httpx.Request) -> httpx.Response:
+        recus.append(json.loads(requete.content))
+        return httpx.Response(200, json={"relies": 1, "non_relies": 2, "par_sms": 2})
+
+    vrai_client = httpx.AsyncClient
+    monkeypatch.setattr(
+        messager_module.httpx,
+        "AsyncClient",
+        lambda **options: vrai_client(transport=httpx.MockTransport(repondre), **options),
+    )
+    parametres = ParametresCampagnes(
+        url_comptes="http://comptes:8000", cle_services=SecretStr("cle")
+    )
+    envoi = [(UUID(int=1), "Long message"), (UUID(int=2), "Long message")]
+    bilan = await messager_module.MessagerComptes(parametres).ecrire(envoi, "Rappel court")
+    assert (bilan.relies, bilan.non_relies, bilan.par_sms) == (1, 2, 2)
+    assert recus[0]["texte_sms"] == "Rappel court"
+    # Sans texte court, la clé n'est pas envoyée (Comptes plus ancien : rien ne change).
+    await messager_module.MessagerComptes(parametres).ecrire(envoi)
+    assert "texte_sms" not in recus[1]

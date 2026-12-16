@@ -77,6 +77,9 @@ caisse (reçu moins payé). Ce sont des montants que vous déclarez : l'outil ne
 n'encaisse rien, et les pièces comptables restent dans votre comptabilité. Le partenaire qui a
 un accès voit sa propre ligne dans son espace, jamais le budget ni les autres partenaires.
 
+**Pour les bénévoles** : `docs/campagnes-benevole-en-bref.md` tient sur une page, à imprimer ou à
+envoyer en photo. Le reste de ce guide est pour l'équipe.
+
 **Les fichiers** (onglet **Fichiers**). Supports à diffuser, scripts, quiz, logos, preuves en
 totaux : image, PDF, audio (une version enregistrée en bambara, par exemple) ou vidéo MP4,
 20 Mo au plus par fichier (200 Mo pour une vidéo), 2 Go par campagne. Seuls le propriétaire et la direction déposent,
@@ -122,7 +125,9 @@ semaine.
 
 **Les vidéos et leurs miniatures.** En déposant une vidéo, ajoutez sa **miniature** (une image
 PNG, JPEG ou WebP) : c'est l'aperçu que les bénévoles voient avant de la télécharger. Elle se
-change ensuite avec **Changer la miniature** sur la fiche de la vidéo. Pour ne pas remplir le
+change ensuite avec **Changer la miniature** sur la fiche de la vidéo. Sur la vidéo d'un texte
+déjà validé, changer la miniature remet le texte à valider, comme un fichier ajouté : tout ce que
+voient les bénévoles et les partenaires passe par la relecture. Pour ne pas remplir le
 serveur, **les vidéos et leurs miniatures sont retirées un jour après la clôture** de la
 campagne (entretien de la nuit) : une fois la campagne clôturée, chaque bénévole voit jusqu'à
 quand la récupérer. Les autres fichiers (affiches, PDF, logos) restent. Rouvrir la campagne
@@ -199,7 +204,7 @@ campagne de santé (P-Process) : on prépare une fois, puis on ne fait que progr
 
 | Partie | Rubriques |
 | --- | --- |
-| **Programmation** | Publier ou programmer, Calendrier, Lancer la journée, Activités, Missions |
+| **Programmation** | Une seule page : Publier ou programmer, ouvertes maintenant, programmées, à reprendre ; puis Lancer la journée, Calendrier, Activités, Missions |
 | **Suivi** | Tableau du jour, À valider, Relevés, Indicateurs, Bénévoles, Signalements |
 | **Évaluation** | Statistiques, Bilan et rapport |
 | **Préparation** | Cadrage, Plan, Textes à valider, Bibliothèque, Fichiers, Budget et partenaires |
@@ -207,16 +212,27 @@ campagne de santé (P-Process) : on prépare une fois, puis on ne fait que progr
 Tant que la campagne est en brouillon ou prête, **Préparation** vient en premier ; une fois
 lancée, elle passe en dernier. Chacun ne voit que les rubriques de son rôle.
 
-**Publier ou programmer** (Programmation, propriétaire et direction) : comme on met une vidéo en
-ligne. 1. *Ajouter* : un nouveau texte (titre, texte, mots-dièse) ou un texte déjà validé, et si
-l'on veut un visuel, une vidéo ou un son. 2. *Décrire* : les réseaux (ceux de la dernière
-mission sont cochés d'avance) et des consignes. 3. *Quand* : **Publier maintenant** (les
-bénévoles la voient tout de suite) ou **Programmer** (un jour et une heure de Bamako, 10 h
+**La page Programmation** n'a pas de sous-menu : tout ce qui est prévu pour les bénévoles y tient.
+En haut, le bouton **Publier ou programmer** et quatre chiffres (ouvertes maintenant,
+programmées, en attente d'accord, brouillons). Puis les missions ouvertes, les missions
+programmées rangées par jour avec leur heure d'ouverture, celles à reprendre (en attente
+d'accord, brouillons), et les outils d'organisation : Lancer la journée, Calendrier, Activités,
+Missions. Sur chacun de ces écrans, « ← Programmation » ramène à la page.
+
+**Publier ou programmer** (Programmation, propriétaire et direction) : quatre étapes, une à la
+fois ; « Suivant » ne passe que si l'étape est complète, et dit ce qui manque.
+1. *Contenu* : un nouveau texte (titre, texte, mots-dièse) ou un texte déjà validé, et si l'on
+veut un visuel, une vidéo ou un son (avec l'attestation). 2. *Réseaux* : ceux de la dernière
+mission sont cochés d'avance, et des consignes. 3. *Programmer* : **Publier maintenant** (les
+bénévoles la voient dès l'envoi) ou **Programmer** (un jour et une heure de Bamako, 10 h
 proposée : elle s'ouvre seule) ; « Laisser la mission ouverte plusieurs jours » la garde ouverte
 jusqu'à une date (par exemple tout le mois) ; « Preuves acceptées jusqu'au » (un jour et une
-heure) se règle dans le même écran.
-4. *Publier maintenant* ou *Programmer*. Une heure déjà passée est refusée. Un texte déjà validé
-repart sans nouvelle validation ; seul un texte nouveau ou modifié la demande.
+heure) se règle ici aussi.
+4. *Vérifier et publier* : le récapitulatif (contenu, réseaux, moment, chacun avec « Modifier »),
+la relecture du professionnel de santé si la campagne l'exige, puis **Publier maintenant** ou
+**Programmer**, ou « Enregistrer en brouillon ». Une étape faite se rouvre en touchant son nom en
+haut, sans perdre la saisie. Une heure déjà passée est refusée. Un texte déjà validé repart sans
+nouvelle validation ; seul un texte nouveau ou modifié la demande.
 
 **Les heures d'une mission**, à l'heure de Bamako, quand rien d'autre n'est choisi : elle ouvre à
 la publication (ou à l'heure programmée, 10 h d'habitude), **ne prend plus de choix à 22 h** son
@@ -246,7 +262,7 @@ l'auteur la coche et nomme le professionnel dans l'écran de publication.
 
 **Les chaînes.** Chaque structure partenaire qui a un accès à la campagne a sa chaîne, comme un
 vidéaste a la sienne ; YASAL a la sienne aussi. Dans son espace, le partenaire touche « Publier
-une mission sur ma chaîne » : même écran en quatre gestes. Sa mission attend toujours l'accord
+une mission sur ma chaîne » : mêmes quatre étapes. Sa mission attend toujours l'accord
 du propriétaire, qui veille à ce qu'un message de santé soit juste.
 
 **La Bibliothèque** (Préparation → Bibliothèque ; pour un bénévole, en bas de « Aujourd'hui » ;
@@ -329,7 +345,14 @@ prend une publication, copie le texte, publie sur son propre compte, puis décla
 (heure de publication, lien public, vues, réactions…) et, s'il le veut, **son compte rendu** :
 quelques mots (200 caractères) sur ce qui a marché ou une difficulté, jamais un nom ni une
 information de santé. Il peut joindre **une capture d'écran** de sa publication ; la direction
-l'ouvre dans **Relevés** (« Voir la capture d'écran »). Chaque soir à l'heure des rappels, le bot
+l'ouvre dans **Relevés** (« Voir la capture d'écran »).
+
+**Mes compteurs du soir** (en haut de **Mes publications**, côté bénévole) : toutes les
+publications dont les preuves sont ouvertes, sur un seul écran. Les chiffres de la dernière fois
+sont déjà remplis (ils sont cumulatifs) ; le bénévole change ce qui a bougé, ajoute le lien s'il
+manque et, s'il veut, une capture, puis touche **Envoyer** une seule fois. Le jour et l'heure de
+publication viennent de « J'ai publié » ; une publication pas encore marquée se coche « Je l'ai
+publiée ». Rien n'est envoyé pour une publication qui n'a pas changé. Chaque soir à l'heure des rappels, le bot
 Telegram rappelle à chacun ses publications restées sans preuve, tant que leur mission accepte
 encore les rapports.
 **Contenu complet de la mission** : un contenu a un titre, un texte, des mots-clés et mots-dièse
@@ -541,9 +564,9 @@ une structure que rien ne cite. Le reste se clôture, s'annule ou se ferme.
 
 | Manque | En attendant |
 |---|---|
-| Notifications par SMS | Les alertes Telegram de la messagerie et des rappels ; le message prêt à copier de la campagne pour qui n'a pas Telegram |
+| SMS pour tout | Les rappels (missions du lendemain, publication du jour) partent par SMS à qui n'a pas Telegram, une fois le compte SMS ouvert et `SMS_RELAIS=true` dans `infra/.env` (deux SMS au plus par personne et par jour, version courte : le jour et un lien, ni titre ni lieu). Les annonces et la messagerie restent sur Telegram ; pour les autres, le message prêt à copier |
 | Numéro vérifié par SMS à la création du compte | Rappeler le numéro du compte avant d'accepter une demande |
-| Vidéos longues (plus de 20 Mo) | Un lien public dans le contenu ou dans l'offre |
+| Vidéos de plus de 200 Mo | Un lien public dans le contenu ou dans l'offre ; mieux, une version allégée (une vidéo de 15 Mo se télécharge sur un petit forfait) |
 | Comptabilité (pièces, paiements) | Votre comptabilité : l'outil ne garde que des montants déclarés |
-| Hors ligne | La feuille de présence imprimée ; la saisie se fait au retour du réseau |
+| Hors ligne complet | « J'ai publié » marche sans réseau : la marque reste sur le téléphone (identifiant de la mission et heure, rien d'autre) et part seule au retour du réseau, page ouverte ou rouverte. Le reste demande le réseau ; pour le terrain, la feuille de présence imprimée |
 | Notice et charte validées, déclaration à l'APDP | Elles se présentent comme des projets : essais seulement, pas de collecte réelle à grande échelle |

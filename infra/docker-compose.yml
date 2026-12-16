@@ -62,11 +62,15 @@ services:
       # Clé que les autres services présentent pour écrire par le bot (route /interne, fermée
       # par Caddy depuis l'extérieur). Tirée au hasard par infra/installer.sh.
       COMPTES_CLE_SERVICES: ${CLE_SERVICES:-}
+      # Rappels des produits par SMS aux comptes sans Telegram (comptes.relais_sms).
+      COMPTES_SMS_RELAIS_ACTIF: ${SMS_RELAIS:-false}
+      COMPTES_SMS_RELAIS_PAR_JOUR: ${SMS_RELAIS_PAR_JOUR:-2}
     depends_on:
       postgres: { condition: service_healthy }
 
-  # Le bot Telegram lit ses messages (relier un compte, /aide, /delier). Sans jeton réglé, il
-  # attend sans rien faire. Aucune adresse publique : il interroge Telegram lui-même.
+  # Le bot Telegram lit ses messages (relier un compte, /aide, /delier) et remet sa boîte
+  # d'envoi ; le relais SMS des rappels tourne ici aussi (SMS_RELAIS=true). Sans jeton ni relais,
+  # il attend sans rien faire. Aucune adresse publique : il interroge Telegram lui-même.
   comptes-telegram:
     build:
       context: ..
@@ -80,6 +84,12 @@ services:
       COMPTES_DATABASE_URL: postgresql+asyncpg://comptes:${COMPTES_DB_MOT_DE_PASSE}@postgres:5432/comptes
       COMPTES_TELEGRAM_JETON: ${TELEGRAM_JETON:-}
       COMPTES_TELEGRAM_BOT: ${TELEGRAM_BOT:-}
+      COMPTES_SMS_RELAIS_ACTIF: ${SMS_RELAIS:-false}
+      COMPTES_SMS_FOURNISSEUR: ${SMS_FOURNISSEUR:-journal}
+      COMPTES_SMS_EXPEDITEUR: ${SMS_EXPEDITEUR:-}
+      COMPTES_SMS_NOM_EXPEDITEUR: ${SMS_NOM_EXPEDITEUR:-}
+      COMPTES_ORANGE_CLIENT_ID: ${ORANGE_CLIENT_ID:-}
+      COMPTES_ORANGE_CLIENT_SECRET: ${ORANGE_CLIENT_SECRET:-}
       # Le bouton « Boutique » du bot ouvre la mini-app de vente de Bibou.
       COMPTES_TELEGRAM_MINI_APP: https://boutique.${DOMAINE}/telegram
     depends_on:
