@@ -13,7 +13,7 @@ from httpx import AsyncClient
 from pydantic import SecretStr
 from sqlalchemy import select
 
-from comptes import telegram
+from comptes import relais_sms, telegram
 from comptes.models import JournalAudit, LiaisonTelegram, Utilisateur
 
 from .conftest import MOT_DE_PASSE, entete, inscrire
@@ -298,7 +298,7 @@ async def test_un_service_ecrit_aux_comptes_relies(
     ]
     reponse = await ecrire(client, envoi)
     assert reponse.status_code == 200, reponse.text
-    assert reponse.json() == {"relies": 1, "non_relies": 1}
+    assert reponse.json() == {"relies": 1, "non_relies": 1, "par_sms": 0}
 
     assert await telegram.distribuer_un_lot(app.state.sessions, bot) == 1  # type: ignore[arg-type]
     assert bot.messages[-1] == (CHAT, "Rappel : stand demain à 9 h")
@@ -336,7 +336,7 @@ async def test_bot_bloque_la_liaison_tombe(
 async def test_sans_bot_rien_ne_part(client: AsyncClient, services: str) -> None:
     jetons = await inscrire(client)
     reponse = await ecrire(client, [{"compte_id": jetons["utilisateur"]["id"], "texte": "x"}])
-    assert reponse.json() == {"relies": 0, "non_relies": 1}
+    assert reponse.json() == {"relies": 0, "non_relies": 1, "par_sms": 0}
 
 
 def init_data(utilisateur_id: int = CHAT, jeton: str = JETON, age: int = 0, **autres: str) -> str:
@@ -418,3 +418,71 @@ async def test_commande_boutique(app: FastAPI, bot: FauxBot) -> None:
     assert await recu(app, bot, "/boutique") == telegram.BOUTIQUE_ABSENTE
     app.state.parametres.telegram_mini_app = "https://boutique.exemple.ml/telegram"
     assert await recu(app, bot, "/boutique") == telegram.BOUTIQUE
+
+
+class FauxExpediteur:
+    def __init__(self, en_panne: bool = False) -> None:
+        self.envoyes: list[tuple[str, str]] = []
+        self.en_panne = en_panne
+
+    async def envoyer(self, destinataire: str, message: str) -> str | None:
+        if self.en_panne:
+            raise RuntimeError("fournisseur indisponible")
+        self.envoyes.append((destinataire, message))
+        return None
+
+
+async def test_relais_sms_pour_les_comptes_sans_telegram(
+    app: FastAPI, client: AsyncClient, bot: FauxBot, services: str
+) -> None:
+    awa = await inscrire(client)
+    moussa = await inscrire(client, "76 00 00 02", "Moussa Keïta")
+    await relier(app, client, bot, awa)
+    envoi = [
+        {"compte_id": awa["utilisateur"]["id"], "texte": "Les publications du jour sont prêtes"},
+        {"compte_id": moussa["utilisateur"]["id"], "texte": "Les publications du jour sont prêtes"},
+    ]
+    corps = {"source": "campagnes", "messages": envoi, "texte_sms": "Votre publication du jour"
+             " est prête : https://campagnes.exemple.ml/benevole/aujourdhui"}  # fmt: skip
+    entetes = {"X-Cle-Service": CLE}
+
+    # Relais éteint (par défaut) : rien par SMS.
+    reponse = await client.post("/interne/v1/telegram/messages", json=corps, headers=entetes)
+    assert reponse.json() == {"relies": 1, "non_relies": 1, "par_sms": 0}
+
+    # Allumé : seul le compte sans Telegram reçoit le SMS, au plus deux par jour.
+    app.state.parametres.sms_relais_actif = True
+    for attendu in (1, 1, 0):
+        reponse = await client.post("/interne/v1/telegram/messages", json=corps, headers=entetes)
+        assert reponse.json()["par_sms"] == attendu
+
+    expediteur = FauxExpediteur()
+    assert await relais_sms.distribuer_un_lot(app.state.sessions, expediteur) == 2
+    assert [d for d, _ in expediteur.envoyes] == ["+22376000002", "+22376000002"]
+    assert "publication du jour est prete" in expediteur.envoyes[0][1]  # alphabet GSM
+    assert await relais_sms.distribuer_un_lot(app.state.sessions, expediteur) == 0
+
+    # Les rappels reçus par SMS sont dans « mes données ».
+    donnees = (await client.get("/api/v1/auth/mes-donnees", headers=entete(moussa))).json()
+    assert len(donnees["rappels_sms"]) == 2 and donnees["rappels_sms"][0]["envoye"] is True
+
+
+async def test_relais_sms_reessaie_puis_abandonne(
+    app: FastAPI, client: AsyncClient, services: str
+) -> None:
+    moussa = await inscrire(client, "76 00 00 02", "Moussa Keïta")
+    app.state.parametres.sms_relais_actif = True
+    corps = {
+        "source": "campagnes",
+        "messages": [{"compte_id": moussa["utilisateur"]["id"], "texte": "Rappel"}],
+        "texte_sms": "Rappel : vos missions de demain",
+    }
+    reponse = await client.post(
+        "/interne/v1/telegram/messages", json=corps, headers={"X-Cle-Service": CLE}
+    )
+    assert reponse.json() == {"relies": 0, "non_relies": 1, "par_sms": 1}
+    en_panne = FauxExpediteur(en_panne=True)
+    for _ in range(relais_sms.ESSAIS_MAX):
+        assert await relais_sms.distribuer_un_lot(app.state.sessions, en_panne) == 1
+    # Abandonné : il ne repart plus.
+    assert await relais_sms.distribuer_un_lot(app.state.sessions, FauxExpediteur()) == 0

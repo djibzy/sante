@@ -425,9 +425,18 @@ def main() -> int:
         expect(jour.get_by_role("button", name="Copier le texte")).to_be_visible()
         expect(jour.get_by_role("button", name="J'ai publié")).to_be_visible()
         controle.verifier(awa, "publication du jour")
+        # Sans réseau, « J'ai publié » reste sur le téléphone et part seul au retour du réseau.
+        controle.tolere = ("ERR_INTERNET_DISCONNECTED",)  # coupure voulue par l'étape
+        awa.context.set_offline(True)
+        jour.get_by_role("button", name="J'ai publié").click()
+        expect(jour.get_by_text("Noté sur votre téléphone.")).to_be_visible()
+        awa.context.set_offline(False)
+        expect(awa.get_by_text(re.compile("Le réseau est revenu"))).to_be_visible()
+        controle.tolere = ()
+        expect(jour.get_by_text("Merci", exact=False)).to_be_visible()
         controle.aller(awa, "/benevole/digital", "missions digitales")
-        awa.get_by_role("button", name="J'ai publié : déclarer mes compteurs").click()
-        awa.get_by_label(re.compile("Heure de publication")).fill("00:00")
+        awa.get_by_role("button", name="Mettre à jour mes compteurs").click()
+        expect(awa.get_by_label(re.compile("Heure de publication"))).to_be_disabled()
         awa.get_by_label("Lien public de votre publication").fill(
             f"https://www.facebook.com/parcours/posts/{numero}?fbclid=suivi"
         )
@@ -463,11 +472,16 @@ def main() -> int:
         # version confirmée reste comptée, dans le déclaré comme dans le relu.
         controle.aller(awa, "/benevole/digital", "mise à jour du relevé")
         expect(awa.locator(".pastille", has_text="Relu")).to_be_visible()
-        awa.get_by_role("button", name="Mettre à jour mes compteurs").click()
-        expect(awa.get_by_label(re.compile("Heure de publication"))).to_be_disabled()
-        awa.get_by_label("Vues", exact=True).fill("90000")
-        awa.get_by_role("button", name="Envoyer mon relevé").click()
-        succes(awa, "Relevé enregistré")
+        # Le soir, un seul écran pour toutes ses publications : les chiffres de la dernière fois
+        # sont repris, on ne change que ce qui a bougé, un seul bouton envoie.
+        soir = awa.locator(".soir")
+        soir.get_by_role("button", name="Déclarer mes compteurs").click()
+        expect(soir.get_by_label("Vues", exact=True)).to_have_value("120")
+        expect(soir.get_by_role("button", name="Rien de nouveau à envoyer")).to_be_disabled()
+        controle.verifier(awa, "compteurs du soir")
+        soir.get_by_label("Vues", exact=True).fill("90000")
+        soir.get_by_role("button", name="Envoyer (1)").click()
+        expect(soir.get_by_role("status")).to_contain_text("1 publication déclarée")
         controle.aller(proprio, f"{base}/releves", "relevé non retenu")
         releve = proprio.locator("article", has_text=benevole)
         expect(releve).to_contain_text("90 000")
@@ -1176,13 +1190,47 @@ def main() -> int:
         expect(proprio.get_by_role("heading", name="Accords obtenus")).not_to_be_visible()
         controle.verifier(proprio, "parties de la campagne")
 
-        # Publier ou programmer, comme une vidéo en ligne : deux choix, le bouton suit.
+        # La Programmation est une seule page, sans sous-menu : ce qui est ouvert, programmé, à
+        # reprendre, et les outils d'organisation ; on en sort et on y revient par un fil.
+        controle.aller(proprio, f"{base}/programmation", "programmation sur une page")
+        expect(proprio.get_by_role("heading", name="Programmation", exact=True)).to_be_visible()
+        expect(proprio.get_by_role("navigation", name="Rubriques")).to_have_count(0)
+        expect(proprio.get_by_role("heading", name="Programmées")).to_be_visible()
+        expect(proprio.get_by_role("link", name=re.compile("^Calendrier"))).to_be_visible()
+        controle.verifier(proprio, "programmation sur une page")
+        controle.aller(proprio, f"{base}/digital", "calendrier, sous la programmation")
+        expect(proprio.get_by_role("link", name="← Programmation")).to_be_visible()
+        controle.verifier(proprio, "calendrier, sous la programmation")
+
+        # Publier ou programmer, en quatre étapes : on n'avance que si l'étape est complète, on
+        # programme avant de publier, on vérifie tout à la dernière.
         controle.aller(proprio, f"{base}/publier", "publier ou programmer")
-        expect(proprio.get_by_role("button", name="Publier maintenant")).to_be_visible()
+        expect(proprio.get_by_text("Étape 1 sur 4")).to_be_visible()
+        if proprio.get_by_label("Un nouveau texte").count():
+            proprio.get_by_label("Un nouveau texte").check()
+        proprio.get_by_role("button", name="Suivant").click()
+        expect(proprio.get_by_role("alert")).to_contain_text("titre")
+        proprio.get_by_label("Titre", exact=True).fill("Où se faire dépister")
+        proprio.get_by_label("Texte à publier").fill("Le dépistage est gratuit et confidentiel.")
+        proprio.get_by_role("button", name="Suivant").click()
+        expect(proprio.get_by_text("Étape 2 sur 4")).to_be_visible()
+        reseau = proprio.locator(".reseaux input[type=checkbox]").first
+        if not reseau.is_checked():
+            reseau.check()
+        proprio.get_by_role("button", name="Suivant").click()
+        expect(proprio.get_by_text("Étape 3 sur 4")).to_be_visible()
         proprio.get_by_role("radio", name=re.compile("^Programmer")).check()
         expect(proprio.get_by_label("À (heure de Bamako)")).to_be_visible()
+        proprio.get_by_role("button", name="Suivant").click()
+        expect(proprio.get_by_text("Étape 4 sur 4")).to_be_visible()
+        expect(proprio.get_by_text("Où se faire dépister")).to_be_visible()
         expect(proprio.get_by_role("button", name="Programmer", exact=True)).to_be_visible()
         controle.verifier(proprio, "publier ou programmer")
+        # Une étape faite se rouvre d'un appui ; la saisie reste.
+        etapes = proprio.get_by_role("list", name="Étapes de la publication")
+        etapes.get_by_role("button", name="Contenu").click()
+        texte = "Le dépistage est gratuit et confidentiel."
+        expect(proprio.get_by_label("Texte à publier")).to_have_value(texte)
 
         # Installation sur l'écran d'accueil : le manifeste et ses icônes sont servis.
         manifeste = visiteur.request.get(f"{ADRESSE}/site.webmanifest").json()

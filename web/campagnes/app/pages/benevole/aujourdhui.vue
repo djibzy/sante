@@ -107,7 +107,9 @@ async function publie(m: MissionDigitale) {
     })
     recue.value = m.id
   } catch (e) {
-    erreur.value = messageApi(e)
+    // Pas de réseau : la marque reste sur le téléphone, avec l'heure du geste, et partira seule.
+    if (estSansReseau(e)) mettreDeCote({ affectation_id: m.id, publie_le: maintenant })
+    else erreur.value = messageApi(e)
   } finally {
     envoi.value = null
     await charger()
@@ -116,7 +118,25 @@ async function publie(m: MissionDigitale) {
 
 const prenom = computed(() => (moi.value?.nom ?? '').split(/[ ,]/)[0])
 
-quandPret(charger, ['benevole'])
+// Les « J'ai publié » faits sans réseau partent dès qu'il revient.
+const { enAttente, relire, mettreDeCote, envoyer, attend } = useEnvoisEnAttente()
+const reseauRevenu = ref(0)
+async function rattraper() {
+  relire()
+  if (!enAttente.value.length) return
+  const parties = await envoyer()
+  if (parties) {
+    reseauRevenu.value = parties
+    await charger()
+  }
+}
+onMounted(() => window.addEventListener('online', rattraper))
+onBeforeUnmount(() => window.removeEventListener('online', rattraper))
+
+quandPret(async () => {
+  await rattraper()
+  await charger()
+}, ['benevole'])
 </script>
 
 <template>
@@ -127,6 +147,9 @@ quandPret(charger, ['benevole'])
       <div v-if="erreur" class="alerte alerte-erreur" role="alert">{{ erreur }}</div>
       <p v-if="!espace && !erreur" class="aide" role="status">Chargement…</p>
       <MesRappels />
+      <p v-if="reseauRevenu" class="alerte alerte-succes" role="status">
+        Le réseau est revenu : {{ reseauRevenu }} publication{{ reseauRevenu > 1 ? 's' : '' }} notée{{ reseauRevenu > 1 ? 's' : '' }} sans réseau {{ reseauRevenu > 1 ? 'sont parties' : 'est partie' }}.
+      </p>
 
       <template v-for="c in ouvertes" :key="c.reference">
         <MarqueCampagne class="marque-du-jour" :reference="c.reference" :nom="c.nom" :identite="c.identite" niveau="p" :taille="40" />
@@ -155,7 +178,11 @@ quandPret(charger, ['benevole'])
           </template>
           <p v-else class="alerte alerte-info" role="note">Le texte est en cours de nouvelle validation : attendez avant de publier.</p>
 
-          <div v-if="m.releve" class="fait" role="status">
+          <div v-if="!m.releve && attend(m.id)" class="fait attente" role="status">
+            <strong>✓ Noté sur votre téléphone.</strong>
+            <span>Pas de réseau pour l'instant : ce sera envoyé tout seul dès qu'il revient. Gardez cette page ouverte ou revenez plus tard.</span>
+          </div>
+          <div v-else-if="m.releve" class="fait" role="status">
             <strong>✓ {{ recue === m.id ? 'Merci ! C\'est noté.' : 'Publié. Merci !' }}</strong>
             <NuxtLink to="/benevole/digital">Ajouter mes vues et partages (si vous les voyez)</NuxtLink>
           </div>
@@ -192,7 +219,7 @@ quandPret(charger, ['benevole'])
       </div>
 
       <nav class="plus" aria-label="Autres pages">
-        <NuxtLink to="/benevole/digital">Toutes mes publications</NuxtLink>
+        <NuxtLink to="/benevole/digital">Le soir : mes compteurs, sur un seul écran</NuxtLink>
         <NuxtLink to="/benevole">Mes missions de terrain</NuxtLink>
         <NuxtLink to="/bibliotheque">Bibliothèque : textes et visuels à partager</NuxtLink>
         <NuxtLink to="/benevole/signalement">Signaler un problème</NuxtLink>

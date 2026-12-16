@@ -115,6 +115,8 @@ quandPret(charger, ['benevole'])
           </button>
         </div>
 
+        <DeclarationDuSoir :missions="c.missions" :campagne="c.reference" @envoye="apresReleve" />
+
         <h3>Mes publications</h3>
         <p v-if="!c.missions.length" class="aide">
           Vous n'avez encore pris aucune publication.

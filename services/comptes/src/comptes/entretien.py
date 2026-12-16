@@ -14,7 +14,13 @@ from datetime import UTC, datetime, timedelta
 from sqlalchemy import CursorResult, delete, or_, update
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
-from comptes.models import CodeVerification, JetonRafraichissement, JournalAudit, MessageTelegram
+from comptes.models import (
+    CodeVerification,
+    JetonRafraichissement,
+    JournalAudit,
+    MessageSms,
+    MessageTelegram,
+)
 from socle.audit import journaliser
 
 
@@ -24,6 +30,7 @@ class Bilan:
     sessions: int = 0
     adresses_ip: int = 0
     messages_telegram: int = 0
+    messages_sms: int = 0
 
 
 def _nombre(resultat: object) -> int:
@@ -48,6 +55,11 @@ async def entretenir(
                 delete(MessageTelegram).where(
                     MessageTelegram.cree_le < maintenant - timedelta(days=7)
                 )
+            )
+        )
+        bilan.messages_sms = _nombre(
+            await session.execute(
+                delete(MessageSms).where(MessageSms.cree_le < maintenant - timedelta(days=7))
             )
         )
         limite = maintenant - timedelta(days=30)

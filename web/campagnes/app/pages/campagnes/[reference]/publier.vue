@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { TableauDigital } from '~/types/campagnes'
 
-// « Publier ou programmer », côté coordination : le formulaire en quatre gestes, avec les textes
+// « Publier ou programmer », côté coordination : le formulaire en quatre étapes, avec les textes
 // déjà validés et les réseaux de la dernière mission cochés d'avance.
 const { reference, campagne, chargerCampagne, erreurCampagne } = useCampagne()
 useSeoMeta({ title: 'Publier ou programmer', robots: 'noindex' })
@@ -31,7 +31,7 @@ quandPret(() => Promise.all([chargerCampagne(), charger()]), PILOTAGE)
     <AccesRole :roles="PILOTAGE">
       <EnteteCampagne :campagne="campagne" :reference="reference" :erreur="erreurCampagne" />
       <h2>Publier ou programmer</h2>
-      <p class="aide">Le texte, les réseaux, puis publier tout de suite ou programmer un jour et une heure. Les textes déjà validés repartent sans nouvelle validation.</p>
+      <p class="aide">Quatre étapes : le contenu, les réseaux, le moment (maintenant ou programmé), puis la vérification. Les textes déjà validés repartent sans nouvelle validation. <NuxtLink :to="`/campagnes/${reference}/programmation`">Retour à la programmation</NuxtLink></p>
       <div v-if="erreur" class="alerte alerte-erreur" role="alert">{{ erreur }}</div>
       <p v-if="campagne && !campagne.ouverte" class="alerte alerte-info" role="note">Cette campagne est clôturée : plus de nouvelle mission.</p>
       <FormulairePublication
