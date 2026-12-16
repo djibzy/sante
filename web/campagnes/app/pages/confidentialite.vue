@@ -9,7 +9,7 @@ const valides = computed(() => String(config.public.textesJuridiquesValides) ===
 <template>
   <article class="conteneur juridique">
     <h1>Vos données dans Campagnes</h1>
-    <p class="aide">Mise à jour le 1er décembre 2026.</p>
+    <p class="aide">Mise à jour le 16 décembre 2026.</p>
     <p v-if="!valides" class="alerte alerte-info" role="note">
       Projet de texte, fidèle au fonctionnement de l'outil, à faire valider par un juriste avant
       toute collecte réelle (responsable du traitement, formalités auprès de l'APDP, hébergement).
@@ -47,13 +47,28 @@ const valides = computed(() => String(config.public.textesJuridiquesValides) ===
           </tr>
           <tr>
             <th scope="row">Vos missions, vos réponses, vos présences et heures déclarées</th>
-            <td>Organiser la campagne et en faire le bilan.</td>
+            <td>Organiser la campagne et en faire le bilan. À partir de vos missions tenues et de vos preuves, l'outil calcule à chaque lecture un niveau (de « Nouveau » à « Pilier ») et dit qui relancer ; ce niveau n'est pas enregistré sur votre fiche.</td>
             <td>La coordination de la campagne, et vous.</td>
           </tr>
           <tr>
-            <th scope="row">Vos relevés digitaux : lien public de votre publication, heures, compteurs que vous déclarez</th>
-            <td>Mesurer la diffusion. Aucun accès à vos comptes, aucun mot de passe, aucune capture d'écran.</td>
-            <td>La direction, et vous. Les partenaires ne voient que des totaux relus.</td>
+            <th scope="row">Vos relevés digitaux : lien public de votre publication, heures, compteurs que vous déclarez et, si vous l'écrivez, un compte rendu de 200 caractères au plus</th>
+            <td>Mesurer la diffusion. Aucun accès à vos comptes, aucun mot de passe. Le compte rendu n'entre ni dans les totaux ni dans les exports.</td>
+            <td>Le propriétaire et la direction, et vous. Les partenaires ne voient que des totaux relus.</td>
+          </tr>
+          <tr>
+            <th scope="row">La capture d'écran de votre publication, si vous en joignez une à un relevé : une image</th>
+            <td>Montrer que la publication a bien eu lieu. C'est facultatif. L'image est réenregistrée sans ses métadonnées et n'a jamais d'adresse publique. Elle peut montrer des noms ou des commentaires d'autres personnes : ne joignez rien qui révèle une information de santé.</td>
+            <td>Le propriétaire et la direction, et vous.</td>
+          </tr>
+          <tr>
+            <th scope="row">Vos messages dans « Messages » : leur texte, leur date, et le fait que vous avez ouvert une discussion</th>
+            <td>Échanger avec la coordination de la campagne. Aucune information de santé dans un message, ni la vôtre ni celle d'une autre personne. Un message retiré perd son texte.</td>
+            <td>Un salon est lu par la coordination et par les personnes de la campagne à qui il est ouvert (bénévoles ou partenaires) ; un message privé, par vous et la personne de la coordination à qui vous écrivez. L'auteur d'un message et la coordination voient combien de personnes l'ont lu, sans leurs noms.</td>
+          </tr>
+          <tr>
+            <th scope="row">Si vous reliez votre compte au bot Telegram : le lien entre votre compte et votre conversation Telegram, et les messages que le bot vous envoie</th>
+            <td>Vous envoyer vos rappels, les annonces de la coordination et vos codes de connexion. C'est facultatif, et vous pouvez délier Telegram depuis « Mon compte ». L'alerte d'un nouveau message n'en porte jamais le texte. Ces envois passent par Telegram, un service extérieur à Yasal Santé.</td>
+            <td>Le service des comptes Yasal, seul à savoir quel compte est relié. Les messages envoyés sont effacés après 7 jours.</td>
           </tr>
           <tr>
             <th scope="row">Vos signalements : la nature du problème, un texte de 200 caractères au plus, la réponse reçue</th>
@@ -83,7 +98,7 @@ const valides = computed(() => String(config.public.textesJuridiquesValides) ===
     <ul>
       <li>Une demande refusée ou restée sans suite : 30 jours.</li>
       <li>Un accès retiré : 30 jours, puis il est effacé avec la demande qui l'avait ouvert.</li>
-      <li>Les coordonnées et les missions d'une campagne : jusqu'à 30 jours après sa fin, sauf date fixée par la direction et annoncée. Passé cette date, les missions, les relevés, les signalements, l'accès et la fiche des bénévoles qui n'ont pas d'autre campagne sont effacés, la nuit suivante ; seuls restent les totaux du bilan. Téléchargez votre attestation avant cette date.</li>
+      <li>Les coordonnées et les missions d'une campagne : jusqu'à 30 jours après sa fin, sauf date fixée par la direction et annoncée. Passé cette date, les missions, les relevés avec leurs captures d'écran, les discussions, les signalements, l'accès et la fiche des bénévoles qui n'ont pas d'autre campagne sont effacés, la nuit suivante ; seuls restent les totaux du bilan. Téléchargez votre attestation avant cette date.</li>
       <li>Une fiche de bénévole sans mission ni accès, que personne n'a reprise : 90 jours.</li>
       <li>Votre compte Yasal : jusqu'à ce que vous le supprimiez.</li>
       <li>Les sauvegardes chiffrées : elles gardent une copie de ces données jusqu'à 90 jours après leur effacement, puis sont écrasées.</li>
