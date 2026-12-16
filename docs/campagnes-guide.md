@@ -199,7 +199,7 @@ campagne de santé (P-Process) : on prépare une fois, puis on ne fait que progr
 
 | Partie | Rubriques |
 | --- | --- |
-| **Programmation** | Publier ou programmer, Calendrier, Lancer la journée, Activités, Missions |
+| **Programmation** | Une seule page : Publier ou programmer, ouvertes maintenant, programmées, à reprendre ; puis Lancer la journée, Calendrier, Activités, Missions |
 | **Suivi** | Tableau du jour, À valider, Relevés, Indicateurs, Bénévoles, Signalements |
 | **Évaluation** | Statistiques, Bilan et rapport |
 | **Préparation** | Cadrage, Plan, Textes à valider, Bibliothèque, Fichiers, Budget et partenaires |
@@ -207,15 +207,26 @@ campagne de santé (P-Process) : on prépare une fois, puis on ne fait que progr
 Tant que la campagne est en brouillon ou prête, **Préparation** vient en premier ; une fois
 lancée, elle passe en dernier. Chacun ne voit que les rubriques de son rôle.
 
-**Publier ou programmer** (Programmation, propriétaire et direction) : comme on met une vidéo en
-ligne. 1. *Ajouter* : un nouveau texte (titre, texte, mots-dièse) ou un texte déjà validé, et si
-l'on veut un visuel, une vidéo ou un son. 2. *Décrire* : les réseaux (ceux de la dernière
-mission sont cochés d'avance) et des consignes. 3. *Quand* : **Publier maintenant** (les
-bénévoles la voient tout de suite) ou **Programmer** (un jour et une heure de Bamako : elle
+**La page Programmation** n'a pas de sous-menu : tout ce qui est prévu pour les bénévoles y tient.
+En haut, le bouton **Publier ou programmer** et quatre chiffres (ouvertes maintenant,
+programmées, en attente d'accord, brouillons). Puis les missions ouvertes, les missions
+programmées rangées par jour avec leur heure d'ouverture, celles à reprendre (en attente
+d'accord, brouillons), et les outils d'organisation : Lancer la journée, Calendrier, Activités,
+Missions. Sur chacun de ces écrans, « ← Programmation » ramène à la page.
+
+**Publier ou programmer** (Programmation, propriétaire et direction) : quatre étapes, une à la
+fois ; « Suivant » ne passe que si l'étape est complète, et dit ce qui manque.
+1. *Contenu* : un nouveau texte (titre, texte, mots-dièse) ou un texte déjà validé, et si l'on
+veut un visuel, une vidéo ou un son (avec l'attestation). 2. *Réseaux* : ceux de la dernière
+mission sont cochés d'avance, et des consignes. 3. *Programmer* : **Publier maintenant** (les
+bénévoles la voient dès l'envoi) ou **Programmer** (un jour et une heure de Bamako : elle
 s'ouvre seule) ; « Laisser la mission ouverte plusieurs jours » la garde ouverte jusqu'à une date
-(par exemple tout le mois) ; « Preuves acceptées jusqu'au » se règle dans le même écran.
-4. *Publier maintenant* ou *Programmer*. Une heure déjà passée est refusée. Un texte déjà validé
-repart sans nouvelle validation ; seul un texte nouveau ou modifié la demande.
+(par exemple tout le mois) ; « Preuves acceptées jusqu'au » se règle ici aussi.
+4. *Vérifier et publier* : le récapitulatif (contenu, réseaux, moment, chacun avec « Modifier »),
+la relecture du professionnel de santé si la campagne l'exige, puis **Publier maintenant** ou
+**Programmer**, ou « Enregistrer en brouillon ». Une étape faite se rouvre en touchant son nom en
+haut, sans perdre la saisie. Une heure déjà passée est refusée. Un texte déjà validé repart sans
+nouvelle validation ; seul un texte nouveau ou modifié la demande.
 Plusieurs missions peuvent couvrir le même jour. Une mission de longue durée se prend une fois par
 bénévole, n'importe quel jour de sa période.
 
@@ -237,7 +248,7 @@ l'auteur la coche et nomme le professionnel dans l'écran de publication.
 
 **Les chaînes.** Chaque structure partenaire qui a un accès à la campagne a sa chaîne, comme un
 vidéaste a la sienne ; YASAL a la sienne aussi. Dans son espace, le partenaire touche « Publier
-une mission sur ma chaîne » : même écran en quatre gestes. Sa mission attend toujours l'accord
+une mission sur ma chaîne » : mêmes quatre étapes. Sa mission attend toujours l'accord
 du propriétaire, qui veille à ce qu'un message de santé soit juste.
 
 **La Bibliothèque** (Préparation → Bibliothèque ; pour un bénévole, en bas de « Aujourd'hui » ;

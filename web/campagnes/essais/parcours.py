@@ -1176,13 +1176,47 @@ def main() -> int:
         expect(proprio.get_by_role("heading", name="Accords obtenus")).not_to_be_visible()
         controle.verifier(proprio, "parties de la campagne")
 
-        # Publier ou programmer, comme une vidéo en ligne : deux choix, le bouton suit.
+        # La Programmation est une seule page, sans sous-menu : ce qui est ouvert, programmé, à
+        # reprendre, et les outils d'organisation ; on en sort et on y revient par un fil.
+        controle.aller(proprio, f"{base}/programmation", "programmation sur une page")
+        expect(proprio.get_by_role("heading", name="Programmation", exact=True)).to_be_visible()
+        expect(proprio.get_by_role("navigation", name="Rubriques")).to_have_count(0)
+        expect(proprio.get_by_role("heading", name="Programmées")).to_be_visible()
+        expect(proprio.get_by_role("link", name=re.compile("^Calendrier"))).to_be_visible()
+        controle.verifier(proprio, "programmation sur une page")
+        controle.aller(proprio, f"{base}/digital", "calendrier, sous la programmation")
+        expect(proprio.get_by_role("link", name="← Programmation")).to_be_visible()
+        controle.verifier(proprio, "calendrier, sous la programmation")
+
+        # Publier ou programmer, en quatre étapes : on n'avance que si l'étape est complète, on
+        # programme avant de publier, on vérifie tout à la dernière.
         controle.aller(proprio, f"{base}/publier", "publier ou programmer")
-        expect(proprio.get_by_role("button", name="Publier maintenant")).to_be_visible()
+        expect(proprio.get_by_text("Étape 1 sur 4")).to_be_visible()
+        if proprio.get_by_label("Un nouveau texte").count():
+            proprio.get_by_label("Un nouveau texte").check()
+        proprio.get_by_role("button", name="Suivant").click()
+        expect(proprio.get_by_role("alert")).to_contain_text("titre")
+        proprio.get_by_label("Titre", exact=True).fill("Où se faire dépister")
+        proprio.get_by_label("Texte à publier").fill("Le dépistage est gratuit et confidentiel.")
+        proprio.get_by_role("button", name="Suivant").click()
+        expect(proprio.get_by_text("Étape 2 sur 4")).to_be_visible()
+        reseau = proprio.locator(".reseaux input[type=checkbox]").first
+        if not reseau.is_checked():
+            reseau.check()
+        proprio.get_by_role("button", name="Suivant").click()
+        expect(proprio.get_by_text("Étape 3 sur 4")).to_be_visible()
         proprio.get_by_role("radio", name=re.compile("^Programmer")).check()
         expect(proprio.get_by_label("À (heure de Bamako)")).to_be_visible()
+        proprio.get_by_role("button", name="Suivant").click()
+        expect(proprio.get_by_text("Étape 4 sur 4")).to_be_visible()
+        expect(proprio.get_by_text("Où se faire dépister")).to_be_visible()
         expect(proprio.get_by_role("button", name="Programmer", exact=True)).to_be_visible()
         controle.verifier(proprio, "publier ou programmer")
+        # Une étape faite se rouvre d'un appui ; la saisie reste.
+        etapes = proprio.get_by_role("list", name="Étapes de la publication")
+        etapes.get_by_role("button", name="Contenu").click()
+        texte = "Le dépistage est gratuit et confidentiel."
+        expect(proprio.get_by_label("Texte à publier")).to_have_value(texte)
 
         # Installation sur l'écran d'accueil : le manifeste et ses icônes sont servis.
         manifeste = visiteur.request.get(f"{ADRESSE}/site.webmanifest").json()

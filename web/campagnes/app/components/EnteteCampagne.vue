@@ -18,6 +18,8 @@ interface Rubrique { nom: string; chemin: string; groupe: Groupe; aussi?: string
 // Le cycle d'une campagne (P-Process) : on prépare une fois, puis on ne fait que programmer,
 // suivre et évaluer. Une campagne lancée montre d'abord ces trois parties ; la préparation passe
 // en dernier. Chacun ne voit que les rubriques de son rôle (l'API vérifie).
+// « Programmation » est une seule page organisée, sans sous-menu : ses rubriques (publier,
+// calendrier, journée, activités, missions) s'ouvrent depuis cette page, qui reste allumée.
 const NOMS: Record<Groupe, string> = {
   programmation: 'Programmation', suivi: 'Suivi', evaluation: 'Évaluation', preparation: 'Préparation',
 }
@@ -28,6 +30,7 @@ const ORDRE = computed<Groupe[]>(() => enPreparation.value
 const rubriques = computed<Rubrique[]>(() => {
   const b = base.value
   const toutes: (Rubrique & { si?: boolean })[] = [
+    { nom: 'Programmation', chemin: `${b}/programmation`, groupe: 'programmation' },
     { nom: 'Publier ou programmer', chemin: `${b}/publier`, groupe: 'programmation', si: pilote.value && digital.value },
     { nom: 'Calendrier', chemin: `${b}/digital`, groupe: 'programmation', si: digital.value },
     { nom: pilote.value ? 'Lancer la journée' : 'Publications du jour', chemin: `${b}/aujourdhui`, groupe: 'programmation', si: digital.value },
@@ -62,7 +65,16 @@ const groupeActif = computed<Groupe>(() => rubriques.value.find(r => actif(r))?.
 const groupes = computed(() => ORDRE.value
   .map(cle => ({ cle, nom: NOMS[cle], rubriques: rubriques.value.filter(r => r.groupe === cle) }))
   .filter(g => g.rubriques.length))
-const sousRubriques = computed(() => groupes.value.find(g => g.cle === groupeActif.value)?.rubriques ?? [])
+// Sur une page de détail de la Programmation, un fil de retour remplace le sous-menu.
+const detailProgrammation = computed(() => {
+  if (groupeActif.value !== 'programmation') return null
+  const r = rubriques.value.find(x => actif(x))
+  return r && r.chemin !== `${base.value}/programmation` ? r : null
+})
+// Pas de sous-menu pour la Programmation : sa page rassemble tout.
+const sousRubriques = computed(() => groupeActif.value === 'programmation'
+  ? []
+  : groupes.value.find(g => g.cle === groupeActif.value)?.rubriques ?? [])
 </script>
 
 <template>
@@ -94,6 +106,9 @@ const sousRubriques = computed(() => groupes.value.find(g => g.cle === groupeAct
           {{ g.nom }}
         </NuxtLink>
       </nav>
+      <p v-if="detailProgrammation" class="fil-retour">
+        <NuxtLink :to="`${base}/programmation`">← Programmation</NuxtLink> · {{ detailProgrammation.nom }}
+      </p>
       <nav v-if="sousRubriques.length > 1" class="onglets" aria-label="Rubriques">
         <NuxtLink v-for="r in sousRubriques" :key="r.chemin" :to="r.chemin" :class="{ actif: actif(r) }">{{ r.nom }}</NuxtLink>
       </nav>
@@ -112,4 +127,5 @@ const sousRubriques = computed(() => groupes.value.find(g => g.cle === groupeAct
 .groupes a:hover { background: var(--surface); }
 .groupes a.actif { background: var(--surface); color: var(--campagne); box-shadow: var(--ombre); }
 .onglets { margin-bottom: 16px; }
+.fil-retour { margin: 0 0 14px; font-weight: 600; }
 </style>
