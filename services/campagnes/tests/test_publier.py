@@ -87,7 +87,9 @@ async def test_une_mission_de_longue_duree_en_un_envoi(
     assert mission["statut"] == "publie" and mission["longue_duree"]
     assert mission["fin"] == "2026-12-10" and mission["libelle_auteur"] == "Propriétaire"
     assert mission["mode_choix"] == "multiple" and mission["max_choix"] == 2
-    assert mission["rapports_jusquau"].startswith("2026-12-13T23:59")  # trois jours après la fin
+    # Elle ne prend plus de choix à 22 h son dernier jour ; rapports jusqu'au lendemain 10 h.
+    assert mission["ferme_le"] is None and mission["fermeture"].startswith("2026-12-10T22:00")
+    assert mission["rapports_jusquau"].startswith("2026-12-11T10:00")
     assert all(o["contenu_valide"] for o in mission["offres"])
 
     # Une mission du jour peut s'ajouter le même jour : plusieurs missions par jour.
@@ -223,6 +225,36 @@ async def test_la_direction_publie_selon_la_regle_de_son_organisation(
         "structure.reglee",
     ):
         assert action in actions
+
+
+async def test_un_accord_apres_22_h_ne_publie_pas_une_mission_du_jour(
+    client: AsyncClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    await nommer_editeur(client)
+    structure = await ok(
+        await client.post(f"{API}/structures", json={"nom": "ONG Kènèya"}, headers=PROPRIETAIRE),
+        201,
+    )
+    ca = await lancer(client, await campagne(client, structure_id=structure["id"]))
+    ref = ca["reference"]
+    direction = compte(20, "Fatou Traoré")
+    await habiliter(client, direction, "direction", campagnes=[ref])
+    regle = f"{API}/structures/{structure['id']}/regle-de-publication"
+    await ok(await client.put(regle, json={"validation_proprietaire": True}, headers=PROPRIETAIRE))
+    attente = await ok(await _publier(client, ref, direction), 201)
+    assert attente["statut"] == "a_valider"
+
+    # À 22 h, la mission du jour ne prendrait plus aucun choix : l'accord est refusé, avec
+    # la marche à suivre ; la renvoyer à son auteur reste possible.
+    _il_est(monkeypatch, 1, 22)
+    accord = f"{API}/plans-digitaux/{attente['id']}/accord"
+    demande = {"accepte": True, "revision_attendue": attente["revision"]}
+    trop_tard = await client.post(accord, json=demande, headers=PROPRIETAIRE)
+    assert trop_tard.status_code == 409 and "plus de 22 h" in trop_tard.text
+    renvoyee = await ok(
+        await client.post(accord, json={**demande, "accepte": False}, headers=PROPRIETAIRE)
+    )
+    assert renvoyee["statut"] == "brouillon"
 
 
 def _png() -> bytes:

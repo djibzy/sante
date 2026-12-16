@@ -396,7 +396,7 @@ class PlanEntree(Entree):
     statut: StatutPlan = StatutPlan.BROUILLON
     ouvre_le: datetime | None = None
     ferme_le: datetime | None = None
-    # Jusqu'à quand les bénévoles envoient leurs preuves ; vide : trois jours après le jour.
+    # Jusqu'à quand les bénévoles envoient leurs preuves ; vide : le lendemain à 10 h.
     rapports_jusquau: datetime | None = None
     offres: list[OffreEntree] = Field(min_length=1, max_length=14)
     revision_attendue: Revision | None = None

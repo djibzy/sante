@@ -5,7 +5,7 @@ espace : rien n'est envoyé ni enregistré. Pour être prévenu à l'heure, mêm
 le bénévole ajoute une mission à l'agenda de son téléphone : le fichier porte une alarme.
 """
 
-from datetime import UTC, datetime, time, timedelta
+from datetime import UTC, date, datetime, time, timedelta
 from typing import Any
 from uuid import UUID
 
@@ -32,8 +32,9 @@ routeur = APIRouter(prefix="/api/v1", tags=["espaces"])
 
 PREUVES_DEPUIS = timedelta(days=6)  # comme le rappel Telegram du soir
 A_VENIR = (StatutMission.PROPOSEE, StatutMission.ACCEPTEE, StatutMission.BRIEFEE)
-# Une mission digitale sans heure : l'alarme sonne à 9 h, le jour de la publication.
-HEURE_DIGITALE = time(9, 0)
+# Une mission digitale sans heure : l'alarme sonne à l'heure d'ouverture des missions (10 h), le
+# jour de la publication.
+HEURE_DIGITALE = vues.HEURE_OUVERTURE
 # Les délais d'alarme proposés, en minutes avant le début.
 ALARMES = (0, 15, 30, 60, 120, 1440)
 
@@ -47,6 +48,16 @@ def _proposable(offre: OffreDigitale, campagne: Campagne) -> bool:
 
 def _heure(instant: datetime | None) -> str:
     return instant.astimezone(UTC).strftime("%H:%M") if instant else ""
+
+
+def _echeance(instant: datetime, aujourdhui: date) -> str:
+    """« 10:00 » si c'est aujourd'hui, « demain 10:00 », sinon « le 18/12 à 10:00 »."""
+    utc = instant.astimezone(UTC)
+    if utc.date() == aujourdhui:
+        return f"{utc:%H:%M}"
+    if utc.date() == aujourdhui + timedelta(days=1):
+        return f"demain {utc:%H:%M}"
+    return f"le {utc:%d/%m} à {utc:%H:%M}"
 
 
 @routeur.get("/espace-benevole/rappels", summary="Mes rappels : ce qui m'attend aujourd'hui")
@@ -77,18 +88,27 @@ async def mes_rappels(
                 Affectation.statut != StatutMission.ANNULEE,
                 Affectation.jour.between(aujourdhui - PREUVES_DEPUIS, aujourdhui + timedelta(1)),
             )
-            .options(selectinload(Affectation.releve), selectinload(Affectation.activite))
+            .options(
+                selectinload(Affectation.releve),
+                selectinload(Affectation.activite),
+                selectinload(Affectation.offre).selectinload(OffreDigitale.plan),
+            )
             .order_by(Affectation.jour, Affectation.heure_debut, Affectation.id)
         )
     )
-    # Les preuves manquantes : une publication prise, dont le jour est venu, sans relevé.
+    # Les preuves manquantes : une publication prise, dont le jour est venu, sans relevé, tant
+    # que la mission accepte les rapports. Le rappel dit jusqu'à quand.
     for m in missions:
         if m.genre == Genre.DIGITALE and m.jour and m.jour <= aujourdhui and m.releve is None:
+            plan = m.offre.plan if m.offre else None
+            if plan is not None and not vues.rapports_ouverts(plan, maintenant):
+                continue
             quand = "aujourd'hui" if m.jour == aujourdhui else f"le {m.jour:%d/%m}"
+            limite = f", avant {_echeance(vues.fin_des_rapports(plan), aujourdhui)}" if plan else ""
             rappels.append(
                 {
                     "nature": "preuve",
-                    "titre": f"Envoyez la preuve de votre publication ({quand})",
+                    "titre": f"Envoyez la preuve de votre publication ({quand}){limite}",
                     "detail": f"{m.titre} · {actives[m.campagne_id].nom}",
                     "lien": "/benevole/digital",
                     "mission_id": m.id,
@@ -129,7 +149,9 @@ async def mes_rappels(
                 continue
             etat = vues.etat_plan(plan, maintenant)
             if etat == "ouvert":
-                fin = f" jusqu'à {_heure(plan.ferme_le)}" if plan.ferme_le else ""
+                # Une mission de plusieurs jours ne ferme pas ce soir : pas d'heure à annoncer.
+                ferme = vues.fermeture(plan)
+                fin = f" jusqu'à {_heure(ferme)}" if ferme.date() == aujourdhui else ""
                 titre = f"Les publications du jour sont prêtes{fin}"
             elif etat == "programme":
                 titre = f"Les publications du jour ouvrent à {_heure(plan.ouvre_le)}"

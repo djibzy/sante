@@ -150,21 +150,51 @@ async def test_rappel_des_preuves_manquantes(
     await _declarer(client, awa, await _prendre(client, awa, plan_))
     await _prendre(client, moussa, plan_)
 
-    monkeypatch.setattr(horloge, "maintenant", lambda: datetime(2026, 12, 2, 18, 5, tzinfo=UTC))
+    # Le soir de la mission : les rapports restent ouverts jusqu'au lendemain 10 h.
+    monkeypatch.setattr(horloge, "maintenant", lambda: datetime(2026, 12, 1, 18, 5, tzinfo=UTC))
     messager = FauxMessager()
-    demain = date(2026, 12, 2)
+    soir = date(2026, 12, 1)
     bilan = await rappels.rappeler_les_preuves(
-        app.state.sessions, messager, demain, "https://campagnes.exemple.ml"
+        app.state.sessions, messager, soir, "https://campagnes.exemple.ml"
     )
     assert bilan is not None
     [(compte_id, texte)] = messager.messages  # Awa a déclaré : seul Moussa est relancé
     assert compte_id == UUID(int=12)
-    assert "Il manque la preuve" in texte and "mardi 1 décembre" in texte
+    assert "Il manque la preuve" in texte and "aujourd'hui" in texte
     assert "https://campagnes.exemple.ml/benevole/digital" in texte and "capture" in texte
-    assert await rappels.rappeler_les_preuves(app.state.sessions, messager, demain) is None
-    # Une semaine plus tard, plus de rappel : la relance passe par le référent.
+    assert await rappels.rappeler_les_preuves(app.state.sessions, messager, soir) is None
+    # Le lendemain soir, les rapports sont fermés depuis 10 h : la preuve ne passerait plus,
+    # elle n'est plus réclamée. La relance passe par le référent, qui peut les rouvrir.
+    monkeypatch.setattr(horloge, "maintenant", lambda: datetime(2026, 12, 2, 18, 5, tzinfo=UTC))
     async with app.state.sessions() as session:
-        assert await rappels.messages_des_preuves(session, date(2026, 12, 9)) == []
+        assert await rappels.messages_des_preuves(session, date(2026, 12, 2)) == []
+    corps = {
+        "jour": JOUR,
+        "statut": "publie",
+        "offres": [
+            {
+                cle: o[cle]
+                for cle in (
+                    "id",
+                    "titre",
+                    "reseau",
+                    "format",
+                    "consignes",
+                    "contenu_id",
+                    "contenu_version",
+                )
+            }
+            for o in plan_["offres"]
+        ],
+        "rapports_jusquau": "2026-12-03T10:00:00Z",
+        "revision_attendue": plan_["revision"],
+    }
+    await ok(
+        await client.put(f"{API}/plans-digitaux/{plan_['id']}", json=corps, headers=PROPRIETAIRE)
+    )
+    async with app.state.sessions() as session:
+        [(compte_id, texte)] = await rappels.messages_des_preuves(session, date(2026, 12, 2))
+    assert compte_id == UUID(int=12) and "mardi 1 décembre" in texte
 
 
 async def test_le_contenu_remis_avec_la_mission(client: AsyncClient) -> None:
