@@ -323,7 +323,14 @@ prend une publication, copie le texte, publie sur son propre compte, puis décla
 (heure de publication, lien public, vues, réactions…) et, s'il le veut, **son compte rendu** :
 quelques mots (200 caractères) sur ce qui a marché ou une difficulté, jamais un nom ni une
 information de santé. Il peut joindre **une capture d'écran** de sa publication ; la direction
-l'ouvre dans **Relevés** (« Voir la capture d'écran »). Chaque soir à l'heure des rappels, le bot
+l'ouvre dans **Relevés** (« Voir la capture d'écran »).
+
+**Mes compteurs du soir** (en haut de **Mes publications**, côté bénévole) : toutes les
+publications dont les preuves sont ouvertes, sur un seul écran. Les chiffres de la dernière fois
+sont déjà remplis (ils sont cumulatifs) ; le bénévole change ce qui a bougé, ajoute le lien s'il
+manque et, s'il veut, une capture, puis touche **Envoyer** une seule fois. Le jour et l'heure de
+publication viennent de « J'ai publié » ; une publication pas encore marquée se coche « Je l'ai
+publiée ». Rien n'est envoyé pour une publication qui n'a pas changé. Chaque soir à l'heure des rappels, le bot
 Telegram rappelle à chacun les publications des sept derniers jours restées sans preuve.
 **Contenu complet de la mission** : un contenu a un titre, un texte, des mots-clés et mots-dièse
 (validés avec le texte) et ses fichiers (vidéo, visuel, son) déposés dans **Fichiers** et

@@ -463,11 +463,16 @@ def main() -> int:
         # version confirmée reste comptée, dans le déclaré comme dans le relu.
         controle.aller(awa, "/benevole/digital", "mise à jour du relevé")
         expect(awa.locator(".pastille", has_text="Relu")).to_be_visible()
-        awa.get_by_role("button", name="Mettre à jour mes compteurs").click()
-        expect(awa.get_by_label(re.compile("Heure de publication"))).to_be_disabled()
-        awa.get_by_label("Vues", exact=True).fill("90000")
-        awa.get_by_role("button", name="Envoyer mon relevé").click()
-        succes(awa, "Relevé enregistré")
+        # Le soir, un seul écran pour toutes ses publications : les chiffres de la dernière fois
+        # sont repris, on ne change que ce qui a bougé, un seul bouton envoie.
+        soir = awa.locator(".soir")
+        soir.get_by_role("button", name="Déclarer mes compteurs").click()
+        expect(soir.get_by_label("Vues", exact=True)).to_have_value("120")
+        expect(soir.get_by_role("button", name="Rien de nouveau à envoyer")).to_be_disabled()
+        controle.verifier(awa, "compteurs du soir")
+        soir.get_by_label("Vues", exact=True).fill("90000")
+        soir.get_by_role("button", name="Envoyer (1)").click()
+        expect(soir.get_by_role("status")).to_contain_text("1 publication déclarée")
         controle.aller(proprio, f"{base}/releves", "relevé non retenu")
         releve = proprio.locator("article", has_text=benevole)
         expect(releve).to_contain_text("90 000")
