@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { EspaceDigital, Offre, Plan, SupportsBenevole } from '~/types/campagnes'
+import type { EspaceDigital, Offre, Plan, SupportMission, SupportsBenevole } from '~/types/campagnes'
 
 // Missions digitales du bénévole : les publications proposées par la direction (texte validé),
 // celles qu'il a prises, et ses compteurs. Il publie sur son propre compte, s'il le veut bien.
@@ -34,6 +34,33 @@ function offreDe(plans: Plan[], offreId: string): Offre | null {
 }
 
 const aProposer = (plan: Plan) => plan.offres.filter(o => !o.choisie && !o.mission_id)
+
+/** Les réseaux d'un même texte forment une seule mission : ses vidéos d'abord, puis le réseau. */
+function missionsDu(plan: Plan): { cle: string; titre: string; consignes: string; offres: Offre[]; videos: SupportMission[] }[] {
+  const groupes = new Map<string, Offre[]>()
+  for (const o of aProposer(plan)) {
+    const cle = o.groupe !== undefined ? `g${o.groupe}` : o.id
+    groupes.set(cle, [...(groupes.get(cle) ?? []), o])
+  }
+  return [...groupes.entries()].map(([cle, offres]) => {
+    const videos = new Map<string, SupportMission>()
+    for (const o of offres) for (const s of o.supports ?? []) if (s.type_mime.startsWith('video/')) videos.set(s.id, s)
+    return {
+      cle,
+      titre: offres[0]!.titre.split(' · ')[0] ?? offres[0]!.titre,
+      consignes: offres[0]!.consignes,
+      offres,
+      videos: [...videos.values()],
+    }
+  })
+}
+// Le réseau choisi pour chaque mission, avant de la prendre.
+const reseauChoisi = reactive<Record<string, string>>({})
+const offreChoisie = (offres: Offre[], cle: string) => offres.find(o => o.id === reseauChoisi[cle]) ?? null
+
+// Les fichiers de la campagne qui ne sont joints à aucune mission (logos, fiches) : rangés en bas.
+const supportsGeneraux = (reference: string) =>
+  (supports.value?.campagnes ?? []).filter(k => k.reference === reference).flatMap(k => k.fichiers).filter(f => !f.contenu)
 // Sur un téléphone, aujourd'hui et demain d'abord ; les jours suivants sur demande.
 const suivants = ref(false)
 const demain = () => new Date(Date.now() + 86_400_000).toISOString().slice(0, 10)
@@ -48,7 +75,7 @@ async function prendre(plan: Plan, offre: Offre) {
     await appeler('/api/v1/espace-benevole/digital/choix', {
       method: 'POST', body: { plan_id: plan.id, offres: [offre.id] },
     })
-    message.value = `C'est noté : « ${offre.titre} » est dans vos publications. Publiez, puis déclarez vos compteurs.`
+    message.value = `C'est noté : « ${offre.titre} » est dans vos publications. Téléchargez tout, publiez, puis déclarez vos compteurs.`
   } catch (e) {
     erreur.value = messageApi(e)
   } finally {
@@ -83,12 +110,6 @@ quandPret(charger, ['benevole'])
         <h2>{{ c.nom }}</h2>
         <p v-if="!c.ouverte" class="aide">Cette campagne est clôturée.</p>
         <p v-else-if="c.en_pause" class="alerte alerte-info" role="note">Cette campagne est en pause : pas de nouvelle publication pour le moment. Vous pouvez toujours déclarer celles que vous avez faites.</p>
-        <template v-for="kit in (supports?.campagnes ?? []).filter(k => k.reference === c.reference && k.fichiers.length)" :key="kit.reference">
-          <h3>Supports à télécharger</h3>
-          <p class="aide">Visuels, audios et fiches validés par la direction. Publiez-les tels quels, sans les modifier.</p>
-          <ListeFichiers :fichiers="kit.fichiers" />
-        </template>
-
         <template v-for="p in prochains(c.plans)" :key="p.id">
           <h3>Proposé pour {{ p.jour === aujourdHui() ? 'aujourd\'hui' : jourLong(p.jour) }}</h3>
           <p class="aide">
@@ -97,14 +118,28 @@ quandPret(charger, ['benevole'])
             <template v-else>Vous pouvez encore en prendre {{ p.restants }}.</template>
           </p>
           <div class="liste-cartes">
-            <article v-for="o in aProposer(p)" :key="o.id" class="carte ligne">
-              <header><h4>{{ o.nom_reseau }} · {{ o.nom_format }}</h4></header>
-              <p>{{ o.titre }}</p>
-              <p v-if="o.consignes" class="aide">{{ o.consignes }}</p>
-              <blockquote v-if="o.texte_publication">{{ o.texte_publication }}</blockquote>
-              <div class="boutons">
-                <button type="button" class="bouton bouton-petit" :disabled="envoi || !p.restants" @click="prendre(p, o)">Je prends cette publication</button>
+            <article v-for="m in missionsDu(p)" :key="m.cle" class="carte ligne mission">
+              <header><h4>{{ m.titre }}</h4></header>
+              <p v-if="m.consignes" class="aide">{{ m.consignes }}</p>
+              <div v-if="m.videos.length" class="videos">
+                <LecteurVideo v-for="v in m.videos" :key="v.id" :video="v" />
               </div>
+              <fieldset class="reseaux">
+                <legend>Où allez-vous publier ?</legend>
+                <div class="choix-reseaux">
+                  <label v-for="o in m.offres" :key="o.id" class="choix-reseau" :class="{ coche: reseauChoisi[m.cle] === o.id }">
+                    <input v-model="reseauChoisi[m.cle]" type="radio" :name="`reseau-${p.id}-${m.cle}`" :value="o.id">
+                    {{ o.nom_reseau }} · {{ o.nom_format }}
+                  </label>
+                </div>
+              </fieldset>
+              <PartageReseau
+                v-if="offreChoisie(m.offres, m.cle)" :offre="offreChoisie(m.offres, m.cle)!"
+                :autres="m.offres.filter(o => o.id !== reseauChoisi[m.cle])"
+              >
+                <button type="button" class="bouton bouton-secondaire bouton-petit" :disabled="envoi || !p.restants" @click="prendre(p, offreChoisie(m.offres, m.cle)!)">Je prends cette publication</button>
+              </PartageReseau>
+              <p v-else class="aide">Choisissez un réseau : ses miniatures, sa légende et le bouton « Tout télécharger » s'affichent ici.</p>
             </article>
           </div>
         </template>
@@ -128,6 +163,11 @@ quandPret(charger, ['benevole'])
             :ouverte="c.ouverte" @enregistre="apresReleve"
           />
         </div>
+        <template v-if="supportsGeneraux(c.reference).length">
+          <h3>Autres supports de la campagne</h3>
+          <p class="aide">Logos, fiches et visuels validés par la direction, joints à aucune mission. Publiez-les tels quels, sans les modifier.</p>
+          <ListeFichiers :fichiers="supportsGeneraux(c.reference)" />
+        </template>
       </section>
       <div v-if="espace?.plus_anciennes" class="boutons anciennes">
         <button type="button" class="bouton bouton-secondaire" @click="tout = true; charger()">Voir aussi mes publications plus anciennes</button>
@@ -144,5 +184,12 @@ h3 { font-size: 1.08rem; margin: 1.2rem 0 0.4rem; }
 h4 { margin: 0; font-size: 1.02rem; }
 blockquote { margin: 4px 0; padding: 8px 12px; border-left: 3px solid var(--primaire); background: var(--fond-doux); border-radius: 0 8px 8px 0; }
 .bas { margin-top: 20px; }
+.mission { display: grid; gap: 10px; }
+.videos { display: flex; flex-wrap: wrap; gap: 12px; }
+.reseaux { border: 0; padding: 0; margin: 0; }
+.reseaux legend { font-weight: 700; margin-bottom: 6px; }
+.choix-reseaux { display: flex; flex-wrap: wrap; gap: 8px; }
+.choix-reseau { display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; border: 1px solid var(--bordure); border-radius: 999px; cursor: pointer; }
+.choix-reseau.coche { border-color: var(--primaire); background: var(--fond-doux); font-weight: 600; }
 .anciennes { justify-content: center; margin-top: 16px; }
 </style>

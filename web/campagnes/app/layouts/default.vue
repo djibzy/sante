@@ -33,7 +33,7 @@ async function sortir() {
             <NuxtLink to="/annuaire">Bénévoles</NuxtLink>
             <NuxtLink v-if="moi?.gere_les_acces" to="/acces">Accès</NuxtLink>
             <NuxtLink v-if="moi?.role === 'proprietaire'" to="/journal">Journal</NuxtLink>
-            <NuxtLink v-if="moi?.casquette_benevole" to="/benevole/aujourdhui">Mon espace bénévole</NuxtLink>
+            <NuxtLink v-if="moi?.casquette_benevole" to="/benevole/digital">Mes missions</NuxtLink>
           </template>
           <template v-else-if="moi?.role === 'benevole'">
             <!-- Un bénévole n'a qu'un écran : le reste est en lien au bas de « Aujourd'hui ». -->

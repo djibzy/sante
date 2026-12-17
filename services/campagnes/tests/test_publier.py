@@ -25,6 +25,7 @@ from .aides import (
 )
 
 ESPACE = f"{API}/espace-benevole/digital"
+MP4 = b"\x00\x00\x00\x18ftypmp42\x00\x00\x00\x00mp42isom" + b"\x00" * 64
 
 
 def _mission(**autres: Any) -> dict[str, Any]:
@@ -309,3 +310,36 @@ async def test_le_visuel_depose_rejoint_la_mission(client: AsyncClient) -> None:
     )
     assert reprise["offres"][0]["contenu_version"] == 2
     assert all(o["contenu_valide"] for o in reprise["offres"])
+
+
+async def test_la_mission_complete_par_reseau_avec_le_lien_de_la_page(client: AsyncClient) -> None:
+    """Le bénévole voit la vidéo et sa miniature dans la mission ; chaque réseau dit s'il a un
+    contenu fait pour lui ; la légende porte le lien de la page où la structure a déjà publié."""
+    await nommer_editeur(client)
+    ca = await lancer(client, await campagne(client))
+    ref = ca["reference"]
+    awa, _ = await benevole(client, 10, [ref])
+    video = await ok(
+        await client.post(
+            f"{API}/campagnes/{ref}/fichiers",
+            headers=PROPRIETAIRE,
+            files={
+                "fichier": ("clip.mp4", MP4, "video/mp4"),
+                "miniature": ("vignette.png", _png(), "image/png"),
+            },
+            data={"atteste": "true", "pour_benevoles": "true", "cibles": ["whatsapp:statut"]},
+        ),
+        201,
+    )
+    lien = "https://whatsapp.com/channel/0029VaYasal"
+    await ok(await _publier(client, ref, PROPRIETAIRE, fichiers=[video["id"]], lien=lien), 201)
+    (plan_,) = await _plans_ouverts(client, awa)
+    par_reseau = {o["reseau"]: o for o in plan_["offres"]}
+    statut, facebook = par_reseau["whatsapp"], par_reseau["facebook"]
+    assert statut["fait_pour_le_reseau"] and not facebook["fait_pour_le_reseau"]
+    (support,) = statut["supports"]
+    assert support["miniature"]["id"] == video["miniature"]["id"]
+    assert support["libelles_cibles"] == ["WhatsApp · Statut"]
+    assert statut["lien_page"] == facebook["lien_page"] == lien
+    # Les deux réseaux d'un même texte forment une seule mission à l'écran.
+    assert statut["groupe"] == facebook["groupe"] and "contenu_id" not in statut

@@ -409,7 +409,24 @@ export interface Offre {
   mission_id?: string | null
   /** La vidéo, le visuel ou le son à publier, remis avec le texte validé. */
   /** La version faite pour le réseau et le format de cette offre (ou, à défaut, toutes). */
-  supports?: { id: string; nom: string; type_mime: string; taille: number; cibles: string[] }[]
+  supports?: SupportMission[]
+  /** Les réseaux d'un même texte portent le même groupe : une seule mission à l'écran. */
+  groupe?: number
+  /** Un support au moins est fait pour ce réseau (ou pour tous) ; sinon l'écran dit lesquels le sont. */
+  fait_pour_le_reseau?: boolean
+  /** Le lien de la page où la structure a déjà publié (chaîne WhatsApp, page Facebook), pour la légende. */
+  lien_page?: string
+}
+
+/** Un fichier remis avec le texte d'une mission ; une vidéo montre sa miniature. */
+export interface SupportMission {
+  id: string
+  nom: string
+  type_mime: string
+  taille: number
+  cibles: string[]
+  libelles_cibles: string[]
+  miniature: { id: string; nom: string; taille: number } | null
 }
 
 export interface Plan {

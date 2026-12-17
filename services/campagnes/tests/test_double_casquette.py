@@ -33,14 +33,43 @@ async def _decor(client: AsyncClient) -> tuple[dict[str, Any], dict[str, Any]]:
     return ca, await contenu_valide(client, ca["reference"])
 
 
-async def test_sans_fiche_l_equipe_n_a_pas_l_espace_benevole(client: AsyncClient) -> None:
-    ca, _ = await _decor(client)
-    direction = compte(20, "Mariam, direction")
-    await habiliter(client, direction, "direction", campagnes=[ca["reference"]])
+async def test_sans_fiche_la_direction_prend_des_missions(client: AsyncClient) -> None:
+    """Sans passer par un accès de bénévole : sa fiche se crée au premier passage, à son nom,
+    et reste la même ensuite."""
+    ca, contenu = await _decor(client)
+    reference = ca["reference"]
+    direction = compte(20, "Mariam Diarra")
+    await habiliter(client, direction, "direction", campagnes=[reference], nom="Mariam Diarra")
     moi = await ok(await client.get(f"{API}/moi", headers=direction))
-    assert moi["role"] == "direction" and moi["casquette_benevole"] is False
-    assert (await client.get(ESPACE, headers=direction)).status_code == 403
-    assert (await client.get(f"{ESPACE}/digital", headers=direction)).status_code == 403
+    assert moi["role"] == "direction" and moi["casquette_benevole"] is True
+
+    espace = await ok(await client.get(ESPACE, headers=direction))
+    assert (espace["profil"]["prenom"], espace["profil"]["nom"]) == ("Mariam", "Diarra")
+    assert [c["reference"] for c in espace["campagnes"]] == [reference]
+    plan_ = await plan(client, reference, [offre(contenu)])
+    await ok(await _choisir(client, direction, plan_, 0), 201)
+    (sienne,) = await _missions(client, direction)
+    assert sienne["titre"]
+    # Une seule fiche, liée une fois pour toutes ; elle garde son rôle d'équipe.
+    profils = await ok(await client.get(f"{API}/profils", headers=PROPRIETAIRE))
+    assert sum(1 for p in profils["profils"] if p["nom"] == "Diarra") == 1
+    await ok(await client.get(f"{API}/profils", headers=direction))
+
+
+async def test_la_fiche_de_l_annuaire_qui_porte_son_numero_est_reprise(client: AsyncClient) -> None:
+    ca, _ = await _decor(client)
+    direction = compte(22, "Mariam Diarra")
+    await profil(
+        client, prenom="Mariam", nom="Diarra", telephone="76 00 00 22", zone="Badalabougou"
+    )
+    await habiliter(
+        client, direction, "direction", campagnes=[ca["reference"]], nom="Mariam Diarra"
+    )
+    espace = await ok(await client.get(ESPACE, headers=direction))
+    # La fiche qui porte son numéro, avec ce que l'annuaire en savait.
+    assert espace["profil"]["zone"] == "Badalabougou"
+    profils = await ok(await client.get(f"{API}/profils", headers=PROPRIETAIRE))
+    assert sum(1 for p in profils["profils"] if p["nom"] == "Diarra") == 1
 
 
 async def test_la_direction_publie_comme_un_benevole(client: AsyncClient) -> None:

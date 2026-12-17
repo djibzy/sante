@@ -33,7 +33,7 @@ const commenceApres = () => !!props.debut && props.debut > aujourdHui()
 const VIDE = () => ({
   source: 'nouveau' as 'nouveau' | 'existant',
   contenu: '', // identifiant d'un texte déjà validé
-  titre: '', texte: '', motsCles: '', consignes: '',
+  titre: '', texte: '', motsCles: '', lienPage: '', consignes: '',
   reseaux: [...(props.reseauxParDefaut ?? [])],
   quand: (commenceApres() ? 'programmer' : 'maintenant') as Quand,
   jour: commenceApres() ? props.debut! : aujourdHui(), heure: HEURE_OUVERTURE,
@@ -180,7 +180,7 @@ async function publier(brouillon = false) {
       body: {
         ...(fiche.source === 'existant'
           ? { contenu_id: fiche.contenu, titre: texteChoisi.value?.titre ?? fiche.titre }
-          : { titre: fiche.titre, texte_publication: fiche.texte, mots_cles: fiche.motsCles }),
+          : { titre: fiche.titre, texte_publication: fiche.texte, mots_cles: fiche.motsCles, lien: fiche.lienPage.trim() }),
         consignes: fiche.consignes,
         reseaux: fiche.reseaux.map((v) => {
           const [reseau, format] = v.split('|')
@@ -274,6 +274,11 @@ const message = computed(() => {
             <label for="pub-mots">Mots-dièse (facultatif)</label>
             <input id="pub-mots" v-model="fiche.motsCles" type="text" maxlength="200" placeholder="#ParlonsVIH #Bamako">
           </div>
+          <div class="champ">
+            <label for="pub-lien">Lien de votre page, si vous avez déjà publié (facultatif)</label>
+            <input id="pub-lien" v-model="fiche.lienPage" type="url" inputmode="url" maxlength="1500" placeholder="https://whatsapp.com/channel/…" aria-describedby="pub-lien-aide">
+            <span id="pub-lien-aide" class="aide">Votre chaîne WhatsApp ou votre page Facebook : il s'ajoute à la légende des bénévoles, pour que ceux qui voient leur statut ou leur publication vous suivent.</span>
+          </div>
         </template>
         <div class="champ">
           <label for="pub-fichier">Visuel, vidéo ou son (facultatif)</label>
@@ -358,7 +363,7 @@ const message = computed(() => {
         <dl class="recapitulatif">
           <div>
             <dt>Contenu <button type="button" class="bouton-lien" @click="aller(0)">Modifier</button></dt>
-            <dd><strong>{{ titreAffiche }}</strong><br>{{ texteAffiche }}<template v-if="fiche.motsCles && fiche.source === 'nouveau'"><br>{{ fiche.motsCles }}</template></dd>
+            <dd><strong>{{ titreAffiche }}</strong><br>{{ texteAffiche }}<template v-if="fiche.motsCles && fiche.source === 'nouveau'"><br>{{ fiche.motsCles }}</template><template v-if="fiche.lienPage.trim() && fiche.source === 'nouveau'"><br>👉 Suivez notre page : {{ fiche.lienPage.trim() }}</template></dd>
             <dd v-if="nomFichier" class="aide">Fichier joint : {{ nomFichier }}</dd>
           </div>
           <div>
