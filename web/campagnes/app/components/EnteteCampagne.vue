@@ -31,7 +31,7 @@ const rubriques = computed<Rubrique[]>(() => {
   const b = base.value
   const toutes: (Rubrique & { si?: boolean })[] = [
     { nom: 'Programmation', chemin: `${b}/programmation`, groupe: 'programmation' },
-    { nom: 'Publier ou programmer', chemin: `${b}/publier`, groupe: 'programmation', si: pilote.value && digital.value },
+    { nom: 'Nouvelle publication', chemin: `${b}/publier`, groupe: 'programmation', si: pilote.value && digital.value },
     { nom: 'Calendrier', chemin: `${b}/digital`, groupe: 'programmation', si: digital.value },
     { nom: pilote.value ? 'Lancer la journée' : 'Publications du jour', chemin: `${b}/aujourdhui`, groupe: 'programmation', si: digital.value },
     { nom: 'Activités', chemin: `${b}/activites`, groupe: 'programmation' },

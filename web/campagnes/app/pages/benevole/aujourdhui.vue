@@ -1,24 +1,24 @@
 <script setup lang="ts">
-import type { ApercuBenevole, EspaceDigital, FichierRemis, MissionDigitale, Offre, Plan, Role, SupportsBenevole } from '~/types/campagnes'
+import type { ApercuBenevole, EspaceDigital, MissionDigitale, Offre, Plan, Role, SupportMission, SupportsBenevole } from '~/types/campagnes'
 
 // « Aujourd'hui » : le seul écran dont un bénévole a besoin pendant une campagne digitale. Sa
 // publication du jour, le texte à copier, la vidéo, et « J'ai publié ». Le reste (compteurs,
 // missions de terrain, jours passés) reste à un lien, en bas.
 useSeoMeta({ title: 'Aujourd\'hui', robots: 'noindex' })
-const { appeler, telecharger } = useApiCampagnes()
+const { appeler } = useApiCampagnes()
 const { moi, quandPret } = useMoi()
 const espace = ref<EspaceDigital | null>(null)
-const supports = ref<SupportsBenevole | null>(null)
 const erreur = ref('')
 const envoi = ref<string | null>(null) // l'offre ou la mission en cours d'envoi
-const copiee = ref<string | null>(null)
 const recue = ref<string | null>(null) // la mission que l'on vient de déclarer publiée
+const partagee = ref<string | null>(null) // la mission dont le kit vient d'être partagé
 // « ?apercu=CA-101 » : la coordination voit l'écran d'un bénévole qui n'a encore rien pris.
 // Lecture seule : les gestes du bénévole ne partent pas.
 const route = useRoute()
 const apercu = computed(() => typeof route.query.apercu === 'string' ? route.query.apercu : '')
 const roles = computed<Role[]>(() => apercu.value ? ['proprietaire', 'direction'] : ['benevole'])
 const apercuDe = ref<ApercuBenevole | null>(null)
+const supports = ref<SupportsBenevole | null>(null)
 const note = ref('')
 const SANS_EFFET = 'Aperçu : ce bouton ne fait rien ici. Chez un bénévole, il enregistre son geste.'
 
@@ -62,39 +62,19 @@ function offreDe(c: Campagne, m: MissionDigitale): Offre | null {
   return null
 }
 
-/** Les vidéos et visuels remis pour la campagne : ceux joints à ce texte d'abord. */
-function medias(c: Campagne, titre: string): FichierRemis[] {
-  const kit = supports.value?.campagnes.find(k => k.reference === c.reference)?.fichiers ?? []
-  const visibles = kit.filter(f => f.type.startsWith('video/') || f.type.startsWith('image/'))
-  const joints = visibles.filter(f => f.contenu && f.contenu === titre)
-  return joints.length ? joints : visibles
-}
-
-const estVideo = (f: FichierRemis) => f.type.startsWith('video/')
-const lienVideo = (o: Offre) => /vid/i.test(`${o.format} ${o.nom_format}`) ? 'Ouvrir la vidéo' : 'Ouvrir le visuel'
-const taille = (octets: number) => octets >= 1_000_000 ? `${(octets / 1_000_000).toFixed(1).replace('.', ',')} Mo` : `${Math.max(1, Math.round(octets / 1000))} Ko`
-
-async function copier(cle: string, texte: string) {
-  erreur.value = ''
-  try {
-    await navigator.clipboard.writeText(texte)
-    copiee.value = cle
-    setTimeout(() => { if (copiee.value === cle) copiee.value = null }, 4000)
-  } catch {
-    erreur.value = 'La copie automatique est bloquée sur ce téléphone : appuyez longuement sur le texte pour le copier.'
-  }
-}
-
-async function obtenir(f: FichierRemis) {
-  erreur.value = ''
-  envoi.value = f.id
-  try {
-    await telecharger(`/api/v1/fichiers/${f.id}`, f.nom)
-  } catch (e) {
-    erreur.value = messageApi(e)
-  } finally {
-    envoi.value = null
-  }
+/** Le kit d'une publication : les fichiers joints à son texte ; sans eux, les vidéos et affiches
+ * remises pour la campagne, celles faites pour ce réseau d'abord. */
+function kit(c: Campagne, o: Offre): Offre {
+  if (o.supports?.length) return o
+  const remis = (supports.value?.campagnes.find(k => k.reference === c.reference)?.fichiers ?? [])
+    .filter(f => f.type.startsWith('video/') || f.type.startsWith('image/'))
+  const cible = `${o.reseau}:${o.format}`
+  const propres = remis.filter(f => !f.cibles.length || f.cibles.includes(cible))
+  const choisis: SupportMission[] = (propres.length ? propres : remis).map(f => ({
+    id: f.id, nom: f.nom, type_mime: f.type, taille: f.taille,
+    cibles: f.cibles, libelles_cibles: f.libelles_cibles, miniature: f.miniature,
+  }))
+  return { ...o, supports: choisis }
 }
 
 async function prendre(plan: Plan, offre: Offre) {
@@ -193,25 +173,7 @@ quandPret(async () => {
         <article v-for="m in duJour(c)" :key="m.id" class="carte publication">
           <p class="sur-titre">{{ c.nom }} · {{ m.nom_reseau }}</p>
           <h2>{{ m.titre }}</h2>
-          <template v-if="offreDe(c, m)?.texte_publication">
-            <p class="etape">1. Copiez le texte</p>
-            <blockquote>{{ offreDe(c, m)?.texte_publication }}<template v-if="offreDe(c, m)?.mots_cles"><br>{{ offreDe(c, m)?.mots_cles }}</template></blockquote>
-            <button type="button" class="bouton bouton-secondaire bouton-large" @click="copier(m.id, [offreDe(c, m)?.texte_publication, offreDe(c, m)?.mots_cles].filter(Boolean).join('\n\n'))">
-              {{ copiee === m.id ? '✓ Texte copié' : 'Copier le texte' }}
-            </button>
-            <template v-if="medias(c, m.titre).length || offreDe(c, m)?.lien_ressource">
-              <p class="etape">2. Prenez la vidéo ou l'image</p>
-              <button
-                v-for="f in medias(c, m.titre)" :key="f.id" type="button" class="bouton bouton-secondaire bouton-large"
-                :disabled="envoi === f.id" @click="obtenir(f)"
-              >
-                {{ estVideo(f) ? 'Télécharger la vidéo' : 'Télécharger l\'image' }} ({{ taille(f.taille) }})
-              </button>
-              <a v-if="offreDe(c, m)?.lien_ressource" :href="offreDe(c, m)?.lien_ressource" target="_blank" rel="noopener noreferrer" class="bouton bouton-secondaire bouton-large">{{ lienVideo(offreDe(c, m)!) }}</a>
-            </template>
-            <p class="etape">{{ medias(c, m.titre).length || offreDe(c, m)?.lien_ressource ? '3' : '2' }}. Publiez sur votre {{ m.nom_reseau }}, puis revenez ici</p>
-            <p v-if="offreDe(c, m)?.consignes" class="aide">{{ offreDe(c, m)?.consignes }}</p>
-          </template>
+          <KitDuJour v-if="offreDe(c, m)?.texte_publication && !m.releve && !attend(m.id)" :offre="kit(c, offreDe(c, m)!)" :apercu="!!apercu" @partage="partagee = m.id" />
           <p v-else class="alerte alerte-info" role="note">Le texte est en cours de nouvelle validation : attendez avant de publier.</p>
 
           <div v-if="!m.releve && attend(m.id)" class="fait attente" role="status">
@@ -222,12 +184,12 @@ quandPret(async () => {
             <strong>✓ {{ recue === m.id ? 'Merci ! C\'est noté.' : 'Publié. Merci !' }}</strong>
             <NuxtLink to="/benevole/digital">Ajouter mes vues et partages (si vous les voyez)</NuxtLink>
           </div>
-          <button
-            v-else-if="offreDe(c, m)?.texte_publication" type="button" class="bouton bouton-large grand"
-            :disabled="envoi === m.id" @click="publie(m)"
-          >
-            J'ai publié
-          </button>
+          <div v-else-if="offreDe(c, m)?.texte_publication" class="confirmer" :class="{ attendu: partagee === m.id }">
+            <p v-if="partagee === m.id" class="question">C'est partagé sur {{ m.nom_reseau }} ?</p>
+            <button type="button" class="bouton bouton-large grand" :disabled="envoi === m.id" @click="publie(m)">
+              {{ partagee === m.id ? 'Oui, c\'est partagé' : 'J\'ai déjà partagé' }}
+            </button>
+          </div>
         </article>
 
         <!-- Rien de choisi encore : les publications proposées pour aujourd'hui. -->
@@ -282,5 +244,8 @@ blockquote { margin: 0; padding: 10px 12px; border-left: 3px solid var(--primair
 .fait { display: grid; gap: 6px; padding: 12px; border-radius: 8px; background: var(--succes-clair, #e8f5ee); color: var(--succes, #1d7a46); }
 .fait a { color: inherit; }
 .vide { padding: 16px; margin: 14px 0; }
+.confirmer { display: grid; gap: 8px; }
+.confirmer.attendu { padding: 14px; border-radius: 14px; background: var(--primaire-clair); }
+.question { margin: 0; font-weight: 800; font-size: 1.15rem; }
 .plus { display: flex; flex-wrap: wrap; gap: 6px 16px; margin-top: 24px; font-size: 0.95rem; }
 </style>

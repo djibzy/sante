@@ -304,6 +304,11 @@ def contenu_approuve(c: Contenu, campagne_: Campagne) -> bool:
     )
 
 
+def comptes_pour(c: Contenu, reseau: str) -> list[str]:
+    """Les comptes à identifier sur ce réseau : ceux de tous les réseaux, puis les siens."""
+    return list(dict.fromkeys([*c.comptes.get("tous", []), *c.comptes.get(reseau, [])]))
+
+
 def contenu(c: Contenu, campagne_: Campagne) -> dict[str, Any]:
     return {
         "id": c.id,
@@ -314,6 +319,8 @@ def contenu(c: Contenu, campagne_: Campagne) -> dict[str, Any]:
         "libelle_statut": LIBELLES_CONTENU[StatutContenu(c.statut)],
         "texte_publication": c.texte_publication,
         "mots_cles": c.mots_cles,
+        "legendes": dict(c.legendes),
+        "comptes": {r: list(v) for r, v in c.comptes.items()},
         "lien": c.lien,
         "prevu_le": c.prevu_le,
         "publie_le": c.publie_le,
@@ -575,6 +582,10 @@ def offre(o: OffreDigitale, c: Contenu, campagne_: Campagne, *, equipe: bool) ->
         "lien_ressource": o.lien_ressource,
         "texte_publication": c.texte_publication if approuvee else "",
         "mots_cles": c.mots_cles if approuvee else "",
+        # La légende faite pour ce réseau (le texte à publier, s'il n'y en a pas) et les comptes
+        # à identifier sur ce réseau : le bénévole n'a rien à adapter.
+        "legende": (c.legendes.get(o.reseau) or c.texte_publication) if approuvee else "",
+        "comptes": comptes_pour(c, o.reseau) if approuvee else [],
         # Le lien de la page où la structure a déjà publié (chaîne WhatsApp, page Facebook) :
         # ajouté à la légende, pour que ceux qui voient le statut suivent la page.
         "lien_page": c.lien if approuvee else "",

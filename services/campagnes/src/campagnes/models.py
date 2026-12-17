@@ -302,6 +302,15 @@ class Contenu(IdMixin, HorodatageMixin, Base):
     mots_cles: Mapped[str] = mapped_column(
         String(TEXTE), nullable=False, default="", server_default=""
     )
+    # Le kit de la publication, validé avec le texte : une légende adaptée par réseau
+    # (« tiktok » → un texte plus court ; sans légende propre, le texte à publier), et les comptes
+    # publics à identifier (« tous » → pour chaque réseau ; « tiktok » → pour celui-là seulement).
+    legendes: Mapped[dict[str, str]] = mapped_column(
+        JSONB, nullable=False, default=dict, server_default="{}"
+    )
+    comptes: Mapped[dict[str, list[str]]] = mapped_column(
+        JSONB, nullable=False, default=dict, server_default="{}"
+    )
     lien: Mapped[str] = mapped_column(String(1500), nullable=False, default="")
     # Le calendrier des publications : le jour prévu, puis le jour de diffusion.
     prevu_le: Mapped[date | None] = mapped_column(Date)

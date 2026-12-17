@@ -80,6 +80,10 @@ async def tableau_digital(
                 "texte": c.texte_publication,
                 "prevu_le": c.prevu_le,
                 "lien": c.lien,
+                # Le kit déjà validé, et qui l'a relu : la prochaine publication les reprend.
+                "legendes": dict(c.legendes),
+                "comptes": {r: list(v) for r, v in c.comptes.items()},
+                "relecteur": c.relecteur,
             }
             for c in contenus
             if vues.contenu_approuve(c, campagne)

@@ -52,6 +52,7 @@ from campagnes.referentiel import (
     nom_reseau,
 )
 from campagnes.schemas import (
+    TOUS_LES_RESEAUX,
     ChoixEntree,
     ObjectifsEntree,
     OffreEntree,
@@ -375,6 +376,7 @@ async def publier(
     else:
         if not donnees.texte_publication.strip():
             raise _invalide("Écrivez le texte que les bénévoles publieront.")
+        choisis = {r.reseau for r in donnees.reseaux}
         try:
             lien = liens.lien_public(donnees.lien) if donnees.lien else ""
         except liens.LienInvalide as exc:
@@ -385,6 +387,11 @@ async def publier(
             canal=", ".join(dict.fromkeys(nom_reseau(r.reseau) for r in donnees.reseaux))[:100],
             texte_publication=donnees.texte_publication,
             mots_cles=donnees.mots_cles,
+            # Seulement pour les réseaux de la mission : une légende sans réseau ne sert à rien.
+            legendes={r: t for r, t in donnees.legendes.items() if r in choisis},
+            comptes={
+                r: c for r, c in donnees.comptes.items() if r == TOUS_LES_RESEAUX or r in choisis
+            },
             lien=lien,
             prevu_le=donnees.jour,
             statut=StatutContenu.A_VALIDER,

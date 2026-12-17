@@ -397,6 +397,10 @@ export interface Offre {
   lien_ressource: string
   texte_publication: string
   mots_cles: string
+  /** La légende faite pour ce réseau (le texte à publier, s'il n'y en a pas). */
+  legende?: string
+  /** Les comptes publics à identifier sur ce réseau (« @MinSanteMali »). */
+  comptes?: string[]
   mesures: Choix[]
   lien_possible: boolean
   // Coordination.
@@ -506,7 +510,13 @@ export interface Synthese {
   avertissement: string
 }
 
-export interface ContenuValide { id: string; titre: string; version: number; texte: string; prevu_le: string | null; lien: string }
+export interface ContenuValide {
+  id: string; titre: string; version: number; texte: string; prevu_le: string | null; lien: string
+  /** Le kit déjà validé : une légende par réseau, les comptes à identifier (« tous » ou un réseau). */
+  legendes?: Record<string, string>
+  comptes?: Record<string, string[]>
+  relecteur?: string
+}
 
 export interface TableauDigital {
   pilotage: boolean

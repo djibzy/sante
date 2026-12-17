@@ -442,16 +442,21 @@ def main() -> int:
         controle.verifier(awa, "missions digitales")
         offre.get_by_role("button", name="Je prends cette publication").click()
         succes(awa, "est dans vos publications")
-        # L'écran du jour la montre, prête à copier, avec « J'ai publié ».
+        # L'écran du jour la montre avec son kit : la légende de son réseau, un seul bouton
+        # « Partager », puis « C'est partagé ».
         controle.aller(awa, "/benevole/aujourdhui", "publication du jour")
         jour = awa.locator("article", has_text="Le dépistage est gratuit et confidentiel")
-        expect(jour.get_by_role("button", name="Copier le texte")).to_be_visible()
-        expect(jour.get_by_role("button", name="J'ai publié")).to_be_visible()
+        expect(jour.get_by_text("Légende pour Facebook")).to_be_visible()
+        expect(jour.get_by_role("button", name="Copier", exact=True)).to_be_visible()
+        expect(jour.get_by_role("button", name="Partager sur Facebook")).to_be_visible()
+        expect(jour.get_by_role("button", name="J'ai déjà partagé")).to_be_visible()
         controle.verifier(awa, "publication du jour")
-        # Sans réseau, « J'ai publié » reste sur le téléphone et part seul au retour du réseau.
+        # Sans réseau, « J'ai déjà partagé » reste sur le téléphone et part seul au retour.
         controle.tolere = ("ERR_INTERNET_DISCONNECTED",)  # coupure voulue par l'étape
         awa.context.set_offline(True)
-        jour.get_by_role("button", name="J'ai publié").click()
+        jour.get_by_role("button", name="J'ai déjà partagé").click()
+        # Partagé, le kit se replie : la carte se retrouve par son réseau.
+        jour = awa.locator("article.publication", has_text="Facebook").first
         expect(jour.get_by_text("Noté sur votre téléphone.")).to_be_visible()
         awa.context.set_offline(False)
         expect(awa.get_by_text(re.compile("Le réseau est revenu"))).to_be_visible()
@@ -1255,35 +1260,37 @@ def main() -> int:
         expect(proprio.get_by_role("link", name="← Programmation")).to_be_visible()
         controle.verifier(proprio, "calendrier, sous la programmation")
 
-        # Publier ou programmer, en quatre étapes : on n'avance que si l'étape est complète, on
-        # programme avant de publier, on vérifie tout à la dernière.
-        controle.aller(proprio, f"{base}/publier", "publier ou programmer")
-        expect(proprio.get_by_text("Étape 1 sur 4")).to_be_visible()
-        if proprio.get_by_label("Un nouveau texte").count():
-            proprio.get_by_label("Un nouveau texte").check()
-        proprio.get_by_role("button", name="Suivant").click()
-        expect(proprio.get_by_role("alert")).to_contain_text("titre")
-        proprio.get_by_label("Titre", exact=True).fill("Où se faire dépister")
-        proprio.get_by_label("Texte à publier").fill("Le dépistage est gratuit et confidentiel.")
-        proprio.get_by_role("button", name="Suivant").click()
-        expect(proprio.get_by_text("Étape 2 sur 4")).to_be_visible()
-        reseau = proprio.locator(".reseaux input[type=checkbox]").first
-        if not reseau.is_checked():
-            reseau.check()
-        proprio.get_by_role("button", name="Suivant").click()
-        expect(proprio.get_by_text("Étape 3 sur 4")).to_be_visible()
-        proprio.get_by_role("radio", name=re.compile("^Programmer")).check()
-        expect(proprio.get_by_label("À (heure de Bamako)")).to_be_visible()
-        proprio.get_by_role("button", name="Suivant").click()
-        expect(proprio.get_by_text("Étape 4 sur 4")).to_be_visible()
-        expect(proprio.get_by_text("Où se faire dépister")).to_be_visible()
-        expect(proprio.get_by_role("button", name="Programmer", exact=True)).to_be_visible()
-        controle.verifier(proprio, "publier ou programmer")
-        # Une étape faite se rouvre d'un appui ; la saisie reste.
-        etapes = proprio.get_by_role("list", name="Étapes de la publication")
-        etapes.get_by_role("button", name="Contenu").click()
+        # Nouvelle publication, sur un seul écran : le kit, le message, les réseaux en pastilles,
+        # une légende adaptée, les comptes à identifier, l'aperçu ; programmer est derrière la
+        # flèche du bouton d'envoi.
+        controle.aller(proprio, f"{base}/publier", "nouvelle publication")
+        expect(proprio.get_by_role("heading", name="Nouvelle publication")).to_be_visible()
+        if proprio.get_by_role("button", name="Écrire un nouveau texte").count():
+            proprio.get_by_role("button", name="Écrire un nouveau texte").click()
+        proprio.get_by_role("button", name="Envoyer aux bénévoles").click()
+        expect(proprio.get_by_role("alert")).to_contain_text("message")
         texte = "Le dépistage est gratuit et confidentiel."
-        expect(proprio.get_by_label("Texte à publier")).to_have_value(texte)
+        proprio.get_by_label("Message", exact=True).fill(texte)
+        pastilles = proprio.get_by_role("group", name="Où les bénévoles le partagent")
+        if pastilles.get_by_role("button", name="TikTok").get_attribute("aria-pressed") != "true":
+            pastilles.get_by_role("button", name="TikTok").click()
+        tiktok = proprio.locator(".lignes-reseaux li", has_text="TikTok")
+        tiktok.get_by_role("button", name="Adapter la légende").click()
+        proprio.get_by_label("Légende pour TikTok").fill("Dépistage gratuit, parlons-en")
+        proprio.get_by_label("Compte à identifier").fill("MinSanteMali")
+        proprio.get_by_label("Compte à identifier").press("Enter")
+        comptes = proprio.get_by_role("region", name="Comptes à identifier")
+        expect(comptes.get_by_role("button", name="Retirer @MinSanteMali")).to_be_visible()
+        proprio.get_by_role("tab", name="TikTok").click()
+        apercu = proprio.locator(".telephone")
+        expect(apercu).to_contain_text("Dépistage gratuit, parlons-en")
+        expect(apercu).to_contain_text("@MinSanteMali")
+        proprio.get_by_role("button", name="Autres choix d'envoi").click()
+        proprio.get_by_role("button", name="Programmer un jour et une heure").click()
+        expect(proprio.get_by_label("À (heure de Bamako)")).to_be_visible()
+        expect(proprio.get_by_role("button", name="Programmer", exact=True)).to_be_visible()
+        controle.verifier(proprio, "nouvelle publication")
+        expect(proprio.get_by_label("Message", exact=True)).to_have_value(texte)
 
         # Installation sur l'écran d'accueil : le manifeste et ses icônes sont servis.
         manifeste = visiteur.request.get(f"{ADRESSE}/site.webmanifest").json()
