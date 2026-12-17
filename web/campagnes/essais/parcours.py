@@ -1286,6 +1286,12 @@ def main() -> int:
         pastilles.get_by_role("button", name="TikTok").click()
         tiktok = proprio.locator(".lignes-reseaux li", has_text="TikTok")
         expect(tiktok).to_contain_text("Aucun fichier du kit ne convient à TikTok")
+        # Une vidéo verticale, mesurée dans le navigateur : TikTok est servi, le signal s'efface.
+        proprio.locator(".kit input[type=file]").set_input_files(
+            str(Path(__file__).with_name("video-verticale.mp4"))
+        )
+        expect(kit).to_contain_text("Vertical · ")
+        expect(tiktok).not_to_contain_text("Aucun fichier du kit ne convient")
         # Le lien du compte Facebook ne va qu'aux bénévoles Facebook.
         proprio.get_by_label("Lien de votre compte Facebook").fill(
             "https://www.facebook.com/parlonsvih"

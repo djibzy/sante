@@ -42,6 +42,9 @@ export default defineNitroPlugin((nitro) => {
       `script-src 'self' 'nonce-${nonce}'`,
       "style-src 'self' 'unsafe-inline'", // attributs style des composants
       `img-src 'self' data: blob: https: ${services}`,
+      // Les vidéos se lisent depuis un blob : le lecteur reçoit le fichier par l'API (jamais
+      // d'adresse publique), et le navigateur mesure une vidéo choisie avant de l'envoyer.
+      "media-src 'self' blob:",
       "font-src 'self' data:",
       `connect-src 'self' ${services}`,
       "worker-src 'self'",
