@@ -10,6 +10,7 @@ from uuid import UUID
 
 from pydantic import AfterValidator, BaseModel, ConfigDict, Field, StringConstraints
 
+from campagnes import liens
 from campagnes.comptages import Comptage
 from campagnes.referentiel import (
     RESEAUX,
@@ -44,6 +45,7 @@ from campagnes.referentiel import (
     StatutRisque,
     StatutSignalement,
     TypeDemande,
+    nom_reseau,
 )
 
 AVERTISSEMENT = "N'écrivez jamais d'information de santé, ni sur vous, ni sur une autre personne."
@@ -96,11 +98,34 @@ def _comptes(valeur: dict[str, list[str]]) -> dict[str, list[str]]:
     return {r: list(dict.fromkeys(c)) for r, c in valeur.items() if c}
 
 
+def _liens_comptes(valeur: dict[str, str]) -> dict[str, str]:
+    """Le lien du compte de la structure sur chaque réseau : public, et de ce réseau-là (une page
+    Facebook pour Facebook), pour qu'un bénévole TikTok ne reçoive jamais le lien d'une autre
+    appli."""
+    _reseaux_connus(valeur)  # type: ignore[arg-type]
+    if TOUS_LES_RESEAUX in valeur:
+        raise ValueError("Donnez le lien de votre compte réseau par réseau.")
+    propres: dict[str, str] = {}
+    for reseau, lien in valeur.items():
+        if not lien:
+            continue
+        try:
+            propres[reseau] = liens.lien_public(lien, reseau)
+        except liens.LienInvalide as exc:
+            raise ValueError(f"Lien de votre compte {nom_reseau(reseau)} : {exc}") from exc
+    return propres
+
+
 CompteIdentifie = Annotated[str, StringConstraints(max_length=61), AfterValidator(_compte)]
 Legendes = Annotated[
     dict[Annotated[str, StringConstraints(max_length=20)], Court],
     Field(max_length=8),
     AfterValidator(_legendes),
+]
+LiensComptes = Annotated[
+    dict[Annotated[str, StringConstraints(max_length=20)], Lien],
+    Field(max_length=8),
+    AfterValidator(_liens_comptes),
 ]
 Comptes = Annotated[
     dict[
@@ -349,6 +374,9 @@ class ContenuEntree(Entree):
     mots_cles: Court = ""
     legendes: Legendes = Field(default_factory=dict)
     comptes: Comptes = Field(default_factory=dict)
+    # Le lien du compte de la structure, réseau par réseau : seuls les bénévoles de ce réseau le
+    # reçoivent.
+    liens_comptes: LiensComptes = Field(default_factory=dict)
     lien: Lien = ""
     prevu_le: date | None = None
     publie_le: date | None = None
@@ -471,12 +499,17 @@ class PublicationEntree(Entree):
     # identifier, pour tous les réseaux (« tous ») ou pour un seul.
     legendes: Legendes = Field(default_factory=dict)
     comptes: Comptes = Field(default_factory=dict)
+    # Le lien du compte de la structure, réseau par réseau : seuls les bénévoles de ce réseau le
+    # reçoivent.
+    liens_comptes: LiensComptes = Field(default_factory=dict)
     lien: Lien = ""
     consignes: Court = ""
     reseaux: list[ReseauFormat] = Field(min_length=1, max_length=7)
     jour: date
     fin: date | None = None
     ouvre_le: datetime | None = None
+    # L'heure où la mission ne prend plus de choix, son dernier jour ; vide : 22 h.
+    ferme_le: datetime | None = None
     rapports_jusquau: datetime | None = None
     # La relecture d'un professionnel, quand la campagne l'exige : cochée par l'auteur.
     relu_par_professionnel: bool = False

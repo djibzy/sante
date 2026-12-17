@@ -256,12 +256,13 @@ def _proposition(a: formats.Analyse) -> dict[str, Any]:
 async def analyser_avant_envoi(
     reference: str,
     donnees: AnalyseEntree,
-    ctx: Contexte = Depends(PILOTE),
+    ctx: Contexte = Depends(DEPOSENT),
     session: AsyncSession = Depends(session_db),
 ) -> dict[str, Any]:
     """Le navigateur mesure chaque fichier du dossier choisi (sans l'envoyer) ; le serveur dit
     pour quels réseaux il est fait et pour quel jour. Rien n'est enregistré : c'est le tableau
-    que le pilotage vérifie et corrige avant de déposer."""
+    que le pilotage vérifie et corrige avant de déposer, ou le kit d'une publication (un
+    partenaire aussi), où chaque fichier montre les réseaux qui l'acceptent."""
     campagne = await acces.campagne(session, ctx, reference)
     aujourd_hui = horloge.aujourd_hui()
     return {

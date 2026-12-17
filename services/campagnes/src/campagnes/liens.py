@@ -34,6 +34,17 @@ def _hote(valeur: str) -> str:
     return hote
 
 
+def est_du_reseau(valeur: str, reseau: str) -> bool:
+    """Le lien mène-t-il à ce réseau (une page Facebook pour Facebook, une chaîne WhatsApp pour
+    WhatsApp) ?"""
+    try:
+        nom = urlsplit(valeur.strip()).hostname or ""
+    except ValueError:
+        return False
+    hote = _hote(nom)
+    return bool(nom) and any(hote == h or hote.endswith("." + h) for h in hotes(reseau))
+
+
 def lien_public(valeur: str, reseau: str | None = None) -> str:
     """Rend le lien nettoyé de ses espaces, ou lève LienInvalide."""
     valeur = valeur.strip()

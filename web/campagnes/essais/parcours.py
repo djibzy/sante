@@ -1260,9 +1260,9 @@ def main() -> int:
         expect(proprio.get_by_role("link", name="← Programmation")).to_be_visible()
         controle.verifier(proprio, "calendrier, sous la programmation")
 
-        # Nouvelle publication, sur un seul écran : le kit, le message, les réseaux en pastilles,
-        # une légende adaptée, les comptes à identifier, l'aperçu ; programmer est derrière la
-        # flèche du bouton d'envoi.
+        # Nouvelle publication, sur un seul écran : le kit (classé tout seul par réseau), le
+        # message, les réseaux en pastilles, une légende adaptée, le lien du compte par réseau, les
+        # comptes à identifier, l'aperçu ; programmer est derrière la flèche du bouton d'envoi.
         controle.aller(proprio, f"{base}/publier", "nouvelle publication")
         expect(proprio.get_by_role("heading", name="Nouvelle publication")).to_be_visible()
         if proprio.get_by_role("button", name="Écrire un nouveau texte").count():
@@ -1271,10 +1271,33 @@ def main() -> int:
         expect(proprio.get_by_role("alert")).to_contain_text("message")
         texte = "Le dépistage est gratuit et confidentiel."
         proprio.get_by_label("Message", exact=True).fill(texte)
+        # Une affiche carrée : classée toute seule, elle coche Facebook et Instagram.
+        proprio.locator(".depot input[type=file]").set_input_files(
+            {"name": "Affiche.png", "mimeType": "image/png", "buffer": IMAGE}
+        )
+        kit = proprio.get_by_role("region", name="Le kit")
+        expect(kit).to_contain_text("Carré · Facebook, Instagram")
         pastilles = proprio.get_by_role("group", name="Où les bénévoles le partagent")
-        if pastilles.get_by_role("button", name="TikTok").get_attribute("aria-pressed") != "true":
-            pastilles.get_by_role("button", name="TikTok").click()
+        for nom, coche in [("Facebook", "true"), ("Instagram", "true"), ("WhatsApp", "false")]:
+            expect(pastilles.get_by_role("button", name=re.compile(f"^{nom}"))).to_have_attribute(
+                "aria-pressed", coche
+            )
+        # TikTok coché quand même : l'outil signale qu'aucun fichier ne lui convient.
+        pastilles.get_by_role("button", name="TikTok").click()
         tiktok = proprio.locator(".lignes-reseaux li", has_text="TikTok")
+        expect(tiktok).to_contain_text("Aucun fichier du kit ne convient à TikTok")
+        # Une vidéo verticale, mesurée dans le navigateur : TikTok est servi, le signal s'efface.
+        proprio.locator(".kit input[type=file]").set_input_files(
+            str(Path(__file__).with_name("video-verticale.mp4"))
+        )
+        expect(kit).to_contain_text("Vertical · ")
+        expect(tiktok).not_to_contain_text("Aucun fichier du kit ne convient")
+        # Le lien du compte Facebook ne va qu'aux bénévoles Facebook.
+        proprio.get_by_label("Lien de votre compte Facebook").fill(
+            "https://www.facebook.com/parlonsvih"
+        )
+        proprio.get_by_role("tab", name="Facebook").click()
+        expect(proprio.locator(".telephone")).to_contain_text("facebook.com/parlonsvih")
         tiktok.get_by_role("button", name="Adapter la légende").click()
         proprio.get_by_label("Légende pour TikTok").fill("Dépistage gratuit, parlons-en")
         proprio.get_by_label("Compte à identifier").fill("MinSanteMali")
@@ -1285,10 +1308,18 @@ def main() -> int:
         apercu = proprio.locator(".telephone")
         expect(apercu).to_contain_text("Dépistage gratuit, parlons-en")
         expect(apercu).to_contain_text("@MinSanteMali")
+        expect(apercu).not_to_contain_text("facebook.com/parlonsvih")
         proprio.get_by_role("button", name="Autres choix d'envoi").click()
         proprio.get_by_role("button", name="Programmer un jour et une heure").click()
         expect(proprio.get_by_label("À (heure de Bamako)")).to_be_visible()
         expect(proprio.get_by_role("button", name="Programmer", exact=True)).to_be_visible()
+        # Les horaires se voient avant l'envoi, et se changent.
+        horaires = proprio.get_by_role("region", name=re.compile("^Horaires"))
+        expect(horaires).to_contain_text("22 h")
+        expect(horaires).to_contain_text("Preuves jusqu'au")
+        horaires.get_by_role("button", name="Changer les horaires").click()
+        proprio.get_by_label("Heure de fermeture, le dernier jour").fill("20:00")
+        expect(horaires).to_contain_text("20 h")
         controle.verifier(proprio, "nouvelle publication")
         expect(proprio.get_by_label("Message", exact=True)).to_have_value(texte)
 

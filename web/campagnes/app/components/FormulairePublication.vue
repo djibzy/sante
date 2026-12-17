@@ -1,10 +1,13 @@
 <script setup lang="ts">
-import type { ContenuValide, Plan } from '~/types/campagnes'
+import type { AnalyseFichierKit, ContenuValide, Plan } from '~/types/campagnes'
 
 // « Nouvelle publication », sur un seul écran, comme on publie sur Facebook : le kit d'abord
-// (vidéos, affiches, sons, documents), le message, les réseaux en pastilles (le format se déduit
-// du kit), une légende adaptée par réseau si l'on veut, les comptes à identifier, et l'aperçu de
-// ce que le bénévole recevra. Un bouton envoie ; « Programmer » et « Brouillon » attendent derrière
+// (vidéos, affiches, sons, documents, un fichier ou tout un dossier), le message, les réseaux en
+// pastilles, une légende adaptée par réseau si l'on veut, le lien de son compte sur chaque réseau,
+// les comptes à identifier, et l'aperçu de ce que le bénévole recevra. Chaque fichier est classé
+// tout seul d'après sa forme (vertical : TikTok, Reels, stories, statut ; carré : publication
+// Facebook et Instagram) : les réseaux qui l'acceptent se cochent d'eux-mêmes, et un réseau coché
+// qu'aucun fichier ne sert est signalé. Un bouton envoie ; « Programmer » et « Brouillon » attendent derrière
 // la flèche. L'API décide si la mission s'ouvre tout de suite (le propriétaire, une direction qui
 // publie seule) ou si elle attend l'accord du propriétaire.
 const props = defineProps<{
@@ -37,20 +40,24 @@ interface Compte { nom: string; reseau: string }
 const VIDE = () => ({
   source: 'nouveau' as 'nouveau' | 'existant',
   contenu: '',
-  titre: '', texte: '', motsCles: '', lienPage: '', consignes: '',
+  titre: '', texte: '', motsCles: '', consignes: '',
   reseaux: [] as string[],
   formats: {} as Record<string, string>,
   legendes: {} as Record<string, string>,
+  liensComptes: {} as Record<string, string>,
   comptes: [] as Compte[],
   quand: (commenceApres() ? 'programmer' : 'maintenant') as Quand,
   jour: commenceApres() ? props.debut! : aujourdHui(), heure: HEURE_OUVERTURE,
   plusieursJours: false, fin: '',
+  heureFermeture: HEURE_FERMETURE,
   rapports: '', heureRapports: HEURE_FIN_RAPPORTS,
   relu: false, relecteur: '',
   atteste: false,
 })
 const fiche = reactive(VIDE())
 const fichiers = ref<File[]>([])
+// Ce que le serveur lit de chaque fichier : sa forme et les réseaux qui l'acceptent.
+const analyses = ref(new Map<File, AnalyseFichierKit>())
 const legendesOuvertes = ref<string[]>([])
 const saisieCompte = ref('')
 const reseauCompte = ref(TOUS)
@@ -67,6 +74,7 @@ function reprendreLeKitDuDernier() {
     fiche.comptes = Object.entries(d.comptes ?? {}).flatMap(([reseau, noms]) => noms.map(nom => ({ nom, reseau })))
   }
   if (!fiche.relecteur) fiche.relecteur = d.relecteur ?? ''
+  if (!Object.keys(fiche.liensComptes).length) fiche.liensComptes = { ...(d.liens_comptes ?? {}) }
 }
 watch(dernier, reprendreLeKitDuDernier, { immediate: true })
 
@@ -77,14 +85,46 @@ const nomFormat = (f: string) => referentiel.value?.formats[f] ?? f
 const formatsDe = (cle: string) => Object.keys(reseauxConnus.value.find(r => r.cle === cle)?.formats ?? {})
 const aVideo = computed(() => fichiers.value.some(f => f.type.startsWith('video/')))
 const formatsChoisisALaMain = ref<string[]>([])
+// Les réseaux et formats que sert le kit (« tiktok:video »), d'après la forme de chaque fichier.
+const ciblesDuKit = computed(() => new Set(fichiers.value.flatMap(f => analyses.value.get(f)?.cibles ?? [])))
+const kitClasse = computed(() => fichiers.value.some(f => (analyses.value.get(f)?.compatibles.length ?? 0) > 0))
+const formatsServis = (cle: string) => formatsDe(cle).filter(f => ciblesDuKit.value.has(`${cle}:${f}`))
+const reseauxDuKit = computed(() => reseauxConnus.value.map(r => r.cle).filter(cle => formatsServis(cle).length))
 function formatDeduit(cle: string): string {
-  const possibles = formatsDe(cle)
+  const servis = formatsServis(cle)
+  const possibles = servis.length ? servis : formatsDe(cle)
   const ordre = aVideo.value
     ? ['reel', 'short', 'video', 'statut', 'story', 'spotlight', 'publication']
     : ['publication', 'statut', 'story', 'video', 'reel', 'short', 'spotlight']
   return ordre.find(f => possibles.includes(f)) ?? possibles[0] ?? ''
 }
+// Tant qu'on n'a pas touché aux pastilles, elles suivent le kit : les réseaux qui l'acceptent.
+const reseauxTouches = ref(false)
+function cocherLesReseauxDuKit() {
+  if (!reseauxDuKit.value.length) return
+  fiche.reseaux = [...reseauxDuKit.value]
+  for (const cle of fiche.reseaux) if (!formatsChoisisALaMain.value.includes(cle)) fiche.formats[cle] = formatDeduit(cle)
+  if (!fiche.reseaux.includes(apercuReseau.value)) apercuReseau.value = fiche.reseaux[0] ?? ''
+}
+const BESOINS: Record<string, string> = {
+  tiktok: 'une vidéo verticale', youtube: 'une vidéo', whatsapp: 'une image ou une vidéo verticale',
+  snapchat: 'une image ou une vidéo verticale', instagram: 'une image carrée ou verticale, ou une vidéo',
+  facebook: 'une image ou une vidéo', linkedin: 'une image horizontale, une vidéo ou un PDF',
+  x: 'une image horizontale ou une vidéo',
+}
+/** Ce qui ne va pas pour ce réseau, comme le signalent les applis : rien si un fichier le sert. */
+function probleme(cle: string): { texte: string; format?: string } | null {
+  if (!kitClasse.value) return null
+  const format = fiche.formats[cle] ?? ''
+  if (ciblesDuKit.value.has(`${cle}:${format}`)) return null
+  const servis = formatsServis(cle)
+  if (servis.length) {
+    return { texte: `Le kit ne convient pas en ${nomFormat(format)} sur ${nomReseau(cle)}, mais il convient en ${servis.map(nomFormat).join(' ou ')}.`, format: servis[0] }
+  }
+  return { texte: `Aucun fichier du kit ne convient à ${nomReseau(cle)} : il faut ${BESOINS[cle] ?? 'un autre format'}. Ses bénévoles recevront tout le kit tel quel.` }
+}
 function basculer(cle: string) {
+  reseauxTouches.value = true
   const i = fiche.reseaux.indexOf(cle)
   if (i >= 0) {
     fiche.reseaux.splice(i, 1)
@@ -99,8 +139,8 @@ function changerFormat(cle: string, format: string) {
   fiche.formats[cle] = format
   if (!formatsChoisisALaMain.value.includes(cle)) formatsChoisisALaMain.value.push(cle)
 }
-// Une vidéo ajoutée ou retirée : les formats non choisis à la main suivent.
-watch(aVideo, () => {
+// Un fichier ajouté ou retiré : les formats non choisis à la main suivent.
+watch([aVideo, ciblesDuKit], () => {
   for (const cle of fiche.reseaux) {
     if (!formatsChoisisALaMain.value.includes(cle)) fiche.formats[cle] = formatDeduit(cle)
   }
@@ -121,16 +161,54 @@ watch([referentiel, () => props.reseauxParDefaut], () => {
 
 // --- Le kit : jusqu'à dix fichiers, ajoutés par lot ou un par un. ---------------------------
 const ACCEPTES = 'image/png,image/jpeg,image/webp,video/mp4,audio/mpeg,audio/mp4,audio/ogg,application/pdf'
-function ajouter(evenement: Event) {
+const lecture = ref(false)
+async function classer(nouveaux: File[]) {
+  if (!nouveaux.length) return
+  lecture.value = true
+  try {
+    const tailles = await mesurerLesFichiers(nouveaux)
+    const { fichiers: lus } = await appeler<{ fichiers: AnalyseFichierKit[] }>(`/api/v1/campagnes/${props.reference}/fichiers/analyse`, {
+      method: 'POST',
+      body: { fichiers: nouveaux.map((f, i) => ({ chemin: cheminDuFichier(f).slice(-500), type: typeDuFichier(f), largeur: tailles[i]?.[0] ?? null, hauteur: tailles[i]?.[1] ?? null })) },
+    })
+    const suite = new Map(analyses.value)
+    lus.forEach((a, i) => suite.set(nouveaux[i]!, a))
+    analyses.value = suite
+  } catch {
+    // Sans lecture, rien n'est perdu : le serveur classe encore chaque fichier à l'envoi.
+  } finally {
+    lecture.value = false
+  }
+  if (!reseauxTouches.value) cocherLesReseauxDuKit()
+}
+async function ajouter(evenement: Event) {
   const champ = evenement.target as HTMLInputElement
-  const nouveaux = [...(champ.files ?? [])]
-  const place = MAX_FICHIERS - fichiers.value.length
-  if (nouveaux.length > place) erreur.value = `Un kit compte ${MAX_FICHIERS} fichiers au plus : les ${nouveaux.length - place} derniers n'ont pas été ajoutés.`
-  fichiers.value = [...fichiers.value, ...nouveaux.slice(0, Math.max(place, 0))]
+  const choisis = [...(champ.files ?? [])].filter(f => !fichierCache(f))
+  const dossier = choisis.some(f => f.webkitRelativePath)
   champ.value = ''
+  const nouveaux = choisis.filter(f => FICHIER_DEPOSABLE.test(f.name))
+  const ignores = choisis.length - nouveaux.length
+  const place = MAX_FICHIERS - fichiers.value.length
+  const messages: string[] = []
+  if (ignores) messages.push(`${ignores} fichier${ignores > 1 ? 's' : ''} laissé${ignores > 1 ? 's' : ''} de côté (ni image, ni vidéo, ni son, ni PDF).`)
+  if (nouveaux.length > place) {
+    messages.push(dossier
+      ? `Ce dossier compte ${nouveaux.length} fichiers : un kit en garde ${MAX_FICHIERS}. Pour toute une campagne, importez le dossier dans Fichiers : chaque fichier y est rangé par réseau et par jour.`
+      : `Un kit compte ${MAX_FICHIERS} fichiers au plus : les ${nouveaux.length - place} derniers n'ont pas été ajoutés.`)
+  }
+  erreur.value = messages.join(' ')
+  const gardes = nouveaux.slice(0, Math.max(place, 0))
+  fichiers.value = [...fichiers.value, ...gardes]
+  await classer(gardes)
 }
 function retirer(i: number) {
+  const parti = fichiers.value[i]
   fichiers.value = fichiers.value.filter((_, j) => j !== i)
+  if (parti) {
+    const suite = new Map(analyses.value)
+    suite.delete(parti)
+    analyses.value = suite
+  }
   if (!fichiers.value.length) fiche.atteste = false
 }
 const apercus = ref<Record<string, string>>({})
@@ -141,6 +219,28 @@ watch(fichiers, (liste) => {
 onBeforeUnmount(() => { for (const url of Object.values(apercus.value)) URL.revokeObjectURL(url) })
 const cleFichier = (f: File, i: number) => `${i}-${f.name}`
 const genre = (f: File) => f.type.startsWith('video/') ? 'Vidéo' : f.type.startsWith('image/') ? 'Affiche' : f.type.startsWith('audio/') ? 'Son' : 'Document'
+const FORMES_COURTES: Record<string, string> = { verticale: 'Vertical', portrait: 'Portrait', carree: 'Carré', horizontale: 'Horizontal' }
+/** Sous chaque fichier : sa forme et les réseaux qui l'acceptent, lus sans rien cocher. */
+function classement(f: File): { texte: string; aucun: boolean } | null {
+  const a = analyses.value.get(f)
+  if (!a) return null
+  if (f.type.startsWith('audio/')) return { texte: 'Pour tous les réseaux', aucun: false }
+  const reseaux = [...new Set(a.cibles.map(c => nomReseau(c.split(':')[0]!)))]
+  // Une vidéo que ce navigateur ne sait pas lire : le serveur la mesure à l'envoi.
+  if (!a.forme && f.type.startsWith('video/')) return { texte: 'Réseaux lus à l\'envoi', aucun: false }
+  if (!reseaux.length) return { texte: 'Format non reconnu : pour tous les réseaux', aucun: true }
+  const forme = a.forme ? `${FORMES_COURTES[a.forme] ?? a.libelle_forme} · ` : ''
+  return { texte: `${forme}${reseaux.join(', ')}`, aucun: false }
+}
+/** Les fichiers que reçoit le bénévole de ce réseau : ceux faits pour lui, sinon tout le kit. */
+function fichiersPour(cle: string): File[] {
+  const cible = `${cle}:${fiche.formats[cle] ?? ''}`
+  const propres = fichiers.value.filter((f) => {
+    const a = analyses.value.get(f)
+    return !a || !a.cibles.length || a.cibles.includes(cible)
+  })
+  return propres.length ? propres : fichiers.value
+}
 
 // --- Les comptes à identifier --------------------------------------------------------------
 function ajouterCompte() {
@@ -168,13 +268,16 @@ const texteDeBase = computed(() => fiche.source === 'existant' ? (texteChoisi.va
 function legendeDe(cle: string) {
   const propre = fiche.source === 'existant' ? texteChoisi.value?.legendes?.[cle] : fiche.legendes[cle]
   const morceaux = [propre || texteDeBase.value, fiche.source === 'nouveau' ? fiche.motsCles : '', comptesPour(cle).join(' ')]
-  const lien = fiche.source === 'existant' ? texteChoisi.value?.lien : fiche.lienPage.trim()
+  const lien = fiche.source === 'existant' ? texteChoisi.value?.liens_comptes?.[cle] : fiche.liensComptes[cle]?.trim()
   if (lien) morceaux.push(`👉 Suivez notre page : ${lien}`)
   return morceaux.filter(Boolean).join('\n\n')
 }
+const fichiersApercu = computed(() => fichiersPour(apercuReseau.value))
 const premiereImage = computed(() => {
-  const i = fichiers.value.findIndex(f => f.type.startsWith('image/'))
-  return i >= 0 ? apercus.value[cleFichier(fichiers.value[i]!, i)] ?? '' : ''
+  const f = fichiersApercu.value.find(x => x.type.startsWith('image/'))
+  if (!f) return ''
+  const i = fichiers.value.indexOf(f)
+  return apercus.value[cleFichier(f, i)] ?? ''
 })
 
 // --- Quand, et la relecture -----------------------------------------------------------------
@@ -187,6 +290,17 @@ const dates = computed(() => {
   return { jour, fin: fiche.plusieursJours && fiche.fin ? fiche.fin : null, ouvre: maintenant ? null : `${jour}T${fiche.heure}:00Z` }
 })
 const heurePassee = computed(() => !!dates.value.ouvre && new Date(dates.value.ouvre).getTime() <= Date.now())
+// Les horaires, visibles avant l'envoi : ouverture, fermeture le dernier jour, fin des preuves.
+const horairesOuverts = ref(false)
+const dernierJour = computed(() => dates.value.fin ?? dates.value.jour)
+const fermeLe = computed(() => `${dernierJour.value}T${fiche.heureFermeture || HEURE_FERMETURE}:00Z`)
+const horaires = computed(() => ({
+  ouverture: fiche.quand === 'maintenant' ? 'Dès l\'envoi' : `${jourLong(dates.value.jour)} à ${heureCourte(fiche.heure)}`,
+  fermeture: `${jourLong(dernierJour.value)} à ${heureCourte(fiche.heureFermeture || HEURE_FERMETURE)}`,
+  preuves: fiche.rapports
+    ? `${jourLong(fiche.rapports)} à ${heureCourte(fiche.heureRapports || HEURE_FIN_RAPPORTS)}`
+    : `${jourLong(lendemain(dernierJour.value))} à ${heureCourte(HEURE_FIN_RAPPORTS)}`,
+}))
 const resume = computed(() => {
   const n = fiche.reseaux.length
   const quand = fiche.quand === 'maintenant' ? 'tout de suite' : `le ${jourLong(dates.value.jour)} à ${fiche.heure}`
@@ -206,12 +320,17 @@ function programmer() {
 function manque(brouillon: boolean): string {
   if (fiche.source === 'existant' && !fiche.contenu) return 'Choisissez le texte déjà validé.'
   if (fiche.source === 'nouveau' && !fiche.texte.trim()) return 'Écrivez le message que les bénévoles partageront.'
+  if (lecture.value) return 'Un instant : le kit est en cours de lecture.'
   if (fichiers.value.length && !fiche.atteste) return 'Confirmez que le kit ne montre ni nom, ni visage sans accord écrit, ni information de santé.'
   if (!fiche.reseaux.length) return 'Choisissez au moins un réseau.'
   if (brouillon) return ''
   if (fiche.quand === 'programmer' && (!fiche.jour || !fiche.heure)) return 'Choisissez le jour et l\'heure.'
   if (heurePassee.value) return 'Cette heure est déjà passée : choisissez une heure à venir, ou « Tout de suite ».'
   if (fiche.plusieursJours && !fiche.fin) return 'Choisissez jusqu\'à quel jour la mission reste ouverte.'
+  if (!fiche.heureFermeture) return 'Choisissez l\'heure de fermeture.'
+  if (new Date(fermeLe.value).getTime() <= (dates.value.ouvre ? new Date(dates.value.ouvre).getTime() : Date.now())) {
+    return 'L\'heure de fermeture est déjà passée ou précède l\'ouverture : choisissez-en une plus tardive.'
+  }
   if (relectureExigee.value && (!fiche.relu || !fiche.relecteur.trim())) return 'Confirmez la relecture par un professionnel de santé et donnez son nom.'
   return ''
 }
@@ -243,6 +362,7 @@ async function publier(brouillon = false) {
       corps.append('categorie', 'support')
       corps.append('pour_benevoles', 'true')
       corps.append('detecter', 'true')
+      corps.append('chemin', cheminDuFichier(f).slice(-500))
       corps.append('atteste', 'true')
       deposes.push((await appeler<{ id: string }>(`/api/v1/campagnes/${props.reference}/fichiers`, { method: 'POST', body: corps })).id)
     }
@@ -250,18 +370,21 @@ async function publier(brouillon = false) {
     const comptes: Record<string, string[]> = {}
     for (const c of fiche.comptes) (comptes[c.reseau] ??= []).push(c.nom)
     const legendes = Object.fromEntries(fiche.reseaux.map(r => [r, (fiche.legendes[r] ?? '').trim()]).filter(([, t]) => t))
+    const liensComptes = Object.fromEntries(fiche.reseaux.map(r => [r, (fiche.liensComptes[r] ?? '').trim()]).filter(([, t]) => t))
     const d = dates.value
     const plan = await appeler<Plan>(`/api/v1/campagnes/${props.reference}/missions`, {
       method: 'POST',
       body: {
         ...(fiche.source === 'existant'
           ? { contenu_id: fiche.contenu, titre: texteChoisi.value?.titre ?? titre.value }
-          : { titre: titre.value, texte_publication: fiche.texte, mots_cles: fiche.motsCles, lien: fiche.lienPage.trim(), legendes, comptes }),
+          : { titre: titre.value, texte_publication: fiche.texte, mots_cles: fiche.motsCles, legendes, comptes, liens_comptes: liensComptes }),
         consignes: fiche.consignes,
         reseaux: fiche.reseaux.map(reseau => ({ reseau, format: fiche.formats[reseau] || formatDeduit(reseau) })),
         jour: d.jour,
         fin: d.fin,
         ouvre_le: brouillon ? null : d.ouvre,
+        // L'heure par défaut (22 h) reste au serveur, qui applique la règle.
+        ferme_le: fiche.heureFermeture && fiche.heureFermeture !== HEURE_FERMETURE ? fermeLe.value : null,
         rapports_jusquau: fiche.rapports ? `${fiche.rapports}T${fiche.heureRapports || HEURE_FIN_RAPPORTS}:00Z` : null,
         relu_par_professionnel: relectureExigee.value ? fiche.relu : false,
         relecteur: relectureExigee.value ? fiche.relecteur.trim() : '',
@@ -270,9 +393,10 @@ async function publier(brouillon = false) {
       },
     })
     publiee.value = plan
-    const garder = { reseaux: [...fiche.reseaux], formats: { ...fiche.formats }, comptes: [...fiche.comptes], relecteur: fiche.relecteur }
+    const garder = { reseaux: [...fiche.reseaux], formats: { ...fiche.formats }, comptes: [...fiche.comptes], liensComptes: { ...fiche.liensComptes }, relecteur: fiche.relecteur }
     Object.assign(fiche, VIDE(), garder)
     fichiers.value = []
+    analyses.value = new Map()
     legendesOuvertes.value = []
     emit('publiee', plan)
     // Le message de réussite est en haut : on y remonte.
@@ -311,17 +435,25 @@ const message = computed(() => {
               <img v-if="apercus[cleFichier(f, i)]" :src="apercus[cleFichier(f, i)]" :alt="f.name" class="vignette">
               <span v-else class="vignette vide" aria-hidden="true">{{ f.type.startsWith('video/') ? '▶' : f.type.startsWith('audio/') ? '♪' : 'PDF' }}</span>
               <span class="nom-fichier">{{ genre(f) }} · {{ poids(f.size) }}</span>
+              <span v-if="classement(f)" class="classement" :class="{ aucun: classement(f)!.aucun }">{{ classement(f)!.texte }}</span>
               <button type="button" class="retirer" :aria-label="`Retirer ${f.name}`" @click="retirer(i)">×</button>
             </li>
             <li v-if="fichiers.length < MAX_FICHIERS">
               <label class="vignette ajouter-petit">+<input type="file" multiple :accept="ACCEPTES" class="cache" @change="ajouter"></label>
             </li>
           </ul>
-          <label v-else class="depot">
-            <span class="depot-titre">Ajouter vidéos, affiches, sons ou documents</span>
-            <span class="aide">Plusieurs à la fois, {{ MAX_FICHIERS }} au plus. Le réseau de chaque fichier se déduit de son format.</span>
-            <input ref="champFichier" type="file" multiple :accept="ACCEPTES" class="cache" @change="ajouter">
-          </label>
+          <template v-else>
+            <label class="depot">
+              <span class="depot-titre">Ajouter vidéos, affiches, sons ou documents</span>
+              <span class="aide">Plusieurs à la fois, {{ MAX_FICHIERS }} au plus. Chaque fichier est classé tout seul : vertical pour TikTok, les Reels, les stories et le statut ; carré pour les publications Facebook et Instagram.</span>
+              <input ref="champFichier" type="file" multiple :accept="ACCEPTES" class="cache" @change="ajouter">
+            </label>
+            <label class="bouton bouton-secondaire bouton-petit importer-dossier">
+              Importer un dossier
+              <input type="file" webkitdirectory multiple class="cache" @change="ajouter">
+            </label>
+          </template>
+          <p v-if="lecture" class="aide" role="status">Lecture du kit : chaque fichier est classé par réseau…</p>
           <label v-if="fichiers.length" class="case">
             <input v-model="fiche.atteste" type="checkbox">
             <span>Ce kit ne montre ni nom, ni visage sans accord écrit, ni information de santé sur une personne.</span>
@@ -359,11 +491,15 @@ const message = computed(() => {
           <div class="pastilles" role="group" aria-labelledby="pub-reseaux">
             <button
               v-for="r in reseauxConnus" :key="r.cle" type="button" class="pastille"
-              :class="{ choisie: fiche.reseaux.includes(r.cle) }" :aria-pressed="fiche.reseaux.includes(r.cle)" @click="basculer(r.cle)"
+              :class="{ choisie: fiche.reseaux.includes(r.cle), convient: reseauxDuKit.includes(r.cle) }" :aria-pressed="fiche.reseaux.includes(r.cle)" @click="basculer(r.cle)"
             >
-              {{ r.nom }}
+              {{ r.nom }}<span v-if="reseauxDuKit.includes(r.cle)" class="coche-kit" aria-hidden="true"> ✓</span>
             </button>
           </div>
+          <p v-if="reseauxDuKit.length" class="aide">
+            ✓ Le kit convient à {{ reseauxDuKit.map(nomReseau).join(', ') }}.
+            <button v-if="reseauxDuKit.join() !== fiche.reseaux.join()" type="button" class="bouton-texte" @click="reseauxTouches = true; cocherLesReseauxDuKit()">Cocher seulement ceux-là</button>
+          </p>
           <ul v-if="fiche.reseaux.length" class="lignes-reseaux">
             <li v-for="cle in fiche.reseaux" :key="cle">
               <div class="ligne-reseau champ">
@@ -379,6 +515,14 @@ const message = computed(() => {
                 >
                   {{ fiche.legendes[cle] ? 'Légende adaptée ✓' : 'Adapter la légende' }}
                 </button>
+              </div>
+              <p v-if="probleme(cle)" class="signalement" role="status">
+                ⚠ {{ probleme(cle)!.texte }}
+                <button v-if="probleme(cle)!.format" type="button" class="bouton-texte" @click="changerFormat(cle, probleme(cle)!.format!)">Passer en {{ nomFormat(probleme(cle)!.format!) }}</button>
+              </p>
+              <div v-if="fiche.source === 'nouveau'" class="champ lien-compte">
+                <label :for="`pub-lien-${cle}`" class="visuellement-cache">Lien de votre compte {{ nomReseau(cle) }}</label>
+                <input :id="`pub-lien-${cle}`" v-model="fiche.liensComptes[cle]" type="url" inputmode="url" maxlength="1500" :placeholder="`Lien de votre compte ${nomReseau(cle)} (facultatif)`">
               </div>
               <div v-if="legendesOuvertes.includes(cle) && fiche.source === 'nouveau'" class="champ">
                 <label :for="`pub-legende-${cle}`">Légende pour {{ nomReseau(cle) }}</label>
@@ -412,30 +556,15 @@ const message = computed(() => {
         </section>
 
         <details class="carte bloc plus">
-          <summary>Plus d'options : titre, lien de votre page, consignes, limite des preuves</summary>
+          <summary>Plus d'options : titre, consignes</summary>
           <div class="champ">
             <label for="pub-titre">Titre de la mission</label>
             <input id="pub-titre" v-model="fiche.titre" type="text" maxlength="200" :placeholder="titre">
-          </div>
-          <div v-if="fiche.source === 'nouveau'" class="champ">
-            <label for="pub-lien">Lien de votre page, si vous avez déjà publié</label>
-            <input id="pub-lien" v-model="fiche.lienPage" type="url" inputmode="url" maxlength="1500" placeholder="https://whatsapp.com/channel/…">
           </div>
           <div class="champ">
             <label for="pub-consignes">Consignes aux bénévoles</label>
             <input id="pub-consignes" v-model="fiche.consignes" type="text" maxlength="200" placeholder="Publiez la vidéo avec la légende, sans la modifier.">
           </div>
-          <div class="grille-champs">
-            <div class="champ">
-              <label for="pub-rapports">Preuves acceptées jusqu'au</label>
-              <ChampDate id="pub-rapports" v-model="fiche.rapports" :min="dates.fin ?? dates.jour" />
-            </div>
-            <div class="champ">
-              <label for="pub-rapports-heure">Heure limite (heure de Bamako)</label>
-              <input id="pub-rapports-heure" v-model="fiche.heureRapports" type="time">
-            </div>
-          </div>
-          <span class="aide">Date vide : le lendemain du dernier jour, à {{ heureCourte(HEURE_FIN_RAPPORTS) }}.</span>
         </details>
       </div>
 
@@ -453,7 +582,8 @@ const message = computed(() => {
           </div>
           <div class="telephone">
             <img v-if="premiereImage" :src="premiereImage" alt="" class="visuel-apercu">
-            <div v-else-if="fichiers.length" class="visuel-apercu vide">{{ aVideo ? '▶ Vidéo' : genre(fichiers[0]!) }}</div>
+            <div v-else-if="fichiersApercu.length" class="visuel-apercu vide">{{ fichiersApercu.some(f => f.type.startsWith('video/')) ? '▶ Vidéo' : genre(fichiersApercu[0]!) }}</div>
+            <p v-if="fichiers.length" class="aide compte-fichiers">{{ fichiersApercu.length }} fichier{{ fichiersApercu.length > 1 ? 's' : '' }} sur {{ fichiers.length }} pour {{ nomReseau(apercuReseau) }}</p>
             <p class="legende-apercu">{{ legendeDe(apercuReseau) || 'Votre message apparaîtra ici.' }}</p>
             <span class="faux-bouton">Partager sur {{ nomReseau(apercuReseau) || '…' }}</span>
           </div>
@@ -481,6 +611,34 @@ const message = computed(() => {
             <label for="pub-fin">Jusqu'au</label>
             <ChampDate id="pub-fin" v-model="fiche.fin" :min="dates.jour" :max="fin ?? undefined" />
           </div>
+          <section class="horaires" aria-labelledby="pub-horaires">
+            <h4 id="pub-horaires">Horaires <span class="aide">(heure de Bamako)</span></h4>
+            <dl>
+              <div><dt>Ouverture</dt><dd>{{ horaires.ouverture }}</dd></div>
+              <div><dt>Fermeture</dt><dd>{{ horaires.fermeture }}</dd></div>
+              <div><dt>Preuves jusqu'au</dt><dd>{{ horaires.preuves }}</dd></div>
+            </dl>
+            <button type="button" class="bouton-texte" :aria-expanded="horairesOuverts" @click="horairesOuverts = !horairesOuverts">
+              {{ horairesOuverts ? 'Garder ces horaires' : 'Changer les horaires' }}
+            </button>
+            <template v-if="horairesOuverts">
+              <div v-if="fiche.quand === 'maintenant'" class="aide">Pour une autre heure d'ouverture, choisissez « Programmer » sous la flèche du bouton d'envoi.</div>
+              <div class="champ">
+                <label for="pub-fermeture">Heure de fermeture, le dernier jour</label>
+                <input id="pub-fermeture" v-model="fiche.heureFermeture" type="time">
+              </div>
+              <div class="grille-champs">
+                <div class="champ">
+                  <label for="pub-rapports">Preuves acceptées jusqu'au</label>
+                  <ChampDate id="pub-rapports" v-model="fiche.rapports" :min="dernierJour" />
+                </div>
+                <div class="champ">
+                  <label for="pub-rapports-heure">À</label>
+                  <input id="pub-rapports-heure" v-model="fiche.heureRapports" type="time">
+                </div>
+              </div>
+            </template>
+          </section>
           <template v-if="relectureExigee">
             <label class="case">
               <input v-model="fiche.relu" type="checkbox">
@@ -526,6 +684,14 @@ const message = computed(() => {
 .vignette { display: grid; place-items: center; width: 100%; aspect-ratio: 4 / 5; object-fit: cover; border-radius: 12px; border: 1px solid var(--bordure); background: var(--fond-doux); font-weight: 700; color: var(--texte-doux); }
 .ajouter-petit { position: relative; font-size: 2rem; color: var(--primaire); cursor: pointer; border-style: dashed; }
 .nom-fichier { font-size: 0.8rem; color: var(--texte-doux); }
+.classement { font-size: 0.78rem; font-weight: 700; color: var(--primaire-fonce); line-height: 1.25; }
+.classement.aucun { color: var(--alerte, #9a5b00); }
+.importer-dossier { position: relative; justify-self: start; cursor: pointer; }
+.pastille.convient:not(.choisie) { border-style: dashed; border-color: var(--primaire); }
+.coche-kit { color: var(--primaire); }
+.signalement { margin: 0; padding: 8px 12px; border-radius: 10px; background: #fff6e0; color: #6b4300; font-size: 0.9rem; }
+.lien-compte input { min-height: 40px; }
+.compte-fichiers { margin: 0; }
 .retirer { position: absolute; top: 4px; right: 4px; width: 30px; height: 30px; border: 0; border-radius: 50%; background: rgba(21, 36, 29, 0.75); color: #fff; font-size: 1.1rem; cursor: pointer; }
 .pastilles { display: flex; flex-wrap: wrap; gap: 8px; }
 .pastille { min-height: 42px; padding: 0 16px; border-radius: 999px; border: 1.5px solid var(--bordure); background: var(--surface); font: inherit; font-weight: 700; color: var(--texte); cursor: pointer; }
@@ -553,6 +719,12 @@ const message = computed(() => {
 .legende-apercu { margin: 0; white-space: pre-line; overflow-wrap: anywhere; }
 .faux-bouton { display: block; padding: 12px; border-radius: 999px; background: var(--primaire); color: #fff; font-weight: 700; text-align: center; }
 .envoi { gap: 8px; }
+.horaires { display: grid; gap: 6px; padding: 10px 12px; border-radius: 12px; background: var(--fond-doux); }
+.horaires h4 { margin: 0; font-size: 0.95rem; }
+.horaires dl { margin: 0; display: grid; gap: 4px; }
+.horaires dl div { display: flex; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+.horaires dt { color: var(--texte-doux); }
+.horaires dd { margin: 0; font-weight: 700; text-align: right; }
 .resume { margin: 0; }
 .bouton-double { display: flex; gap: 2px; }
 .bouton-double .principal { flex: 1; min-height: 52px; border-radius: 999px 0 0 999px; font-size: 1.05rem; }

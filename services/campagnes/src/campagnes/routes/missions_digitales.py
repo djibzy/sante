@@ -83,6 +83,7 @@ async def tableau_digital(
                 # Le kit déjà validé, et qui l'a relu : la prochaine publication les reprend.
                 "legendes": dict(c.legendes),
                 "comptes": {r: list(v) for r, v in c.comptes.items()},
+                "liens_comptes": dict(c.liens_comptes),
                 "relecteur": c.relecteur,
             }
             for c in contenus
