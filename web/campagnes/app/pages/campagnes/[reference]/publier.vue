@@ -1,10 +1,10 @@
 <script setup lang="ts">
 import type { TableauDigital } from '~/types/campagnes'
 
-// « Publier ou programmer », côté coordination : le formulaire en quatre étapes, avec les textes
+// « Nouvelle publication », côté coordination : le kit, le message et les réseaux sur un écran, avec les textes
 // déjà validés et les réseaux de la dernière mission cochés d'avance.
 const { reference, campagne, chargerCampagne, erreurCampagne } = useCampagne()
-useSeoMeta({ title: 'Publier ou programmer', robots: 'noindex' })
+useSeoMeta({ title: 'Nouvelle publication', robots: 'noindex' })
 const { appeler } = useApiCampagnes()
 const { quandPret } = useMoi()
 const tableau = ref<TableauDigital | null>(null)
@@ -30,8 +30,8 @@ quandPret(() => Promise.all([chargerCampagne(), charger()]), PILOTAGE)
   <section class="conteneur">
     <AccesRole :roles="PILOTAGE">
       <EnteteCampagne :campagne="campagne" :reference="reference" :erreur="erreurCampagne" />
-      <h2>Publier ou programmer</h2>
-      <p class="aide">Quatre étapes : le contenu, les réseaux, le moment (maintenant ou programmé), puis la vérification. Les textes déjà validés repartent sans nouvelle validation. <NuxtLink :to="`/campagnes/${reference}/programmation`">Retour à la programmation</NuxtLink></p>
+      <h2>Nouvelle publication</h2>
+      <p class="aide">Le kit, le message, les réseaux : les bénévoles reçoivent tout, prêt à partager. <NuxtLink :to="`/campagnes/${reference}/programmation`">Retour à la programmation</NuxtLink></p>
       <div v-if="erreur" class="alerte alerte-erreur" role="alert">{{ erreur }}</div>
       <p v-if="campagne && !campagne.ouverte" class="alerte alerte-info" role="note">Cette campagne est clôturée : plus de nouvelle mission.</p>
       <FormulairePublication

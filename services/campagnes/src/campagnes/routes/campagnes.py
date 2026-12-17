@@ -423,7 +423,15 @@ async def modifier_une_activite(
 
 # --- Contenus ---------------------------------------------------------------------------------
 
-TEXTE_DU_CONTENU = ("titre", "format", "canal", "texte_publication", "mots_cles")
+TEXTE_DU_CONTENU = (
+    "titre",
+    "format",
+    "canal",
+    "texte_publication",
+    "mots_cles",
+    "legendes",
+    "comptes",
+)
 
 
 async def _contenu(

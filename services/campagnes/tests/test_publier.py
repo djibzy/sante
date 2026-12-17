@@ -343,3 +343,77 @@ async def test_la_mission_complete_par_reseau_avec_le_lien_de_la_page(client: As
     assert statut["lien_page"] == facebook["lien_page"] == lien
     # Les deux réseaux d'un même texte forment une seule mission à l'écran.
     assert statut["groupe"] == facebook["groupe"] and "contenu_id" not in statut
+
+
+async def test_le_kit_donne_a_chaque_reseau_sa_legende_et_ses_comptes(client: AsyncClient) -> None:
+    """Une légende adaptée par réseau et les comptes à identifier : chaque bénévole reçoit ceux de
+    son réseau, sans rien adapter. Ils font partie du texte validé."""
+    await nommer_editeur(client)
+    ca = await lancer(client, await campagne(client))
+    ref = ca["reference"]
+    awa, _ = await benevole(client, 10, [ref])
+    tiktok = {"reseau": "tiktok", "format": "video"}
+    facebook = {"reseau": "facebook", "format": "publication"}
+
+    refus = [
+        {"legendes": {"myspace": "Bonjour"}},  # réseau inconnu
+        {"legendes": {"tous": "Bonjour"}},  # la légende commune est le texte à publier
+        {"comptes": {"tous": ["https://facebook.com/page"]}},  # une adresse, pas un compte
+        {"comptes": {"tous": ["+223 70 00 00 00"]}},  # un numéro de téléphone
+        {"comptes": {"tous": ["@a"] * 11}},  # trop de comptes
+    ]
+    for corps in refus:
+        reponse = await _publier(client, ref, PROPRIETAIRE, reseaux=[tiktok, facebook], **corps)
+        assert reponse.status_code == 422, corps
+
+    mission = await ok(
+        await _publier(
+            client, ref, PROPRIETAIRE,
+            reseaux=[tiktok, facebook],
+            legendes={"tiktok": "Dépistage gratuit 👉 parlons-en", "instagram": "Hors mission"},
+            comptes={
+                "tous": ["MinSanteMali", "@MinSanteMali"],
+                "tiktok": ["@parlonsvih.ml"],
+                "youtube": ["@Ailleurs"],
+            },
+        ),
+        201,
+    )  # fmt: skip
+    (plan_,) = await _plans_ouverts(client, awa)
+    par_reseau = {o["reseau"]: o for o in plan_["offres"]}
+    assert par_reseau["tiktok"]["legende"] == "Dépistage gratuit 👉 parlons-en"
+    assert par_reseau["tiktok"]["comptes"] == ["@MinSanteMali", "@parlonsvih.ml"]
+    # Sans légende propre, le texte à publier ; les comptes communs seulement.
+    texte = "Le dépistage est gratuit et confidentiel. Parlons-en."
+    assert par_reseau["facebook"]["legende"] == texte
+    assert par_reseau["facebook"]["comptes"] == ["@MinSanteMali"]
+
+    # Ce qui ne sert à aucun réseau de la mission n'est pas gardé.
+    contenu_id = mission["offres"][0]["contenu_id"]
+    (contenu,) = [
+        c
+        for c in await ok(await client.get(f"{API}/campagnes/{ref}/contenus", headers=PROPRIETAIRE))
+        if c["id"] == contenu_id
+    ]
+    assert set(contenu["legendes"]) == {"tiktok"} and set(contenu["comptes"]) == {"tous", "tiktok"}
+
+    # Changer un compte à identifier crée une nouvelle version, à faire valider de nouveau.
+    corps = {
+        k: contenu[k]
+        for k in ("titre", "format", "canal", "statut", "texte_publication", "mots_cles", "lien")
+    }
+    corrige = await ok(
+        await client.patch(
+            f"{API}/contenus/{contenu_id}",
+            headers=PROPRIETAIRE,
+            json={
+                **corps,
+                "statut": "a_valider",
+                "legendes": contenu["legendes"],
+                "comptes": {"tous": ["@MinSanteMali", "@ONUSIDA"]},
+                "revision_attendue": contenu["revision"],
+            },
+        )
+    )
+    assert corrige["version"] == contenu["version"] + 1 and not corrige["approuve"]
+    assert await _plans_ouverts(client, awa) == []  # le texte attend sa nouvelle validation

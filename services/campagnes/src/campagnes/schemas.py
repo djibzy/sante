@@ -12,6 +12,7 @@ from pydantic import AfterValidator, BaseModel, ConfigDict, Field, StringConstra
 
 from campagnes.comptages import Comptage
 from campagnes.referentiel import (
+    RESEAUX,
     Autorisation,
     Calcul,
     CategorieFichier,
@@ -60,6 +61,55 @@ Nom = Annotated[str, StringConstraints(max_length=120), AfterValidator(_propre)]
 Mot = Annotated[str, StringConstraints(max_length=100), AfterValidator(_propre)]
 Lien = Annotated[str, StringConstraints(max_length=1500)]
 Revision = Annotated[int, Field(ge=0, le=2_000_000_000)]
+
+
+# Le kit d'une publication : une légende par réseau, et les comptes publics à identifier.
+TOUS_LES_RESEAUX = "tous"
+_COMPTE = re.compile(r"^@?[\w.\-' ]{1,60}$")
+
+
+def _compte(valeur: str) -> str:
+    """Un compte à identifier, écrit comme dans l'appli : « @MinSanteMali ». Ni adresse, ni
+    numéro de téléphone : un nom de compte public."""
+    valeur = " ".join(valeur.split())
+    if not _COMPTE.match(valeur) or valeur.lstrip("@").replace(" ", "").isdigit():
+        raise ValueError("Écrivez le nom du compte, comme « @MinSanteMali ».")
+    return valeur if valeur.startswith("@") else f"@{valeur}"
+
+
+def _reseaux_connus(valeur: dict[str, object]) -> dict[str, object]:
+    inconnus = [r for r in valeur if r != TOUS_LES_RESEAUX and r not in RESEAUX]
+    if inconnus:
+        raise ValueError(f"Réseau inconnu : {inconnus[0]}")
+    return valeur
+
+
+def _legendes(valeur: dict[str, str]) -> dict[str, str]:
+    _reseaux_connus(valeur)  # type: ignore[arg-type]
+    if TOUS_LES_RESEAUX in valeur:
+        raise ValueError("La légende commune est le texte à publier.")
+    return {r: t for r, t in valeur.items() if t}
+
+
+def _comptes(valeur: dict[str, list[str]]) -> dict[str, list[str]]:
+    _reseaux_connus(valeur)  # type: ignore[arg-type]
+    return {r: list(dict.fromkeys(c)) for r, c in valeur.items() if c}
+
+
+CompteIdentifie = Annotated[str, StringConstraints(max_length=61), AfterValidator(_compte)]
+Legendes = Annotated[
+    dict[Annotated[str, StringConstraints(max_length=20)], Court],
+    Field(max_length=8),
+    AfterValidator(_legendes),
+]
+Comptes = Annotated[
+    dict[
+        Annotated[str, StringConstraints(max_length=20)],
+        Annotated[list[CompteIdentifie], Field(max_length=10)],
+    ],
+    Field(max_length=9),
+    AfterValidator(_comptes),
+]
 
 
 class Entree(BaseModel):
@@ -297,6 +347,8 @@ class ContenuEntree(Entree):
     statut: StatutContenu = StatutContenu.IDEE
     texte_publication: Court = ""
     mots_cles: Court = ""
+    legendes: Legendes = Field(default_factory=dict)
+    comptes: Comptes = Field(default_factory=dict)
     lien: Lien = ""
     prevu_le: date | None = None
     publie_le: date | None = None
@@ -415,6 +467,10 @@ class PublicationEntree(Entree):
     titre: Titre
     texte_publication: Court = ""
     mots_cles: Court = ""
+    # Une légende adaptée à un réseau (plus courte pour TikTok…), et les comptes publics à
+    # identifier, pour tous les réseaux (« tous ») ou pour un seul.
+    legendes: Legendes = Field(default_factory=dict)
+    comptes: Comptes = Field(default_factory=dict)
     lien: Lien = ""
     consignes: Court = ""
     reseaux: list[ReseauFormat] = Field(min_length=1, max_length=7)
@@ -425,8 +481,9 @@ class PublicationEntree(Entree):
     # La relecture d'un professionnel, quand la campagne l'exige : cochée par l'auteur.
     relu_par_professionnel: bool = False
     relecteur: Nom = ""
-    # Les visuels, vidéos ou sons déjà déposés (sans contenu) à joindre au texte.
-    fichiers: list[UUID] = Field(default_factory=list, max_length=4)
+    # Le kit : les vidéos, affiches, visuels ou sons déjà déposés (sans contenu) à joindre au
+    # texte.
+    fichiers: list[UUID] = Field(default_factory=list, max_length=10)
     brouillon: bool = False
 
 

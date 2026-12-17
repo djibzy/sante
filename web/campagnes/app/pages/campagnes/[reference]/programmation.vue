@@ -70,7 +70,7 @@ quandPret(async () => {
           <h2>Programmation</h2>
           <p class="aide">Tout ce qui est prévu pour les bénévoles, sur une seule page.</p>
         </div>
-        <NuxtLink v-if="pilote && digital && campagne?.ouverte" :to="`${base}/publier`" class="bouton">Publier ou programmer</NuxtLink>
+        <NuxtLink v-if="pilote && digital && campagne?.ouverte" :to="`${base}/publier`" class="bouton">+ Nouvelle publication</NuxtLink>
       </div>
       <div v-if="erreur" class="alerte alerte-erreur" role="alert">{{ erreur }}</div>
 
@@ -95,7 +95,7 @@ quandPret(async () => {
 
         <section class="bloc" aria-labelledby="titre-avenir">
           <h3 id="titre-avenir">Programmées</h3>
-          <p v-if="!aVenir.length" class="aide">Rien n'est programmé. « Publier ou programmer » prépare une mission qui s'ouvrira seule au jour et à l'heure choisis.</p>
+          <p v-if="!aVenir.length" class="aide">Rien n'est programmé. « Nouvelle publication » prépare une mission qui s'ouvrira seule au jour et à l'heure choisis.</p>
           <div v-for="j in aVenir" :key="j.jour" class="jour">
             <h4>{{ jourLong(j.jour) }}</h4>
             <ul class="liste">
