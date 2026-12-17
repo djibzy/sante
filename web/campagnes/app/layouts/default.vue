@@ -10,7 +10,13 @@ watch(() => moi.value?.role, (role) => (role && !moi.value?.second_facteur_manqu
 onMounted(() => charger())
 watch(() => utilisateur.value?.id, () => charger(true))
 
+// Se déconnecter se demande en deux temps : un appui par erreur ne ferme pas la session.
+const confirmeSortie = ref(false)
+const route = useRoute()
+watch(() => route.fullPath, () => { confirmeSortie.value = false })
+
 async function sortir() {
+  confirmeSortie.value = false
   // Se déconnecter soi-même, c'est quitter ce poste : les copies de reprise n'y restent pas.
   oublierLesBrouillons()
   await deconnexion()
@@ -45,7 +51,14 @@ async function sortir() {
             Messages<span v-if="nonLus" class="pastille-messages" :aria-label="`${nonLus} à lire`">{{ nonLus > 99 ? '99+' : nonLus }}</span>
           </NuxtLink>
           <NuxtLink v-if="utilisateur" to="/compte">Mon compte</NuxtLink>
-          <button v-if="utilisateur" type="button" class="sortie" @click="sortir">Se déconnecter</button>
+          <template v-if="utilisateur">
+            <button v-if="!confirmeSortie" type="button" class="sortie" @click="confirmeSortie = true">Se déconnecter</button>
+            <span v-else class="confirmer-sortie" role="alert">
+              <span class="question-sortie">Vous déconnecter ?</span>
+              <button type="button" class="bouton bouton-danger bouton-petit" @click="sortir">Oui, me déconnecter</button>
+              <button type="button" class="sortie" @click="confirmeSortie = false">Non</button>
+            </span>
+          </template>
           <NuxtLink v-else to="/connexion">Se connecter</NuxtLink>
         </nav>
       </div>
@@ -72,6 +85,8 @@ main { flex: 1; padding: 24px 0 8px; }
 .marque { text-decoration: none; }
 .liens { display: flex; gap: 2px; flex-wrap: wrap; align-items: center; }
 .liens a, .sortie { padding: 8px 10px; border-radius: 8px; font: inherit; font-weight: 650; text-decoration: none; color: var(--texte); background: none; border: 0; cursor: pointer; }
+.confirmer-sortie { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; padding-left: 6px; }
+.question-sortie { font-weight: 650; }
 .liens a:hover, .sortie:hover { background: var(--primaire-clair); color: var(--primaire-fonce); }
 .liens a.router-link-active { color: var(--primaire-fonce); text-decoration: underline dashed var(--or-du-mali) 2px; text-underline-offset: 8px; }
 /* Pied de page : banco, bordure bogolan, liens en or clair (8,6:1). */

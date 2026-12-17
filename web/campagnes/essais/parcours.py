@@ -1210,7 +1210,13 @@ def main() -> int:
         expect(carte.get_by_text("Second code activé")).to_be_visible()
         expect(carte.get_by_text("Actif", exact=True)).to_be_visible()
         controle.verifier(salif, "second code actif")
+        # Se déconnecter se demande en deux temps : le premier appui ne ferme rien.
         salif.get_by_role("button", name="Se déconnecter").click()
+        expect(salif.get_by_text("Vous déconnecter ?")).to_be_visible()
+        salif.get_by_role("button", name="Non", exact=True).click()
+        expect(salif.get_by_role("link", name="Mon compte")).to_be_visible()
+        salif.get_by_role("button", name="Se déconnecter").click()
+        salif.get_by_role("button", name="Oui, me déconnecter").click()
         salif.wait_for_url(f"{ADRESSE}/")
         controle.aller(salif, "/connexion?retour=/compte", "connexion avec le second code")
         saisir_identifiants(salif, numero_salif, MOT_DE_PASSE_PUBLIC)
@@ -1315,6 +1321,7 @@ def main() -> int:
         expect(veille.get_by_label("Thème")).to_have_value("Lavage des mains")
         # Se déconnecter soi-même efface les copies gardées sur ce poste.
         veille.get_by_role("button", name="Se déconnecter").click()
+        veille.get_by_role("button", name="Oui, me déconnecter").click()
         veille.wait_for_url(f"{ADRESSE}/")
         if veille.evaluate(
             "Object.keys(localStorage).some(c => c.startsWith('campagnes.brouillon.'))"

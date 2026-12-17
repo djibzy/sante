@@ -11,6 +11,8 @@ const { appeler } = useApiCampagnes()
 const { quandPret, pilote } = useMoi()
 const tableau = ref<TableauDigital | null>(null)
 const erreur = ref('')
+const message = ref('')
+const envoi = ref(false)
 
 const digital = computed(() => campagne.value?.mode !== 'physique')
 const base = computed(() => `/campagnes/${reference.value}`)
@@ -23,6 +25,22 @@ async function charger() {
     erreur.value = messageApi(e)
   }
 }
+
+/** Supprimer une mission programmée, ouverte ou à reprendre : le serveur refuse si des bénévoles l'ont déjà choisie. */
+async function supprimer(p: Plan) {
+  erreur.value = message.value = ''
+  envoi.value = true
+  try {
+    await appeler(`/api/v1/plans-digitaux/${p.id}`, { method: 'DELETE' })
+    message.value = `« ${titre(p)} » supprimée.`
+    await charger()
+  } catch (e) {
+    erreur.value = messageApi(e)
+  } finally {
+    envoi.value = false
+  }
+}
+const modifiable = computed(() => pilote.value && campagne.value?.ouverte)
 
 const plans = computed<Plan[]>(() => tableau.value?.plans ?? [])
 const ouvertes = computed(() => plans.value.filter(p => p.etat === 'ouvert'))
@@ -73,6 +91,7 @@ quandPret(async () => {
         <NuxtLink v-if="pilote && digital && campagne?.ouverte" :to="`${base}/publier`" class="bouton">Publier ou programmer</NuxtLink>
       </div>
       <div v-if="erreur" class="alerte alerte-erreur" role="alert">{{ erreur }}</div>
+      <div v-if="message" class="alerte alerte-succes" role="status">{{ message }}</div>
 
       <template v-if="digital && tableau">
         <div class="chiffres" role="list">
@@ -89,6 +108,7 @@ quandPret(async () => {
             <li v-for="p in ouvertes" :key="p.id" class="carte ligne">
               <span class="moment">{{ estAujourdHui(p.fermeture) ? `jusqu'à ${heure(p.fermeture)}` : p.fin ? `jusqu'au ${jourLong(p.fin)}` : 'aujourd\'hui' }}</span>
               <span class="quoi"><strong>{{ titre(p) }}</strong><span class="aide">{{ reseaux(p) }}</span></span>
+              <span v-if="modifiable" class="actions"><BoutonSupprimer :envoi="envoi" question="Supprimer cette mission ouverte ?" @confirmer="supprimer(p)" /></span>
             </li>
           </ul>
         </section>
@@ -102,6 +122,7 @@ quandPret(async () => {
               <li v-for="p in j.liste" :key="p.id" class="carte ligne">
                 <span class="moment">{{ heure(p.ouvre_le) || 'dans la journée' }}</span>
                 <span class="quoi"><strong>{{ titre(p) }}</strong><span class="aide">{{ reseaux(p) }}<template v-if="p.fin"> · ouverte jusqu'au {{ jourLong(p.fin) }}</template></span></span>
+              <span v-if="modifiable" class="actions"><BoutonSupprimer :envoi="envoi" question="Supprimer cette programmation ?" @confirmer="supprimer(p)" /></span>
               </li>
             </ul>
           </div>
@@ -113,6 +134,7 @@ quandPret(async () => {
             <li v-for="p in [...enAttente, ...brouillons]" :key="p.id" class="carte ligne">
               <span class="pastille" :class="p.etat === 'a_valider' ? 'pastille-accent' : 'pastille-attente'">{{ p.libelle_etat }}</span>
               <span class="quoi"><strong>{{ titre(p) }}</strong><span class="aide">{{ jourLong(p.jour) }} · {{ p.libelle_auteur }}</span></span>
+              <span v-if="modifiable" class="actions"><BoutonSupprimer :envoi="envoi" question="Supprimer cette mission ?" @confirmer="supprimer(p)" /></span>
             </li>
           </ul>
           <p class="aide"><NuxtLink :to="`${base}/digital`">Ouvrir le calendrier</NuxtLink> pour accorder, modifier ou publier.</p>
@@ -145,9 +167,10 @@ quandPret(async () => {
 .bloc h3 { margin: 0 0 8px; }
 .jour h4 { margin: 10px 0 6px; font-size: 1rem; }
 .liste, .outils { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
-.ligne { display: flex; align-items: center; gap: 12px; padding: 10px 12px; margin: 0; }
+.ligne { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; padding: 10px 12px; margin: 0; }
 .moment { flex: none; min-width: 6.5em; font-weight: 700; }
-.quoi { display: grid; min-width: 0; }
+.quoi { display: grid; min-width: 0; flex: 1; }
+.actions { flex: none; display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 6px; }
 .quoi .aide { margin: 0; }
 .outils { grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr)); }
 .outil { display: grid; gap: 2px; padding: 12px; color: var(--texte); text-decoration: none; height: 100%; }
