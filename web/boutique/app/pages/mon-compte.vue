@@ -110,7 +110,7 @@ onMounted(async () => {
         <p><strong>{{ utilisateur.nom }}</strong><br>{{ formaterTelephone(utilisateur.telephone) }}</p>
         <div class="liens">
           <NuxtLink to="/mes-commandes" class="bouton bouton-secondaire">Mes commandes</NuxtLink>
-          <button type="button" class="bouton bouton-discret" @click="seDeconnecter">Se déconnecter</button>
+          <CharteBoutonDeconnexion @confirmer="seDeconnecter" />
         </div>
       </div>
       <form class="carte" @submit.prevent="changer">

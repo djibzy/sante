@@ -43,7 +43,7 @@ onMounted(charger)
       <div v-if="utilisateur" class="compte">
         <span>Connecté : <strong>{{ utilisateur.nom }}</strong></span>
         <NuxtLink to="/mon-compte" class="bouton bouton-discret">Mon compte</NuxtLink>
-        <button type="button" class="bouton bouton-discret" @click="seDeconnecter">Se déconnecter</button>
+        <CharteBoutonDeconnexion @confirmer="seDeconnecter" />
       </div>
       <div v-else class="carte invitation">
         <p>Connectez-vous pour retrouver vos commandes sur tous vos appareils.</p>

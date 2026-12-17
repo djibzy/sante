@@ -148,8 +148,10 @@ def main() -> int:
         # 5. Se déconnecter de Bibou ferme la session partout.
         etape = "déconnexion partagée"
         page.goto(adresse("boutique", "/mon-compte"), wait_until="networkidle")
+        # La déconnexion se confirme : le premier appui pose seulement la question.
+        page.get_by_role("button", name="Se déconnecter").click()
         with page.expect_response(lambda r: "/auth/deconnexion" in r.url):
-            page.get_by_role("button", name="Se déconnecter").click()
+            page.get_by_role("button", name="Oui, me déconnecter").click()
         page.wait_for_load_state("networkidle")
         if any(c["name"].startswith("sante") for c in contexte.cookies()):
             erreurs.append(f"{etape} : le cookie de session reste après la déconnexion")
