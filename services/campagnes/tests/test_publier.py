@@ -471,3 +471,23 @@ async def test_le_lien_du_compte_ne_va_qu_aux_benevoles_de_son_reseau(client: As
     # Repris d'avance dans « Nouvelle publication », comme les comptes à identifier.
     digital = await ok(await client.get(f"{API}/campagnes/{ref}/digital", headers=PROPRIETAIRE))
     assert [c["liens_comptes"] for c in digital["contenus_valides"]] == [contenu["liens_comptes"]]
+
+
+async def test_les_horaires_se_choisissent_avant_l_envoi(client: AsyncClient) -> None:
+    """Sans rien choisir : fermeture à 22 h le dernier jour, preuves jusqu'au lendemain 10 h.
+    Les deux se changent avant l'envoi."""
+    await nommer_editeur(client)
+    ca = await lancer(client, await campagne(client))
+    ref = ca["reference"]
+    horaires = await ok(
+        await _publier(
+            client, ref, PROPRIETAIRE, fin="2026-12-10", ferme_le="2026-12-10T20:00:00Z",
+            rapports_jusquau="2026-12-11T12:00:00Z",
+        ),
+        201,
+    )  # fmt: skip
+    assert horaires["fermeture"].startswith("2026-12-10T20:00")
+    assert horaires["rapports_jusquau"].startswith("2026-12-11T12:00")
+    # Une fermeture avant le jour de la mission est refusée.
+    avant = await _publier(client, ref, PROPRIETAIRE, ferme_le="2026-11-30T20:00:00Z")
+    assert avant.status_code == 422

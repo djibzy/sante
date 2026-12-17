@@ -49,6 +49,7 @@ const VIDE = () => ({
   quand: (commenceApres() ? 'programmer' : 'maintenant') as Quand,
   jour: commenceApres() ? props.debut! : aujourdHui(), heure: HEURE_OUVERTURE,
   plusieursJours: false, fin: '',
+  heureFermeture: HEURE_FERMETURE,
   rapports: '', heureRapports: HEURE_FIN_RAPPORTS,
   relu: false, relecteur: '',
   atteste: false,
@@ -289,6 +290,17 @@ const dates = computed(() => {
   return { jour, fin: fiche.plusieursJours && fiche.fin ? fiche.fin : null, ouvre: maintenant ? null : `${jour}T${fiche.heure}:00Z` }
 })
 const heurePassee = computed(() => !!dates.value.ouvre && new Date(dates.value.ouvre).getTime() <= Date.now())
+// Les horaires, visibles avant l'envoi : ouverture, fermeture le dernier jour, fin des preuves.
+const horairesOuverts = ref(false)
+const dernierJour = computed(() => dates.value.fin ?? dates.value.jour)
+const fermeLe = computed(() => `${dernierJour.value}T${fiche.heureFermeture || HEURE_FERMETURE}:00Z`)
+const horaires = computed(() => ({
+  ouverture: fiche.quand === 'maintenant' ? 'Dès l\'envoi' : `${jourLong(dates.value.jour)} à ${heureCourte(fiche.heure)}`,
+  fermeture: `${jourLong(dernierJour.value)} à ${heureCourte(fiche.heureFermeture || HEURE_FERMETURE)}`,
+  preuves: fiche.rapports
+    ? `${jourLong(fiche.rapports)} à ${heureCourte(fiche.heureRapports || HEURE_FIN_RAPPORTS)}`
+    : `${jourLong(lendemain(dernierJour.value))} à ${heureCourte(HEURE_FIN_RAPPORTS)}`,
+}))
 const resume = computed(() => {
   const n = fiche.reseaux.length
   const quand = fiche.quand === 'maintenant' ? 'tout de suite' : `le ${jourLong(dates.value.jour)} à ${fiche.heure}`
@@ -315,6 +327,10 @@ function manque(brouillon: boolean): string {
   if (fiche.quand === 'programmer' && (!fiche.jour || !fiche.heure)) return 'Choisissez le jour et l\'heure.'
   if (heurePassee.value) return 'Cette heure est déjà passée : choisissez une heure à venir, ou « Tout de suite ».'
   if (fiche.plusieursJours && !fiche.fin) return 'Choisissez jusqu\'à quel jour la mission reste ouverte.'
+  if (!fiche.heureFermeture) return 'Choisissez l\'heure de fermeture.'
+  if (new Date(fermeLe.value).getTime() <= (dates.value.ouvre ? new Date(dates.value.ouvre).getTime() : Date.now())) {
+    return 'L\'heure de fermeture est déjà passée ou précède l\'ouverture : choisissez-en une plus tardive.'
+  }
   if (relectureExigee.value && (!fiche.relu || !fiche.relecteur.trim())) return 'Confirmez la relecture par un professionnel de santé et donnez son nom.'
   return ''
 }
@@ -367,6 +383,8 @@ async function publier(brouillon = false) {
         jour: d.jour,
         fin: d.fin,
         ouvre_le: brouillon ? null : d.ouvre,
+        // L'heure par défaut (22 h) reste au serveur, qui applique la règle.
+        ferme_le: fiche.heureFermeture && fiche.heureFermeture !== HEURE_FERMETURE ? fermeLe.value : null,
         rapports_jusquau: fiche.rapports ? `${fiche.rapports}T${fiche.heureRapports || HEURE_FIN_RAPPORTS}:00Z` : null,
         relu_par_professionnel: relectureExigee.value ? fiche.relu : false,
         relecteur: relectureExigee.value ? fiche.relecteur.trim() : '',
@@ -538,7 +556,7 @@ const message = computed(() => {
         </section>
 
         <details class="carte bloc plus">
-          <summary>Plus d'options : titre, consignes, limite des preuves</summary>
+          <summary>Plus d'options : titre, consignes</summary>
           <div class="champ">
             <label for="pub-titre">Titre de la mission</label>
             <input id="pub-titre" v-model="fiche.titre" type="text" maxlength="200" :placeholder="titre">
@@ -547,17 +565,6 @@ const message = computed(() => {
             <label for="pub-consignes">Consignes aux bénévoles</label>
             <input id="pub-consignes" v-model="fiche.consignes" type="text" maxlength="200" placeholder="Publiez la vidéo avec la légende, sans la modifier.">
           </div>
-          <div class="grille-champs">
-            <div class="champ">
-              <label for="pub-rapports">Preuves acceptées jusqu'au</label>
-              <ChampDate id="pub-rapports" v-model="fiche.rapports" :min="dates.fin ?? dates.jour" />
-            </div>
-            <div class="champ">
-              <label for="pub-rapports-heure">Heure limite (heure de Bamako)</label>
-              <input id="pub-rapports-heure" v-model="fiche.heureRapports" type="time">
-            </div>
-          </div>
-          <span class="aide">Date vide : le lendemain du dernier jour, à {{ heureCourte(HEURE_FIN_RAPPORTS) }}.</span>
         </details>
       </div>
 
@@ -604,6 +611,34 @@ const message = computed(() => {
             <label for="pub-fin">Jusqu'au</label>
             <ChampDate id="pub-fin" v-model="fiche.fin" :min="dates.jour" :max="fin ?? undefined" />
           </div>
+          <section class="horaires" aria-labelledby="pub-horaires">
+            <h4 id="pub-horaires">Horaires <span class="aide">(heure de Bamako)</span></h4>
+            <dl>
+              <div><dt>Ouverture</dt><dd>{{ horaires.ouverture }}</dd></div>
+              <div><dt>Fermeture</dt><dd>{{ horaires.fermeture }}</dd></div>
+              <div><dt>Preuves jusqu'au</dt><dd>{{ horaires.preuves }}</dd></div>
+            </dl>
+            <button type="button" class="bouton-texte" :aria-expanded="horairesOuverts" @click="horairesOuverts = !horairesOuverts">
+              {{ horairesOuverts ? 'Garder ces horaires' : 'Changer les horaires' }}
+            </button>
+            <template v-if="horairesOuverts">
+              <div v-if="fiche.quand === 'maintenant'" class="aide">Pour une autre heure d'ouverture, choisissez « Programmer » sous la flèche du bouton d'envoi.</div>
+              <div class="champ">
+                <label for="pub-fermeture">Heure de fermeture, le dernier jour</label>
+                <input id="pub-fermeture" v-model="fiche.heureFermeture" type="time">
+              </div>
+              <div class="grille-champs">
+                <div class="champ">
+                  <label for="pub-rapports">Preuves acceptées jusqu'au</label>
+                  <ChampDate id="pub-rapports" v-model="fiche.rapports" :min="dernierJour" />
+                </div>
+                <div class="champ">
+                  <label for="pub-rapports-heure">À</label>
+                  <input id="pub-rapports-heure" v-model="fiche.heureRapports" type="time">
+                </div>
+              </div>
+            </template>
+          </section>
           <template v-if="relectureExigee">
             <label class="case">
               <input v-model="fiche.relu" type="checkbox">
@@ -684,6 +719,12 @@ const message = computed(() => {
 .legende-apercu { margin: 0; white-space: pre-line; overflow-wrap: anywhere; }
 .faux-bouton { display: block; padding: 12px; border-radius: 999px; background: var(--primaire); color: #fff; font-weight: 700; text-align: center; }
 .envoi { gap: 8px; }
+.horaires { display: grid; gap: 6px; padding: 10px 12px; border-radius: 12px; background: var(--fond-doux); }
+.horaires h4 { margin: 0; font-size: 0.95rem; }
+.horaires dl { margin: 0; display: grid; gap: 4px; }
+.horaires dl div { display: flex; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+.horaires dt { color: var(--texte-doux); }
+.horaires dd { margin: 0; font-weight: 700; text-align: right; }
 .resume { margin: 0; }
 .bouton-double { display: flex; gap: 2px; }
 .bouton-double .principal { flex: 1; min-height: 52px; border-radius: 999px 0 0 999px; font-size: 1.05rem; }

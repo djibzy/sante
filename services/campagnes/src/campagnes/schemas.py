@@ -508,6 +508,8 @@ class PublicationEntree(Entree):
     jour: date
     fin: date | None = None
     ouvre_le: datetime | None = None
+    # L'heure où la mission ne prend plus de choix, son dernier jour ; vide : 22 h.
+    ferme_le: datetime | None = None
     rapports_jusquau: datetime | None = None
     # La relecture d'un professionnel, quand la campagne l'exige : cochée par l'auteur.
     relu_par_professionnel: bool = False

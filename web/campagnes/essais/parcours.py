@@ -1313,6 +1313,13 @@ def main() -> int:
         proprio.get_by_role("button", name="Programmer un jour et une heure").click()
         expect(proprio.get_by_label("À (heure de Bamako)")).to_be_visible()
         expect(proprio.get_by_role("button", name="Programmer", exact=True)).to_be_visible()
+        # Les horaires se voient avant l'envoi, et se changent.
+        horaires = proprio.get_by_role("region", name=re.compile("^Horaires"))
+        expect(horaires).to_contain_text("22 h")
+        expect(horaires).to_contain_text("Preuves jusqu'au")
+        horaires.get_by_role("button", name="Changer les horaires").click()
+        proprio.get_by_label("Heure de fermeture, le dernier jour").fill("20:00")
+        expect(horaires).to_contain_text("20 h")
         controle.verifier(proprio, "nouvelle publication")
         expect(proprio.get_by_label("Message", exact=True)).to_have_value(texte)
 

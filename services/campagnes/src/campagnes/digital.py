@@ -426,6 +426,7 @@ async def publier(
         max_choix=nombre,
         statut=StatutPlan.BROUILLON if donnees.brouillon else StatutPlan.PUBLIE,
         ouvre_le=donnees.ouvre_le,
+        ferme_le=donnees.ferme_le,
         rapports_jusquau=donnees.rapports_jusquau,
         offres=[
             OffreEntree(
