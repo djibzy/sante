@@ -431,6 +431,7 @@ TEXTE_DU_CONTENU = (
     "mots_cles",
     "legendes",
     "comptes",
+    "liens_comptes",
 )
 
 

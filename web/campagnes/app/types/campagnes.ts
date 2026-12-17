@@ -515,7 +515,18 @@ export interface ContenuValide {
   /** Le kit déjà validé : une légende par réseau, les comptes à identifier (« tous » ou un réseau). */
   legendes?: Record<string, string>
   comptes?: Record<string, string[]>
+  /** Le lien du compte de la structure, réseau par réseau. */
+  liens_comptes?: Record<string, string>
   relecteur?: string
+}
+
+/** Ce que le serveur lit d'un fichier avant l'envoi : sa forme et les réseaux qui l'acceptent. */
+export interface AnalyseFichierKit {
+  chemin: string
+  forme: string | null
+  libelle_forme: string
+  compatibles: string[]
+  cibles: string[]
 }
 
 export interface TableauDigital {

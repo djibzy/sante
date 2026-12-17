@@ -311,6 +311,11 @@ class Contenu(IdMixin, HorodatageMixin, Base):
     comptes: Mapped[dict[str, list[str]]] = mapped_column(
         JSONB, nullable=False, default=dict, server_default="{}"
     )
+    # Le lien du compte de la structure sur chaque réseau (sa page Facebook, sa chaîne
+    # WhatsApp) : seuls les bénévoles de ce réseau le reçoivent.
+    liens_comptes: Mapped[dict[str, str]] = mapped_column(
+        JSONB, nullable=False, default=dict, server_default="{}"
+    )
     lien: Mapped[str] = mapped_column(String(1500), nullable=False, default="")
     # Le calendrier des publications : le jour prévu, puis le jour de diffusion.
     prevu_le: Mapped[date | None] = mapped_column(Date)

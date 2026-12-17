@@ -392,6 +392,7 @@ async def publier(
             comptes={
                 r: c for r, c in donnees.comptes.items() if r == TOUS_LES_RESEAUX or r in choisis
             },
+            liens_comptes={r: u for r, u in donnees.liens_comptes.items() if r in choisis},
             lien=lien,
             prevu_le=donnees.jour,
             statut=StatutContenu.A_VALIDER,

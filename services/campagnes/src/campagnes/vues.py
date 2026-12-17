@@ -6,7 +6,7 @@ from datetime import UTC, date, datetime, time, timedelta
 from typing import Any
 from uuid import UUID
 
-from campagnes import acces, horloge, niveaux
+from campagnes import acces, horloge, liens, niveaux
 from campagnes.comptages import composer
 from campagnes.config import ParametresCampagnes
 from campagnes.models import (
@@ -304,6 +304,12 @@ def contenu_approuve(c: Contenu, campagne_: Campagne) -> bool:
     )
 
 
+def lien_du_compte(c: Contenu, reseau: str) -> str:
+    """Le lien du compte de la structure sur ce réseau ; l'ancien lien unique seulement s'il mène
+    à ce réseau : un bénévole TikTok ne reçoit pas le lien d'une chaîne WhatsApp."""
+    return c.liens_comptes.get(reseau) or (c.lien if liens.est_du_reseau(c.lien, reseau) else "")
+
+
 def comptes_pour(c: Contenu, reseau: str) -> list[str]:
     """Les comptes à identifier sur ce réseau : ceux de tous les réseaux, puis les siens."""
     return list(dict.fromkeys([*c.comptes.get("tous", []), *c.comptes.get(reseau, [])]))
@@ -321,6 +327,7 @@ def contenu(c: Contenu, campagne_: Campagne) -> dict[str, Any]:
         "mots_cles": c.mots_cles,
         "legendes": dict(c.legendes),
         "comptes": {r: list(v) for r, v in c.comptes.items()},
+        "liens_comptes": dict(c.liens_comptes),
         "lien": c.lien,
         "prevu_le": c.prevu_le,
         "publie_le": c.publie_le,
@@ -586,9 +593,9 @@ def offre(o: OffreDigitale, c: Contenu, campagne_: Campagne, *, equipe: bool) ->
         # à identifier sur ce réseau : le bénévole n'a rien à adapter.
         "legende": (c.legendes.get(o.reseau) or c.texte_publication) if approuvee else "",
         "comptes": comptes_pour(c, o.reseau) if approuvee else [],
-        # Le lien de la page où la structure a déjà publié (chaîne WhatsApp, page Facebook) :
-        # ajouté à la légende, pour que ceux qui voient le statut suivent la page.
-        "lien_page": c.lien if approuvee else "",
+        # Le lien du compte de la structure sur ce réseau (chaîne WhatsApp, page Facebook) :
+        # ajouté à la légende, pour que ceux qui voient la publication suivent le compte.
+        "lien_page": lien_du_compte(c, o.reseau) if approuvee else "",
         "mesures": [{"cle": m, "libelle": MESURES[m]} for m in mesures_admises(o.reseau, o.format)],
         "lien_possible": (o.reseau, o.format) not in SANS_LIEN,
     }

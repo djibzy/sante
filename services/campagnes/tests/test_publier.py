@@ -340,7 +340,8 @@ async def test_la_mission_complete_par_reseau_avec_le_lien_de_la_page(client: As
     (support,) = statut["supports"]
     assert support["miniature"]["id"] == video["miniature"]["id"]
     assert support["libelles_cibles"] == ["WhatsApp · Statut"]
-    assert statut["lien_page"] == facebook["lien_page"] == lien
+    # Le lien d'une chaîne WhatsApp ne va qu'aux bénévoles WhatsApp.
+    assert statut["lien_page"] == lien and facebook["lien_page"] == ""
     # Les deux réseaux d'un même texte forment une seule mission à l'écran.
     assert statut["groupe"] == facebook["groupe"] and "contenu_id" not in statut
 
@@ -417,3 +418,56 @@ async def test_le_kit_donne_a_chaque_reseau_sa_legende_et_ses_comptes(client: As
     )
     assert corrige["version"] == contenu["version"] + 1 and not corrige["approuve"]
     assert await _plans_ouverts(client, awa) == []  # le texte attend sa nouvelle validation
+
+
+async def test_le_lien_du_compte_ne_va_qu_aux_benevoles_de_son_reseau(client: AsyncClient) -> None:
+    """Le lien de la page Facebook va aux bénévoles Facebook, celui de la chaîne WhatsApp à ceux de
+    WhatsApp ; un réseau sans lien n'en reçoit aucun, jamais celui d'une autre appli."""
+    await nommer_editeur(client)
+    ca = await lancer(client, await campagne(client))
+    ref = ca["reference"]
+    awa, _ = await benevole(client, 10, [ref])
+    reseaux = [
+        {"reseau": "facebook", "format": "publication"},
+        {"reseau": "whatsapp", "format": "statut"},
+        {"reseau": "tiktok", "format": "video"},
+    ]
+    refus = [
+        {"liens_comptes": {"tiktok": "https://www.facebook.com/parlonsvih"}},  # autre réseau
+        {"liens_comptes": {"tous": "https://www.facebook.com/parlonsvih"}},  # réseau par réseau
+        {"liens_comptes": {"facebook": "http://www.facebook.com/parlonsvih"}},  # pas en https
+        {"liens_comptes": {"myspace": "https://myspace.com/parlonsvih"}},  # réseau inconnu
+    ]
+    for corps in refus:
+        reponse = await _publier(client, ref, PROPRIETAIRE, reseaux=reseaux, **corps)
+        assert reponse.status_code == 422, corps
+
+    mission = await ok(
+        await _publier(
+            client, ref, PROPRIETAIRE,
+            reseaux=reseaux,
+            # L'ancien lien unique : une chaîne WhatsApp, qui ne va qu'aux bénévoles WhatsApp.
+            lien="https://whatsapp.com/channel/0029VaParlons",
+            liens_comptes={
+                "facebook": "https://www.facebook.com/parlonsvih",
+                "youtube": "https://www.youtube.com/@parlonsvih",  # hors mission : pas gardé
+            },
+        ),
+        201,
+    )  # fmt: skip
+    (plan_,) = await _plans_ouverts(client, awa)
+    par_reseau = {o["reseau"]: o for o in plan_["offres"]}
+    assert par_reseau["facebook"]["lien_page"] == "https://www.facebook.com/parlonsvih"
+    assert par_reseau["whatsapp"]["lien_page"] == "https://whatsapp.com/channel/0029VaParlons"
+    assert par_reseau["tiktok"]["lien_page"] == ""
+
+    contenu_id = mission["offres"][0]["contenu_id"]
+    (contenu,) = [
+        c
+        for c in await ok(await client.get(f"{API}/campagnes/{ref}/contenus", headers=PROPRIETAIRE))
+        if c["id"] == contenu_id
+    ]
+    assert contenu["liens_comptes"] == {"facebook": "https://www.facebook.com/parlonsvih"}
+    # Repris d'avance dans « Nouvelle publication », comme les comptes à identifier.
+    digital = await ok(await client.get(f"{API}/campagnes/{ref}/digital", headers=PROPRIETAIRE))
+    assert [c["liens_comptes"] for c in digital["contenus_valides"]] == [contenu["liens_comptes"]]

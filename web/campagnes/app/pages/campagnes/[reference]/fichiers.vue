@@ -31,15 +31,11 @@ const reglages = reactive({ nom: '', categorie: 'support', pour_benevoles: false
 const avancement = ref<{ fait: number; total: number } | null>(null)
 const echecs = ref<string[]>([])
 const deposable = computed(() => pilote.value && campagne.value?.cycle !== 'archivee')
-const estVideo = (f: File | null) => !!f && (f.type === 'video/mp4' || /\.(mp4|m4v)$/i.test(f.name))
-const estImage = (f: File) => /^image\/(png|jpeg|webp)$/.test(f.type) || /\.(png|jpe?g|webp)$/i.test(f.name)
-const ADMIS = /\.(png|jpe?g|webp|pdf|mp3|m4a|ogg|mp4|m4v)$/i
-const TYPES: Record<string, string> = {
-  png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', webp: 'image/webp', pdf: 'application/pdf',
-  mp3: 'audio/mpeg', m4a: 'audio/mp4', ogg: 'audio/ogg', mp4: 'video/mp4', m4v: 'video/mp4',
-}
-const typeDe = (f: File) => f.type || TYPES[f.name.split('.').pop()?.toLowerCase() ?? ''] || ''
-const cheminDe = (f: File) => f.webkitRelativePath || f.name
+const estVideo = fichierVideo
+const estImage = fichierImage
+const ADMIS = FICHIER_DEPOSABLE
+const typeDe = typeDuFichier
+const cheminDe = cheminDuFichier
 const dossierDe = (chemin: string) => chemin.split('/').slice(0, -1).join('/')
 const racine = (nom: string) => nom.replace(/\.[^./]+$/, '').toLowerCase()
 const plafondDe = (f: File) => (liste.value ? (estVideo(f) ? liste.value.video_taille_max : liste.value.taille_max) : 0)
@@ -77,54 +73,7 @@ async function charger() {
   }
 }
 
-/** Largeur et hauteur, mesurées dans le navigateur sans rien envoyer (rien pour un PDF ou un son). */
-async function mesurer(f: File): Promise<[number, number] | null> {
-  try {
-    if (estImage(f)) {
-      const image = await createImageBitmap(f)
-      const taille: [number, number] = [image.width, image.height]
-      image.close()
-      return taille
-    }
-    if (estVideo(f)) {
-      return await new Promise((resoudre) => {
-        const video = document.createElement('video')
-        const adresse = URL.createObjectURL(f)
-        let fini = false
-        const finir = (taille: [number, number] | null) => {
-          if (fini) return
-          fini = true
-          URL.revokeObjectURL(adresse)
-          video.removeAttribute('src')
-          resoudre(taille)
-        }
-        video.preload = 'metadata'
-        video.muted = true
-        video.onloadedmetadata = () => finir(video.videoWidth && video.videoHeight ? [video.videoWidth, video.videoHeight] : null)
-        video.onerror = () => finir(null)
-        setTimeout(() => finir(null), 8000)
-        video.src = adresse
-      })
-    }
-  } catch {
-    return null
-  }
-  return null
-}
-
-/** Mesurer tout un dossier, quatre fichiers à la fois. */
-async function mesurerTout(fichiers: File[]): Promise<([number, number] | null)[]> {
-  const tailles: ([number, number] | null)[] = new Array(fichiers.length).fill(null)
-  let suivant = 0
-  const ouvrier = async () => {
-    while (suivant < fichiers.length) {
-      const i = suivant++
-      tailles[i] = await mesurer(fichiers[i]!)
-    }
-  }
-  await Promise.all([ouvrier(), ouvrier(), ouvrier(), ouvrier()])
-  return tailles
-}
+const mesurerTout = mesurerLesFichiers
 
 function viderLeLot() {
   lignes.value = []

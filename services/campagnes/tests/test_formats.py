@@ -14,7 +14,18 @@ from PIL import Image
 
 from campagnes import formats
 
-from .aides import API, PROPRIETAIRE, campagne, journal, ok
+from .aides import (
+    API,
+    PROPRIETAIRE,
+    benevole,
+    campagne,
+    compte,
+    habiliter,
+    journal,
+    lancer,
+    nommer_editeur,
+    ok,
+)
 
 
 def _boite(genre: bytes, contenu: bytes) -> bytes:
@@ -268,3 +279,32 @@ async def test_les_supports_deja_deposes_se_rattrapent(client: AsyncClient, app:
         client, ref, "logo.png", png(300, 300, (1, 2, 3)), "image/png", categorie="identite"
     )
     assert logo["statut"] == 201 and not logo["deja_depose"] and logo["id"] != nouvelle["id"]
+
+
+async def test_un_partenaire_voit_les_reseaux_de_son_kit(client: AsyncClient) -> None:
+    """« Nouvelle publication » : chaque fichier ajouté au kit montre les réseaux qui l'acceptent,
+    pour un partenaire aussi. Un bénévole n'y a pas accès."""
+    await nommer_editeur(client)
+    ca = await lancer(client, await campagne(client))
+    ref = ca["reference"]
+    structure = await ok(
+        await client.post(f"{API}/structures", json={"nom": "Centre Kènèya"}, headers=PROPRIETAIRE),
+        201,
+    )
+    partenaire = compte(40, "Centre Kènèya")
+    await habiliter(client, partenaire, "partenaire", campagnes=[ref], structure_id=structure["id"])
+    corps = {"fichiers": [
+        {"chemin": "clip.mp4", "type": "video/mp4", "largeur": 1920, "hauteur": 1080},
+        {"chemin": "affiche.png", "type": "image/png", "largeur": 1080, "hauteur": 1080},
+    ]}  # fmt: skip
+    analyse = await ok(
+        await client.post(f"{API}/campagnes/{ref}/fichiers/analyse", headers=partenaire, json=corps)
+    )
+    clip, affiche = analyse["fichiers"]
+    # Une vidéo horizontale ne va pas sur TikTok ; une affiche carrée, sur Facebook et Instagram.
+    assert "tiktok:video" not in clip["compatibles"] and "youtube:video" in clip["compatibles"]
+    assert affiche["cibles"] == ["facebook:publication", "instagram:publication"]
+
+    awa, _ = await benevole(client, 10, [ref])
+    refus = await client.post(f"{API}/campagnes/{ref}/fichiers/analyse", headers=awa, json=corps)
+    assert refus.status_code == 403
