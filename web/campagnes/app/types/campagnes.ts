@@ -1311,3 +1311,20 @@ export interface StatistiquesChaine {
   reseaux: (ChiffresChaine & { reseau: string; nom_reseau: string })[]
   missions: (ChiffresChaine & { offre_id: string; titre: string; reseau: string; nom_reseau: string })[]
 }
+
+/** Aperçu de la coordination : la campagne telle que la voit un bénévole qui n'a encore rien pris. */
+export interface ApercuBenevole {
+  reference: string
+  nom: string
+  brouillon: boolean
+  ouverte: boolean
+  digital: EspaceDigital
+  supports: SupportsBenevole
+}
+
+/** Aperçu de la coordination : la campagne telle que la voit le partenaire d'une structure. */
+export interface ApercuPartenaire extends EspacePartenaire {
+  structure_id: string | null
+  structures: { id: string; nom: string }[]
+  portail_ouvert: boolean
+}

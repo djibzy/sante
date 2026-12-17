@@ -1153,6 +1153,29 @@ def main() -> int:
             controle.aller(moussa, chemin, f"partenaire sur {chemin}")
             expect(moussa.get_by_role("heading", name="Écran réservé")).to_be_visible()
 
+        # L'aperçu : le propriétaire voit la campagne comme un bénévole, puis comme le partenaire,
+        # sans changer de compte. Lecture seule : un geste du bénévole n'y part pas.
+        controle.aller(proprio, base, "vue d'ensemble avant l'aperçu")
+        proprio.get_by_role("link", name="Voir comme un bénévole").click()
+        proprio.wait_for_url(re.compile(r"/benevole/aujourdhui\?apercu="))
+        bandeau = proprio.get_by_role("complementary", name="Aperçu")
+        expect(bandeau).to_contain_text("ce que voit un bénévole")
+        expect(proprio.locator(".marque-du-jour", has_text=nom_campagne)).to_be_visible()
+        prendre = proprio.get_by_role("button", name="Je publie celle-ci")
+        if prendre.count():
+            prendre.first.click()
+            expect(proprio.get_by_role("status").filter(has_text="ne fait rien")).to_be_visible()
+        controle.verifier(proprio, "aperçu bénévole")
+        bandeau.get_by_role("link", name="Voir comme un partenaire").click()
+        proprio.wait_for_url(re.compile(r"/partenaire\?apercu="))
+        proprio.get_by_label("Partenaire", exact=True).select_option(label=structure)
+        apercu = proprio.locator("article", has_text=nom_campagne)
+        expect(apercu).to_contain_text("Impression de 500 affiches")
+        expect(apercu).to_contain_text("Causerie au lycée")
+        if apercu.inner_text() != texte:
+            controle.erreurs.append("aperçu partenaire : différent de l'espace du partenaire")
+        controle.verifier(proprio, "aperçu partenaire")
+
         # Le journal : le propriétaire lit qui a fait quoi, sans le contenu des fiches.
         proprio.get_by_role("link", name="Journal").click()
         lignes = proprio.locator("table.journal tbody tr")

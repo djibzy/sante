@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { EspacePartenaire } from '~/types/campagnes'
+import type { ApercuPartenaire, EspacePartenaire, Role } from '~/types/campagnes'
 
 // L'espace du partenaire : seulement ce que la direction partage avec sa structure. Sa propre
 // ligne de partenariat, les documents qui lui sont remis, des activités sans le nom du
@@ -9,21 +9,50 @@ const { appeler } = useApiCampagnes()
 const { quandPret } = useMoi()
 const espace = ref<EspacePartenaire | null>(null)
 const erreur = ref('')
+const note = ref('')
+// « ?apercu=CA-101&structure=… » : la coordination voit l'espace d'un partenaire de cette
+// campagne, en lecture seule.
+const route = useRoute()
+const apercu = computed(() => typeof route.query.apercu === 'string' ? route.query.apercu : '')
+const structure = computed(() => typeof route.query.structure === 'string' ? route.query.structure : '')
+const roles = computed<Role[]>(() => apercu.value ? ['proprietaire', 'direction'] : ['partenaire'])
+const apercuDe = ref<ApercuPartenaire | null>(null)
 
-quandPret(async () => {
+async function charger() {
+  erreur.value = ''
+  note.value = ''
   try {
+    if (apercu.value) {
+      const parametre = structure.value ? `?structure=${encodeURIComponent(structure.value)}` : ''
+      apercuDe.value = await appeler<ApercuPartenaire>(`/api/v1/campagnes/${encodeURIComponent(apercu.value)}/apercu/partenaire${parametre}`)
+      espace.value = apercuDe.value
+      return
+    }
     espace.value = await appeler<EspacePartenaire>('/api/v1/espace-partenaire')
   } catch (e) {
     erreur.value = messageApi(e)
   }
-}, ['partenaire'])
+}
+
+function sansEffet() {
+  note.value = 'Aperçu : ce bouton ouvre un écran réservé au partenaire. Chez lui, il y mène.'
+}
+
+quandPret(charger, roles.value)
+watch(() => route.query.structure, () => { if (apercu.value) charger() })
 </script>
 
 <template>
   <section class="conteneur">
-    <AccesRole :roles="['partenaire']">
+    <AccesRole :roles="roles">
+      <BandeauApercu
+        v-if="apercu" vue="partenaire" :reference="apercuDe?.campagnes[0]?.reference ?? apercu"
+        :nom="apercuDe?.campagnes[0]?.nom ?? apercu" :structures="apercuDe?.structures" :structure="apercuDe?.structure_id"
+        :avertissement="apercuDe && !apercuDe.portail_ouvert ? 'L\'espace partenaire de cette campagne est fermé : un partenaire ne la voit pas encore. Ouvrez-le dans le cadrage.' : ''"
+      />
       <h1>Espace partenaire</h1>
       <div v-if="erreur" class="alerte alerte-erreur" role="alert">{{ erreur }}</div>
+      <p v-if="note" class="alerte alerte-info" role="status">{{ note }}</p>
       <template v-if="espace">
         <p class="rappel">{{ espace.structure }} · {{ espace.note }}</p>
         <p v-if="!espace.campagnes.length" class="aide">Aucune campagne n'est partagée avec votre structure pour le moment.</p>
@@ -35,9 +64,16 @@ quandPret(async () => {
           <p>{{ c.theme }}<template v-if="c.theme"> · </template>{{ periode(c.debut_le, c.fin_le) }}<template v-if="c.commune"> · {{ c.commune }}</template></p>
           <p v-if="c.objectif_partenaire"><strong>Ce qui est attendu de vous :</strong> {{ c.objectif_partenaire }}</p>
           <div class="boutons">
-            <NuxtLink v-if="c.ouverte" :to="`/partenaire/publier?campagne=${c.reference}`" class="bouton bouton-petit">Publier une mission sur ma chaîne</NuxtLink>
-            <NuxtLink :to="`/bibliotheque?campagne=${c.reference}`" class="bouton bouton-secondaire bouton-petit">Bibliothèque</NuxtLink>
-            <NuxtLink :to="`/partenaire/statistiques?campagne=${c.reference}`" class="bouton bouton-secondaire bouton-petit">Statistiques de ma chaîne</NuxtLink>
+            <template v-if="apercu">
+              <button v-if="c.ouverte" type="button" class="bouton bouton-petit" @click="sansEffet">Publier une mission sur ma chaîne</button>
+              <NuxtLink :to="`/bibliotheque?campagne=${c.reference}`" class="bouton bouton-secondaire bouton-petit">Bibliothèque</NuxtLink>
+              <button type="button" class="bouton bouton-secondaire bouton-petit" @click="sansEffet">Statistiques de ma chaîne</button>
+            </template>
+            <template v-else>
+              <NuxtLink v-if="c.ouverte" :to="`/partenaire/publier?campagne=${c.reference}`" class="bouton bouton-petit">Publier une mission sur ma chaîne</NuxtLink>
+              <NuxtLink :to="`/bibliotheque?campagne=${c.reference}`" class="bouton bouton-secondaire bouton-petit">Bibliothèque</NuxtLink>
+              <NuxtLink :to="`/partenaire/statistiques?campagne=${c.reference}`" class="bouton bouton-secondaire bouton-petit">Statistiques de ma chaîne</NuxtLink>
+            </template>
           </div>
           <p><NuxtLink :to="`/kit/${c.reference}`">Kit de la campagne : cadres et bandeaux pour vos photos et vidéos</NuxtLink></p>
 
