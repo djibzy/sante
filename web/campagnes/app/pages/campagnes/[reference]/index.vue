@@ -240,6 +240,15 @@ quandPret(async () => {
           </ul>
         </div>
 
+        <div v-if="pilote" class="carte fiche">
+          <h2>Voir la campagne comme…</h2>
+          <p class="rappel">L'écran d'un bénévole et celui d'un partenaire, tels qu'ils les voient aujourd'hui. Lecture seule : rien n'y est enregistré.</p>
+          <div class="boutons">
+            <NuxtLink :to="`/benevole/aujourdhui?apercu=${reference}`" class="bouton bouton-secondaire bouton-petit">Voir comme un bénévole</NuxtLink>
+            <NuxtLink :to="`/partenaire?apercu=${reference}`" class="bouton bouton-secondaire bouton-petit">Voir comme un partenaire</NuxtLink>
+          </div>
+        </div>
+
         <div v-if="pilote && campagne.ouverte && campagne.prerequis" class="carte fiche">
           <h2>Recrutement des bénévoles : {{ campagne.recrutement_ouvert ? 'ouvert' : 'fermé' }}</h2>
           <template v-if="campagne.recrutement_ouvert">

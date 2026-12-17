@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { EspaceDigital, FichierRemis, MissionDigitale, Offre, Plan, SupportsBenevole } from '~/types/campagnes'
+import type { ApercuBenevole, EspaceDigital, FichierRemis, MissionDigitale, Offre, Plan, Role, SupportsBenevole } from '~/types/campagnes'
 
 // « Aujourd'hui » : le seul écran dont un bénévole a besoin pendant une campagne digitale. Sa
 // publication du jour, le texte à copier, la vidéo, et « J'ai publié ». Le reste (compteurs,
@@ -13,9 +13,24 @@ const erreur = ref('')
 const envoi = ref<string | null>(null) // l'offre ou la mission en cours d'envoi
 const copiee = ref<string | null>(null)
 const recue = ref<string | null>(null) // la mission que l'on vient de déclarer publiée
+// « ?apercu=CA-101 » : la coordination voit l'écran d'un bénévole qui n'a encore rien pris.
+// Lecture seule : les gestes du bénévole ne partent pas.
+const route = useRoute()
+const apercu = computed(() => typeof route.query.apercu === 'string' ? route.query.apercu : '')
+const roles = computed<Role[]>(() => apercu.value ? ['proprietaire', 'direction'] : ['benevole'])
+const apercuDe = ref<ApercuBenevole | null>(null)
+const note = ref('')
+const SANS_EFFET = 'Aperçu : ce bouton ne fait rien ici. Chez un bénévole, il enregistre son geste.'
 
 async function charger() {
   try {
+    if (apercu.value) {
+      const a = await appeler<ApercuBenevole>(`/api/v1/campagnes/${encodeURIComponent(apercu.value)}/apercu/benevole`)
+      apercuDe.value = a
+      espace.value = a.digital
+      supports.value = a.supports
+      return
+    }
     const [e, s] = await Promise.all([
       appeler<EspaceDigital>('/api/v1/espace-benevole/digital'),
       appeler<SupportsBenevole>('/api/v1/espace-benevole/fichiers'),
@@ -84,6 +99,10 @@ async function obtenir(f: FichierRemis) {
 
 async function prendre(plan: Plan, offre: Offre) {
   erreur.value = ''
+  if (apercu.value) {
+    note.value = SANS_EFFET
+    return
+  }
   envoi.value = offre.id
   try {
     await appeler('/api/v1/espace-benevole/digital/choix', { method: 'POST', body: { plan_id: plan.id, offres: [offre.id] } })
@@ -98,6 +117,10 @@ async function prendre(plan: Plan, offre: Offre) {
 /** « J'ai publié » : un seul geste, sans compteur. Les chiffres s'ajoutent plus tard, si l'on veut. */
 async function publie(m: MissionDigitale) {
   erreur.value = ''
+  if (apercu.value) {
+    note.value = SANS_EFFET
+    return
+  }
   envoi.value = m.id
   const maintenant = new Date().toISOString()
   try {
@@ -116,7 +139,7 @@ async function publie(m: MissionDigitale) {
   }
 }
 
-const prenom = computed(() => (moi.value?.nom ?? '').split(/[ ,]/)[0])
+const prenom = computed(() => apercu.value ? '' : (moi.value?.nom ?? '').split(/[ ,]/)[0])
 
 // Les « J'ai publié » faits sans réseau partent dès qu'il revient.
 const { enAttente, relire, mettreDeCote, envoyer, attend } = useEnvoisEnAttente()
@@ -125,6 +148,7 @@ const reseauRevenu = ref(0)
 // au lieu de croire sa publication comptée.
 const refusEnvoi = ref<string[]>([])
 async function rattraper() {
+  if (apercu.value) return
   relire()
   if (!enAttente.value.length) return
   const { parties, refus } = await envoyer()
@@ -140,17 +164,22 @@ onBeforeUnmount(() => window.removeEventListener('online', rattraper))
 quandPret(async () => {
   await rattraper()
   await charger()
-}, ['benevole'])
+}, roles.value)
 </script>
 
 <template>
   <section class="conteneur etroit">
-    <AccesRole :roles="['benevole']">
+    <AccesRole :roles="roles">
+      <BandeauApercu
+        v-if="apercu" vue="benevole" :reference="apercuDe?.reference ?? apercu" :nom="apercuDe?.nom ?? apercu"
+        :avertissement="apercuDe?.brouillon ? 'La campagne est en brouillon : les bénévoles ne la voient pas encore.' : ''"
+      />
       <h1>Bonjour{{ prenom ? ` ${prenom}` : '' }}</h1>
       <p class="rappel">{{ jourLong(jour) }}</p>
       <div v-if="erreur" class="alerte alerte-erreur" role="alert">{{ erreur }}</div>
+      <p v-if="note" class="alerte alerte-info" role="status">{{ note }}</p>
       <p v-if="!espace && !erreur" class="aide" role="status">Chargement…</p>
-      <MesRappels />
+      <MesRappels v-if="!apercu" />
       <p v-if="reseauRevenu" class="alerte alerte-succes" role="status">
         Le réseau est revenu : {{ reseauRevenu }} publication{{ reseauRevenu > 1 ? 's' : '' }} notée{{ reseauRevenu > 1 ? 's' : '' }} sans réseau {{ reseauRevenu > 1 ? 'sont parties' : 'est partie' }}.
       </p>
@@ -226,7 +255,7 @@ quandPret(async () => {
         </p>
       </div>
 
-      <nav class="plus" aria-label="Autres pages">
+      <nav v-if="!apercu" class="plus" aria-label="Autres pages">
         <NuxtLink to="/benevole/digital">Le soir : mes compteurs, sur un seul écran</NuxtLink>
         <NuxtLink to="/benevole">Mes missions de terrain</NuxtLink>
         <NuxtLink to="/bibliotheque">Bibliothèque : textes et visuels à partager</NuxtLink>

@@ -779,6 +779,31 @@ async def supprimer_un_fichier(
     await run_in_threadpool(fichiers.retirer, dossier(request), cibles)
 
 
+async def supports_de_la_campagne(
+    session: AsyncSession, ctx: Contexte, campagne: Campagne, p: ParametresCampagnes
+) -> dict[str, Any]:
+    """Les fichiers d'une campagne remis à ce compte, tels que son écran les montre. L'aperçu de
+    la coordination passe un contexte de bénévole : il voit ce qu'un bénévole reçoit."""
+    lignes = list(
+        await session.scalars(
+            select(Fichier)
+            .where(Fichier.campagne_id == campagne.id, Fichier.pour_benevoles)
+            .order_by(Fichier.id)
+        )
+    )
+    contenus = await _contenus(session, lignes)
+    remises = [
+        f
+        for f in lignes
+        if remis(ctx, f, contenus.get(f.contenu_id) if f.contenu_id else None, campagne)
+    ]
+    return {
+        "reference": campagne.reference,
+        "nom": campagne.nom,
+        "fichiers": await _vues(session, remises, campagne, p, equipe=False),
+    }
+
+
 @routeur.get("/espace-benevole/fichiers", summary="Les supports qui me sont remis")
 async def mes_supports(
     request: Request,
@@ -787,30 +812,9 @@ async def mes_supports(
 ) -> dict[str, Any]:
     """Par campagne : le kit de la campagne et les fichiers des contenus validés."""
     await fiche_benevole(session, ctx)
-    campagnes = []
-    for campagne in await campagnes_nommees(session, ctx):
-        if campagne.cycle == Cycle.BROUILLON:
-            continue
-        lignes = list(
-            await session.scalars(
-                select(Fichier)
-                .where(Fichier.campagne_id == campagne.id, Fichier.pour_benevoles)
-                .order_by(Fichier.id)
-            )
-        )
-        contenus = await _contenus(session, lignes)
-        remises = [
-            f
-            for f in lignes
-            if remis(ctx, f, contenus.get(f.contenu_id) if f.contenu_id else None, campagne)
-        ]
-        campagnes.append(
-            {
-                "reference": campagne.reference,
-                "nom": campagne.nom,
-                "fichiers": await _vues(
-                    session, remises, campagne, parametres(request), equipe=False
-                ),
-            }
-        )
+    campagnes = [
+        await supports_de_la_campagne(session, ctx, campagne, parametres(request))
+        for campagne in await campagnes_nommees(session, ctx)
+        if campagne.cycle != Cycle.BROUILLON
+    ]
     return {"campagnes": campagnes}

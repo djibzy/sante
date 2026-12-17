@@ -3,7 +3,7 @@ missions digitales et déclare ses compteurs ; le partenaire voit ce qui est par
 structure. Ni l'un ni l'autre ne reçoit l'annuaire, le cadrage interne ou les relevés d'autrui.
 """
 
-from datetime import timedelta
+from datetime import date, timedelta
 from typing import Any
 from uuid import UUID
 
@@ -17,6 +17,7 @@ from campagnes.acces import Contexte
 from campagnes.models import (
     Activite,
     Affectation,
+    Campagne,
     Contenu,
     Fichier,
     OffreDigitale,
@@ -226,6 +227,80 @@ def _mission_digitale(mission: Affectation) -> dict[str, Any]:
     }
 
 
+async def digital_de_la_campagne(
+    session: AsyncSession,
+    campagne: Campagne,
+    missions: list[Affectation],
+    depuis: date | None,
+) -> dict[str, Any]:
+    """Ce que l'écran d'un bénévole montre d'une campagne : les publications proposées et ses
+    propres missions. Sans mission (`missions` vide), c'est ce que voit un bénévole qui n'a encore
+    rien pris : l'aperçu de la coordination."""
+    ouverte = campagne.cycle not in FERMEES
+    en_pause = campagne.cycle == Cycle.EN_PAUSE
+    propres = {m.offre_id: m for m in missions if m.campagne_id == campagne.id}
+    plans = []
+    plans_publies = await digital.plans(
+        session, campagne.id, StatutPlan.PUBLIE, StatutPlan.FERME, depuis=depuis
+    )
+    supports = await _supports(session, {o.contenu_id for p in plans_publies for o in p.offres})
+    for plan in plans_publies:
+        # Un jour passé ne se choisit plus : son relevé ne pourrait plus être déclaré. Un
+        # plan programmé reste caché jusqu'à son heure d'ouverture.
+        ouvert = ouverte and not en_pause and vues.etat_plan(plan) == "ouvert"
+        offres = []
+        groupes: dict[UUID, int] = {}
+        for offre in plan.offres:
+            propre = propres.get(offre.id)
+            valide = (
+                vues.contenu_approuve(offre.contenu, campagne)
+                and offre.contenu.version == offre.contenu_version
+            )
+            if not (propre or (ouvert and valide)):
+                continue  # ni choisie par moi, ni proposable
+            offres.append(
+                {
+                    **vues.offre(offre, offre.contenu, campagne, equipe=False),
+                    # La vidéo, le visuel ou le son à publier : remis avec le texte validé.
+                    # La version faite pour le réseau et le format de l'offre.
+                    "supports": (
+                        pour_le_reseau(
+                            supports.get(offre.contenu_id, []), offre.reseau, offre.format
+                        )
+                        if valide
+                        else []
+                    ),
+                    # Les réseaux d'un même texte forment une seule mission à l'écran : un
+                    # numéro de groupe, sans l'identifiant du contenu (réservé à l'équipe).
+                    "groupe": groupes.setdefault(offre.contenu_id, len(groupes)),
+                    # Rien n'est fait pour ce réseau : l'écran dit, de lui-même, pour quels
+                    # réseaux des contenus sont prêts.
+                    "fait_pour_le_reseau": valide
+                    and fait_pour(supports.get(offre.contenu_id, []), offre.reseau, offre.format),
+                    "choisie": propre is not None and propre.statut != StatutMission.ANNULEE,
+                    "mission_id": propre.id if propre else None,
+                }
+            )
+        if offres:
+            prises = sum(1 for o in plan.offres if o.id in propres)
+            plans.append(
+                {
+                    **vues.plan(plan, offres),
+                    "ouvert": ouvert,
+                    "restants": max(plan.max_choix - prises, 0) if ouvert else 0,
+                }
+            )
+    return {
+        "reference": campagne.reference,
+        "nom": campagne.nom,
+        "identite": vues.identite(campagne),
+        "ouverte": ouverte,
+        "en_pause": en_pause,
+        "plans": plans,
+        "missions": [_mission_digitale(m) for m in propres.values()],
+    }
+
+
 @routeur.get("/espace-benevole/digital", summary="Les offres du jour et mes missions digitales")
 async def espace_digital(
     tout: bool = False,
@@ -277,75 +352,10 @@ async def espace_digital(
             .order_by(Affectation.jour, OffreDigitale.position, Affectation.id)
         )
     )
-    resultat = []
-    for campagne in await campagnes_nommees(session, ctx):
-        ouverte = campagne.cycle not in FERMEES
-        en_pause = campagne.cycle == Cycle.EN_PAUSE
-        propres = {m.offre_id: m for m in missions if m.campagne_id == campagne.id}
-        plans = []
-        plans_publies = await digital.plans(
-            session, campagne.id, StatutPlan.PUBLIE, StatutPlan.FERME, depuis=depuis
-        )
-        supports = await _supports(session, {o.contenu_id for p in plans_publies for o in p.offres})
-        for plan in plans_publies:
-            # Un jour passé ne se choisit plus : son relevé ne pourrait plus être déclaré. Un
-            # plan programmé reste caché jusqu'à son heure d'ouverture.
-            ouvert = ouverte and not en_pause and vues.etat_plan(plan) == "ouvert"
-            offres = []
-            groupes: dict[UUID, int] = {}
-            for offre in plan.offres:
-                propre = propres.get(offre.id)
-                valide = (
-                    vues.contenu_approuve(offre.contenu, campagne)
-                    and offre.contenu.version == offre.contenu_version
-                )
-                if not (propre or (ouvert and valide)):
-                    continue  # ni choisie par moi, ni proposable
-                offres.append(
-                    {
-                        **vues.offre(offre, offre.contenu, campagne, equipe=False),
-                        # La vidéo, le visuel ou le son à publier : remis avec le texte validé.
-                        # La version faite pour le réseau et le format de l'offre.
-                        "supports": (
-                            pour_le_reseau(
-                                supports.get(offre.contenu_id, []), offre.reseau, offre.format
-                            )
-                            if valide
-                            else []
-                        ),
-                        # Les réseaux d'un même texte forment une seule mission à l'écran : un
-                        # numéro de groupe, sans l'identifiant du contenu (réservé à l'équipe).
-                        "groupe": groupes.setdefault(offre.contenu_id, len(groupes)),
-                        # Rien n'est fait pour ce réseau : l'écran dit, de lui-même, pour quels
-                        # réseaux des contenus sont prêts.
-                        "fait_pour_le_reseau": valide
-                        and fait_pour(
-                            supports.get(offre.contenu_id, []), offre.reseau, offre.format
-                        ),
-                        "choisie": propre is not None and propre.statut != StatutMission.ANNULEE,
-                        "mission_id": propre.id if propre else None,
-                    }
-                )
-            if offres:
-                prises = sum(1 for o in plan.offres if o.id in propres)
-                plans.append(
-                    {
-                        **vues.plan(plan, offres),
-                        "ouvert": ouvert,
-                        "restants": max(plan.max_choix - prises, 0) if ouvert else 0,
-                    }
-                )
-        resultat.append(
-            {
-                "reference": campagne.reference,
-                "nom": campagne.nom,
-                "identite": vues.identite(campagne),
-                "ouverte": ouverte,
-                "en_pause": en_pause,
-                "plans": plans,
-                "missions": [_mission_digitale(m) for m in propres.values()],
-            }
-        )
+    resultat = [
+        await digital_de_la_campagne(session, campagne, missions, depuis)
+        for campagne in await campagnes_nommees(session, ctx)
+    ]
     return {
         "campagnes": resultat,
         "depuis": depuis,
@@ -391,6 +401,95 @@ async def declarer(
 # --- Le partenaire ----------------------------------------------------------------------------
 
 
+async def partenaire_de_la_campagne(
+    session: AsyncSession, campagne: Campagne, structure_id: UUID | None
+) -> dict[str, Any]:
+    """Ce que l'espace d'un partenaire montre d'une campagne. Sans structure, c'est l'aperçu d'un
+    partenaire qui n'a encore aucun partenariat consigné."""
+    activites = await session.scalars(
+        select(Activite)
+        .where(Activite.campagne_id == campagne.id, Activite.partage_partenaire.is_(True))
+        .order_by(Activite.jour.nulls_last(), Activite.id)
+    )
+    synthese = await bilans.synthese_digitale(session, campagne)
+    tableau = await indicateurs.lire(session, campagne)
+    soutiens = (
+        list(
+            await session.scalars(
+                select(Partenariat)
+                .where(
+                    Partenariat.campagne_id == campagne.id,
+                    Partenariat.structure_id == structure_id,
+                )
+                .order_by(Partenariat.id)
+            )
+        )
+        if structure_id
+        else []
+    )
+    remis = list(
+        await session.scalars(
+            select(Fichier)
+            .where(Fichier.campagne_id == campagne.id, Fichier.pour_partenaires)
+            .order_by(Fichier.id)
+        )
+    )
+    contenus = {
+        c.id: c
+        for c in await session.scalars(
+            select(Contenu).where(Contenu.id.in_({f.contenu_id for f in remis if f.contenu_id}))
+        )
+    }
+    return {
+        "reference": campagne.reference,
+        "nom": campagne.nom,
+        "theme": campagne.theme,
+        "identite": vues.identite(campagne),
+        "libelle_cycle": vues.LIBELLES_CYCLE[vues.Cycle(campagne.cycle)],
+        "debut_le": campagne.debut_le,
+        "fin_le": campagne.fin_le,
+        "commune": campagne.commune,
+        "objectif_partenaire": campagne.objectif_partenaire,
+        "relecture_clinique_requise": campagne.relecture_clinique_requise,
+        "ouverte": campagne.cycle not in FERMEES,
+        "activites": [vues.activite_partagee(a) for a in activites],
+        # Seulement ce que la direction a relu, en totaux : ni noms, ni liens.
+        "digital": [
+            {
+                "nom_reseau": ligne["nom_reseau"],
+                "nom_format": ligne["nom_format"],
+                "libelle": ligne["libelle"],
+                "relu": ligne["relu"],
+            }
+            for ligne in synthese["lignes"]
+            if ligne["relu"]["parts"]
+        ],
+        # Les indicateurs que la direction partage : leur définition et leur total.
+        "indicateurs": [
+            {
+                "code": i["code"],
+                "libelle": i["libelle"],
+                "definition": i["definition"],
+                "cible": i["cible"],
+                "total": i["total"]["affichage"],
+                "atteint": i["atteint"],
+            }
+            for i in tableau["indicateurs"]
+            if i["partage_partenaire"]
+        ],
+        # Ce que la structure apporte et ce qui lui est dû : sa ligne, jamais celle
+        # d'une autre.
+        "partenariats": [vues.partenariat_partage(p) for p in soutiens],
+        # Les fichiers remis aux partenaires ; ceux d'un contenu, une fois sa version
+        # validée.
+        "fichiers": [
+            vues.fichier(f, contenus.get(f.contenu_id) if f.contenu_id else None, equipe=False)
+            for f in remis
+            if not f.contenu_id or vues.contenu_approuve(contenus[f.contenu_id], campagne)
+        ],
+    }
+
+
 @routeur.get("/espace-partenaire", summary="Ce que YASAL partage avec ma structure")
 async def espace_partenaire(
     ctx: Contexte = Depends(PARTENAIRE), session: AsyncSession = Depends(session_db)
@@ -402,86 +501,7 @@ async def espace_partenaire(
     for campagne in await campagnes_nommees(session, ctx):
         if not campagne.portail_partenaire:
             continue
-        activites = await session.scalars(
-            select(Activite)
-            .where(Activite.campagne_id == campagne.id, Activite.partage_partenaire.is_(True))
-            .order_by(Activite.jour.nulls_last(), Activite.id)
-        )
-        synthese = await bilans.synthese_digitale(session, campagne)
-        tableau = await indicateurs.lire(session, campagne)
-        soutiens = await session.scalars(
-            select(Partenariat)
-            .where(
-                Partenariat.campagne_id == campagne.id,
-                Partenariat.structure_id == ctx.structure_id,
-            )
-            .order_by(Partenariat.id)
-        )
-        remis = list(
-            await session.scalars(
-                select(Fichier)
-                .where(Fichier.campagne_id == campagne.id, Fichier.pour_partenaires)
-                .order_by(Fichier.id)
-            )
-        )
-        contenus = {
-            c.id: c
-            for c in await session.scalars(
-                select(Contenu).where(Contenu.id.in_({f.contenu_id for f in remis if f.contenu_id}))
-            )
-        }
-        campagnes.append(
-            {
-                "reference": campagne.reference,
-                "nom": campagne.nom,
-                "theme": campagne.theme,
-                "identite": vues.identite(campagne),
-                "libelle_cycle": vues.LIBELLES_CYCLE[vues.Cycle(campagne.cycle)],
-                "debut_le": campagne.debut_le,
-                "fin_le": campagne.fin_le,
-                "commune": campagne.commune,
-                "objectif_partenaire": campagne.objectif_partenaire,
-                "relecture_clinique_requise": campagne.relecture_clinique_requise,
-                "ouverte": campagne.cycle not in FERMEES,
-                "activites": [vues.activite_partagee(a) for a in activites],
-                # Seulement ce que la direction a relu, en totaux : ni noms, ni liens.
-                "digital": [
-                    {
-                        "nom_reseau": ligne["nom_reseau"],
-                        "nom_format": ligne["nom_format"],
-                        "libelle": ligne["libelle"],
-                        "relu": ligne["relu"],
-                    }
-                    for ligne in synthese["lignes"]
-                    if ligne["relu"]["parts"]
-                ],
-                # Les indicateurs que la direction partage : leur définition et leur total.
-                "indicateurs": [
-                    {
-                        "code": i["code"],
-                        "libelle": i["libelle"],
-                        "definition": i["definition"],
-                        "cible": i["cible"],
-                        "total": i["total"]["affichage"],
-                        "atteint": i["atteint"],
-                    }
-                    for i in tableau["indicateurs"]
-                    if i["partage_partenaire"]
-                ],
-                # Ce que la structure apporte et ce qui lui est dû : sa ligne, jamais celle
-                # d'une autre.
-                "partenariats": [vues.partenariat_partage(p) for p in soutiens],
-                # Les fichiers remis aux partenaires ; ceux d'un contenu, une fois sa version
-                # validée.
-                "fichiers": [
-                    vues.fichier(
-                        f, contenus.get(f.contenu_id) if f.contenu_id else None, equipe=False
-                    )
-                    for f in remis
-                    if not f.contenu_id or vues.contenu_approuve(contenus[f.contenu_id], campagne)
-                ],
-            }
-        )
+        campagnes.append(await partenaire_de_la_campagne(session, campagne, ctx.structure_id))
     return {
         "structure": structure.nom,
         "campagnes": campagnes,

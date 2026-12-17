@@ -193,6 +193,16 @@ publications, les déclare, joint ses captures et répond à ses missions de ter
 dans l'écran du jour et les rappels, comme les autres bénévoles. Le propriétaire, lui, n'a pas
 cette casquette : pour publier, il demande un accès de bénévole avec un autre compte.
 
+**Voir comme un bénévole ou un partenaire.** Sur la vue d'ensemble d'une campagne, le
+propriétaire et la direction ont « Voir comme un bénévole » et « Voir comme un partenaire ».
+L'écran qui s'ouvre est celui du bénévole (**Aujourd'hui**) ou de l'espace partenaire, avec les
+mêmes données : les publications proposées ce jour-là et les supports remis, ou les activités
+partagées, les totaux relus et les documents remis. Un bandeau rappelle qu'il s'agit d'un aperçu :
+rien n'y est enregistré, « Je publie celle-ci » ne prend aucune mission. Le bénévole de l'aperçu
+n'a encore rien pris ; pour le partenaire, choisissez la structure dont vous voulez voir l'espace
+(chacune ne voit que sa propre ligne de soutien). Si la campagne est en brouillon ou si son espace
+partenaire est fermé, le bandeau le dit : le vrai bénévole ou partenaire ne la voit pas encore.
+
 **Mot de passe oublié.** Avec un compte SMS, la personne reçoit un code. Sans, l'exploitant du
 serveur lui lit un code de secours (`docs/exploitation.md`) : elle choisit « J'ai déjà un code ».
 
