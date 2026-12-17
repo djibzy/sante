@@ -433,7 +433,12 @@ def main() -> int:
 
         controle.aller(awa, "/benevole/digital", "missions digitales")
         offre = awa.locator("article", has_text="Publier sur Facebook")
+        # La mission d'un bloc : on choisit d'abord où publier, puis la légende et les fichiers.
+        expect(offre.get_by_text("Où allez-vous publier ?")).to_be_visible()
+        offre.get_by_role("radio", name=re.compile("^Facebook")).check()
         expect(offre).to_contain_text("Le dépistage est gratuit et confidentiel")
+        expect(offre.get_by_role("button", name=re.compile("^Tout télécharger"))).to_be_visible()
+        expect(offre.get_by_role("button", name="Copier la légende")).to_be_visible()
         controle.verifier(awa, "missions digitales")
         offre.get_by_role("button", name="Je prends cette publication").click()
         succes(awa, "est dans vos publications")
