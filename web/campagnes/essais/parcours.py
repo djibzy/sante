@@ -433,7 +433,12 @@ def main() -> int:
 
         controle.aller(awa, "/benevole/digital", "missions digitales")
         offre = awa.locator("article", has_text="Publier sur Facebook")
+        # La mission d'un bloc : on choisit d'abord où publier, puis la légende et les fichiers.
+        expect(offre.get_by_text("Où allez-vous publier ?")).to_be_visible()
+        offre.get_by_role("radio", name=re.compile("^Facebook")).check()
         expect(offre).to_contain_text("Le dépistage est gratuit et confidentiel")
+        expect(offre.get_by_role("button", name=re.compile("^Tout télécharger"))).to_be_visible()
+        expect(offre.get_by_role("button", name="Copier la légende")).to_be_visible()
         controle.verifier(awa, "missions digitales")
         offre.get_by_role("button", name="Je prends cette publication").click()
         succes(awa, "est dans vos publications")
@@ -1111,9 +1116,10 @@ def main() -> int:
         if archive.value.suggested_filename != f"campagne-{reference}.zip":
             controle.erreurs.append("export : nom de l'archive inattendu")
         controle.aller(awa, "/benevole/digital", "supports de la bénévole")
-        expect(awa.get_by_role("heading", name="Supports à télécharger")).to_be_visible()
+        # Un fichier joint à aucune mission est rangé en bas, avec les autres supports.
+        expect(awa.get_by_role("heading", name="Autres supports de la campagne")).to_be_visible()
         with awa.expect_download() as support:
-            awa.get_by_role("button", name=re.compile("Télécharger")).click()
+            awa.get_by_role("button", name=re.compile("^Télécharger")).click()
         if support.value.suggested_filename != "Affiche de la campagne.png":
             controle.erreurs.append("supports : nom du fichier inattendu")
         controle.verifier(awa, "supports de la bénévole")

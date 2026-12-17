@@ -146,12 +146,27 @@ async def _supports(session: AsyncSession, contenus: set[UUID]) -> dict[UUID, li
     if not contenus:
         return {}
     remis: dict[UUID, list[dict[str, Any]]] = {}
-    for f in await session.scalars(
-        select(Fichier)
-        .where(Fichier.contenu_id.in_(contenus), Fichier.pour_benevoles)
-        .order_by(Fichier.id)
-    ):
+    lignes = list(
+        await session.scalars(
+            select(Fichier)
+            .where(Fichier.contenu_id.in_(contenus), Fichier.pour_benevoles)
+            .order_by(Fichier.id)
+        )
+    )
+    # La miniature d'une vidéo la suit : le bénévole la voit avant de télécharger la vidéo.
+    miniatures = (
+        {
+            m.miniature_de: m
+            for m in await session.scalars(
+                select(Fichier).where(Fichier.miniature_de.in_([f.id for f in lignes]))
+            )
+        }
+        if lignes
+        else {}
+    )
+    for f in lignes:
         assert f.contenu_id is not None
+        miniature = miniatures.get(f.id)
         remis.setdefault(f.contenu_id, []).append(
             {
                 "id": f.id,
@@ -159,9 +174,21 @@ async def _supports(session: AsyncSession, contenus: set[UUID]) -> dict[UUID, li
                 "type_mime": f.type_mime,
                 "taille": f.taille,
                 "cibles": list(f.cibles),
+                "libelles_cibles": [vues.CIBLES.get(c, c) for c in f.cibles],
+                "miniature": (
+                    {"id": miniature.id, "nom": miniature.nom, "taille": miniature.taille}
+                    if miniature
+                    else None
+                ),
             }
         )
     return remis
+
+
+def fait_pour(supports: list[dict[str, Any]], reseau: str, format_: str) -> bool:
+    """Un support au moins est fait pour ce réseau et ce format, ou pour tous les réseaux."""
+    cible = f"{reseau}:{format_}"
+    return any(not s["cibles"] or cible in s["cibles"] for s in supports)
 
 
 def pour_le_reseau(
@@ -265,6 +292,7 @@ async def espace_digital(
             # plan programmé reste caché jusqu'à son heure d'ouverture.
             ouvert = ouverte and not en_pause and vues.etat_plan(plan) == "ouvert"
             offres = []
+            groupes: dict[UUID, int] = {}
             for offre in plan.offres:
                 propre = propres.get(offre.id)
                 valide = (
@@ -284,6 +312,15 @@ async def espace_digital(
                             )
                             if valide
                             else []
+                        ),
+                        # Les réseaux d'un même texte forment une seule mission à l'écran : un
+                        # numéro de groupe, sans l'identifiant du contenu (réservé à l'équipe).
+                        "groupe": groupes.setdefault(offre.contenu_id, len(groupes)),
+                        # Rien n'est fait pour ce réseau : l'écran dit, de lui-même, pour quels
+                        # réseaux des contenus sont prêts.
+                        "fait_pour_le_reseau": valide
+                        and fait_pour(
+                            supports.get(offre.contenu_id, []), offre.reseau, offre.format
                         ),
                         "choisie": propre is not None and propre.statut != StatutMission.ANNULEE,
                         "mission_id": propre.id if propre else None,

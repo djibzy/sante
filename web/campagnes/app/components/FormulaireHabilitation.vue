@@ -211,8 +211,8 @@ function envoyer() {
     <fieldset v-if="casquette">
       <legend>Sa fiche de bénévole (facultatif)</legend>
       <p class="aide">
-        Liée à sa propre fiche de l'annuaire, cette personne garde son rôle et peut aussi publier et rendre ses
-        missions comme un bénévole (« Mon espace bénévole »). Sa fiche doit être approuvée dans l'annuaire.
+        Cette personne garde son rôle et prend aussi des missions comme un bénévole (« Mes missions »), sans autre
+        accès. Sans fiche choisie ici, la sienne se crée à son premier passage (ou reprend celle qui porte son numéro).
       </p>
       <div class="grille-champs">
         <div class="champ">
@@ -222,7 +222,7 @@ function envoyer() {
         <div class="champ">
           <label :for="id('profil-casquette')">Fiche</label>
           <select :id="id('profil-casquette')" v-model="fiche.profil_id">
-            <option value="">Aucune : pas d'espace bénévole</option>
+            <option value="">Aucune : créée à son premier passage</option>
             <option v-for="p in trouvees" :key="p.id" :value="p.id">{{ p.prenom }} {{ p.nom }}<template v-if="p.zone"> – {{ p.zone }}</template></option>
           </select>
         </div>

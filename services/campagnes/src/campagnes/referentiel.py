@@ -743,6 +743,7 @@ LIBELLES_JOURNAL = {
     "affectation.presences": "Présences enregistrées",
     "affectation.reponse": "Réponse d'un bénévole à une mission",
     "annuaire.editeur": "Responsable de l'annuaire nommé",
+    "annuaire.fiche_equipe": "Fiche de bénévole liée à un membre de l'équipe (missions)",
     "attestation.emise": "Attestation de bénévolat émise",
     "attestation.lot": "Attestations de la campagne émises en lot",
     "campagne.identite": "Identité de la campagne réglée (logo, couleur, slogan, signataire)",

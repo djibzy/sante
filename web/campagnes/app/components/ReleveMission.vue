@@ -6,19 +6,8 @@ import type { Comptage, MissionDigitale, Offre, Releve } from '~/types/campagnes
 // même publication. Une capture d'écran peut être jointe en preuve ; aucun accès au compte.
 const props = defineProps<{ mission: MissionDigitale; offre: Offre | null; ouverte: boolean }>()
 const emit = defineEmits<{ enregistre: [] }>()
-const { appeler, telecharger } = useApiCampagnes()
+const { appeler } = useApiCampagnes()
 const champCapture = ref<HTMLInputElement | null>(null)
-const texteComplet = computed(() => [props.offre?.texte_publication, props.offre?.mots_cles].filter(Boolean).join('\n\n'))
-const taille = (octets: number) => octets >= 1_000_000 ? `${(octets / 1_000_000).toFixed(1).replace('.', ',')} Mo` : `${Math.max(1, Math.round(octets / 1000))} Ko`
-
-async function obtenir(s: { id: string; nom: string }) {
-  erreur.value = ''
-  try {
-    await telecharger(`/api/v1/fichiers/${s.id}`, s.nom)
-  } catch (e) {
-    erreur.value = messageApi(e)
-  }
-}
 
 async function joindreCapture() {
   const image = champCapture.value?.files?.[0]
@@ -42,7 +31,6 @@ const saisit = ref(false)
 const erreur = ref('')
 const message = ref('')
 const envoi = ref(false)
-const copie = ref(false)
 const saisie = reactive({ jourPublie: '', heure: '', observe: '', lien: '', compteRendu: '', mesures: {} as Record<string, Comptage> })
 
 const releve = computed(() => props.mission.releve)
@@ -63,16 +51,6 @@ function ouvrir() {
     mesures: Object.fromEntries(props.mission.mesures.map(m => [m.cle, r?.mesures[m.cle] ?? null])),
   })
   saisit.value = true
-}
-
-async function copier() {
-  try {
-    await navigator.clipboard.writeText(texteComplet.value)
-    copie.value = true
-    setTimeout(() => (copie.value = false), 4000)
-  } catch {
-    erreur.value = 'La copie automatique est bloquée sur ce téléphone : sélectionnez le texte à la main.'
-  }
 }
 
 async function declarer() {
@@ -125,17 +103,7 @@ async function declarer() {
 
     <template v-if="offre && active">
       <p v-if="offre.consignes" class="aide">{{ offre.consignes }}</p>
-      <template v-if="offre.texte_publication">
-        <blockquote>{{ offre.texte_publication }}<template v-if="offre.mots_cles"><br>{{ offre.mots_cles }}</template></blockquote>
-        <div class="boutons">
-          <button type="button" class="bouton bouton-secondaire bouton-petit" @click="copier">{{ copie ? 'Texte copié' : 'Copier le texte' }}</button>
-          <a v-if="offre.lien_ressource" :href="offre.lien_ressource" target="_blank" rel="noopener noreferrer">Ouvrir le visuel</a>
-          <button v-for="s in offre.supports ?? []" :key="s.id" type="button" class="bouton bouton-discret" @click="obtenir(s)">
-            Télécharger {{ s.type_mime.startsWith('video/') ? 'la vidéo' : s.type_mime.startsWith('image/') ? 'le visuel' : s.type_mime.startsWith('audio/') ? 'le son' : 'le fichier' }} ({{ taille(s.taille) }})
-          </button>
-        </div>
-      </template>
-      <p v-else class="alerte alerte-info" role="note">Le texte est en cours de nouvelle validation : attendez avant de publier.</p>
+      <PartageReseau :offre="offre" />
     </template>
 
     <template v-if="releve">
@@ -205,7 +173,6 @@ async function declarer() {
 </template>
 
 <style scoped>
-blockquote { margin: 4px 0; padding: 8px 12px; border-left: 3px solid var(--primaire); background: var(--fond-doux); border-radius: 0 8px 8px 0; user-select: all; }
 .fenetre { margin: 2px 0 6px; }
 .compte-rendu { margin: 4px 0; font-style: italic; overflow-wrap: anywhere; }
 .releve { border-top: 1px dashed var(--bordure); margin-top: 8px; padding-top: 12px; }

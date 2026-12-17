@@ -575,6 +575,9 @@ def offre(o: OffreDigitale, c: Contenu, campagne_: Campagne, *, equipe: bool) ->
         "lien_ressource": o.lien_ressource,
         "texte_publication": c.texte_publication if approuvee else "",
         "mots_cles": c.mots_cles if approuvee else "",
+        # Le lien de la page où la structure a déjà publié (chaîne WhatsApp, page Facebook) :
+        # ajouté à la légende, pour que ceux qui voient le statut suivent la page.
+        "lien_page": c.lien if approuvee else "",
         "mesures": [{"cle": m, "libelle": MESURES[m]} for m in mesures_admises(o.reseau, o.format)],
         "lien_possible": (o.reseau, o.format) not in SANS_LIEN,
     }

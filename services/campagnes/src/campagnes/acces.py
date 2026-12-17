@@ -21,13 +21,15 @@ from sqlalchemy.orm import selectinload
 
 from campagnes import horloge
 from campagnes.config import ROLE_PROPRIETAIRE, ParametresCampagnes
-from campagnes.models import Campagne, JournalAudit, Membre, Reglage
+from campagnes.models import Campagne, JournalAudit, Membre, Profil, Reglage
 from campagnes.referentiel import (
     COORDINATION,
     DOUBLE_CASQUETTE,
     FERMEES,
+    LIBELLES_ROLE,
     Cycle,
     Role,
+    StatutDemande,
     StatutMembre,
 )
 from socle.audit import journaliser
@@ -60,8 +62,9 @@ class Contexte:
 
     @property
     def casquette_benevole(self) -> bool:
-        """Un membre de l'équipe lié à sa propre fiche : il agit aussi comme bénévole."""
-        return self.role in DOUBLE_CASQUETTE and self.profil_id is not None
+        """La direction et le responsable des bénévoles prennent aussi des missions, comme un
+        bénévole, sans changer d'accès : leur fiche se crée à leur premier passage."""
+        return self.role in DOUBLE_CASQUETTE
 
     @property
     def gere_les_acces(self) -> bool:
@@ -140,11 +143,64 @@ def exiger(*roles: Role) -> Callable[..., Awaitable[Contexte]]:
     return dependance
 
 
+async def _fiche_de_l_equipe(session: AsyncSession, ctx: Contexte, request: Request) -> UUID:
+    """La fiche d'un membre de l'équipe qui n'en a pas encore : celle de l'annuaire qui porte son
+    numéro (approuvée, liée à aucun autre compte), sinon une fiche créée à son nom, approuvée
+    d'office. Elle est liée à son accès, une fois pour toutes."""
+    membre = await session.get(Membre, ctx.membre_id, with_for_update=True)
+    if membre is None:
+        raise HTTPException(status.HTTP_403_FORBIDDEN, REFUS)
+    if membre.profil_id is not None:  # une autre requête vient de la lier
+        return membre.profil_id
+    profil = None
+    if ctx.telephone:
+        prises = select(Membre.profil_id).where(
+            Membre.profil_id.is_not(None),
+            Membre.statut == StatutMembre.ACTIF,
+            Membre.id != membre.id,
+        )
+        profil = await session.scalar(
+            select(Profil)
+            .where(
+                Profil.telephone == ctx.telephone,
+                Profil.statut_demande == StatutDemande.APPROUVEE,
+                Profil.efface_le.is_(None),
+                Profil.id.not_in(prises),
+            )
+            .order_by(Profil.id)
+            .limit(1)
+        )
+    creee = profil is None
+    if profil is None:
+        prenom, _, nom = (ctx.nom or membre.nom).strip().partition(" ")
+        role = LIBELLES_ROLE[ctx.role] if ctx.role else ""
+        profil = Profil(
+            prenom=(prenom or role or "Équipe")[:80],
+            nom=nom.strip()[:80],
+            telephone=ctx.telephone,
+            role=role,
+            statut_demande=StatutDemande.APPROUVEE,
+            cree_par=ctx.compte_id,
+        )
+        session.add(profil)
+        await session.flush()
+    membre.profil_id = profil.id
+    tracer(
+        session, ctx, request, "annuaire.fiche_equipe", "profil", profil.id,
+        {"creee": creee},
+    )  # fmt: skip
+    await session.commit()
+    return profil.id
+
+
 async def comme_benevole(
-    ctx: Contexte = Depends(contexte), session: AsyncSession = Depends(session_db)
+    request: Request,
+    ctx: Contexte = Depends(contexte),
+    session: AsyncSession = Depends(session_db),
 ) -> Contexte:
-    """Dépendance des écrans du bénévole. Un bénévole y entre tel quel ; un membre de l'équipe
-    lié à sa propre fiche y entre sous sa casquette de bénévole : le contexte rendu porte le rôle
+    """Dépendance des écrans du bénévole. Un bénévole y entre tel quel ; la direction ou le
+    responsable des bénévoles y entre sous sa casquette de bénévole (sa fiche se crée au premier
+    passage) : le contexte rendu porte le rôle
     de bénévole, si bien que chaque règle de ces écrans (ses missions, sa fiche, ses supports) le
     traite comme les autres bénévoles. Ses campagnes sont celles de son accès ; s'il les a
     toutes, elles sont nommées une à une (hors archivées), comme pour un bénévole."""
@@ -152,6 +208,8 @@ async def comme_benevole(
         return ctx
     if not ctx.casquette_benevole:
         raise HTTPException(status.HTTP_403_FORBIDDEN, REFUS)
+    if ctx.profil_id is None:
+        ctx = replace(ctx, profil_id=await _fiche_de_l_equipe(session, ctx, request))
     campagnes = ctx.campagnes
     if ctx.toutes_campagnes:
         campagnes = frozenset(
