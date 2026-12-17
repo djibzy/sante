@@ -1116,9 +1116,10 @@ def main() -> int:
         if archive.value.suggested_filename != f"campagne-{reference}.zip":
             controle.erreurs.append("export : nom de l'archive inattendu")
         controle.aller(awa, "/benevole/digital", "supports de la bénévole")
-        expect(awa.get_by_role("heading", name="Supports à télécharger")).to_be_visible()
+        # Un fichier joint à aucune mission est rangé en bas, avec les autres supports.
+        expect(awa.get_by_role("heading", name="Autres supports de la campagne")).to_be_visible()
         with awa.expect_download() as support:
-            awa.get_by_role("button", name=re.compile("Télécharger")).click()
+            awa.get_by_role("button", name=re.compile("^Télécharger")).click()
         if support.value.suggested_filename != "Affiche de la campagne.png":
             controle.erreurs.append("supports : nom du fichier inattendu")
         controle.verifier(awa, "supports de la bénévole")
