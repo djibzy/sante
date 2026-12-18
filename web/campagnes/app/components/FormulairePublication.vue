@@ -200,6 +200,53 @@ async function ajouter(evenement: Event) {
   const gardes = nouveaux.slice(0, Math.max(place, 0))
   fichiers.value = [...fichiers.value, ...gardes]
   await classer(gardes)
+  apparier()
+}
+
+// --- La miniature d'une vidéo : l'image que le bénévole voit à côté d'elle. -------------------
+const miniatures = ref(new Map<File, File>())
+const racineDuNom = (nom: string) => nom.replace(/\.[^.]+$/, '').toLowerCase()
+  .replace(/[-_ ]*(couverture|cover|miniature|vignette|thumbnail)[-_ ]*/g, '').trim()
+/**
+ * Une image nommée « couverture » ou « miniature » rejoint la vidéo du même nom, ou la seule vidéo
+ * du kit ; une image au nom d'une vidéo (clip.mp4 et clip.jpg) aussi. Elle quitte la liste : elle
+ * part avec sa vidéo.
+ */
+function apparier() {
+  const videos = fichiers.value.filter(f => f.type.startsWith('video/'))
+  if (!videos.length) return
+  const suite = new Map(miniatures.value)
+  const prises = new Set<File>()
+  for (const image of fichiers.value.filter(f => f.type.startsWith('image/'))) {
+    const libres = videos.filter(v => !suite.has(v))
+    const memeNom = libres.find(v => racineDuNom(v.name) === racineDuNom(image.name))
+    const video = memeNom ?? (analyses.value.get(image)?.couverture && libres.length === 1 && videos.length === 1 ? libres[0] : undefined)
+    if (!video) continue
+    suite.set(video, image)
+    prises.add(image)
+  }
+  if (!prises.size) return
+  miniatures.value = suite
+  fichiers.value = fichiers.value.filter(f => !prises.has(f))
+  const lues = new Map(analyses.value)
+  for (const f of prises) lues.delete(f)
+  analyses.value = lues
+}
+function choisirMiniature(video: File, evenement: Event) {
+  const champ = evenement.target as HTMLInputElement
+  const image = champ.files?.[0]
+  champ.value = ''
+  if (!image) return
+  if (!image.type.startsWith('image/')) {
+    erreur.value = 'Une miniature est une image (PNG, JPEG ou WebP).'
+    return
+  }
+  miniatures.value = new Map(miniatures.value).set(video, image)
+}
+function retirerMiniature(video: File) {
+  const suite = new Map(miniatures.value)
+  suite.delete(video)
+  miniatures.value = suite
 }
 function retirer(i: number) {
   const parti = fichiers.value[i]
@@ -208,13 +255,17 @@ function retirer(i: number) {
     const suite = new Map(analyses.value)
     suite.delete(parti)
     analyses.value = suite
+    if (miniatures.value.has(parti)) retirerMiniature(parti)
   }
   if (!fichiers.value.length) fiche.atteste = false
 }
 const apercus = ref<Record<string, string>>({})
-watch(fichiers, (liste) => {
+watch([fichiers, miniatures], ([liste, minis]) => {
   for (const url of Object.values(apercus.value)) URL.revokeObjectURL(url)
-  apercus.value = Object.fromEntries(liste.map((f, i) => [`${i}-${f.name}`, f.type.startsWith('image/') ? URL.createObjectURL(f) : '']))
+  apercus.value = Object.fromEntries(liste.map((f, i) => {
+    const image = f.type.startsWith('image/') ? f : minis.get(f)
+    return [`${i}-${f.name}`, image ? URL.createObjectURL(image) : '']
+  }))
 })
 onBeforeUnmount(() => { for (const url of Object.values(apercus.value)) URL.revokeObjectURL(url) })
 const cleFichier = (f: File, i: number) => `${i}-${f.name}`
@@ -364,6 +415,8 @@ async function publier(brouillon = false) {
       corps.append('detecter', 'true')
       corps.append('chemin', cheminDuFichier(f).slice(-500))
       corps.append('atteste', 'true')
+      const miniature = miniatures.value.get(f)
+      if (miniature) corps.append('miniature', miniature)
       deposes.push((await appeler<{ id: string }>(`/api/v1/campagnes/${props.reference}/fichiers`, { method: 'POST', body: corps })).id)
     }
     progression.value = ''
@@ -397,6 +450,7 @@ async function publier(brouillon = false) {
     Object.assign(fiche, VIDE(), garder)
     fichiers.value = []
     analyses.value = new Map()
+    miniatures.value = new Map()
     legendesOuvertes.value = []
     emit('publiee', plan)
     // Le message de réussite est en haut : on y remonte.
@@ -436,6 +490,14 @@ const message = computed(() => {
               <span v-else class="vignette vide" aria-hidden="true">{{ f.type.startsWith('video/') ? '▶' : f.type.startsWith('audio/') ? '♪' : 'PDF' }}</span>
               <span class="nom-fichier">{{ genre(f) }} · {{ poids(f.size) }}</span>
               <span v-if="classement(f)" class="classement" :class="{ aucun: classement(f)!.aucun }">{{ classement(f)!.texte }}</span>
+              <span v-if="f.type.startsWith('video/')" class="miniature-video">
+                <template v-if="miniatures.get(f)">
+                  <span class="aide">Miniature : {{ miniatures.get(f)!.name }}</span>
+                  <label class="bouton-texte">Changer<input type="file" accept="image/png,image/jpeg,image/webp" class="cache" :aria-label="`Changer la miniature de ${f.name}`" @change="choisirMiniature(f, $event)"></label>
+                  <button type="button" class="bouton-texte" @click="retirerMiniature(f)">Retirer</button>
+                </template>
+                <label v-else class="bouton-texte">+ Miniature<input type="file" accept="image/png,image/jpeg,image/webp" class="cache" :aria-label="`Miniature de ${f.name}`" @change="choisirMiniature(f, $event)"></label>
+              </span>
               <button type="button" class="retirer" :aria-label="`Retirer ${f.name}`" @click="retirer(i)">×</button>
             </li>
             <li v-if="fichiers.length < MAX_FICHIERS">
@@ -686,6 +748,10 @@ const message = computed(() => {
 .nom-fichier { font-size: 0.8rem; color: var(--texte-doux); }
 .classement { font-size: 0.78rem; font-weight: 700; color: var(--primaire-fonce); line-height: 1.25; }
 .classement.aucun { color: var(--alerte, #9a5b00); }
+.miniature-video { display: flex; flex-wrap: wrap; gap: 2px 8px; align-items: baseline; font-size: 0.78rem; }
+.miniature-video .aide { overflow-wrap: anywhere; }
+.miniature-video label { position: relative; cursor: pointer; }
+.miniature-video .bouton-texte { min-height: 28px; padding: 0 8px; font-size: 0.78rem; }
 .importer-dossier { position: relative; justify-self: start; cursor: pointer; }
 .pastille.convient:not(.choisie) { border-style: dashed; border-color: var(--primaire); }
 .coche-kit { color: var(--primaire); }

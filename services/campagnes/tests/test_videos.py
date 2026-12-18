@@ -275,5 +275,9 @@ def test_le_benevole_recoit_la_version_de_son_reseau() -> None:
     partout = {"id": 3, "cibles": []}
     assert pour_le_reseau([tiktok, reel, partout], "tiktok", "video") == [tiktok, partout]
     assert pour_le_reseau([tiktok, reel], "instagram", "reel") == [reel]
+    # Les autres formats du même réseau suivent : le Reel, puis la publication carrée.
+    carree = {"id": 4, "cibles": ["facebook:publication", "instagram:publication"]}
+    assert pour_le_reseau([carree, tiktok, reel], "facebook", "reel") == [reel, carree]
+    assert pour_le_reseau([carree, tiktok], "tiktok", "video") == [tiktok]
     # Aucune version pour ce réseau : toutes, pour avoir de quoi publier.
     assert pour_le_reseau([tiktok, reel], "linkedin", "publication") == [tiktok, reel]
