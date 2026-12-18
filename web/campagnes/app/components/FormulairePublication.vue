@@ -197,10 +197,33 @@ async function ajouter(evenement: Event) {
       : `Un kit compte ${MAX_FICHIERS} fichiers au plus : les ${nouveaux.length - place} derniers n'ont pas été ajoutés.`)
   }
   erreur.value = messages.join(' ')
+  // Dans l'ordre des noms (« 2 » avant « 10 ») : un carrousel arrive avec ses images en ordre.
   const gardes = nouveaux.slice(0, Math.max(place, 0))
+    .sort((a, b) => cheminDuFichier(a).localeCompare(cheminDuFichier(b), 'fr', { numeric: true }))
   fichiers.value = [...fichiers.value, ...gardes]
   await classer(gardes)
   apparier()
+}
+
+// --- Un carrousel : plusieurs images, publiées ensemble, dans l'ordre du kit. ------------------
+const imagesDuKit = computed(() => fichiers.value.filter(f => f.type.startsWith('image/')))
+const carrousel = computed(() => imagesDuKit.value.length >= 2)
+const rangDansCarrousel = (f: File) => imagesDuKit.value.indexOf(f) + 1
+/** Le plus d'images qu'une publication accepte, par réseau (les autres n'ont pas de limite utile). */
+const IMAGES_AU_PLUS: Record<string, number> = { x: 4, instagram: 20, linkedin: 20 }
+const tropDImages = computed(() => fiche.reseaux
+  .filter(cle => carrousel.value && imagesDuKit.value.length > (IMAGES_AU_PLUS[cle] ?? Infinity))
+  .map(cle => `${nomReseau(cle)} accepte ${IMAGES_AU_PLUS[cle]} images au plus : ses bénévoles publieront les ${IMAGES_AU_PLUS[cle]} premières.`))
+function deplacer(f: File, sens: -1 | 1) {
+  const images = imagesDuKit.value
+  const voisine = images[images.indexOf(f) + sens]
+  if (!voisine) return
+  const liste = [...fichiers.value]
+  const i = liste.indexOf(f)
+  const j = liste.indexOf(voisine)
+  liste[i] = voisine
+  liste[j] = f
+  fichiers.value = liste
 }
 
 // --- La miniature d'une vidéo : l'image que le bénévole voit à côté d'elle. -------------------
@@ -488,7 +511,12 @@ const message = computed(() => {
             <li v-for="(f, i) in fichiers" :key="cleFichier(f, i)">
               <img v-if="apercus[cleFichier(f, i)]" :src="apercus[cleFichier(f, i)]" :alt="f.name" class="vignette">
               <span v-else class="vignette vide" aria-hidden="true">{{ f.type.startsWith('video/') ? '▶' : f.type.startsWith('audio/') ? '♪' : 'PDF' }}</span>
+              <span v-if="carrousel && f.type.startsWith('image/')" class="rang" :aria-label="`Image ${rangDansCarrousel(f)} du carrousel`">{{ rangDansCarrousel(f) }}</span>
               <span class="nom-fichier">{{ genre(f) }} · {{ poids(f.size) }}</span>
+              <span v-if="carrousel && f.type.startsWith('image/')" class="ordre">
+                <button type="button" class="bouton-texte" :disabled="rangDansCarrousel(f) === 1" :aria-label="`Avancer ${f.name} dans le carrousel`" @click="deplacer(f, -1)">←</button>
+                <button type="button" class="bouton-texte" :disabled="rangDansCarrousel(f) === imagesDuKit.length" :aria-label="`Reculer ${f.name} dans le carrousel`" @click="deplacer(f, 1)">→</button>
+              </span>
               <span v-if="classement(f)" class="classement" :class="{ aucun: classement(f)!.aucun }">{{ classement(f)!.texte }}</span>
               <span v-if="f.type.startsWith('video/')" class="miniature-video">
                 <template v-if="miniatures.get(f)">
@@ -515,6 +543,8 @@ const message = computed(() => {
               <input type="file" webkitdirectory multiple class="cache" @change="ajouter">
             </label>
           </template>
+          <p v-if="carrousel" class="aide">Carrousel de {{ imagesDuKit.length }} images : les bénévoles les publient ensemble, dans cet ordre. Les flèches changent l'ordre. Un autre carrousel, avec sa propre légende, se fait dans une autre publication.</p>
+          <p v-for="t in tropDImages" :key="t" class="alerte alerte-info" role="note">{{ t }}</p>
           <p v-if="lecture" class="aide" role="status">Lecture du kit : chaque fichier est classé par réseau…</p>
           <label v-if="fichiers.length" class="case">
             <input v-model="fiche.atteste" type="checkbox">
@@ -748,6 +778,9 @@ const message = computed(() => {
 .nom-fichier { font-size: 0.8rem; color: var(--texte-doux); }
 .classement { font-size: 0.78rem; font-weight: 700; color: var(--primaire-fonce); line-height: 1.25; }
 .classement.aucun { color: var(--alerte, #9a5b00); }
+.rang { position: absolute; top: 6px; left: 6px; min-width: 24px; height: 24px; padding: 0 6px; border-radius: 999px; background: var(--texte); color: #fff; font-weight: 800; font-size: 0.8rem; display: grid; place-items: center; }
+.ordre { display: flex; gap: 4px; }
+.ordre .bouton-texte { min-height: 28px; padding: 0 10px; }
 .miniature-video { display: flex; flex-wrap: wrap; gap: 2px 8px; align-items: baseline; font-size: 0.78rem; }
 .miniature-video .aide { overflow-wrap: anywhere; }
 .miniature-video label { position: relative; cursor: pointer; }

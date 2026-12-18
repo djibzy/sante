@@ -94,6 +94,12 @@ class Controle:
     def verifier(self, page: Page, etape: str) -> None:
         """Accessibilité et largeur, sur la page telle qu'elle est affichée."""
         self.etape = etape
+        # Les fondus en cours (les actions d'un message au survol) se terminent avant la mesure
+        # des contrastes : à mi-fondu, un texte est à demi transparent.
+        page.evaluate(
+            """() => Promise.all(document.getAnimations()
+              .filter(a => a.effect?.getTiming().iterations !== Infinity).map(a => a.finished.catch(() => null)))"""
+        )
         page.evaluate(AXE)
         defauts = page.evaluate(
             """async (regles) => (await axe.run(document, { runOnly: { type: 'tag', values: regles } }))
@@ -1053,10 +1059,6 @@ def main() -> int:
         expect(awa.locator(".message.mien", has_text="Je serai là.")).to_contain_text(
             "Briefing samedi"
         )
-        # Les actions d'un message apparaissent en fondu au survol : la souris s'écarte et le
-        # fondu se termine avant la mesure des contrastes.
-        awa.mouse.move(0, 0)
-        awa.wait_for_timeout(300)
         controle.verifier(awa, "fil des bénévoles sur téléphone")
         awa.get_by_role("button", name="Revenir à la liste").click()
         awa.get_by_role("button", name="Nouveau message").click()
@@ -1303,6 +1305,14 @@ def main() -> int:
         )
         expect(kit).to_contain_text("Miniature : video-verticale-miniature.png")
         expect(kit).to_contain_text("2/10")
+        # Une deuxième affiche : le kit devient un carrousel, dont l'ordre se change.
+        proprio.locator(".kit input[type=file][multiple]").set_input_files(
+            {"name": "Affiche 2.png", "mimeType": "image/png", "buffer": IMAGE}
+        )
+        expect(kit).to_contain_text("Carrousel de 2 images")
+        kit.get_by_role("button", name="Avancer Affiche 2.png dans le carrousel").click()
+        expect(kit.get_by_label("Image 1 du carrousel")).to_be_visible()
+        expect(kit.get_by_role("button", name="Avancer Affiche 2.png dans le carrousel")).to_be_disabled()
         # Le lien du compte Facebook ne va qu'aux bénévoles Facebook.
         proprio.get_by_label("Lien de votre compte Facebook").fill(
             "https://www.facebook.com/parlonsvih"

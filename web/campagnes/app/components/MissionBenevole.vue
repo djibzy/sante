@@ -68,6 +68,24 @@ const fichiersDe = (offres: Offre[]) => {
 }
 // Tout le kit de la mission, quels que soient les réseaux cochés : chaque fichier une fois.
 const kit = computed(() => fichiersDe(props.offres))
+/** Deux images ou plus : un carrousel, à publier ensemble et dans l'ordre du kit. */
+const carrousel = computed(() => kit.value.filter(estImage))
+async function telechargerLeCarrousel() {
+  erreur.value = note.value = ''
+  if (props.apercu) {
+    note.value = 'Aperçu : chez un bénévole, les images du carrousel se téléchargent dans l\'ordre.'
+    return
+  }
+  occupe.value = 'carrousel'
+  try {
+    for (const s of carrousel.value) await telecharger(`/api/v1/fichiers/${s.id}`, s.nom)
+    note.value = `Les ${carrousel.value.length} images sont dans vos fichiers : ajoutez-les dans cet ordre.`
+  } catch (e) {
+    erreur.value = messageApi(e)
+  } finally {
+    occupe.value = ''
+  }
+}
 const VERTICAUX = new Set(['story', 'reel', 'video', 'short', 'statut', 'spotlight'])
 /** « 9:16 » quand tous les formats visés sont verticaux ; rien sinon. */
 const formeDe = (s: SupportMission) =>
@@ -264,7 +282,13 @@ const valide = (o: Offre) => !!o.texte_publication
           </button>
         </div>
         <p v-if="!kit.length" class="aide">Pas de fichier pour cette mission : le texte suffit.</p>
-        <ol v-else class="kit">
+        <div v-if="carrousel.length > 1" class="carrousel">
+          <span><strong>Carrousel de {{ carrousel.length }} images</strong> : publiez-les ensemble, dans l'ordre des numéros.</span>
+          <button type="button" class="bouton bouton-secondaire bouton-petit" :disabled="!!occupe" @click="telechargerLeCarrousel">
+            {{ occupe === 'carrousel' ? 'Téléchargement…' : 'Télécharger le carrousel' }}
+          </button>
+        </div>
+        <ol v-if="kit.length" class="kit">
           <li v-for="(s, i) in kit" :key="s.id" class="element">
             <span class="numero" aria-hidden="true">{{ i + 1 }}</span>
             <div class="medias" :class="{ double: estVideo(s) && s.miniature }">
@@ -374,6 +398,7 @@ const valide = (o: Offre) => !!o.texte_publication
 .etape { display: grid; gap: 10px; padding-top: 10px; border-top: 1px solid var(--bordure); }
 .etape h3 { margin: 0; font-size: 1.08rem; }
 .entete-etape { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
+.carrousel { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; padding: 10px 12px; border-radius: 12px; background: var(--fond-doux); }
 .kit { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; }
 .element { display: grid; grid-template-columns: 30px 1fr; gap: 10px; align-items: start; }
 .numero { width: 30px; height: 30px; border-radius: 50%; background: var(--texte); color: #fff; font-weight: 800; display: grid; place-items: center; }
