@@ -94,6 +94,12 @@ class Controle:
     def verifier(self, page: Page, etape: str) -> None:
         """Accessibilité et largeur, sur la page telle qu'elle est affichée."""
         self.etape = etape
+        # Les fondus en cours (les actions d'un message au survol) se terminent avant la mesure
+        # des contrastes : à mi-fondu, un texte est à demi transparent.
+        page.evaluate(
+            """() => Promise.all(document.getAnimations()
+              .filter(a => a.effect?.getTiming().iterations !== Infinity).map(a => a.finished.catch(() => null)))"""
+        )
         page.evaluate(AXE)
         defauts = page.evaluate(
             """async (regles) => (await axe.run(document, { runOnly: { type: 'tag', values: regles } }))
@@ -442,21 +448,21 @@ def main() -> int:
         controle.verifier(awa, "missions digitales")
         offre.get_by_role("button", name="Je prends cette publication").click()
         succes(awa, "est dans vos publications")
-        # L'écran du jour la montre avec son kit : la légende de son réseau, un seul bouton
-        # « Partager », puis « C'est partagé ».
+        # L'écran du jour la montre dans l'ordre : 1. le kit, 2. le texte à copier, 3. publier.
         controle.aller(awa, "/benevole/aujourdhui", "publication du jour")
-        jour = awa.locator("article", has_text="Le dépistage est gratuit et confidentiel")
+        jour = awa.locator("article.mission", has_text="Le dépistage est gratuit et confidentiel")
+        expect(jour.get_by_role("heading", name="1. Le kit")).to_be_visible()
+        expect(jour.get_by_role("heading", name="2. Le texte à copier")).to_be_visible()
         expect(jour.get_by_text("Légende pour Facebook")).to_be_visible()
-        expect(jour.get_by_role("button", name="Copier", exact=True)).to_be_visible()
+        expect(jour.get_by_role("button", name="Copier la légende pour Facebook")).to_be_visible()
+        expect(jour.get_by_role("heading", name="3. Publier")).to_be_visible()
         expect(jour.get_by_role("button", name="Partager sur Facebook")).to_be_visible()
-        expect(jour.get_by_role("button", name="J'ai déjà partagé")).to_be_visible()
+        expect(jour.get_by_role("button", name="J'ai déjà publié")).to_be_visible()
         controle.verifier(awa, "publication du jour")
-        # Sans réseau, « J'ai déjà partagé » reste sur le téléphone et part seul au retour.
+        # Sans réseau, « J'ai déjà publié » reste sur le téléphone et part seul au retour.
         controle.tolere = ("ERR_INTERNET_DISCONNECTED",)  # coupure voulue par l'étape
         awa.context.set_offline(True)
-        jour.get_by_role("button", name="J'ai déjà partagé").click()
-        # Partagé, le kit se replie : la carte se retrouve par son réseau.
-        jour = awa.locator("article.publication", has_text="Facebook").first
+        jour.get_by_role("button", name="J'ai déjà publié").click()
         expect(jour.get_by_text("Noté sur votre téléphone.")).to_be_visible()
         awa.context.set_offline(False)
         expect(awa.get_by_text(re.compile("Le réseau est revenu"))).to_be_visible()
@@ -1166,9 +1172,10 @@ def main() -> int:
         bandeau = proprio.get_by_role("complementary", name="Aperçu")
         expect(bandeau).to_contain_text("ce que voit un bénévole")
         expect(proprio.locator(".marque-du-jour", has_text=nom_campagne)).to_be_visible()
-        prendre = proprio.get_by_role("button", name="Je publie celle-ci")
+        prendre = proprio.get_by_role("button", name="Je prends cette mission")
         if prendre.count():
             prendre.first.click()
+            proprio.get_by_role("button", name="Voir mon kit").first.click()
             expect(proprio.get_by_role("status").filter(has_text="ne fait rien")).to_be_visible()
         controle.verifier(proprio, "aperçu bénévole")
         bandeau.get_by_role("link", name="Voir comme un partenaire").click()
@@ -1287,11 +1294,25 @@ def main() -> int:
         tiktok = proprio.locator(".lignes-reseaux li", has_text="TikTok")
         expect(tiktok).to_contain_text("Aucun fichier du kit ne convient à TikTok")
         # Une vidéo verticale, mesurée dans le navigateur : TikTok est servi, le signal s'efface.
-        proprio.locator(".kit input[type=file]").set_input_files(
+        proprio.locator(".kit input[type=file][multiple]").set_input_files(
             str(Path(__file__).with_name("video-verticale.mp4"))
         )
         expect(kit).to_contain_text("Vertical · ")
         expect(tiktok).not_to_contain_text("Aucun fichier du kit ne convient")
+        # Son image d'aperçu, nommée comme elle : elle devient sa miniature, pas un fichier de plus.
+        proprio.locator(".kit input[type=file][multiple]").set_input_files(
+            {"name": "video-verticale-miniature.png", "mimeType": "image/png", "buffer": IMAGE}
+        )
+        expect(kit).to_contain_text("Miniature : video-verticale-miniature.png")
+        expect(kit).to_contain_text("2/10")
+        # Une deuxième affiche : le kit devient un carrousel, dont l'ordre se change.
+        proprio.locator(".kit input[type=file][multiple]").set_input_files(
+            {"name": "Affiche 2.png", "mimeType": "image/png", "buffer": IMAGE}
+        )
+        expect(kit).to_contain_text("Carrousel de 2 images")
+        kit.get_by_role("button", name="Avancer Affiche 2.png dans le carrousel").click()
+        expect(kit.get_by_label("Image 1 du carrousel")).to_be_visible()
+        expect(kit.get_by_role("button", name="Avancer Affiche 2.png dans le carrousel")).to_be_disabled()
         # Le lien du compte Facebook ne va qu'aux bénévoles Facebook.
         proprio.get_by_label("Lien de votre compte Facebook").fill(
             "https://www.facebook.com/parlonsvih"

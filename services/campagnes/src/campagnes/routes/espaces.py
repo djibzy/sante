@@ -195,11 +195,18 @@ def fait_pour(supports: list[dict[str, Any]], reseau: str, format_: str) -> bool
 def pour_le_reseau(
     supports: list[dict[str, Any]], reseau: str, format_: str
 ) -> list[dict[str, Any]]:
-    """La version faite pour ce réseau et ce format (ou pour tous) ; s'il n'y en a pas, toutes,
-    pour que le bénévole ait toujours de quoi publier."""
+    """La version faite pour ce réseau et ce format (ou pour tous), puis celles faites pour ses
+    autres formats (le Reel et la publication carrée de Facebook) : le bénévole voit tout ce que
+    son réseau accepte, rien d'autre. S'il n'y en a aucune, toutes, pour qu'il ait toujours de
+    quoi publier."""
     cible = f"{reseau}:{format_}"
     propres = [s for s in supports if not s["cibles"] or cible in s["cibles"]]
-    return propres or supports
+    autres = [
+        s
+        for s in supports
+        if s not in propres and any(c.split(":")[0] == reseau for c in s["cibles"])
+    ]
+    return propres + autres or supports
 
 
 def _mission_digitale(mission: Affectation) -> dict[str, Any]:
