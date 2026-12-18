@@ -448,7 +448,7 @@ def main() -> int:
         expect(jour.get_by_role("heading", name="1. Le kit")).to_be_visible()
         expect(jour.get_by_role("heading", name="2. Le texte à copier")).to_be_visible()
         expect(jour.get_by_text("Légende pour Facebook")).to_be_visible()
-        expect(jour.get_by_role("button", name="Copier", exact=True)).to_be_visible()
+        expect(jour.get_by_role("button", name="Copier la légende pour Facebook")).to_be_visible()
         expect(jour.get_by_role("heading", name="3. Publier")).to_be_visible()
         expect(jour.get_by_role("button", name="Partager sur Facebook")).to_be_visible()
         expect(jour.get_by_role("button", name="J'ai déjà publié")).to_be_visible()

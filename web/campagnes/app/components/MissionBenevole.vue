@@ -3,11 +3,12 @@ import type { MissionDigitale, Offre, SupportMission } from '~/types/campagnes'
 
 // Une mission, pour le bénévole, toujours dans le même ordre (décision D52) :
 //   0. il la voit (image, titre, contenu du kit, heure limite) et la prend ;
-//   1. il dit où il publie : il ne reçoit que ce qui sert à ces réseaux ;
-//   2. le kit, numéroté : chaque vidéo avec sa miniature à côté, à regarder et à télécharger dans
-//      sa qualité d'origine, un par un ou tout d'un coup ;
-//   3. le texte à copier : la légende de chaque réseau avec ses mots-dièse, le lien de la page, les
-//      comptes à identifier et leurs liens ;
+//   1. il coche où il publiera : c'est ce que demandera son rapport, le kit reste le même ;
+//   2. le kit, numéroté, chaque fichier une seule fois avec les réseaux qui l'acceptent (une vidéo
+//      9:16 sert à TikTok, aux Reels, aux stories et au statut) ; chaque vidéo a sa miniature à
+//      côté, à regarder et à télécharger dans sa qualité d'origine, un par un ou d'un coup ;
+//   3. le texte à copier : une légende identique sur plusieurs réseaux ne s'écrit qu'une fois,
+//      avec ses mots-dièse et le lien de la page ; les comptes à identifier et leurs liens ;
 //   4. publier, réseau par réseau, puis « C'est publié ».
 // Aucun fichier n'a d'adresse publique : tout se lit par l'API, avec la session.
 const props = defineProps<{
@@ -65,7 +66,18 @@ const fichiersDe = (offres: Offre[]) => {
   const rang = (s: SupportMission) => (estVideo(s) ? 0 : estImage(s) ? 1 : 2)
   return [...vus.values()].sort((a, b) => rang(a) - rang(b))
 }
-const kit = computed(() => fichiersDe(prises.value.length ? prises.value.map(x => x.o) : props.offres))
+// Tout le kit de la mission, quels que soient les réseaux cochés : chaque fichier une fois.
+const kit = computed(() => fichiersDe(props.offres))
+const VERTICAUX = new Set(['story', 'reel', 'video', 'short', 'statut', 'spotlight'])
+/** « 9:16 » quand tous les formats visés sont verticaux ; rien sinon. */
+const formeDe = (s: SupportMission) =>
+  estVideo(s) && s.cibles.length && s.cibles.every(c => VERTICAUX.has(c.split(':')[1] ?? '')) ? ' 9:16' : ''
+/** Les réseaux qui acceptent ce fichier, chacun une fois, dans l'ordre de la mission. */
+const reseauxDe = (s: SupportMission) => {
+  if (!s.cibles.length) return props.offres.map(o => o.nom_reseau)
+  const codes = new Set(s.cibles.map(c => c.split(':')[0]))
+  return props.offres.filter(o => codes.has(o.reseau)).map(o => o.nom_reseau)
+}
 const aTelecharger = computed(() => kit.value.flatMap(s => [
   { id: s.id, nom: s.nom, taille: s.taille },
   ...(s.miniature ? [s.miniature] : []),
@@ -124,8 +136,37 @@ function legende(o: Offre): string {
   if (o.lien_page) morceaux.push(`👉 Suivez notre page : ${o.lien_page}`)
   return morceaux.filter(Boolean).join('\n\n')
 }
-const comptesAvecLiens = (o: Offre) => (o.comptes ?? []).map(c => ({ nom: c, lien: lienDuCompte(c, o.reseau) }))
-const texteDesComptes = (o: Offre) => comptesAvecLiens(o).map(c => (c.lien ? `${c.nom} ${c.lien}` : c.nom)).join('\n')
+const enListe = (noms: string[]) => noms.length > 1 ? `${noms.slice(0, -1).join(', ')} et ${noms.at(-1)}` : (noms[0] ?? '')
+/** Les légendes des réseaux pris : une légende identique sur plusieurs réseaux ne s'écrit qu'une fois. */
+const legendes = computed(() => {
+  const groupes = new Map<string, { cle: string; texte: string; reseaux: string[] }>()
+  for (const { o } of prises.value.filter(x => valide(x.o))) {
+    const texte = legende(o)
+    const g = groupes.get(texte) ?? { cle: `legende-${o.id}`, texte, reseaux: [] }
+    g.reseaux.push(o.nom_reseau)
+    groupes.set(texte, g)
+  }
+  return [...groupes.values()]
+})
+/** Les comptes à identifier, une fois chacun, avec le lien de leur profil sur chaque réseau pris. */
+const comptes = computed(() => {
+  const parNom = new Map<string, { nom: string; liens: { reseau: string; lien: string }[]; reseaux: string[] }>()
+  for (const { o } of prises.value.filter(x => valide(x.o))) {
+    for (const nom of o.comptes ?? []) {
+      const c = parNom.get(nom) ?? { nom, liens: [], reseaux: [] }
+      c.reseaux.push(o.nom_reseau)
+      const lien = lienDuCompte(nom, o.reseau)
+      if (lien) c.liens.push({ reseau: o.nom_reseau, lien })
+      parNom.set(nom, c)
+    }
+  }
+  return [...parNom.values()]
+})
+const texteDesComptes = computed(() => comptes.value
+  .map(c => [c.nom, ...c.liens.map(l => `${l.reseau} : ${l.lien}`)].join('\n')).join('\n\n'))
+const surFacebook = computed(() => prises.value.some(x => x.o.reseau === 'facebook' && x.o.comptes?.length))
+const consignes = computed(() => [...new Set(prises.value.map(x => x.o.consignes).filter(Boolean))])
+const enRevalidation = computed(() => prises.value.filter(x => !valide(x.o)).map(x => x.o.nom_reseau))
 async function copier(cle: string, texte: string) {
   erreur.value = ''
   try {
@@ -201,10 +242,10 @@ const valide = (o: Offre) => !!o.texte_publication
       </button>
       <fieldset v-else class="choix-reseaux">
         <legend>1. Où allez-vous publier ?</legend>
-        <p class="aide">Vous ne recevrez que ce qui sert à ces réseaux.<template v-if="restants < libres.length"> {{ restants }} au plus.</template></p>
+        <p class="aide">Le kit est le même pour tous ; ces réseaux sont ceux que vous déclarerez dans votre rapport.<template v-if="restants < libres.length"> {{ restants }} au plus.</template></p>
         <label v-for="o in libres" :key="o.id" class="reseau" :class="{ coche: reseauxCoches.includes(o.id) }">
           <input v-model="reseauxCoches" type="checkbox" :value="o.id">
-          <span>{{ o.nom_reseau }} · {{ o.nom_format }}</span>
+          <span>{{ o.nom_reseau }}</span>
         </label>
         <p v-if="tropDeReseaux" class="alerte alerte-erreur" role="alert">Cette mission se publie sur {{ restants }} réseau{{ restants > 1 ? 'x' : '' }} au plus : décochez-en.</p>
         <button type="button" class="bouton bouton-large grand" :disabled="!reseauxCoches.length || tropDeReseaux || envoi === 'prendre'" @click="prendre">
@@ -232,7 +273,7 @@ const valide = (o: Offre) => !!o.texte_publication
                 <LecteurVideo v-if="estVideo(s)" :video="s" />
                 <MiniatureVideo v-else-if="estImage(s)" :fichier-id="s.id" :nom="s.nom" class="image" />
                 <span v-else class="image vide" aria-hidden="true">{{ s.type_mime.startsWith('audio/') ? '♪' : 'PDF' }}</span>
-                <p class="legende-fichier"><strong>{{ genre(s) }}</strong> · {{ poids(s.taille) }}<template v-if="s.libelles_cibles.length"> · pour {{ s.libelles_cibles.join(', ') }}</template></p>
+                <p class="legende-fichier"><strong>{{ genre(s) }}{{ formeDe(s) }}</strong> · {{ poids(s.taille) }} · pour {{ enListe(reseauxDe(s)) }}</p>
                 <button type="button" class="bouton bouton-secondaire bouton-petit" :disabled="!!occupe" :aria-label="`Télécharger ${genre(s).toLowerCase()} ${s.nom}`" @click="unFichier(s)">
                   {{ occupe === s.id ? 'Téléchargement…' : 'Télécharger' }}
                 </button>
@@ -251,32 +292,30 @@ const valide = (o: Offre) => !!o.texte_publication
 
       <section class="etape" :aria-labelledby="`texte-${offres[0]?.id}`">
         <h3 :id="`texte-${offres[0]?.id}`">2. Le texte à copier</h3>
-        <template v-for="{ o } in prises" :key="o.id">
-          <p v-if="!valide(o)" class="alerte alerte-info" role="note">Le texte pour {{ o.nom_reseau }} est en cours de nouvelle validation : attendez avant de publier.</p>
-          <template v-else>
-            <div class="bloc">
-              <div class="entete-bloc">
-                <span class="etiquette">Légende pour {{ o.nom_reseau }}</span>
-                <button type="button" class="bouton-texte" @click="copier(`legende-${o.id}`, legende(o))">{{ copie === `legende-${o.id}` ? '✓ Copiée' : 'Copier' }}</button>
-              </div>
-              <p class="legende">{{ legende(o) }}</p>
-            </div>
-            <div v-if="o.comptes?.length" class="bloc">
-              <div class="entete-bloc">
-                <span class="etiquette">Comptes à identifier sur {{ o.nom_reseau }}</span>
-                <button type="button" class="bouton-texte" :aria-label="`Copier les comptes à identifier sur ${o.nom_reseau}`" @click="copier(`comptes-${o.id}`, texteDesComptes(o))">{{ copie === `comptes-${o.id}` ? '✓ Copiés' : 'Copier' }}</button>
-              </div>
-              <ul class="comptes">
-                <li v-for="c in comptesAvecLiens(o)" :key="c.nom">
-                  <span class="compte">{{ c.nom }}</span>
-                  <a v-if="c.lien" :href="c.lien" target="_blank" rel="noopener noreferrer" class="lien-compte">{{ c.lien.replace(/^https:\/\/(www\.)?/, '') }}</a>
-                </li>
-              </ul>
-              <p v-if="o.reseau === 'facebook'" class="aide">Sur Facebook, tapez @ puis le nom et choisissez la page dans la liste : l'identification ne marche qu'ainsi.</p>
-            </div>
-            <p v-if="o.consignes" class="aide">{{ o.consignes }}</p>
-          </template>
-        </template>
+        <p v-if="enRevalidation.length" class="alerte alerte-info" role="note">Le texte pour {{ enListe(enRevalidation) }} est en cours de nouvelle validation : attendez avant d'y publier.</p>
+        <div v-for="g in legendes" :key="g.cle" class="bloc">
+          <div class="entete-bloc">
+            <span class="etiquette">Légende pour {{ enListe(g.reseaux) }}</span>
+            <button type="button" class="bouton-texte" :aria-label="`Copier la légende pour ${enListe(g.reseaux)}`" @click="copier(g.cle, g.texte)">{{ copie === g.cle ? '✓ Copiée' : 'Copier' }}</button>
+          </div>
+          <p class="legende">{{ g.texte }}</p>
+        </div>
+        <div v-if="comptes.length" class="bloc">
+          <div class="entete-bloc">
+            <span class="etiquette">Comptes à identifier</span>
+            <button type="button" class="bouton-texte" aria-label="Copier les comptes à identifier" @click="copier('comptes', texteDesComptes)">{{ copie === 'comptes' ? '✓ Copiés' : 'Copier' }}</button>
+          </div>
+          <ul class="comptes">
+            <li v-for="c in comptes" :key="c.nom">
+              <span class="compte">{{ c.nom }}</span>
+              <span class="liens-compte">
+                <a v-for="l in c.liens" :key="l.reseau" :href="l.lien" target="_blank" rel="noopener noreferrer" class="lien-compte" :aria-label="`${c.nom} sur ${l.reseau}`">{{ l.reseau }}</a>
+              </span>
+            </li>
+          </ul>
+          <p v-if="surFacebook" class="aide">Sur Facebook, tapez @ puis le nom et choisissez la page dans la liste : l'identification ne marche qu'ainsi.</p>
+        </div>
+        <p v-for="c in consignes" :key="c" class="aide">{{ c }}</p>
       </section>
 
       <section class="etape" :aria-labelledby="`publier-${offres[0]?.id}`">
@@ -354,6 +393,7 @@ const valide = (o: Offre) => !!o.texte_publication
 .comptes li { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; }
 .compte { padding: 4px 12px; border-radius: 999px; background: var(--primaire-clair); color: var(--primaire-fonce); font-weight: 700; }
 .lien-compte { font-size: 0.9rem; overflow-wrap: anywhere; }
+.liens-compte { display: flex; flex-wrap: wrap; gap: 4px 12px; }
 .publier { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
 .publication { display: grid; gap: 8px; padding: 12px; border-radius: 14px; border: 1px solid var(--bordure); }
 .reseau-nom { font-size: 1.05rem; }
