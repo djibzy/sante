@@ -209,6 +209,24 @@ def pour_le_reseau(
     return propres + autres or supports
 
 
+def publications_de_l_offre(
+    contenu_publications: list[dict[str, Any]], supports: list[dict[str, Any]], cible: str
+) -> list[dict[str, Any]]:
+    """Les publications du dossier (D53) pour ce réseau et ce format, dans l'ordre, chacune avec
+    ses fichiers remis (une vue écrite à la main, sans identifiant de contenu)."""
+    par_id = {str(s["id"]): s for s in supports}
+    return [
+        {
+            "titre": p.get("titre", ""),
+            "texte": p.get("texte", ""),
+            "notes": list(p.get("notes", [])),
+            "fichiers": [par_id[i] for i in p.get("fichiers", []) if i in par_id],
+        }
+        for p in contenu_publications
+        if p.get("cible") == cible
+    ]
+
+
 def _mission_digitale(mission: Affectation) -> dict[str, Any]:
     offre = mission.offre
     assert offre is not None
@@ -265,17 +283,33 @@ async def digital_de_la_campagne(
             )
             if not (propre or (ouvert and valide)):
                 continue  # ni choisie par moi, ni proposable
+            du_dossier = (
+                publications_de_l_offre(
+                    offre.contenu.publications,
+                    supports.get(offre.contenu_id, []),
+                    f"{offre.reseau}:{offre.format}",
+                )
+                if valide
+                else []
+            )
             offres.append(
                 {
                     **vues.offre(offre, offre.contenu, campagne, equipe=False),
                     # La vidéo, le visuel ou le son à publier : remis avec le texte validé.
-                    # La version faite pour le réseau et le format de l'offre.
+                    # Ceux des publications du dossier pour ce format, sinon la version faite
+                    # pour le réseau et le format de l'offre.
                     "supports": (
-                        pour_le_reseau(
+                        list({s["id"]: s for p in du_dossier for s in p["fichiers"]}.values())
+                        if du_dossier
+                        else pour_le_reseau(
                             supports.get(offre.contenu_id, []), offre.reseau, offre.format
                         )
                         if valide
                         else []
+                    ),
+                    "publications": du_dossier,
+                    "consignes_reseau": (
+                        offre.contenu.consignes_reseaux.get(offre.reseau, "") if valide else ""
                     ),
                     # Les réseaux d'un même texte forment une seule mission à l'écran : un
                     # numéro de groupe, sans l'identifiant du contenu (réservé à l'équipe).

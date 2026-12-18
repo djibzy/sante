@@ -316,6 +316,17 @@ class Contenu(IdMixin, HorodatageMixin, Base):
     liens_comptes: Mapped[dict[str, str]] = mapped_column(
         JSONB, nullable=False, default=dict, server_default="{}"
     )
+    # Lu dans le fichier des légendes du dossier du jour (D53) : chaque publication, avec sa
+    # cible (« whatsapp:statut »), son titre (« Statut 1, le matin »), ses fichiers dans l'ordre
+    # (identifiants), son texte à copier et ses consignes. Le bénévole qui prend un réseau et un
+    # format ne voit que les siennes.
+    publications: Mapped[list[dict[str, Any]]] = mapped_column(
+        JSONB, nullable=False, default=list, server_default="[]"
+    )
+    # Ce qui vaut pour tout un réseau (« Quand quelqu'un répond à votre statut… »).
+    consignes_reseaux: Mapped[dict[str, str]] = mapped_column(
+        JSONB, nullable=False, default=dict, server_default="{}"
+    )
     lien: Mapped[str] = mapped_column(String(1500), nullable=False, default="")
     # Le calendrier des publications : le jour prévu, puis le jour de diffusion.
     prevu_le: Mapped[date | None] = mapped_column(Date)
