@@ -321,7 +321,7 @@ function manque(brouillon: boolean): string {
   if (fiche.source === 'existant' && !fiche.contenu) return 'Choisissez le texte déjà validé.'
   if (fiche.source === 'nouveau' && !fiche.texte.trim()) return 'Écrivez le message que les bénévoles partageront.'
   if (lecture.value) return 'Un instant : le kit est en cours de lecture.'
-  if (fichiers.value.length && !fiche.atteste) return 'Confirmez que le kit ne montre ni nom, ni visage sans accord écrit, ni information de santé.'
+  if (fichiers.value.length && !fiche.atteste) return 'Confirmez que les personnes qu\'on voit dans le kit ont accepté d\'y apparaître.'
   if (!fiche.reseaux.length) return 'Choisissez au moins un réseau.'
   if (brouillon) return ''
   if (fiche.quand === 'programmer' && (!fiche.jour || !fiche.heure)) return 'Choisissez le jour et l\'heure.'
@@ -456,7 +456,7 @@ const message = computed(() => {
           <p v-if="lecture" class="aide" role="status">Lecture du kit : chaque fichier est classé par réseau…</p>
           <label v-if="fichiers.length" class="case">
             <input v-model="fiche.atteste" type="checkbox">
-            <span>Ce kit ne montre ni nom, ni visage sans accord écrit, ni information de santé sur une personne.</span>
+            <span>Les personnes qu'on voit dans ce kit (intervenants, équipe) ont accepté d'y apparaître. Il ne donne ni liste de noms, ni information de santé sur une personne.</span>
           </label>
         </section>
 
