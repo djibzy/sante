@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import type { EtatOubli } from '~/types/campagnes'
 
-// Mon compte : mon mot de passe, mes données, et le droit de tout effacer moi-même. Le compte
+// Mon compte : mes missions et ma progression (bénévole), la sécurité (mot de passe, second code,
+// Telegram), puis la confidentialité : qui voit quoi, mes données, et le droit de tout effacer moi-même. Le compte
 // vit dans le service Comptes ; Campagnes efface de son côté ma demande, mon accès et ma fiche
 // (mes missions déjà tenues restent comme des lignes sans nom).
 useSeoMeta({ title: 'Mon compte', robots: 'noindex' })
@@ -12,6 +13,8 @@ const { appeler } = useApiCampagnes()
 // La boutique Bibou partage le même compte : si son API est connue, elle est prévenue aussi.
 const boutique = config.apiBoutique ? useApi(String(config.apiBoutique)) : null
 const { moi, charger: chargerMoi } = useMoi()
+// « Mes missions » : pour un bénévole, ou un membre de la coordination qui l'est aussi.
+const benevole = computed(() => !!moi.value && !moi.value.second_facteur_manquant && (moi.value.role === 'benevole' || moi.value.casquette_benevole))
 const chargement = ref(true)
 const etat = ref<EtatOubli | null>(null)
 const formulaire = reactive({ actuel: '', nouveau: '', confirmation: '' })
@@ -116,8 +119,19 @@ onMounted(async () => {
       <div class="carte">
         <h1>Mon compte</h1>
         <p><strong>{{ utilisateur.nom }}</strong><br>{{ formaterTelephone(utilisateur.telephone) }}</p>
+        <p v-if="moi?.libelle_role" class="aide">Dans Campagnes : {{ moi.libelle_role }}<template v-if="moi.casquette_benevole && moi.role !== 'benevole'"> et bénévole</template>.</p>
         <p class="aide">Ce compte est le même pour tous les services de Yasal Santé.</p>
+        <nav class="sommaire" aria-label="Rubriques de mon compte">
+          <a v-if="benevole" href="#mes-missions">Mes missions</a>
+          <a href="#securite">Sécurité</a>
+          <a href="#confidentialite">Confidentialité</a>
+        </nav>
       </div>
+      <section v-if="benevole" id="mes-missions" class="carte" aria-labelledby="titre-mes-missions">
+        <h2 id="titre-mes-missions">Mes missions et ma progression</h2>
+        <MonParcours />
+      </section>
+      <h2 id="securite" class="titre-rubrique">Sécurité</h2>
       <form class="carte" @submit.prevent="changer">
         <h2>Changer mon mot de passe</h2>
         <div v-if="erreur" class="alerte alerte-erreur" role="alert">{{ erreur }}</div>
@@ -147,6 +161,18 @@ onMounted(async () => {
       <section id="telegram" class="carte" aria-labelledby="titre-telegram">
         <h2 id="titre-telegram">Telegram</h2>
         <CharteTelegram />
+      </section>
+      <h2 id="confidentialite" class="titre-rubrique">Confidentialité</h2>
+      <section class="carte" aria-labelledby="titre-visibilite">
+        <h2 id="titre-visibilite">Qui voit quoi</h2>
+        <ul class="visibilite">
+          <li><strong>Votre mot de passe</strong> : personne, il est gardé chiffré.</li>
+          <li><strong>Votre fiche de bénévole</strong> (nom, téléphone de coordination, zone, équipe, disponibilités) : la coordination de vos campagnes. Les autres bénévoles et les partenaires ne la voient pas.</li>
+          <li><strong>Vos missions, vos points et votre niveau</strong> : vous et la coordination de la campagne. Ni les autres bénévoles, ni les partenaires.</li>
+          <li><strong>Vos publications déclarées</strong> : vous, le propriétaire et la direction ; les partenaires ne voient que des totaux relus, sans nom.</li>
+          <li><strong>Votre avis de fin de campagne</strong> : personne, il est compté sans votre nom.</li>
+        </ul>
+        <p class="aide">Aucune information de santé n'est demandée ni gardée, pour personne. <NuxtLink to="/confidentialite">Lire la politique de confidentialité complète</NuxtLink></p>
       </section>
       <section class="carte" aria-labelledby="titre-donnees">
         <h2 id="titre-donnees">Mes données</h2>
@@ -189,7 +215,7 @@ onMounted(async () => {
 </template>
 
 <style scoped>
-.formulaire { max-width: 520px; display: grid; gap: 16px; }
+.formulaire { max-width: 620px; display: grid; gap: 16px; }
 .formulaire .carte { padding: 24px; display: grid; gap: 4px; justify-items: start; }
 .formulaire .carte .champ { width: 100%; }
 h1 { font-size: 1.6rem; margin: 0 0 6px; }
@@ -199,4 +225,10 @@ h1 { font-size: 1.6rem; margin: 0 0 6px; }
 .danger-plein { background: var(--danger); }
 .suppression { display: grid; gap: 8px; width: 100%; margin-top: 8px; padding-top: 12px; border-top: 1px solid var(--bordure); }
 .suppression p { margin: 0; }
+.sommaire { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+.sommaire a { padding: 6px 12px; border-radius: 999px; background: var(--primaire-clair); color: var(--primaire-fonce); font-weight: 650; text-decoration: none; }
+.sommaire a:hover { text-decoration: underline; }
+.titre-rubrique { margin: 12px 0 -4px; font-size: 1.3rem; scroll-margin-top: 96px; }
+.formulaire .carte { scroll-margin-top: 96px; }
+.visibilite { margin: 0; padding-left: 1.2em; display: grid; gap: 6px; }
 </style>

@@ -1349,3 +1349,47 @@ export interface ApercuPartenaire extends EspacePartenaire {
   structures: { id: string; nom: string }[]
   portail_ouvert: boolean
 }
+
+/** Mon parcours : ma progression dans une campagne, recalculée à chaque lecture. */
+export interface ProgressionParcours {
+  reference: string
+  nom: string
+  identite: IdentiteCampagne
+  ouverte: boolean
+  niveau: string
+  libelle_niveau: string
+  points: number
+  prochain_niveau: { libelle: string; points_manquants: number } | null
+  missions_terrain: number
+  presences: number
+  absences: number
+  publications: number
+  preuves: number
+  preuves_relues: number
+  preuves_manquantes: number
+  fiabilite: number | null
+  derniere_activite: string | null
+}
+
+/** Une mission de mon historique, avec ce qu'elle m'a rapporté. */
+export interface LigneParcours {
+  id: string
+  campagne: string
+  nom_campagne: string
+  titre: string
+  jour: string | null
+  genre: 'terrain' | 'digitale'
+  libelle_genre: string
+  resultat: string
+  libelle_resultat: string
+  points: number
+}
+
+export interface Parcours {
+  campagnes: ProgressionParcours[]
+  points_cumules: number
+  niveaux: { cle: string; libelle: string; seuil: number }[]
+  historique: LigneParcours[]
+  historique_tronque: boolean
+  regle: string
+}
