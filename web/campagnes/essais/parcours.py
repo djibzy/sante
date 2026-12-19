@@ -750,7 +750,7 @@ def main() -> int:
         logos.get_by_label("Image (PNG, JPEG ou WebP)").set_input_files(
             {"name": "Ruban rouge.png", "mimeType": "image/png", "buffer": IMAGE}
         )
-        logos.get_by_label(re.compile("Ce fichier ne contient ni donnée personnelle")).check()
+        logos.get_by_label(re.compile("Les personnes qu.on voit dans ce fichier")).check()
         logos.get_by_role("button", name="Déposer cette image").click()
         succes(proprio, "Image « Ruban rouge.png » déposée")
         logos.get_by_role("button", name="Ajouter : symbole du thème").click()
@@ -1107,7 +1107,7 @@ def main() -> int:
         expect(tableau).to_contain_text("Affiche de la campagne.png")
         proprio.get_by_label("Les remettre aux bénévoles de la campagne.").check()
         proprio.get_by_label("Les remettre aux partenaires, dans leur espace.").check()
-        proprio.get_by_label(re.compile("Ce fichier ne contient ni donnée personnelle")).check()
+        proprio.get_by_label(re.compile("Les personnes qu.on voit dans ce fichier")).check()
         controle.verifier(proprio, "fichiers")
         proprio.get_by_role("button", name="Valider et déposer").click()
         succes(proprio, "« Affiche de la campagne.png » déposé")
