@@ -66,6 +66,12 @@ const suivants = ref(false)
 const demain = () => new Date(Date.now() + 86_400_000).toISOString().slice(0, 10)
 const proposables = (plans: Plan[]) => plans.filter(x => x.ouvert && aProposer(x).length)
 const prochains = (plans: Plan[]) => proposables(plans).filter(x => suivants.value || x.jour <= demain())
+/** Les plans proposés, regroupés par jour : toutes les missions d'un jour dans une seule grille. */
+function parJour(plans: Plan[]): { jour: string; plans: Plan[] }[] {
+  const jours = new Map<string, Plan[]>()
+  for (const plan of prochains(plans)) jours.set(plan.jour, [...(jours.get(plan.jour) ?? []), plan])
+  return [...jours.entries()].map(([jour, liste]) => ({ jour, plans: liste }))
+}
 const plusTard = (plans: Plan[]) => suivants.value ? 0 : proposables(plans).filter(x => x.jour > demain()).length
 
 async function prendre(plan: Plan, offre: Offre) {
@@ -110,37 +116,39 @@ quandPret(charger, ['benevole'])
         <h2>{{ c.nom }}</h2>
         <p v-if="!c.ouverte" class="aide">Cette campagne est clôturée.</p>
         <p v-else-if="c.en_pause" class="alerte alerte-info" role="note">Cette campagne est en pause : pas de nouvelle publication pour le moment. Vous pouvez toujours déclarer celles que vous avez faites.</p>
-        <template v-for="p in prochains(c.plans)" :key="p.id">
-          <h3>Proposé pour {{ p.jour === aujourdHui() ? 'aujourd\'hui' : jourLong(p.jour) }}</h3>
-          <p class="aide">
-            <template v-if="!p.restants">Vous avez pris tout ce que ce plan permet.</template>
-            <template v-else-if="p.max_choix === 1">Choisissez une publication.</template>
-            <template v-else>Vous pouvez encore en prendre {{ p.restants }}.</template>
-          </p>
-          <div class="liste-cartes">
-            <article v-for="m in missionsDu(p)" :key="m.cle" class="carte ligne mission">
-              <header><h4>{{ m.titre }}</h4></header>
-              <p v-if="m.consignes" class="aide">{{ m.consignes }}</p>
-              <div v-if="m.videos.length" class="videos">
-                <LecteurVideo v-for="v in m.videos" :key="v.id" :video="v" />
-              </div>
-              <fieldset class="reseaux">
-                <legend>Où allez-vous publier ?</legend>
-                <div class="choix-reseaux">
-                  <label v-for="o in m.offres" :key="o.id" class="choix-reseau" :class="{ coche: reseauChoisi[m.cle] === o.id }">
-                    <input v-model="reseauChoisi[m.cle]" type="radio" :name="`reseau-${p.id}-${m.cle}`" :value="o.id">
-                    {{ o.nom_reseau }} · {{ o.nom_format }}
-                  </label>
+        <template v-for="j in parJour(c.plans)" :key="j.jour">
+          <h3>Proposé pour {{ j.jour === aujourdHui() ? 'aujourd\'hui' : jourLong(j.jour) }}</h3>
+          <div class="grille-missions">
+            <template v-for="p in j.plans" :key="p.id">
+              <article v-for="m in missionsDu(p)" :key="m.cle" class="carte ligne mission">
+                <div v-if="m.videos.length" class="videos">
+                  <LecteurVideo v-for="v in m.videos" :key="v.id" :video="v" />
                 </div>
-              </fieldset>
-              <PartageReseau
-                v-if="offreChoisie(m.offres, m.cle)" :offre="offreChoisie(m.offres, m.cle)!"
-                :autres="m.offres.filter(o => o.id !== reseauChoisi[m.cle])"
-              >
-                <button type="button" class="bouton bouton-secondaire bouton-petit" :disabled="envoi || !p.restants" @click="prendre(p, offreChoisie(m.offres, m.cle)!)">Je prends cette publication</button>
-              </PartageReseau>
-              <p v-else class="aide">Choisissez un réseau : ses miniatures, sa légende et le bouton « Tout télécharger » s'affichent ici.</p>
-            </article>
+                <header><h4>{{ m.titre }}</h4></header>
+                <p class="aide">
+                  <template v-if="!p.restants">Vous avez pris tout ce que ce plan permet.</template>
+                  <template v-else-if="p.max_choix === 1">Choisissez une publication.</template>
+                  <template v-else>Vous pouvez encore en prendre {{ p.restants }}.</template>
+                </p>
+                <p v-if="m.consignes" class="aide">{{ m.consignes }}</p>
+                <fieldset class="reseaux">
+                  <legend>Où allez-vous publier ?</legend>
+                  <div class="choix-reseaux">
+                    <label v-for="o in m.offres" :key="o.id" class="choix-reseau" :class="{ coche: reseauChoisi[m.cle] === o.id }">
+                      <input v-model="reseauChoisi[m.cle]" type="radio" :name="`reseau-${p.id}-${m.cle}`" :value="o.id">
+                      {{ o.nom_reseau }} · {{ o.nom_format }}
+                    </label>
+                  </div>
+                </fieldset>
+                <PartageReseau
+                  v-if="offreChoisie(m.offres, m.cle)" :offre="offreChoisie(m.offres, m.cle)!"
+                  :autres="m.offres.filter(o => o.id !== reseauChoisi[m.cle])"
+                >
+                  <button type="button" class="bouton bouton-secondaire bouton-petit" :disabled="envoi || !p.restants" @click="prendre(p, offreChoisie(m.offres, m.cle)!)">Je prends cette publication</button>
+                </PartageReseau>
+                <p v-else class="aide">Choisissez un réseau : ses miniatures, sa légende et le bouton « Tout télécharger » s'affichent ici.</p>
+              </article>
+            </template>
           </div>
         </template>
 
@@ -184,8 +192,11 @@ h3 { font-size: 1.08rem; margin: 1.2rem 0 0.4rem; }
 h4 { margin: 0; font-size: 1.02rem; }
 blockquote { margin: 4px 0; padding: 8px 12px; border-left: 3px solid var(--primaire); background: var(--fond-doux); border-radius: 0 8px 8px 0; }
 .bas { margin-top: 20px; }
-.mission { display: grid; gap: 10px; }
-.videos { display: flex; flex-wrap: wrap; gap: 12px; }
+/* Les visuels d'abord : une colonne sur téléphone, trois sur ordinateur, le texte sous le visuel. */
+.grille-missions { display: grid; gap: 16px; grid-template-columns: 1fr; align-items: start; }
+@media (min-width: 900px) { .grille-missions { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+.mission { display: grid; gap: 10px; align-content: start; }
+.videos { display: grid; gap: 12px; }
 .reseaux { border: 0; padding: 0; margin: 0; }
 .reseaux legend { font-weight: 700; margin-bottom: 6px; }
 .choix-reseaux { display: flex; flex-wrap: wrap; gap: 8px; }
