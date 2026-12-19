@@ -414,6 +414,10 @@ export interface Offre {
   /** La vidéo, le visuel ou le son à publier, remis avec le texte validé. */
   /** La version faite pour le réseau et le format de cette offre (ou, à défaut, toutes). */
   supports?: SupportMission[]
+  /** Les publications du dossier pour ce réseau et ce format, dans l'ordre (D53). */
+  publications?: PublicationRemise[]
+  /** Ce qui vaut pour tout le réseau (« Quand quelqu'un répond à votre statut… »). */
+  consignes_reseau?: string
   /** Les réseaux d'un même texte portent le même groupe : une seule mission à l'écran. */
   groupe?: number
   /** Un support au moins est fait pour ce réseau (ou pour tous) ; sinon l'écran dit lesquels le sont. */
@@ -529,6 +533,35 @@ export interface AnalyseFichierKit {
   cibles: string[]
   /** Une image nommée « couverture » ou « miniature » : l'image d'aperçu d'une vidéo. */
   couverture?: boolean
+}
+
+/** Une publication lue dans le fichier des légendes d'un dossier du jour (D53). */
+export interface PublicationDossier {
+  cible: string
+  libelle_cible: string
+  titre: string
+  /** Les noms des fichiers, dans l'ordre. */
+  fichiers: string[]
+  texte: string
+  notes: string[]
+}
+
+export interface LectureDossier {
+  titre: string
+  publications: PublicationDossier[]
+  consignes: Record<string, string>
+  non_classes: string[]
+  /** Les fichiers réservés à la coordination (« À FAIRE VALIDER ») : jamais envoyés. */
+  reserves: string[]
+  a_noter: string
+}
+
+/** Une publication du dossier telle que le bénévole la reçoit : ses fichiers sont remis. */
+export interface PublicationRemise {
+  titre: string
+  texte: string
+  notes: string[]
+  fichiers: SupportMission[]
 }
 
 export interface TableauDigital {

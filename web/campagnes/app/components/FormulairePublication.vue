@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { AnalyseFichierKit, ContenuValide, Plan } from '~/types/campagnes'
+import type { AnalyseFichierKit, ContenuValide, LectureDossier, Plan } from '~/types/campagnes'
 
 // « Nouvelle publication », sur un seul écran, comme on publie sur Facebook : le kit d'abord
 // (vidéos, affiches, sons, documents, un fichier ou tout un dossier), le message, les réseaux en
@@ -25,7 +25,8 @@ const { appeler } = useApiCampagnes()
 const { referentiel, chargerReferentiel } = useReferentiel()
 onMounted(() => chargerReferentiel().catch(e => (erreur.value = messageApi(e))))
 
-const MAX_FICHIERS = 10
+// Un dossier du jour compte souvent une vidéo, un carrousel, des stories et des statuts.
+const MAX_FICHIERS = 30
 const TOUS = 'tous'
 const erreur = ref('')
 const envoi = ref(false)
@@ -160,7 +161,8 @@ watch([referentiel, () => props.reseauxParDefaut], () => {
 }, { immediate: true })
 
 // --- Le kit : jusqu'à dix fichiers, ajoutés par lot ou un par un. ---------------------------
-const ACCEPTES = 'image/png,image/jpeg,image/webp,video/mp4,audio/mpeg,audio/mp4,audio/ogg,application/pdf'
+// Le texte (.txt) : le fichier des légendes d'un dossier du jour, lu sans être envoyé.
+const ACCEPTES = 'image/png,image/jpeg,image/webp,video/mp4,audio/mpeg,audio/mp4,audio/ogg,application/pdf,text/plain,.txt'
 const lecture = ref(false)
 async function classer(nouveaux: File[]) {
   if (!nouveaux.length) return
@@ -181,13 +183,43 @@ async function classer(nouveaux: File[]) {
   }
   if (!reseauxTouches.value) cocherLesReseauxDuKit()
 }
+// --- Le dossier du jour : le fichier des légendes, lu publication par publication (D53). ---------
+const dossierLu = ref<LectureDossier | null>(null)
+const A_VALIDER = /a[-_ ]?faire[-_ ]?valider/i
+async function lireLeDossier(textes: File[], noms: string[]) {
+  const legendes = textes.filter(f => !A_VALIDER.test(f.name))
+  if (!legendes.length) return
+  // Le fichier « LEGENDES » d'abord ; sinon le premier texte du dossier.
+  const fichier = legendes.find(f => /legende/i.test(f.name)) ?? legendes[0]!
+  try {
+    const lecture = await appeler<LectureDossier>(`/api/v1/campagnes/${props.reference}/fichiers/legendes`, {
+      method: 'POST',
+      body: { texte: (await fichier.text()).slice(0, 60_000), noms: noms.slice(0, 80) },
+    })
+    if (!lecture.publications.length) {
+      erreur.value = `« ${fichier.name} » ne range aucune publication par réseau : le kit part tel quel.`
+      return
+    }
+    dossierLu.value = lecture
+    if (fiche.source === 'nouveau' && !fiche.texte.trim()) fiche.texte = lecture.titre.slice(0, 200)
+  } catch (e) {
+    erreur.value = messageApi(e)
+  }
+}
+const ciblesDuDossier = computed(() => [...new Set((dossierLu.value?.publications ?? []).map(p => p.cible))])
+const dossierParCible = computed(() => ciblesDuDossier.value.map(cible => {
+  const publications = (dossierLu.value?.publications ?? []).filter(p => p.cible === cible)
+  return { cible, libelle: publications[0]?.libelle_cible ?? cible, publications }
+}))
+
 async function ajouter(evenement: Event) {
   const champ = evenement.target as HTMLInputElement
   const choisis = [...(champ.files ?? [])].filter(f => !fichierCache(f))
   const dossier = choisis.some(f => f.webkitRelativePath)
   champ.value = ''
+  const textes = choisis.filter(f => /\.txt$/i.test(f.name))
   const nouveaux = choisis.filter(f => FICHIER_DEPOSABLE.test(f.name))
-  const ignores = choisis.length - nouveaux.length
+  const ignores = choisis.length - nouveaux.length - textes.length
   const place = MAX_FICHIERS - fichiers.value.length
   const messages: string[] = []
   if (ignores) messages.push(`${ignores} fichier${ignores > 1 ? 's' : ''} laissé${ignores > 1 ? 's' : ''} de côté (ni image, ni vidéo, ni son, ni PDF).`)
@@ -203,11 +235,13 @@ async function ajouter(evenement: Event) {
   fichiers.value = [...fichiers.value, ...gardes]
   await classer(gardes)
   apparier()
+  await lireLeDossier(textes, choisis.map(f => f.name))
 }
 
 // --- Un carrousel : plusieurs images, publiées ensemble, dans l'ordre du kit. ------------------
 const imagesDuKit = computed(() => fichiers.value.filter(f => f.type.startsWith('image/')))
-const carrousel = computed(() => imagesDuKit.value.length >= 2)
+// Avec un dossier lu, chaque carrousel est déjà rangé dans sa publication.
+const carrousel = computed(() => !dossierLu.value && imagesDuKit.value.length >= 2)
 const rangDansCarrousel = (f: File) => imagesDuKit.value.indexOf(f) + 1
 /** Le plus d'images qu'une publication accepte, par réseau (les autres n'ont pas de limite utile). */
 const IMAGES_AU_PLUS: Record<string, number> = { x: 4, instagram: 20, linkedin: 20 }
@@ -396,7 +430,7 @@ function manque(brouillon: boolean): string {
   if (fiche.source === 'nouveau' && !fiche.texte.trim()) return 'Écrivez le message que les bénévoles partageront.'
   if (lecture.value) return 'Un instant : le kit est en cours de lecture.'
   if (fichiers.value.length && !fiche.atteste) return 'Confirmez que le kit ne montre ni nom, ni visage sans accord écrit, ni information de santé.'
-  if (!fiche.reseaux.length) return 'Choisissez au moins un réseau.'
+  if (!fiche.reseaux.length && !dossierLu.value) return 'Choisissez au moins un réseau.'
   if (brouillon) return ''
   if (fiche.quand === 'programmer' && (!fiche.jour || !fiche.heure)) return 'Choisissez le jour et l\'heure.'
   if (heurePassee.value) return 'Cette heure est déjà passée : choisissez une heure à venir, ou « Tout de suite ».'
@@ -455,7 +489,17 @@ async function publier(brouillon = false) {
           ? { contenu_id: fiche.contenu, titre: texteChoisi.value?.titre ?? titre.value }
           : { titre: titre.value, texte_publication: fiche.texte, mots_cles: fiche.motsCles, legendes, comptes, liens_comptes: liensComptes }),
         consignes: fiche.consignes,
-        reseaux: fiche.reseaux.map(reseau => ({ reseau, format: fiche.formats[reseau] || formatDeduit(reseau) })),
+        // Un dossier lu : une offre par réseau et par format de ses publications.
+        ...(dossierLu.value
+          ? {
+              reseaux: ciblesDuDossier.value.map((c) => {
+                const [reseau, format] = c.split(':')
+                return { reseau, format }
+              }),
+              publications: dossierLu.value.publications.map(({ cible, titre, fichiers: noms, texte, notes }) => ({ cible, titre, fichiers: noms, texte, notes })),
+              consignes_reseaux: dossierLu.value.consignes,
+            }
+          : { reseaux: fiche.reseaux.map(reseau => ({ reseau, format: fiche.formats[reseau] || formatDeduit(reseau) })) }),
         jour: d.jour,
         fin: d.fin,
         ouvre_le: brouillon ? null : d.ouvre,
@@ -472,6 +516,7 @@ async function publier(brouillon = false) {
     const garder = { reseaux: [...fiche.reseaux], formats: { ...fiche.formats }, comptes: [...fiche.comptes], liensComptes: { ...fiche.liensComptes }, relecteur: fiche.relecteur }
     Object.assign(fiche, VIDE(), garder)
     fichiers.value = []
+    dossierLu.value = null
     analyses.value = new Map()
     miniatures.value = new Map()
     legendesOuvertes.value = []
@@ -535,7 +580,7 @@ const message = computed(() => {
           <template v-else>
             <label class="depot">
               <span class="depot-titre">Ajouter vidéos, affiches, sons ou documents</span>
-              <span class="aide">Plusieurs à la fois, {{ MAX_FICHIERS }} au plus. Chaque fichier est classé tout seul : vertical pour TikTok, les Reels, les stories et le statut ; carré pour les publications Facebook et Instagram.</span>
+              <span class="aide">Plusieurs à la fois, {{ MAX_FICHIERS }} au plus. Chaque fichier est classé tout seul : vertical pour TikTok, les Reels, les stories et le statut ; carré pour les publications Facebook et Instagram. Avec le dossier du jour et son fichier des légendes, chaque publication est rangée avec son texte.</span>
               <input ref="champFichier" type="file" multiple :accept="ACCEPTES" class="cache" @change="ajouter">
             </label>
             <label class="bouton bouton-secondaire bouton-petit importer-dossier">
@@ -577,8 +622,32 @@ const message = computed(() => {
           </template>
         </section>
 
+        <!-- Le dossier du jour, lu dans son fichier des légendes -->
+        <section v-if="dossierLu" class="carte bloc" aria-labelledby="pub-dossier">
+          <div class="entete-bloc">
+            <h3 id="pub-dossier">Lu dans le fichier des légendes</h3>
+            <button type="button" class="bouton-texte" @click="dossierLu = null">Ne pas s'en servir</button>
+          </div>
+          <p class="aide">
+            {{ dossierLu.publications.length }} publication{{ dossierLu.publications.length > 1 ? 's' : '' }}, rangées par réseau et par format.
+            Chaque bénévole ne voit que celles du réseau et du format qu'il prend, avec leurs fichiers et leur texte.
+          </p>
+          <ul class="dossier">
+            <li v-for="g in dossierParCible" :key="g.cible">
+              <strong>{{ g.libelle }}</strong>
+              <ol>
+                <li v-for="(pub, i) in g.publications" :key="i">
+                  {{ pub.titre }} · {{ pub.fichiers.length }} fichier{{ pub.fichiers.length > 1 ? 's' : '' }}{{ pub.texte ? ' · texte à copier' : '' }}{{ pub.notes.length ? ` · ${pub.notes.length} consigne${pub.notes.length > 1 ? 's' : ''}` : '' }}
+                </li>
+              </ol>
+            </li>
+          </ul>
+          <p v-for="r in dossierLu.reserves" :key="r" class="aide">🔒 « {{ r }} » : gardé pour la relecture, jamais envoyé aux bénévoles.</p>
+          <p v-for="n in dossierLu.non_classes" :key="n" class="alerte alerte-info" role="note">Pas rangé : {{ n }}</p>
+        </section>
+
         <!-- Les réseaux -->
-        <section class="carte bloc" aria-labelledby="pub-reseaux">
+        <section v-if="!dossierLu" class="carte bloc" aria-labelledby="pub-reseaux">
           <h3 id="pub-reseaux">Où les bénévoles le partagent</h3>
           <div class="pastilles" role="group" aria-labelledby="pub-reseaux">
             <button
@@ -781,6 +850,8 @@ const message = computed(() => {
 .rang { position: absolute; top: 6px; left: 6px; min-width: 24px; height: 24px; padding: 0 6px; border-radius: 999px; background: var(--texte); color: #fff; font-weight: 800; font-size: 0.8rem; display: grid; place-items: center; }
 .ordre { display: flex; gap: 4px; }
 .ordre .bouton-texte { min-height: 28px; padding: 0 10px; }
+.dossier { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.dossier ol { margin: 2px 0 0; padding-left: 20px; color: var(--texte-doux); font-size: 0.9rem; }
 .miniature-video { display: flex; flex-wrap: wrap; gap: 2px 8px; align-items: baseline; font-size: 0.78rem; }
 .miniature-video .aide { overflow-wrap: anywhere; }
 .miniature-video label { position: relative; cursor: pointer; }

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { MissionDigitale, Offre, SupportMission } from '~/types/campagnes'
+import type { MissionDigitale, Offre, PublicationRemise, SupportMission } from '~/types/campagnes'
 
 // Une mission, pour le bénévole, toujours dans le même ordre (décision D52) :
 //   0. il la voit (image, titre, contenu du kit, heure limite) et la prend ;
@@ -42,8 +42,17 @@ const prises = computed(() => props.missions
   .filter((x): x is { m: MissionDigitale; o: Offre } => !!x.o))
 const choixOuvert = ref(false)
 const reseauxCoches = ref<string[]>([])
+// Un dossier du jour (D53) : chaque réseau et format a ses publications ; le bénévole choisit
+// lui-même ce qu'il publie (« Statut WhatsApp ») et ne voit que cela.
+const avecDossier = computed(() => props.offres.some(o => o.publications?.length))
+/** « WhatsApp · Statut », « Instagram · Carrousel » : le réseau et ce qu'on y publie. */
+function nomOffre(o: Offre) {
+  if (!avecDossier.value && props.offres.filter(x => x.reseau === o.reseau).length < 2) return o.nom_reseau
+  const carrousel = o.format === 'publication' && (o.publications ?? []).some(p => p.fichiers.length > 1)
+  return `${o.nom_reseau} · ${carrousel ? 'Carrousel' : o.nom_format}`
+}
 function ouvrirLeChoix() {
-  reseauxCoches.value = libres.value.slice(0, Math.max(props.restants, 1)).map(o => o.id)
+  reseauxCoches.value = avecDossier.value ? [] : libres.value.slice(0, Math.max(props.restants, 1)).map(o => o.id)
   choixOuvert.value = true
 }
 const tropDeReseaux = computed(() => reseauxCoches.value.length > props.restants)
@@ -58,7 +67,7 @@ function prendre() {
 const estVideo = (s: SupportMission) => s.type_mime.startsWith('video/')
 const estImage = (s: SupportMission) => s.type_mime.startsWith('image/')
 const genre = (s: SupportMission) =>
-  estVideo(s) ? 'Vidéo' : estImage(s) ? 'Affiche' : s.type_mime.startsWith('audio/') ? 'Son' : s.type_mime === 'application/pdf' ? 'Document' : 'Fichier'
+  estVideo(s) ? 'Vidéo' : estImage(s) ? (avecDossier.value ? 'Image' : 'Affiche') : s.type_mime.startsWith('audio/') ? 'Son' : s.type_mime === 'application/pdf' ? 'Document' : 'Fichier'
 const fichiersDe = (offres: Offre[]) => {
   const vus = new Map<string, SupportMission>()
   for (const o of offres) for (const s of o.supports ?? []) vus.set(s.id, s)
@@ -68,8 +77,10 @@ const fichiersDe = (offres: Offre[]) => {
 }
 // Tout le kit de la mission, quels que soient les réseaux cochés : chaque fichier une fois.
 const kit = computed(() => fichiersDe(props.offres))
+// Ce que le bénévole a pris, dans un dossier : seulement ces fichiers-là.
+const kitPris = computed(() => avecDossier.value && prises.value.length ? fichiersDe(prises.value.map(x => x.o)) : kit.value)
 /** Deux images ou plus : un carrousel, à publier ensemble et dans l'ordre du kit. */
-const carrousel = computed(() => kit.value.filter(estImage))
+const carrousel = computed(() => avecDossier.value ? [] : kit.value.filter(estImage))
 async function telechargerLeCarrousel() {
   erreur.value = note.value = ''
   if (props.apercu) {
@@ -96,7 +107,7 @@ const reseauxDe = (s: SupportMission) => {
   const codes = new Set(s.cibles.map(c => c.split(':')[0]))
   return props.offres.filter(o => codes.has(o.reseau)).map(o => o.nom_reseau)
 }
-const aTelecharger = computed(() => kit.value.flatMap(s => [
+const aTelecharger = computed(() => kitPris.value.flatMap(s => [
   { id: s.id, nom: s.nom, taille: s.taille },
   ...(s.miniature ? [s.miniature] : []),
 ]))
@@ -105,7 +116,7 @@ const resume = computed(() => {
   const n = (f: (s: SupportMission) => boolean) => kit.value.filter(f).length
   const parties = [
     n(estVideo) && `${n(estVideo)} vidéo${n(estVideo) > 1 ? 's' : ''}`,
-    n(estImage) && `${n(estImage)} affiche${n(estImage) > 1 ? 's' : ''}`,
+    n(estImage) && `${n(estImage)} ${avecDossier.value ? 'image' : 'affiche'}${n(estImage) > 1 ? 's' : ''}`,
     'la légende prête',
   ].filter(Boolean)
   return parties.join(', ')
@@ -199,17 +210,17 @@ async function copier(cle: string, texte: string) {
 }
 
 // --- Publier : le partage du téléphone avec les fichiers de ce réseau et sa légende. -----------
-async function partager(o: Offre) {
+async function partager(o: Offre, pub?: PublicationRemise, cle = `partage-${o.id}`) {
   erreur.value = note.value = ''
   if (props.apercu) {
     note.value = `Aperçu : chez un bénévole, ce bouton ouvre ${o.nom_reseau} avec le kit.`
     return
   }
-  const texte = legende(o)
-  const copiee = await copier(`legende-${o.id}`, texte)
-  occupe.value = `partage-${o.id}`
+  const texte = pub ? pub.texte : legende(o)
+  const copiee = texte ? await copier(`legende-${o.id}`, texte) : false
+  occupe.value = cle
   try {
-    const supports = o.supports ?? []
+    const supports = pub ? pub.fichiers : (o.supports ?? [])
     const prets = await Promise.all(supports.map(async s =>
       new File([await appeler<Blob>(`/api/v1/fichiers/${s.id}`, { responseType: 'blob' })], s.nom, { type: s.type_mime })))
     const donnees: ShareData = prets.length ? { files: prets, text: texte } : { text: texte }
@@ -230,7 +241,7 @@ async function partager(o: Offre) {
       // Pas de partage sur cet appareil (un ordinateur) : les fichiers se téléchargent.
       for (const s of supports) await telecharger(`/api/v1/fichiers/${s.id}`, s.nom)
       if (o.reseau === 'whatsapp') window.open(`https://wa.me/?text=${encodeURIComponent(texte)}`, '_blank', 'noopener')
-      note.value = `${supports.length ? 'Fichiers téléchargés' : 'Rien à télécharger'}${copiee ? ', légende copiée' : ''} : publiez sur ${o.nom_reseau}.`
+      note.value = `${supports.length ? 'Fichiers téléchargés' : 'Rien à télécharger'}${copiee ? ', texte copié' : ''} : publiez sur ${o.nom_reseau}.`
     }
     if (!partagee.value.includes(o.id)) partagee.value.push(o.id)
   } catch (e) {
@@ -253,23 +264,88 @@ const valide = (o: Offre) => !!o.texte_publication
       <MiniatureVideo v-if="premiereImage" :fichier-id="premiereImage" :nom="`Aperçu de ${titre}`" class="couverture" />
       <p class="aide">{{ resume }}<template v-if="fermeture && estAujourdHui(fermeture)"> · à prendre avant {{ heureDe(fermeture) }}</template></p>
       <ul class="pastilles" aria-label="Réseaux de la mission">
-        <li v-for="o in offres" :key="o.id">{{ o.nom_reseau }}</li>
+        <li v-for="o in offres" :key="o.id">{{ nomOffre(o) }}</li>
       </ul>
       <button v-if="!choixOuvert" type="button" class="bouton bouton-large grand" :disabled="!restants || !libres.length" @click="ouvrirLeChoix">
         Je prends cette mission
       </button>
       <fieldset v-else class="choix-reseaux">
         <legend>1. Où allez-vous publier ?</legend>
-        <p class="aide">Le kit est le même pour tous ; ces réseaux sont ceux que vous déclarerez dans votre rapport.<template v-if="restants < libres.length"> {{ restants }} au plus.</template></p>
+        <p v-if="avecDossier" class="aide">Cochez ce que vous publierez : vous ne verrez que ces publications, avec leurs fichiers et leurs textes.<template v-if="restants < libres.length">&nbsp;{{ restants }} au plus.</template></p>
+        <p v-else class="aide">Le kit est le même pour tous ; ces réseaux sont ceux que vous déclarerez dans votre rapport.<template v-if="restants < libres.length"> {{ restants }} au plus.</template></p>
         <label v-for="o in libres" :key="o.id" class="reseau" :class="{ coche: reseauxCoches.includes(o.id) }">
           <input v-model="reseauxCoches" type="checkbox" :value="o.id">
-          <span>{{ o.nom_reseau }}</span>
+          <span>{{ nomOffre(o) }}<template v-if="o.publications?.length">&nbsp;<small>· {{ o.publications.length }} publication{{ o.publications.length > 1 ? 's' : '' }}</small></template></span>
         </label>
         <p v-if="tropDeReseaux" class="alerte alerte-erreur" role="alert">Cette mission se publie sur {{ restants }} réseau{{ restants > 1 ? 'x' : '' }} au plus : décochez-en.</p>
         <button type="button" class="bouton bouton-large grand" :disabled="!reseauxCoches.length || tropDeReseaux || envoi === 'prendre'" @click="prendre">
           Voir mon kit
         </button>
       </fieldset>
+    </template>
+
+    <!-- Un dossier du jour pris : ce que le bénévole a choisi, publication par publication -->
+    <template v-else-if="avecDossier">
+      <div class="entete-etape">
+        <span class="aide">Ce que vous avez choisi, dans l'ordre.</span>
+        <button v-if="aTelecharger.length" type="button" class="bouton bouton-petit" :disabled="!!occupe" @click="toutTelecharger">
+          {{ occupe === 'tout' ? 'Téléchargement…' : `Tout télécharger (${aTelecharger.length} fichier${aTelecharger.length > 1 ? 's' : ''} · ${poids(poidsTotal)})` }}
+        </button>
+      </div>
+      <section v-for="{ m, o } in prises" :key="m.id" class="etape" :aria-labelledby="`offre-${o.id}`">
+        <h3 :id="`offre-${o.id}`">{{ nomOffre(o) }}</h3>
+        <p v-if="!valide(o)" class="alerte alerte-info" role="note">Ce texte est en cours de nouvelle validation : attendez avant de publier.</p>
+        <ol v-else class="kit">
+          <li v-for="(pub, i) in o.publications ?? []" :key="i" class="element">
+            <span class="numero" aria-hidden="true">{{ i + 1 }}</span>
+            <div class="publication-dossier">
+              <strong>{{ pub.titre }}</strong>
+              <p v-if="pub.fichiers.length > 1" class="aide">{{ pub.fichiers.length }} fichiers, à publier ensemble, dans cet ordre.</p>
+              <SupportDuKit
+                v-for="(s, k) in pub.fichiers" :key="s.id" :support="s"
+                :genre="pub.fichiers.length > 1 ? `${genre(s)} ${k + 1}/${pub.fichiers.length}` : genre(s)"
+                :description="poids(s.taille)" :occupe="occupe" @telecharger="unFichier"
+              />
+              <div v-if="pub.texte" class="bloc">
+                <div class="entete-bloc">
+                  <span class="etiquette">Texte à copier</span>
+                  <button type="button" class="bouton-texte" :aria-label="`Copier le texte : ${pub.titre}`" @click="copier(`pub-${o.id}-${i}`, pub.texte)">{{ copie === `pub-${o.id}-${i}` ? '✓ Copié' : 'Copier' }}</button>
+                </div>
+                <p class="legende">{{ pub.texte }}</p>
+              </div>
+              <ul v-if="pub.notes.length" class="notes">
+                <li v-for="n in pub.notes" :key="n">{{ n }}</li>
+              </ul>
+              <button v-if="pub.fichiers.length || pub.texte" type="button" class="bouton bouton-secondaire" :disabled="!!occupe" @click="partager(o, pub, `partage-${o.id}-${i}`)">
+                {{ occupe === `partage-${o.id}-${i}` ? 'Préparation…' : `Partager sur ${o.nom_reseau}` }}
+              </button>
+            </div>
+          </li>
+        </ol>
+        <div v-if="o.consignes_reseau" class="bloc">
+          <span class="etiquette">À savoir</span>
+          <p class="legende">{{ o.consignes_reseau }}</p>
+        </div>
+        <div class="publication">
+          <div v-if="m.releve" class="fait" role="status">
+            <span>✓ {{ recue === m.id ? 'Merci ! C\'est noté.' : 'Publié. Merci !' }}</span>
+            <NuxtLink to="/benevole/digital">Ajouter mes vues et partages (si vous les voyez)</NuxtLink>
+          </div>
+          <div v-else-if="attend(m.id)" class="fait attente" role="status">
+            <span>✓ Noté sur votre téléphone.</span>
+            <span class="aide">Pas de réseau pour l'instant : ce sera envoyé tout seul dès qu'il revient. Revenez avant le {{ formaterDateHeure(m.rapports_jusquau) }}.</span>
+          </div>
+          <button v-else-if="valide(o)" type="button" class="bouton" :disabled="envoi === m.id" @click="emit('publie', m)">
+            C'est publié sur {{ nomOffre(o) }}
+          </button>
+        </div>
+      </section>
+      <div v-if="restants && libres.length" class="ajouter">
+        <span class="aide">Publier aussi :</span>
+        <button v-for="o in libres" :key="o.id" type="button" class="bouton bouton-secondaire bouton-petit" :disabled="envoi === 'prendre'" @click="emit('prendre', [o])">
+          + {{ nomOffre(o) }}
+        </button>
+      </div>
     </template>
 
     <!-- 2 à 4. La mission prise : le kit, le texte, publier -->
@@ -291,25 +367,7 @@ const valide = (o: Offre) => !!o.texte_publication
         <ol v-if="kit.length" class="kit">
           <li v-for="(s, i) in kit" :key="s.id" class="element">
             <span class="numero" aria-hidden="true">{{ i + 1 }}</span>
-            <div class="medias" :class="{ double: estVideo(s) && s.miniature }">
-              <!-- La vidéo, à regarder avant de la prendre ; sa miniature à côté. -->
-              <div class="media">
-                <LecteurVideo v-if="estVideo(s)" :video="s" />
-                <MiniatureVideo v-else-if="estImage(s)" :fichier-id="s.id" :nom="s.nom" class="image" />
-                <span v-else class="image vide" aria-hidden="true">{{ s.type_mime.startsWith('audio/') ? '♪' : 'PDF' }}</span>
-                <p class="legende-fichier"><strong>{{ genre(s) }}{{ formeDe(s) }}</strong> · {{ poids(s.taille) }} · pour {{ enListe(reseauxDe(s)) }}</p>
-                <button type="button" class="bouton bouton-secondaire bouton-petit" :disabled="!!occupe" :aria-label="`Télécharger ${genre(s).toLowerCase()} ${s.nom}`" @click="unFichier(s)">
-                  {{ occupe === s.id ? 'Téléchargement…' : 'Télécharger' }}
-                </button>
-              </div>
-              <div v-if="estVideo(s) && s.miniature" class="media">
-                <MiniatureVideo :fichier-id="s.miniature.id" :nom="`Miniature de ${s.nom}`" class="image" />
-                <p class="legende-fichier"><strong>Miniature</strong> · {{ poids(s.miniature.taille) }} · l'image de couverture</p>
-                <button type="button" class="bouton bouton-secondaire bouton-petit" :disabled="!!occupe" :aria-label="`Télécharger la miniature de ${s.nom}`" @click="unFichier(s.miniature)">
-                  {{ occupe === s.miniature.id ? 'Téléchargement…' : 'Télécharger' }}
-                </button>
-              </div>
-            </div>
+            <SupportDuKit :support="s" :genre="genre(s) + formeDe(s)" :description="`${poids(s.taille)} · pour ${enListe(reseauxDe(s))}`" :occupe="occupe" @telecharger="unFichier" />
           </li>
         </ol>
       </section>
@@ -398,17 +456,12 @@ const valide = (o: Offre) => !!o.texte_publication
 .etape { display: grid; gap: 10px; padding-top: 10px; border-top: 1px solid var(--bordure); }
 .etape h3 { margin: 0; font-size: 1.08rem; }
 .entete-etape { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
+.publication-dossier { display: grid; gap: 10px; min-width: 0; }
+.notes { margin: 0; padding-left: 18px; display: grid; gap: 4px; font-size: 0.92rem; }
 .carrousel { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; padding: 10px 12px; border-radius: 12px; background: var(--fond-doux); }
 .kit { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; }
 .element { display: grid; grid-template-columns: 30px 1fr; gap: 10px; align-items: start; }
 .numero { width: 30px; height: 30px; border-radius: 50%; background: var(--texte); color: #fff; font-weight: 800; display: grid; place-items: center; }
-.medias { display: grid; gap: 10px; }
-.medias.double { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
-.media { display: grid; gap: 6px; align-content: start; min-width: 0; }
-.media :deep(.image), .media .image { width: 100%; aspect-ratio: auto; max-height: 240px; object-fit: contain; border-radius: 12px; background: var(--fond-doux); }
-.media .vide { display: grid; place-items: center; height: 90px; font-weight: 700; color: var(--texte-doux); }
-.media :deep(.lecteur) { margin: 0; }
-.legende-fichier { margin: 0; font-size: 0.85rem; color: var(--texte-doux); overflow-wrap: anywhere; }
 .bloc { display: grid; gap: 6px; padding: 12px 14px; border-radius: 14px; background: var(--fond-doux); }
 .entete-bloc { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
 .etiquette { font-size: 0.8rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; color: var(--texte-doux); }
