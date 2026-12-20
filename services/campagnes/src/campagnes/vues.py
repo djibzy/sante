@@ -596,6 +596,9 @@ def offre(o: OffreDigitale, c: Contenu, campagne_: Campagne, *, equipe: bool) ->
         # Le lien du compte de la structure sur ce réseau (chaîne WhatsApp, page Facebook) :
         # ajouté à la légende, pour que ceux qui voient la publication suivent le compte.
         "lien_page": lien_du_compte(c, o.reseau) if approuvee else "",
+        # Le compte TikTok de la structure : sur un statut WhatsApp (qui rend le lien cliquable)
+        # et quand le bénévole relaie sur WhatsApp une vidéo faite pour un réseau qu'il n'a pas.
+        "lien_tiktok": lien_du_compte(c, "tiktok") if approuvee else "",
         "mesures": [{"cle": m, "libelle": MESURES[m]} for m in mesures_admises(o.reseau, o.format)],
         "lien_possible": (o.reseau, o.format) not in SANS_LIEN,
     }

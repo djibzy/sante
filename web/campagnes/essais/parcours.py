@@ -432,10 +432,15 @@ def main() -> int:
         succes(awa, "votre présence est confirmée")
 
         controle.aller(awa, "/benevole/digital", "missions digitales")
+        # Ses réseaux, cochés une fois et gardés sur son téléphone : seules les publications
+        # faites pour eux s'affichent ; « Prête pour » les cite sans être cliquable.
+        expect(awa.get_by_role("heading", name="Où publiez-vous ?")).to_be_visible()
+        awa.get_by_role("checkbox", name="Facebook").check()
+        awa.get_by_role("button", name="Voir mes missions").click()
+        expect(awa.get_by_text("Mes réseaux :")).to_be_visible()
         offre = awa.locator("article", has_text="Publier sur Facebook")
-        # La mission d'un bloc : on choisit d'abord où publier, puis la légende et les fichiers.
-        expect(offre.get_by_text("Où allez-vous publier ?")).to_be_visible()
-        offre.get_by_role("radio", name=re.compile("^Facebook")).check()
+        expect(offre.get_by_text("Prête pour :")).to_be_visible()
+        offre.get_by_role("button", name="Télécharger et publier").click()
         expect(offre).to_contain_text("Le dépistage est gratuit et confidentiel")
         expect(offre.get_by_role("button", name=re.compile("^Tout télécharger"))).to_be_visible()
         expect(offre.get_by_role("button", name="Copier la légende")).to_be_visible()
@@ -1124,7 +1129,7 @@ def main() -> int:
         # Un fichier joint à aucune mission est rangé en bas, avec les autres supports.
         expect(awa.get_by_role("heading", name="Autres supports de la campagne")).to_be_visible()
         with awa.expect_download() as support:
-            awa.get_by_role("button", name=re.compile("^Télécharger")).click()
+            awa.get_by_role("button", name=re.compile("^Télécharger(?! et publier)")).click()
         if support.value.suggested_filename != "Affiche de la campagne.png":
             controle.erreurs.append("supports : nom du fichier inattendu")
         controle.verifier(awa, "supports de la bénévole")

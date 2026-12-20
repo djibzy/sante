@@ -420,6 +420,8 @@ export interface Offre {
   fait_pour_le_reseau?: boolean
   /** Le lien de la page où la structure a déjà publié (chaîne WhatsApp, page Facebook), pour la légende. */
   lien_page?: string
+  /** Le compte TikTok de la structure : sur le statut WhatsApp et dans les relais. */
+  lien_tiktok?: string
 }
 
 /** Un fichier remis avec le texte d'une mission ; une vidéo montre sa miniature. */
@@ -428,6 +430,9 @@ export interface SupportMission {
   nom: string
   type_mime: string
   taille: number
+  /** Dimensions du visuel ou de la vidéo, quand elles sont connues. */
+  largeur?: number | null
+  hauteur?: number | null
   cibles: string[]
   libelles_cibles: string[]
   miniature: { id: string; nom: string; taille: number } | null

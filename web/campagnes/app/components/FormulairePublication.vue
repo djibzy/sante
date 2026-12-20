@@ -370,7 +370,9 @@ async function publier(brouillon = false) {
     const comptes: Record<string, string[]> = {}
     for (const c of fiche.comptes) (comptes[c.reseau] ??= []).push(c.nom)
     const legendes = Object.fromEntries(fiche.reseaux.map(r => [r, (fiche.legendes[r] ?? '').trim()]).filter(([, t]) => t))
-    const liensComptes = Object.fromEntries(fiche.reseaux.map(r => [r, (fiche.liensComptes[r] ?? '').trim()]).filter(([, t]) => t))
+    // Le compte TikTok est gardé même hors des réseaux de la mission : il part sur les statuts WhatsApp
+    // et dans les relais.
+    const liensComptes = Object.fromEntries([...new Set([...fiche.reseaux, 'tiktok'])].map(r => [r, (fiche.liensComptes[r] ?? '').trim()]).filter(([, t]) => t))
     const d = dates.value
     const plan = await appeler<Plan>(`/api/v1/campagnes/${props.reference}/missions`, {
       method: 'POST',
@@ -531,6 +533,10 @@ const message = computed(() => {
               </div>
             </li>
           </ul>
+          <div v-if="fiche.source === 'nouveau' && !fiche.reseaux.includes('tiktok')" class="champ lien-compte">
+            <label for="pub-lien-tiktok-relais">Votre compte TikTok, ajouté aux statuts WhatsApp et aux relais</label>
+            <input id="pub-lien-tiktok-relais" v-model="fiche.liensComptes.tiktok" type="url" inputmode="url" maxlength="1500" placeholder="https://www.tiktok.com/@votrecompte (facultatif)">
+          </div>
         </section>
 
         <!-- Les comptes à identifier -->

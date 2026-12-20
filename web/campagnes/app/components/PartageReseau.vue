@@ -26,6 +26,8 @@ const legende = computed(() => {
   const o = props.offre
   const morceaux = [o.texte_publication, o.mots_cles]
   if (o.lien_page) morceaux.push(`👉 Suivez notre page : ${o.lien_page}`)
+  // Le statut WhatsApp rend les liens cliquables : on y ajoute toujours notre compte TikTok.
+  if (o.reseau === 'whatsapp' && o.lien_tiktok && o.lien_tiktok !== o.lien_page) morceaux.push(`Notre TikTok : ${o.lien_tiktok}`)
   return morceaux.filter(Boolean).join('\n\n')
 })
 
