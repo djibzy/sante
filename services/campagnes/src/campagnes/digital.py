@@ -18,7 +18,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
-from campagnes import acces, capacite, horloge, liens, vues
+from campagnes import acces, capacite, fichiers, horloge, liens, vues
 from campagnes.acces import Contexte
 from campagnes.comptages import PETIT, Cumul
 from campagnes.config import ParametresCampagnes
@@ -325,7 +325,7 @@ async def _joindre(
     ids: list[UUID],
     *,
     nouveau: bool,
-) -> None:
+) -> list[Fichier]:
     """Les fichiers déposés juste avant la publication rejoignent le texte, et sont remis aux
     bénévoles avec lui. Sur un texte déjà validé, c'est une nouvelle version, à valider."""
     lignes = list(
@@ -351,6 +351,48 @@ async def _joindre(
         contenu.valide_direction = contenu.valide_medical = False
         contenu.version_approuvee = contenu.approuve_le = contenu.approuve_par = None
         contenu.revision += 1
+    return lignes
+
+
+# Un bénévole prend sept réseaux et formats au plus dans une même mission.
+MAX_CHOIX = 7
+
+
+def _garder_les_publications(
+    contenu: Contenu, donnees: PublicationEntree, joints: list[Fichier]
+) -> None:
+    """Les publications lues dans le dossier (D53) : chacune garde ses fichiers, retrouvés par
+    leur nom parmi ceux du kit (une couverture, devenue la miniature de sa vidéo, n'y est plus),
+    pour un réseau et un format de la mission."""
+    choisies = {f"{r.reseau}:{r.format}" for r in donnees.reseaux}
+    hors = sorted({p.cible for p in donnees.publications} - choisies)
+    if hors:
+        raise _invalide(
+            f"Une publication du dossier vise un format absent de la mission : {hors[0]}."
+        )
+    reseaux = {r.reseau for r in donnees.reseaux}
+
+    def souche(nom: str) -> str:
+        # Le nom gardé est « propre » (sans chemin, extension en minuscules) : on compare sans
+        # l'extension ni la casse.
+        return fichiers.nom_propre(nom, "x").rsplit(".", 1)[0].casefold()
+
+    par_nom = {souche(f.nom): str(f.id) for f in joints}
+    contenu.publications = [
+        {
+            "cible": p.cible,
+            "titre": p.titre,
+            "fichiers": list(
+                dict.fromkeys(par_nom[souche(n)] for n in p.fichiers if souche(n) in par_nom)
+            ),
+            "texte": p.texte,
+            "notes": p.notes,
+        }
+        for p in donnees.publications
+    ]
+    contenu.consignes_reseaux = {
+        r: t for r, t in donnees.consignes_reseaux.items() if r in reseaux and t
+    }
 
 
 async def publier(
@@ -407,10 +449,17 @@ async def publier(
         )
         session.add(contenu)
         await session.flush()
-    if donnees.fichiers:
+    joints = (
         await _joindre(
             session, ctx, campagne, contenu, donnees.fichiers, nouveau=not donnees.contenu_id
         )
+        if donnees.fichiers
+        else []
+    )
+    if donnees.publications or donnees.consignes_reseaux:
+        if donnees.contenu_id:
+            raise _invalide("Les publications d'un dossier accompagnent un nouveau texte.")
+        _garder_les_publications(contenu, donnees, joints)
     if campagne.relecture_clinique_requise and not (
         contenu.valide_medical and contenu.version_approuvee == contenu.version
     ):
@@ -427,7 +476,7 @@ async def publier(
         jour=donnees.jour,
         fin=None if donnees.fin == donnees.jour else donnees.fin,
         mode_choix=ModeChoix.MULTIPLE if nombre > 1 else ModeChoix.UNIQUE,
-        max_choix=nombre,
+        max_choix=min(nombre, MAX_CHOIX),
         statut=StatutPlan.BROUILLON if donnees.brouillon else StatutPlan.PUBLIE,
         ouvre_le=donnees.ouvre_le,
         ferme_le=donnees.ferme_le,

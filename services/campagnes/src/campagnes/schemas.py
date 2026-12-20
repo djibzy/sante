@@ -45,6 +45,7 @@ from campagnes.referentiel import (
     StatutRisque,
     StatutSignalement,
     TypeDemande,
+    cibles_admises,
     nom_reseau,
 )
 
@@ -58,6 +59,19 @@ def _propre(valeur: str) -> str:
 
 
 Court = Annotated[str, StringConstraints(max_length=200), AfterValidator(_propre)]
+
+
+def _propre_sur_lignes(valeur: str) -> str:
+    if any(ord(c) < 32 and c != "\n" for c in valeur):
+        raise ValueError("Caractère non autorisé")
+    return valeur
+
+
+# Une légende telle qu'on la colle dans l'appli : sur plusieurs lignes, 2 200 signes au plus
+# (la limite d'Instagram).
+TexteACopier = Annotated[
+    str, StringConstraints(max_length=2200), AfterValidator(_propre_sur_lignes)
+]
 Titre = Annotated[str, StringConstraints(min_length=2, max_length=200), AfterValidator(_propre)]
 Nom = Annotated[str, StringConstraints(max_length=120), AfterValidator(_propre)]
 Mot = Annotated[str, StringConstraints(max_length=100), AfterValidator(_propre)]
@@ -487,6 +501,35 @@ class ReseauFormat(Entree):
     format: Annotated[str, StringConstraints(max_length=20)]
 
 
+CIBLES_ADMISES = cibles_admises()
+
+
+def _cible_connue(valeur: str) -> str:
+    if valeur not in CIBLES_ADMISES:
+        raise ValueError(f"Réseau ou format inconnu : {valeur}")
+    return valeur
+
+
+class PublicationDuDossier(Entree):
+    """Une publication lue dans le fichier des légendes (D53), relue par la coordination : ses
+    fichiers sont nommés comme dans le dossier, le serveur les retrouve parmi ceux du kit."""
+
+    cible: Annotated[str, StringConstraints(max_length=41), AfterValidator(_cible_connue)]
+    titre: Nom = ""
+    fichiers: list[Annotated[str, StringConstraints(max_length=255)]] = Field(
+        default_factory=list, max_length=30
+    )
+    texte: TexteACopier = ""
+    notes: list[
+        Annotated[str, StringConstraints(max_length=1000), AfterValidator(_propre_sur_lignes)]
+    ] = Field(default_factory=list, max_length=12)
+
+
+class LectureDuDossier(Entree):
+    texte: Annotated[str, StringConstraints(max_length=60_000)]
+    noms: list[Annotated[str, StringConstraints(max_length=255)]] = Field(max_length=80)
+
+
 class PublicationEntree(Entree):
     """« Publier une mission » en un envoi : le texte (nouveau, ou un contenu déjà écrit), les
     réseaux, puis quand. Le reste prend des valeurs par défaut."""
@@ -504,7 +547,15 @@ class PublicationEntree(Entree):
     liens_comptes: LiensComptes = Field(default_factory=dict)
     lien: Lien = ""
     consignes: Court = ""
-    reseaux: list[ReseauFormat] = Field(min_length=1, max_length=7)
+    # Un réseau et un format par offre : un dossier du jour en compte souvent huit ou plus
+    # (TikTok, Reel, carrousel et story Instagram et Facebook, statut WhatsApp…).
+    reseaux: list[ReseauFormat] = Field(min_length=1, max_length=24)
+    # Lu dans le fichier des légendes du dossier (D53) : chaque bénévole ne voit que les
+    # publications du réseau et du format qu'il prend.
+    publications: list[PublicationDuDossier] = Field(default_factory=list, max_length=40)
+    consignes_reseaux: dict[Annotated[str, StringConstraints(max_length=20)], TexteACopier] = Field(
+        default_factory=dict, max_length=9
+    )
     jour: date
     fin: date | None = None
     ouvre_le: datetime | None = None
@@ -516,7 +567,7 @@ class PublicationEntree(Entree):
     relecteur: Nom = ""
     # Le kit : les vidéos, affiches, visuels ou sons déjà déposés (sans contenu) à joindre au
     # texte.
-    fichiers: list[UUID] = Field(default_factory=list, max_length=10)
+    fichiers: list[UUID] = Field(default_factory=list, max_length=30)
     brouillon: bool = False
 
 

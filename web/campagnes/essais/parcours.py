@@ -1311,7 +1311,7 @@ def main() -> int:
             {"name": "video-verticale-miniature.png", "mimeType": "image/png", "buffer": IMAGE}
         )
         expect(kit).to_contain_text("Miniature : video-verticale-miniature.png")
-        expect(kit).to_contain_text("2/10")
+        expect(kit).to_contain_text("2/30")
         # Une deuxième affiche : le kit devient un carrousel, dont l'ordre se change.
         proprio.locator(".kit input[type=file][multiple]").set_input_files(
             {"name": "Affiche 2.png", "mimeType": "image/png", "buffer": IMAGE}

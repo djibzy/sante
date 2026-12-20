@@ -36,7 +36,7 @@ from fastapi.responses import FileResponse
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from campagnes import acces, fichiers, formats, horloge, vues
+from campagnes import acces, fichiers, formats, horloge, legendes, vues
 from campagnes.acces import Contexte
 from campagnes.config import ParametresCampagnes
 from campagnes.models import Campagne, Contenu, Fichier
@@ -61,7 +61,7 @@ from campagnes.routes import (
     invalide,
     parametres,
 )
-from campagnes.schemas import AnalyseEntree, FichierReglages, ReglagesGroupes
+from campagnes.schemas import AnalyseEntree, FichierReglages, LectureDuDossier, ReglagesGroupes
 from socle import uuid7
 from socle.db import session_db
 from socle.limites import LimiteParCompte
@@ -281,6 +281,41 @@ async def analyser_avant_envoi(
             for f in donnees.fichiers
         ],
         "formes": formats.FORMES,
+    }
+
+
+@routeur.post(
+    "/campagnes/{reference}/fichiers/legendes",
+    summary="Lire le fichier des légendes d'un dossier du jour",
+)
+async def lire_les_legendes(
+    reference: str,
+    donnees: LectureDuDossier,
+    ctx: Contexte = Depends(DEPOSENT),
+    session: AsyncSession = Depends(session_db),
+) -> dict[str, Any]:
+    """Le texte des légendes et les noms des fichiers du dossier → les publications, réseau par
+    réseau et format par format, avec leurs fichiers, leur texte et leurs consignes (D53). Rien
+    n'est enregistré : la coordination relit avant d'envoyer."""
+    await acces.campagne(session, ctx, reference)
+    lecture = legendes.lire(donnees.texte, donnees.noms)
+    return {
+        "titre": lecture.titre,
+        "publications": [
+            {
+                "cible": p.cible,
+                "libelle_cible": vues.CIBLES.get(p.cible, p.cible),
+                "titre": p.titre,
+                "fichiers": p.fichiers,
+                "texte": p.texte,
+                "notes": p.notes,
+            }
+            for p in lecture.publications
+        ],
+        "consignes": lecture.consignes,
+        "non_classes": lecture.non_classes,
+        "reserves": lecture.reserves,
+        "a_noter": lecture.a_noter,
     }
 
 
