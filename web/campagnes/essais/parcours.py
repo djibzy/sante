@@ -958,7 +958,8 @@ def main() -> int:
 
         # Cheick change d'avis : depuis « Mon compte », il supprime son compte et ses données.
         controle.aller(cheick, "/compte", "mon compte")
-        expect(cheick.get_by_text("votre fiche de bénévole")).to_be_visible()
+        garde = cheick.get_by_text("Campagnes garde sur vous")
+        expect(garde).to_contain_text("votre fiche de bénévole")
         controle.verifier(cheick, "mon compte")
         cheick.get_by_role("button", name="Supprimer mon compte…").click()
         cheick.get_by_label("Mot de passe", exact=True).fill(MOT_DE_PASSE_PUBLIC)

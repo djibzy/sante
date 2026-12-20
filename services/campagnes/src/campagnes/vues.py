@@ -553,6 +553,37 @@ def peut_repondre(a: Affectation, c: Campagne) -> bool:
     )
 
 
+def ligne_parcours(
+    ident: UUID,
+    c: Campagne,
+    titre: str,
+    jour: date | None,
+    terrain: bool,
+    nature: str | None,
+    reseau: str | None,
+    resultat: str,
+    libelle_resultat: str,
+    points: int,
+) -> dict[str, Any]:
+    """Une mission dans l'historique du bénévole : ce qu'elle était et ce qu'elle a rapporté."""
+    return {
+        "id": ident,
+        "campagne": c.reference,
+        "nom_campagne": c.nom,
+        "titre": titre,
+        "jour": jour,
+        "genre": "terrain" if terrain else "digitale",
+        "libelle_genre": (
+            LIBELLES_NATURE[NatureActivite(nature or "terrain")]
+            if terrain
+            else f"Publication · {nom_reseau(reseau or '')}"
+        ),
+        "resultat": resultat,
+        "libelle_resultat": libelle_resultat,
+        "points": points,
+    }
+
+
 def mission(a: Affectation, c: Campagne, lieu: str, nature: str = "terrain") -> dict[str, Any]:
     """Mission de terrain, pour le bénévole à qui elle est confiée."""
     return {
