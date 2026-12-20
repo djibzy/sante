@@ -321,7 +321,7 @@ function manque(brouillon: boolean): string {
   if (fiche.source === 'existant' && !fiche.contenu) return 'Choisissez le texte déjà validé.'
   if (fiche.source === 'nouveau' && !fiche.texte.trim()) return 'Écrivez le message que les bénévoles partageront.'
   if (lecture.value) return 'Un instant : le kit est en cours de lecture.'
-  if (fichiers.value.length && !fiche.atteste) return 'Confirmez que le kit ne montre ni nom, ni visage sans accord écrit, ni information de santé.'
+  if (fichiers.value.length && !fiche.atteste) return 'Confirmez que les personnes qu\'on voit dans le kit ont accepté d\'y apparaître.'
   if (!fiche.reseaux.length) return 'Choisissez au moins un réseau.'
   if (brouillon) return ''
   if (fiche.quand === 'programmer' && (!fiche.jour || !fiche.heure)) return 'Choisissez le jour et l\'heure.'
@@ -370,7 +370,9 @@ async function publier(brouillon = false) {
     const comptes: Record<string, string[]> = {}
     for (const c of fiche.comptes) (comptes[c.reseau] ??= []).push(c.nom)
     const legendes = Object.fromEntries(fiche.reseaux.map(r => [r, (fiche.legendes[r] ?? '').trim()]).filter(([, t]) => t))
-    const liensComptes = Object.fromEntries(fiche.reseaux.map(r => [r, (fiche.liensComptes[r] ?? '').trim()]).filter(([, t]) => t))
+    // Le compte TikTok est gardé même hors des réseaux de la mission : il part sur les statuts WhatsApp
+    // et dans les relais.
+    const liensComptes = Object.fromEntries([...new Set([...fiche.reseaux, 'tiktok'])].map(r => [r, (fiche.liensComptes[r] ?? '').trim()]).filter(([, t]) => t))
     const d = dates.value
     const plan = await appeler<Plan>(`/api/v1/campagnes/${props.reference}/missions`, {
       method: 'POST',
@@ -456,7 +458,7 @@ const message = computed(() => {
           <p v-if="lecture" class="aide" role="status">Lecture du kit : chaque fichier est classé par réseau…</p>
           <label v-if="fichiers.length" class="case">
             <input v-model="fiche.atteste" type="checkbox">
-            <span>Ce kit ne montre ni nom, ni visage sans accord écrit, ni information de santé sur une personne.</span>
+            <span>Les personnes qu'on voit dans ce kit (intervenants, équipe) ont accepté d'y apparaître. Il ne donne ni liste de noms, ni information de santé sur une personne.</span>
           </label>
         </section>
 
@@ -531,6 +533,10 @@ const message = computed(() => {
               </div>
             </li>
           </ul>
+          <div v-if="fiche.source === 'nouveau' && !fiche.reseaux.includes('tiktok')" class="champ lien-compte">
+            <label for="pub-lien-tiktok-relais">Votre compte TikTok, ajouté aux statuts WhatsApp et aux relais</label>
+            <input id="pub-lien-tiktok-relais" v-model="fiche.liensComptes.tiktok" type="url" inputmode="url" maxlength="1500" placeholder="https://www.tiktok.com/@votrecompte (facultatif)">
+          </div>
         </section>
 
         <!-- Les comptes à identifier -->

@@ -303,6 +303,11 @@ async function obtenir(f: Fichier) {
   }
 }
 
+/** Le format du visuel, d'après ses dimensions ; une vidéo ou une image sans dimensions : 9:16. */
+function format(f: Fichier): string {
+  return f.largeur && f.hauteur ? `${f.largeur} / ${f.hauteur}` : '9 / 16'
+}
+
 function editer(f: Fichier) {
   erreur.value = message.value = ''
   edite.value = f.id
@@ -437,14 +442,21 @@ quandPret(() => Promise.all([chargerCampagne(), charger()]), COORDINATION)
       <p v-if="liste && !liste.fichiers.length" class="aide">Aucun fichier dans cette campagne.</p>
       <section v-for="g in groupes" :key="g.jour" class="groupe-jour">
         <h3 v-if="groupes.length > 1 || g.jour" class="titre-jour">{{ g.titre }} <span class="aide">· {{ g.fichiers.length }} fichier{{ g.fichiers.length > 1 ? 's' : '' }}</span></h3>
-      <div class="liste-cartes">
-        <article v-for="f in g.fichiers" :key="f.id" class="carte ligne">
+      <div class="grille-visuels">
+        <article v-for="f in g.fichiers" :key="f.id" class="carte ligne visuel" :class="{ ouvert: edite === f.id }">
+          <div v-if="f.type.startsWith('video/') || f.type.startsWith('image/')" class="cadre" :style="{ aspectRatio: format(f) }">
+            <MiniatureVideo
+              v-if="f.type.startsWith('image/') || f.miniature"
+              :fichier-id="f.type.startsWith('image/') ? f.id : f.miniature!.id" :nom="`Aperçu de ${f.nom}`"
+            />
+            <span v-else class="sans-apercu aide">Pas encore de miniature</span>
+            <span v-if="f.type.startsWith('video/')" class="lecture" aria-hidden="true">▶</span>
+          </div>
           <header>
             <h3>{{ f.nom }}</h3>
             <span class="pastille">{{ poids(f.taille) }}</span>
           </header>
           <div v-if="f.type.startsWith('video/')" class="video">
-            <MiniatureVideo v-if="f.miniature" :fichier-id="f.miniature.id" :nom="`Aperçu de ${f.nom}`" />
             <div>
               <p class="aide">{{ f.miniature ? 'Miniature montrée aux bénévoles.' : 'Pas encore de miniature.' }}</p>
               <p v-if="f.efface_le" class="aide efface">Campagne clôturée : retirée du serveur à partir du {{ formaterDateHeure(f.efface_le) }}.</p>
@@ -454,13 +466,16 @@ quandPret(() => Promise.all([chargerCampagne(), charger()]), COORDINATION)
               </label>
             </div>
           </div>
-          <p class="aide">
-            <template v-if="f.libelles_cibles.length">{{ f.libelles_cibles.join(', ') }} · </template><template v-else>Pour tous les réseaux · </template><template v-if="f.largeur && f.hauteur">{{ f.largeur }} × {{ f.hauteur }} · </template>{{ f.libelle_categorie }} · déposé le {{ formaterDate(f.depose_le) }}<template v-if="f.contenu"> · joint à « {{ f.contenu }} »</template>
-          </p>
-          <p class="aide">
-            Remis : {{ [f.pour_benevoles ? 'aux bénévoles' : '', f.pour_partenaires ? 'aux partenaires' : ''].filter(Boolean).join(' et ') || 'à la coordination seulement' }}
-            · empreinte <code>{{ f.empreinte }}</code>
-          </p>
+          <details class="details">
+            <summary class="aide">Détails du fichier</summary>
+            <p class="aide">
+              <template v-if="f.libelles_cibles.length">{{ f.libelles_cibles.join(', ') }} · </template><template v-else>Pour tous les réseaux · </template><template v-if="f.largeur && f.hauteur">{{ f.largeur }} × {{ f.hauteur }} · </template>{{ f.libelle_categorie }} · déposé le {{ formaterDate(f.depose_le) }}<template v-if="f.contenu"> · joint à « {{ f.contenu }} »</template>
+            </p>
+            <p class="aide">
+              Remis : {{ [f.pour_benevoles ? 'aux bénévoles' : '', f.pour_partenaires ? 'aux partenaires' : ''].filter(Boolean).join(' et ') || 'à la coordination seulement' }}
+              · empreinte <code>{{ f.empreinte }}</code>
+            </p>
+          </details>
           <form v-if="edite === f.id && liste" class="reglages" @submit.prevent="regler(f)">
             <div class="grille-champs">
               <div class="champ"><label :for="`nom-${f.id}`">Nom</label><input :id="`nom-${f.id}`" v-model="reglages.nom" required maxlength="150"></div>
@@ -511,8 +526,21 @@ code { font-size: 0.85em; }
 .cibles legend { font-weight: 600; padding: 0 4px; }
 .reseaux { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px 16px; }
 .reseau { display: grid; gap: 2px; }
+/* Les visuels d'abord : une colonne sur téléphone, trois sur ordinateur ; le fichier qu'on règle
+   prend toute la largeur. Chaque visuel garde son format (9:16 par défaut). */
+.grille-visuels { display: grid; gap: 16px; grid-template-columns: 1fr; align-items: start; }
+@media (min-width: 900px) { .grille-visuels { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+.grille-visuels .visuel.ouvert { grid-column: 1 / -1; }
+.visuel { align-content: start; }
+.visuel header h3 { font-size: 0.92rem; }
+.cadre { position: relative; width: 100%; max-height: 80vh; border-radius: 12px; overflow: hidden; background: #000; display: grid; place-items: center; }
+.grille-visuels .cadre .miniature-video { width: 100%; height: 100%; aspect-ratio: auto; object-fit: cover; border: 0; border-radius: 0; }
+.sans-apercu { color: #ddd; }
+.cadre .lecture { position: absolute; inset: 0; margin: auto; width: 56px; height: 56px; display: grid; place-items: center; border-radius: 50%; background: rgb(0 0 0 / 55%); color: #fff; font-size: 1.4rem; }
 .video { display: flex; gap: 12px; align-items: flex-start; margin: 4px 0 8px; }
 .video p { margin: 0 0 4px; }
+.details summary { cursor: pointer; }
+.details p { margin: 4px 0; }
 .efface { color: var(--alerte, #8a5a00); }
 .groupe-jour { margin-top: 16px; }
 .titre-jour { margin: 0 0 8px; font-size: 1.05rem; }

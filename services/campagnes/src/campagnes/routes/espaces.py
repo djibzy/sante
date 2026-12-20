@@ -174,6 +174,10 @@ async def _supports(session: AsyncSession, contenus: set[UUID]) -> dict[UUID, li
                 "nom": f.nom,
                 "type_mime": f.type_mime,
                 "taille": f.taille,
+                # Le format du visuel (9:16, 4:5, 1:1, 16:9) : l'écran dit à quels réseaux il
+                # convient le mieux.
+                "largeur": f.largeur,
+                "hauteur": f.hauteur,
                 "cibles": list(f.cibles),
                 "libelles_cibles": [vues.CIBLES.get(c, c) for c in f.cibles],
                 "miniature": (

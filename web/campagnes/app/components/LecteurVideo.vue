@@ -33,17 +33,18 @@ onBeforeUnmount(() => { if (source.value) URL.revokeObjectURL(source.value) })
       <span v-else class="image vide" aria-hidden="true" />
       <span class="lecture" aria-hidden="true">{{ charge ? '…' : '▶' }}</span>
     </button>
-    <figcaption class="aide">{{ video.nom }} · {{ poids(video.taille) }}</figcaption>
+    <figcaption class="aide">{{ poids(video.taille) }}</figcaption>
     <p v-if="erreur" class="alerte alerte-erreur" role="alert">{{ erreur }}</p>
   </figure>
 </template>
 
 <style scoped>
-.lecteur { margin: 0; display: grid; gap: 4px; width: min(100%, 320px); }
-.video { width: 100%; max-height: 60vh; border-radius: 10px; background: #000; }
-.apercu { position: relative; padding: 0; border: 0; background: none; cursor: pointer; border-radius: 10px; overflow: hidden; }
-.apercu .image { width: 100%; aspect-ratio: 16 / 9; display: block; }
-.lecteur .apercu .image { width: 100%; height: auto; border-radius: 10px; }
+/* Le visuel d'abord : une vidéo verticale (9:16) occupe toute la largeur de sa carte. */
+.lecteur { margin: 0; display: grid; gap: 4px; width: 100%; }
+.video { width: 100%; aspect-ratio: 9 / 16; max-height: 80vh; object-fit: contain; border-radius: 12px; background: #000; }
+.apercu { position: relative; padding: 0; border: 0; background: #000; cursor: pointer; border-radius: 12px; overflow: hidden; }
+.lecteur .apercu .image { display: block; width: 100%; height: auto; aspect-ratio: 9 / 16; object-fit: cover; border: 0; border-radius: 0; }
 .vide { background: var(--fond-doux, #eee); }
-.lecture { position: absolute; inset: 0; margin: auto; width: 56px; height: 56px; display: grid; place-items: center; border-radius: 50%; background: rgb(0 0 0 / 60%); color: #fff; font-size: 1.5rem; }
+.lecture { position: absolute; inset: 0; margin: auto; width: 64px; height: 64px; display: grid; place-items: center; border-radius: 50%; background: rgb(0 0 0 / 55%); color: #fff; font-size: 1.6rem; }
+.lecteur figcaption { font-size: 0.8rem; overflow-wrap: anywhere; }
 </style>

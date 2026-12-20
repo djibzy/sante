@@ -108,6 +108,8 @@ async def test_un_fichier_se_depose_nettoye_et_se_range(client: AsyncClient, app
     vide = await ok(await client.get(liste, headers=PROPRIETAIRE))
     assert vide["fichiers"] == [] and len(vide["categories"]) == 9
     assert vide["taille_max"] == 20 * 1024 * 1024 and "santé" in vide["attestation"]
+    # Une vidéo tournée avec des intervenants qui ont accepté d'apparaître est admise.
+    assert "accepté d'y apparaître" in vide["attestation"]
 
     # Une photo de téléphone : son nom est assaini, sa position et son appareil sont retirés.
     photo = _photo()
