@@ -491,3 +491,38 @@ async def test_les_horaires_se_choisissent_avant_l_envoi(client: AsyncClient) ->
     # Une fermeture avant le jour de la mission est refusée.
     avant = await _publier(client, ref, PROPRIETAIRE, ferme_le="2026-11-30T20:00:00Z")
     assert avant.status_code == 422
+
+
+async def test_le_compte_tiktok_suit_la_mission_et_le_visuel_dit_son_format(
+    client: AsyncClient,
+) -> None:
+    """Le compte TikTok est gardé même quand TikTok n'est pas un réseau de la mission : il part sur
+    le statut WhatsApp et dans les relais. Chaque support dit ses dimensions, pour que l'écran
+    du bénévole conseille les réseaux qui lui conviennent le mieux."""
+    await nommer_editeur(client)
+    ca = await lancer(client, await campagne(client))
+    ref = ca["reference"]
+    awa, _ = await benevole(client, 10, [ref])
+    visuel = await ok(
+        await client.post(
+            f"{API}/campagnes/{ref}/fichiers",
+            headers=PROPRIETAIRE,
+            files={"fichier": ("visuel.png", _png(), "image/png")},
+            data={"atteste": "true", "categorie": "support", "pour_benevoles": "true"},
+        ),
+        201,
+    )
+    tiktok = "https://www.tiktok.com/@parlonsvih"
+    await ok(
+        await _publier(
+            client, ref, PROPRIETAIRE, fichiers=[visuel["id"]], liens_comptes={"tiktok": tiktok}
+        ),
+        201,
+    )
+    (plan_,) = await _plans_ouverts(client, awa)
+    par_reseau = {o["reseau"]: o for o in plan_["offres"]}
+    assert "tiktok" not in par_reseau
+    assert par_reseau["whatsapp"]["lien_tiktok"] == tiktok
+    assert par_reseau["facebook"]["lien_tiktok"] == tiktok
+    (support,) = par_reseau["facebook"]["supports"]
+    assert support["largeur"] and support["hauteur"]

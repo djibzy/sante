@@ -9,8 +9,9 @@ Une vidéo peut porter une miniature (une image, nettoyée comme les autres) : r
 suit sa vidéo. Les vidéos et leurs miniatures s'effacent un jour après la clôture de la campagne
 (`entretien.effacer_les_videos`), pour ne pas remplir le disque.
 
-Un fichier ne se relit pas tout seul : celui qui dépose atteste qu'il ne contient ni donnée
-personnelle ni information de santé sur une personne.
+Un fichier ne se relit pas tout seul : celui qui dépose atteste que les personnes qu'on y voit
+ont accepté d'y apparaître, et qu'il ne contient ni liste de personnes ni information de santé sur
+une personne. Une vidéo tournée avec des intervenants, leur visage à l'écran, est donc admise.
 """
 
 import hashlib
@@ -28,8 +29,9 @@ from campagnes.models import Fichier, ReleveDigital
 
 PIXELS_MAX = 50_000_000
 ATTESTATION = (
-    "Ce fichier ne contient ni donnée personnelle (liste de noms, feuille de présence, photo "
-    "d'une personne sans son accord écrit) ni information de santé sur une personne."
+    "Les personnes qu'on voit dans ce fichier (intervenants, équipe) ont accepté d'y apparaître. "
+    "Il ne contient ni liste de noms ou feuille de présence, ni information de santé sur une "
+    "personne."
 )
 TYPES_ADMIS = "image (PNG, JPEG, WebP), PDF, audio (MP3, M4A, Ogg) ou vidéo MP4"
 _VIDEO = (b"isom", b"iso2", b"iso5", b"iso6", b"mp41", b"mp42", b"avc1", b"M4V ", b"MSNV", b"dash")

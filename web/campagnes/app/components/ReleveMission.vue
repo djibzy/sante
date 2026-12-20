@@ -4,7 +4,14 @@ import type { Comptage, MissionDigitale, Offre, Releve } from '~/types/campagnes
 // Une mission digitale du bénévole : ce qu'il publie (texte validé, consignes), puis ses
 // compteurs. Les compteurs sont cumulatifs : un nouveau relevé remplace le précédent, pour la
 // même publication. Une capture d'écran peut être jointe en preuve ; aucun accès au compte.
-const props = defineProps<{ mission: MissionDigitale; offre: Offre | null; ouverte: boolean }>()
+const props = defineProps<{
+  mission: MissionDigitale
+  offre: Offre | null
+  ouverte: boolean
+  // La même publication prise pour un autre réseau, plus haut, avec les mêmes fichiers : ils ne
+  // se téléchargent pas une deuxième fois.
+  memesFichiersQue?: string
+}>()
 const emit = defineEmits<{ enregistre: [] }>()
 const { appeler } = useApiCampagnes()
 const champCapture = ref<HTMLInputElement | null>(null)
@@ -103,7 +110,8 @@ async function declarer() {
 
     <template v-if="offre && active">
       <p v-if="offre.consignes" class="aide">{{ offre.consignes }}</p>
-      <PartageReseau :offre="offre" />
+      <p v-if="memesFichiersQue" class="aide">Même fichier que pour {{ memesFichiersQue }}, plus haut : inutile de le télécharger à nouveau.</p>
+      <PartageReseau :offre="offre" :sans-fichiers="!!memesFichiersQue" />
     </template>
 
     <template v-if="releve">

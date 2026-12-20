@@ -83,9 +83,9 @@ envoyer en photo. Le reste de ce guide est pour l'équipe.
 **Les fichiers** (onglet **Fichiers**). Supports à diffuser, scripts, quiz, logos, preuves en
 totaux : image, PDF, audio (une version enregistrée en bambara, par exemple) ou vidéo MP4,
 20 Mo au plus par fichier (200 Mo pour une vidéo), 2 Go par campagne. Seuls le propriétaire et la direction déposent,
-en attestant que le fichier ne contient ni donnée personnelle ni information de santé sur une
-personne : **jamais une liste de noms, une feuille de présence remplie ou une photo de personne
-sans son accord écrit**. Pour chaque fichier, vous décidez s'il est remis aux bénévoles (ils le
+en attestant que les personnes qu'on y voit ont accepté d'y apparaître et qu'il ne contient
+aucune information de santé sur une personne : une vidéo tournée avec vos intervenants, leur
+visage à l'écran, est admise ; **jamais une liste de noms ni une feuille de présence remplie**. Pour chaque fichier, vous décidez s'il est remis aux bénévoles (ils le
 téléchargent dans **Missions digitales → Supports à télécharger**) et aux partenaires (dans leur
 espace). Un fichier **joint à un contenu** fait partie de sa version : le déposer ou le retirer
 la remet à valider, et les bénévoles ne le reçoivent qu'une fois la version validée. Une image

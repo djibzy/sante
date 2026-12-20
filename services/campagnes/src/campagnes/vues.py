@@ -553,6 +553,37 @@ def peut_repondre(a: Affectation, c: Campagne) -> bool:
     )
 
 
+def ligne_parcours(
+    ident: UUID,
+    c: Campagne,
+    titre: str,
+    jour: date | None,
+    terrain: bool,
+    nature: str | None,
+    reseau: str | None,
+    resultat: str,
+    libelle_resultat: str,
+    points: int,
+) -> dict[str, Any]:
+    """Une mission dans l'historique du bénévole : ce qu'elle était et ce qu'elle a rapporté."""
+    return {
+        "id": ident,
+        "campagne": c.reference,
+        "nom_campagne": c.nom,
+        "titre": titre,
+        "jour": jour,
+        "genre": "terrain" if terrain else "digitale",
+        "libelle_genre": (
+            LIBELLES_NATURE[NatureActivite(nature or "terrain")]
+            if terrain
+            else f"Publication · {nom_reseau(reseau or '')}"
+        ),
+        "resultat": resultat,
+        "libelle_resultat": libelle_resultat,
+        "points": points,
+    }
+
+
 def mission(a: Affectation, c: Campagne, lieu: str, nature: str = "terrain") -> dict[str, Any]:
     """Mission de terrain, pour le bénévole à qui elle est confiée."""
     return {
@@ -596,6 +627,9 @@ def offre(o: OffreDigitale, c: Contenu, campagne_: Campagne, *, equipe: bool) ->
         # Le lien du compte de la structure sur ce réseau (chaîne WhatsApp, page Facebook) :
         # ajouté à la légende, pour que ceux qui voient la publication suivent le compte.
         "lien_page": lien_du_compte(c, o.reseau) if approuvee else "",
+        # Le compte TikTok de la structure : sur un statut WhatsApp (qui rend le lien cliquable)
+        # et quand le bénévole relaie sur WhatsApp une vidéo faite pour un réseau qu'il n'a pas.
+        "lien_tiktok": lien_du_compte(c, "tiktok") if approuvee else "",
         "mesures": [{"cle": m, "libelle": MESURES[m]} for m in mesures_admises(o.reseau, o.format)],
         "lien_possible": (o.reseau, o.format) not in SANS_LIEN,
     }

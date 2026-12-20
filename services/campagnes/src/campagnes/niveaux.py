@@ -89,3 +89,43 @@ class Participation:
         if self.absences >= 2:
             raisons.append(f"{self.absences} absences")
         return raisons
+
+
+# Ce que chaque mission rapporte, mission par mission : pour l'historique du bénévole. Les mêmes
+# points que `Participation.points`, ligne à ligne (la somme peut descendre sous zéro ici ; le
+# total, lui, ne descend jamais sous zéro).
+RESULTATS = {
+    "present": ("Présent", 3),
+    "absent": ("Absent", -2),
+    "relue": ("Preuve relue", 3),
+    "a_relire": ("Preuve envoyée, à relire", 1),
+    "refusee": ("Preuve refusée", 0),
+    "sans_preuve": ("Sans preuve", -1),
+    "a_venir": ("À venir", 0),
+    "a_noter": ("Présence pas encore notée", 0),
+}
+
+
+def resultat(terrain: bool, passee: bool, presence: str | None, statut_releve: str | None) -> str:
+    """Le résultat d'une mission (clé de `RESULTATS`), d'après ce que la coordination a noté."""
+    if terrain:
+        if presence == "present":
+            return "present"
+        if presence == "absent":
+            return "absent"
+        return "a_noter" if passee else "a_venir"
+    if statut_releve == "relu":
+        return "relue"
+    if statut_releve == "rejete":
+        return "refusee"
+    if statut_releve is not None:
+        return "a_relire"
+    return "sans_preuve" if passee else "a_venir"
+
+
+def prochain_niveau(points: int) -> tuple[str, int] | None:
+    """Le niveau suivant et les points qui manquent pour l'atteindre ; aucun au sommet."""
+    for seuil, _, libelle in reversed(NIVEAUX):
+        if points < seuil:
+            return libelle, seuil - points
+    return None

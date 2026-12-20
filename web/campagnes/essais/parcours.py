@@ -438,12 +438,18 @@ def main() -> int:
         succes(awa, "votre présence est confirmée")
 
         controle.aller(awa, "/benevole/digital", "missions digitales")
+        # Ses réseaux, cochés une fois et gardés sur son téléphone : seules les publications
+        # faites pour eux s'affichent ; « Prête pour » les cite sans être cliquable.
+        expect(awa.get_by_role("heading", name="Où publiez-vous ?")).to_be_visible()
+        awa.get_by_role("checkbox", name="Facebook").check()
+        awa.get_by_role("button", name="Voir mes missions").click()
+        expect(awa.get_by_text("Mes réseaux :")).to_be_visible()
         offre = awa.locator("article", has_text="Publier sur Facebook")
-        # La mission d'un bloc : on choisit d'abord où publier, puis la légende et les fichiers.
-        expect(offre.get_by_text("Où allez-vous publier ?")).to_be_visible()
-        offre.get_by_role("radio", name=re.compile("^Facebook")).check()
+        expect(offre.get_by_text("Prête pour :")).to_be_visible()
+        offre.get_by_role("button", name="Télécharger et publier").click()
         expect(offre).to_contain_text("Le dépistage est gratuit et confidentiel")
-        expect(offre.get_by_role("button", name=re.compile("^Tout télécharger"))).to_be_visible()
+        # Pas de fichier dans cette mission : rien à télécharger, la légende seule.
+        expect(offre.get_by_text("Pas de fichier dans cette mission")).to_be_visible()
         expect(offre.get_by_role("button", name="Copier la légende")).to_be_visible()
         controle.verifier(awa, "missions digitales")
         offre.get_by_role("button", name="Je prends cette publication").click()
@@ -756,7 +762,7 @@ def main() -> int:
         logos.get_by_label("Image (PNG, JPEG ou WebP)").set_input_files(
             {"name": "Ruban rouge.png", "mimeType": "image/png", "buffer": IMAGE}
         )
-        logos.get_by_label(re.compile("Ce fichier ne contient ni donnée personnelle")).check()
+        logos.get_by_label(re.compile("Les personnes qu.on voit dans ce fichier")).check()
         logos.get_by_role("button", name="Déposer cette image").click()
         succes(proprio, "Image « Ruban rouge.png » déposée")
         logos.get_by_role("button", name="Ajouter : symbole du thème").click()
@@ -958,7 +964,8 @@ def main() -> int:
 
         # Cheick change d'avis : depuis « Mon compte », il supprime son compte et ses données.
         controle.aller(cheick, "/compte", "mon compte")
-        expect(cheick.get_by_text("votre fiche de bénévole")).to_be_visible()
+        garde = cheick.get_by_text("Campagnes garde sur vous")
+        expect(garde).to_contain_text("votre fiche de bénévole")
         controle.verifier(cheick, "mon compte")
         cheick.get_by_role("button", name="Supprimer mon compte…").click()
         cheick.get_by_label("Mot de passe", exact=True).fill(MOT_DE_PASSE_PUBLIC)
@@ -1113,7 +1120,7 @@ def main() -> int:
         expect(tableau).to_contain_text("Affiche de la campagne.png")
         proprio.get_by_label("Les remettre aux bénévoles de la campagne.").check()
         proprio.get_by_label("Les remettre aux partenaires, dans leur espace.").check()
-        proprio.get_by_label(re.compile("Ce fichier ne contient ni donnée personnelle")).check()
+        proprio.get_by_label(re.compile("Les personnes qu.on voit dans ce fichier")).check()
         controle.verifier(proprio, "fichiers")
         proprio.get_by_role("button", name="Valider et déposer").click()
         succes(proprio, "« Affiche de la campagne.png » déposé")
@@ -1130,7 +1137,7 @@ def main() -> int:
         # Un fichier joint à aucune mission est rangé en bas, avec les autres supports.
         expect(awa.get_by_role("heading", name="Autres supports de la campagne")).to_be_visible()
         with awa.expect_download() as support:
-            awa.get_by_role("button", name=re.compile("^Télécharger")).click()
+            awa.get_by_role("button", name=re.compile("^Télécharger(?! et publier)")).click()
         if support.value.suggested_filename != "Affiche de la campagne.png":
             controle.erreurs.append("supports : nom du fichier inattendu")
         controle.verifier(awa, "supports de la bénévole")
