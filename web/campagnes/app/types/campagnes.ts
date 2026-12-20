@@ -532,6 +532,8 @@ export interface AnalyseFichierKit {
   libelle_forme: string
   compatibles: string[]
   cibles: string[]
+  /** Une image nommée « couverture » ou « miniature » : l'image d'aperçu d'une vidéo. */
+  couverture?: boolean
 }
 
 export interface TableauDigital {

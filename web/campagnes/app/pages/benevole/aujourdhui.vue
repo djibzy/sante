@@ -1,9 +1,10 @@
 <script setup lang="ts">
 import type { ApercuBenevole, EspaceDigital, MissionDigitale, Offre, Plan, Role, SupportMission, SupportsBenevole } from '~/types/campagnes'
 
-// « Aujourd'hui » : le seul écran dont un bénévole a besoin pendant une campagne digitale. Sa
-// publication du jour, le texte à copier, la vidéo, et « J'ai publié ». Le reste (compteurs,
-// missions de terrain, jours passés) reste à un lien, en bas.
+// « Aujourd'hui » : le seul écran dont un bénévole a besoin pendant une campagne digitale. Ses
+// missions du jour, chacune dans le même ordre (MissionBenevole) : il la prend, dit où il publie,
+// prend son kit, copie le texte, publie. Le reste (compteurs, missions de terrain, jours passés)
+// reste à un lien, en bas.
 useSeoMeta({ title: 'Aujourd\'hui', robots: 'noindex' })
 const { appeler } = useApiCampagnes()
 const { moi, quandPret } = useMoi()
@@ -11,7 +12,6 @@ const espace = ref<EspaceDigital | null>(null)
 const erreur = ref('')
 const envoi = ref<string | null>(null) // l'offre ou la mission en cours d'envoi
 const recue = ref<string | null>(null) // la mission que l'on vient de déclarer publiée
-const partagee = ref<string | null>(null) // la mission dont le kit vient d'être partagé
 // « ?apercu=CA-101 » : la coordination voit l'écran d'un bénévole qui n'a encore rien pris.
 // Lecture seule : les gestes du bénévole ne partent pas.
 const route = useRoute()
@@ -45,22 +45,31 @@ async function charger() {
 type Campagne = EspaceDigital['campagnes'][number]
 const jour = aujourdHui()
 const ouvertes = computed(() => (espace.value?.campagnes ?? []).filter(c => c.ouverte))
-const duJour = (c: Campagne) => c.missions.filter(m => m.jour === jour && m.statut !== 'annulee')
-const planDuJour = (c: Campagne) => c.plans.find(p => p.jour === jour && p.ouvert)
-const aChoisir = (c: Campagne) => {
-  const p = planDuJour(c)
-  return p && p.restants ? p.offres.filter(o => !o.choisie && !o.mission_id) : []
-}
 const prochainJour = (c: Campagne) => c.plans.filter(p => p.jour > jour && p.ouvert).map(p => p.jour).sort()[0]
-const rien = computed(() => !!espace.value && ouvertes.value.every(c => !duJour(c).length && !aChoisir(c).length))
 
-function offreDe(c: Campagne, m: MissionDigitale): Offre | null {
+/** Les missions de l'écran : les réseaux d'un même texte forment une seule mission. Celles prises
+ * aujourd'hui d'abord, puis celles qu'on peut encore prendre. */
+interface Groupe { cle: string; plan: Plan; titre: string; offres: Offre[]; missions: MissionDigitale[] }
+function groupes(c: Campagne): Groupe[] {
+  const liste: Groupe[] = []
   for (const p of c.plans) {
-    const o = p.offres.find(x => x.id === m.offre_id)
-    if (o) return o
+    const enCours = !!p.ouvert && p.jour <= jour && (p.fin ?? p.jour) >= jour
+    const parTexte = new Map<string, Offre[]>()
+    for (const o of p.offres) {
+      const cle = o.groupe !== undefined ? `g${o.groupe}` : o.id
+      parTexte.set(cle, [...(parTexte.get(cle) ?? []), o])
+    }
+    for (const [cle, offres] of parTexte) {
+      const ids = new Set(offres.map(o => o.id))
+      const missions = c.missions.filter(m => ids.has(m.offre_id) && m.jour === jour && m.statut !== 'annulee')
+      const libres = offres.some(o => !o.choisie && !o.mission_id)
+      if (!missions.length && !(enCours && p.restants && libres)) continue
+      liste.push({ cle: `${p.id}-${cle}`, plan: p, titre: offres[0]!.titre.split(' · ')[0] ?? offres[0]!.titre, offres: offres.map(o => kit(c, o)), missions })
+    }
   }
-  return null
+  return liste.sort((a, b) => Number(!a.missions.length) - Number(!b.missions.length))
 }
+const rien = computed(() => !!espace.value && ouvertes.value.every(c => !groupes(c).length))
 
 /** Le kit d'une publication : les fichiers joints à son texte ; sans eux, les vidéos et affiches
  * remises pour la campagne, celles faites pour ce réseau d'abord. */
@@ -77,15 +86,15 @@ function kit(c: Campagne, o: Offre): Offre {
   return { ...o, supports: choisis }
 }
 
-async function prendre(plan: Plan, offre: Offre) {
+async function prendre(plan: Plan, offres: Offre[]) {
   erreur.value = ''
   if (apercu.value) {
     note.value = SANS_EFFET
     return
   }
-  envoi.value = offre.id
+  envoi.value = 'prendre'
   try {
-    await appeler('/api/v1/espace-benevole/digital/choix', { method: 'POST', body: { plan_id: plan.id, offres: [offre.id] } })
+    await appeler('/api/v1/espace-benevole/digital/choix', { method: 'POST', body: { plan_id: plan.id, offres: offres.map(o => o.id) } })
   } catch (e) {
     erreur.value = messageApi(e)
   } finally {
@@ -169,42 +178,13 @@ quandPret(async () => {
 
       <template v-for="c in ouvertes" :key="c.reference">
         <MarqueCampagne class="marque-du-jour" :reference="c.reference" :nom="c.nom" :identite="c.identite" niveau="p" :taille="40" />
-        <!-- Ma publication du jour, déjà choisie. -->
-        <article v-for="m in duJour(c)" :key="m.id" class="carte publication">
-          <p class="sur-titre">{{ c.nom }} · {{ m.nom_reseau }}</p>
-          <h2>{{ m.titre }}</h2>
-          <KitDuJour v-if="offreDe(c, m)?.texte_publication && !m.releve && !attend(m.id)" :offre="kit(c, offreDe(c, m)!)" :apercu="!!apercu" @partage="partagee = m.id" />
-          <p v-else class="alerte alerte-info" role="note">Le texte est en cours de nouvelle validation : attendez avant de publier.</p>
-
-          <div v-if="!m.releve && attend(m.id)" class="fait attente" role="status">
-            <strong>✓ Noté sur votre téléphone.</strong>
-            <span>Pas de réseau pour l'instant : ce sera envoyé tout seul dès qu'il revient. Gardez cette page ouverte ou revenez plus tard, avant le {{ formaterDateHeure(m.rapports_jusquau) }}.</span>
-          </div>
-          <div v-else-if="m.releve" class="fait" role="status">
-            <strong>✓ {{ recue === m.id ? 'Merci ! C\'est noté.' : 'Publié. Merci !' }}</strong>
-            <NuxtLink to="/benevole/digital">Ajouter mes vues et partages (si vous les voyez)</NuxtLink>
-          </div>
-          <div v-else-if="offreDe(c, m)?.texte_publication" class="confirmer" :class="{ attendu: partagee === m.id }">
-            <p v-if="partagee === m.id" class="question">C'est partagé sur {{ m.nom_reseau }} ?</p>
-            <button type="button" class="bouton bouton-large grand" :disabled="envoi === m.id" @click="publie(m)">
-              {{ partagee === m.id ? 'Oui, c\'est partagé' : 'J\'ai déjà partagé' }}
-            </button>
-          </div>
-        </article>
-
-        <!-- Rien de choisi encore : les publications proposées pour aujourd'hui. -->
-        <template v-if="aChoisir(c).length">
-          <h2 class="choix">{{ duJour(c).length ? 'Vous pouvez en publier une autre' : 'Choisissez votre publication du jour' }}</h2>
-          <p v-if="estAujourdHui(planDuJour(c)?.fermeture)" class="aide">À choisir avant {{ heureDe(planDuJour(c)?.fermeture) }}.</p>
-          <article v-for="o in aChoisir(c)" :key="o.id" class="carte publication">
-            <p class="sur-titre">{{ c.nom }} · {{ o.nom_reseau }}</p>
-            <h3>{{ o.titre }}</h3>
-            <blockquote v-if="o.texte_publication" class="apercu">{{ o.texte_publication }}</blockquote>
-            <button type="button" class="bouton bouton-large" :disabled="envoi === o.id" @click="prendre(planDuJour(c)!, o)">
-              Je publie celle-ci
-            </button>
-          </article>
-        </template>
+        <MissionBenevole
+          v-for="g in groupes(c)" :key="g.cle"
+          :campagne="c.nom" :titre="g.titre" :offres="g.offres" :missions="g.missions"
+          :restants="g.plan.restants ?? 0" :fermeture="g.plan.fermeture" :apercu="!!apercu"
+          :envoi="envoi" :attend="attend" :recue="recue"
+          @prendre="offres => prendre(g.plan, offres)" @publie="publie"
+        />
       </template>
 
       <div v-if="rien" class="carte vide">
@@ -233,19 +213,6 @@ quandPret(async () => {
 h1 { font-size: 1.6rem; margin-bottom: 0; }
 h2 { font-size: 1.2rem; margin: 0.2rem 0 0.6rem; }
 h3 { font-size: 1.05rem; margin: 0.2rem 0 0.4rem; }
-.choix { margin-top: 1.4rem; }
-.publication { padding: 16px; margin: 14px 0; display: grid; gap: 10px; }
-.publication .sur-titre { margin: 0; }
-.etape { margin: 6px 0 0; font-weight: 700; }
-blockquote { margin: 0; padding: 10px 12px; border-left: 3px solid var(--primaire); background: var(--fond-doux); border-radius: 0 8px 8px 0; white-space: pre-wrap; user-select: all; }
-.apercu { max-height: 6.5em; overflow: hidden; }
-.bouton-large { text-align: center; }
-.grand { font-size: 1.15rem; padding-block: 14px; margin-top: 6px; }
-.fait { display: grid; gap: 6px; padding: 12px; border-radius: 8px; background: var(--succes-clair, #e8f5ee); color: var(--succes, #1d7a46); }
-.fait a { color: inherit; }
 .vide { padding: 16px; margin: 14px 0; }
-.confirmer { display: grid; gap: 8px; }
-.confirmer.attendu { padding: 14px; border-radius: 14px; background: var(--primaire-clair); }
-.question { margin: 0; font-weight: 800; font-size: 1.15rem; }
 .plus { display: flex; flex-wrap: wrap; gap: 6px 16px; margin-top: 24px; font-size: 0.95rem; }
 </style>
