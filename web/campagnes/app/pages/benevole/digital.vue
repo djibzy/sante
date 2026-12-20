@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { EspaceDigital, Offre, Plan, SupportMission, SupportsBenevole } from '~/types/campagnes'
+import type { EspaceDigital, MissionDigitale, Offre, Plan, SupportMission, SupportsBenevole } from '~/types/campagnes'
 
 // Missions digitales du bénévole : les publications proposées par la direction (texte validé),
 // celles qu'il a prises, et ses compteurs. Il publie sur son propre compte, s'il le veut bien.
@@ -39,7 +39,7 @@ const aProposer = (plan: Plan) => plan.offres.filter(o => !o.choisie && !o.missi
 function missionsDu(plan: Plan): { cle: string; titre: string; consignes: string; offres: Offre[]; videos: SupportMission[] }[] {
   const groupes = new Map<string, Offre[]>()
   for (const o of aProposer(plan)) {
-    const cle = o.groupe !== undefined ? `g${o.groupe}` : o.id
+    const cle = o.groupe !== undefined ? `${plan.id}:g${o.groupe}` : o.id
     groupes.set(cle, [...(groupes.get(cle) ?? []), o])
   }
   return [...groupes.entries()].map(([cle, offres]) => {
@@ -119,15 +119,63 @@ const nomsMesReseaux = computed(() => RESEAUX_PERSO.filter(r => mesReseaux.value
 const pourMoi = (offres: Offre[]) => offres.filter(o => mesReseaux.value?.includes(o.reseau))
 const libelleOffre = (o: Offre) => `${o.nom_format} ${o.nom_reseau}`
 
-/** Le conseil de format, d'après les dimensions du premier visuel de la mission. */
-function conseilFormat(videos: SupportMission[], offres: Offre[]): string {
-  const s = [...videos, ...offres.flatMap(o => o.supports ?? [])].find(x => x.largeur && x.hauteur)
-  if (!s) return ''
-  const r = s.hauteur! / s.largeur!
-  if (r >= 1.6) return 'Format vertical 9:16 : le mieux pour les Reels, les stories, TikTok et le statut WhatsApp.'
-  if (r >= 1.15) return 'Format 4:5 : le mieux pour les publications et carrousels Instagram et Facebook.'
-  if (r >= 0.9) return 'Format carré 1:1 : le mieux pour les publications Facebook et Instagram.'
-  return 'Format horizontal 16:9 : le mieux pour YouTube et les vidéos Facebook.'
+/** Les fichiers de la mission pour mes réseaux, chacun une seule fois : un même fichier qui
+ * sert plusieurs réseaux (la vidéo 9:16 pour TikTok, les Reels et le statut WhatsApp) ne se
+ * télécharge qu'une fois. Des fichiers différents (une affiche pour le statut, une vidéo pour
+ * TikTok) se téléchargent chacun, avec les publications qu'ils servent. */
+interface FichierMission { support: SupportMission; pour: Offre[]; conseil: string }
+function fichiersDe(offres: Offre[]): FichierMission[] {
+  const fichiers = new Map<string, FichierMission>()
+  for (const o of offres) {
+    for (const s of o.supports ?? []) {
+      const f = fichiers.get(s.id) ?? { support: s, pour: [], conseil: '' }
+      f.pour.push(o)
+      fichiers.set(s.id, f)
+    }
+  }
+  // Le conseil d'un format, une seule fois : sous le premier fichier de ce format.
+  const dits = new Set<string>()
+  for (const f of fichiers.values()) {
+    const conseil = formatDe(f.support)?.conseil ?? ''
+    if (conseil && !dits.has(conseil)) { f.conseil = conseil; dits.add(conseil) }
+  }
+  return [...fichiers.values()]
+}
+const estVideo = (s: SupportMission) => s.type_mime.startsWith('video/')
+const estImage = (s: SupportMission) => s.type_mime.startsWith('image/')
+
+/** Le format d'un visuel, d'après ses dimensions, et les publications où il passe le mieux. */
+function formatDe(s: SupportMission): { nom: string; conseil: string } | null {
+  if (!s.largeur || !s.hauteur) return null
+  const r = s.hauteur / s.largeur
+  if (r >= 1.6) return { nom: '9:16', conseil: 'Le 9:16 est le format de TikTok, des Reels Instagram et Facebook, des stories et du statut WhatsApp.' }
+  if (r >= 1.15) return { nom: '4:5', conseil: 'Le 4:5 est le meilleur format pour les publications Instagram et Facebook.' }
+  if (r >= 0.9) return { nom: '1:1', conseil: 'Le carré 1:1 passe partout : Facebook, Instagram et statut WhatsApp.' }
+  return { nom: '16:9', conseil: 'Le 16:9 est le format de YouTube et des vidéos Facebook.' }
+}
+/** « Vidéo 9:16 », « Visuel 4:5 », « Fichier ». */
+const nomFichier = (s: SupportMission) =>
+  [estVideo(s) ? 'Vidéo' : estImage(s) ? 'Affiche' : 'Fichier', formatDe(s)?.nom].filter(Boolean).join(' ')
+
+// Les fichiers déjà téléchargés sur cet écran : le bouton le dit, pour ne pas le reprendre.
+const telecharges = reactive<Record<string, boolean>>({})
+function boutonFichier(s: SupportMission): string {
+  if (telecharges[s.id]) return estVideo(s) ? 'Vidéo téléchargée' : estImage(s) ? 'Affiche téléchargée' : 'Fichier téléchargé'
+  return estVideo(s) ? 'Télécharger la vidéo' : estImage(s) ? 'Télécharger l\'affiche' : 'Télécharger le fichier'
+}
+async function telechargerFichier(f: { id: string; nom: string }) {
+  erreur.value = ''
+  try {
+    await telecharger(`/api/v1/fichiers/${f.id}`, f.nom)
+    telecharges[f.id] = true
+  } catch (e) { erreur.value = messageApi(e) }
+}
+/** La phrase au-dessus des fichiers : un seul pour toutes ses publications, ou chacun le sien. */
+function resumeFichiers(offres: Offre[]): string {
+  const n = fichiersDe(offres).length
+  if (!n) return 'Pas de fichier dans cette mission : publiez la légende seule.'
+  if (n === 1) return offres.length > 1 ? `Un seul fichier pour vos ${offres.length} publications : téléchargez-le une fois.` : ''
+  return `${n} fichiers différents : chacun dit pour quelle publication.`
 }
 
 const ouvert = reactive<Record<string, boolean>>({})
@@ -139,9 +187,19 @@ function texteRelais(offres: Offre[]): string {
   return [o?.texte_publication ?? '', tiktok ? `Regardez la vidéo et abonnez-vous à notre TikTok : ${tiktok}` : ''].filter(Boolean).join('\n\n')
 }
 const lienWhatsApp = (offres: Offre[]) => `https://wa.me/?text=${encodeURIComponent(texteRelais(offres))}`
-async function telechargerVideo(v: SupportMission) {
-  erreur.value = ''
-  try { await telecharger(`/api/v1/fichiers/${v.id}`, v.nom) } catch (e) { erreur.value = messageApi(e) }
+
+/** Une publication prise pour plusieurs réseaux donne une mission par réseau : ses fichiers ne
+ * se proposent qu'une fois, sur la première. Rend la publication où ils sont déjà, ou ''. */
+function memesFichiersQue(missions: MissionDigitale[], plans: Plan[], index: number): string {
+  const ids = (offreDe(plans, missions[index]!.offre_id)?.supports ?? []).map(s => s.id)
+  if (!ids.length) return ''
+  for (const avant of missions.slice(0, index)) {
+    if (avant.statut === 'annulee' || !avant.rapports_ouverts) continue
+    const o = offreDe(plans, avant.offre_id)
+    const vus = new Set((o?.supports ?? []).map(s => s.id))
+    if (o && ids.every(id => vus.has(id))) return libelleOffre(o)
+  }
+  return ''
 }
 
 /** Un relevé vient d'être envoyé : la carte de la mission le dit, la page se relit. */
@@ -205,7 +263,21 @@ quandPret(charger, ['benevole'])
                   </p>
                   <button v-if="!ouvert[m.cle]" type="button" class="bouton" @click="ouvert[m.cle] = true; reseauChoisi[m.cle] = pourMoi(m.offres)[0]!.id">Télécharger et publier</button>
                   <template v-else>
-                    <p v-if="conseilFormat(m.videos, m.offres)" class="conseil">{{ conseilFormat(m.videos, m.offres) }} Ce que vous téléchargez convient à : {{ pourMoi(m.offres).map(libelleOffre).join(', ') }}.</p>
+                    <section class="a-telecharger" :aria-label="`À télécharger : ${m.titre}`">
+                      <p v-if="resumeFichiers(pourMoi(m.offres))" class="aide">{{ resumeFichiers(pourMoi(m.offres)) }}</p>
+                      <div v-for="f in fichiersDe(pourMoi(m.offres))" :key="f.support.id" class="fichier">
+                        <p><strong>{{ nomFichier(f.support) }}</strong> <span class="aide">· {{ poids(f.support.taille) }}</span></p>
+                        <p class="aide">Pour : {{ f.pour.map(libelleOffre).join(', ') }}</p>
+                        <p v-if="f.conseil" class="conseil">{{ f.conseil }}</p>
+                        <div class="boutons">
+                          <button
+                            type="button" class="bouton bouton-petit" :class="{ 'bouton-secondaire': telecharges[f.support.id] }"
+                            @click="telechargerFichier(f.support)"
+                          >{{ boutonFichier(f.support) }}</button>
+                          <button v-if="f.support.miniature" type="button" class="bouton-texte" @click="telechargerFichier(f.support.miniature)">Couverture seule</button>
+                        </div>
+                      </div>
+                    </section>
                     <p v-if="m.consignes" class="aide">{{ m.consignes }}</p>
                     <div v-if="pourMoi(m.offres).length > 1" class="legendes" role="group" aria-label="Légende pour">
                       <span class="aide">Légende pour :</span>
@@ -215,7 +287,7 @@ quandPret(charger, ['benevole'])
                       >{{ libelleOffre(o) }}</button>
                     </div>
                     <PartageReseau
-                      v-if="offreChoisie(m.offres, m.cle)" :offre="offreChoisie(m.offres, m.cle)!"
+                      v-if="offreChoisie(m.offres, m.cle)" :offre="offreChoisie(m.offres, m.cle)!" sans-fichiers
                       :autres="pourMoi(m.offres).filter(o => o.id !== reseauChoisi[m.cle])"
                     >
                       <button type="button" class="bouton bouton-secondaire bouton-petit" :disabled="envoi || !p.restants" @click="prendre(p, pourMoi(m.offres))">Je prends cette publication</button>
@@ -230,7 +302,7 @@ quandPret(charger, ['benevole'])
                   <p class="aide">Faite pour {{ [...new Set(m.offres.map(o => o.nom_reseau))].join(', ') }}. Vous pouvez quand même la relayer sur WhatsApp<template v-if="m.offres.some(o => o.lien_tiktok)">, avec le lien de notre TikTok</template>.</p>
                   <blockquote class="texte-relais">{{ texteRelais(m.offres) }}</blockquote>
                   <div class="boutons">
-                    <button v-for="v in m.videos" :key="v.id" type="button" class="bouton bouton-secondaire bouton-petit" @click="telechargerVideo(v)">Télécharger la vidéo</button>
+                    <button v-for="v in m.videos" :key="v.id" type="button" class="bouton bouton-secondaire bouton-petit" @click="telechargerFichier(v)">{{ boutonFichier(v) }}</button>
                     <a class="bouton bouton-petit" :href="lienWhatsApp(m.offres)" target="_blank" rel="noopener noreferrer">Relayer sur WhatsApp</a>
                   </div>
                 </article>
@@ -254,7 +326,8 @@ quandPret(charger, ['benevole'])
         </p>
         <div class="liste-cartes">
           <ReleveMission
-            v-for="m in c.missions" :key="m.id" :mission="m" :offre="offreDe(c.plans, m.offre_id)"
+            v-for="(m, i) in c.missions" :key="m.id" :mission="m" :offre="offreDe(c.plans, m.offre_id)"
+            :memes-fichiers-que="memesFichiersQue(c.missions, c.plans, i)"
             :ouverte="c.ouverte" @enregistre="apresReleve"
           />
         </div>
@@ -297,6 +370,10 @@ blockquote { margin: 4px 0; padding: 8px 12px; border-left: 3px solid var(--prim
 .bouton-texte { border: 0; background: none; padding: 4px 6px; color: var(--primaire); font: inherit; font-weight: 600; text-decoration: underline; cursor: pointer; min-height: 44px; }
 .pret-pour { margin: 0; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
 .etiquette { padding: 3px 10px; border-radius: 999px; background: var(--fond-doux); font-size: 0.85rem; font-weight: 600; }
+.a-telecharger { display: grid; gap: 10px; }
+.a-telecharger > p { margin: 0; }
+.fichier { display: grid; gap: 4px; padding: 10px 12px; border: 1px solid var(--bordure); border-radius: 12px; }
+.fichier p { margin: 0; }
 .conseil { margin: 0; padding: 8px 12px; border-radius: 10px; background: var(--fond-doux); font-size: 0.92rem; }
 .legendes { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
 .onglet { min-height: 40px; padding: 0 12px; border-radius: 999px; border: 1px solid var(--bordure); background: #fff; font-weight: 600; cursor: pointer; }

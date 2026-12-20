@@ -9,6 +9,8 @@ const props = defineProps<{
   offre: Offre
   // Les autres réseaux de la même mission, pour dire où des contenus sont prêts.
   autres?: Offre[]
+  // Les fichiers sont déjà proposés au-dessus, chacun une fois : ici, la légende seulement.
+  sansFichiers?: boolean
 }>()
 const { telecharger } = useApiCampagnes()
 const erreur = ref('')
@@ -43,9 +45,15 @@ const disponibles = computed(() => {
 })
 const aucunFichier = computed(() => [props.offre, ...(props.autres ?? [])].every(o => !(o.supports ?? []).length))
 
-// Les fichiers à télécharger : chaque support, la miniature de chaque vidéo, puis la légende.
-const aTelecharger = computed(() => supports.value.flatMap(s => s.miniature ? [s, s.miniature] : [s]))
-const nomLegende = computed(() => `legende-${props.offre.reseau}-${props.offre.format}.txt`)
+// Les fichiers à télécharger : chaque fichier une fois, sans sa couverture (« Couverture
+// seule ») ni la légende (« Copier la légende ») : le bouton dit ce qu'il télécharge vraiment.
+const aTelecharger = computed(() => supports.value)
+const boutonTout = computed(() => {
+  const liste = aTelecharger.value
+  if (liste.length > 1) return `Télécharger les ${liste.length} fichiers`
+  const s = liste[0]!
+  return estVideo(s) ? 'Télécharger la vidéo' : estImage(s) ? 'Télécharger le visuel' : 'Télécharger le fichier'
+})
 
 async function copier() {
   erreur.value = ''
@@ -58,14 +66,6 @@ async function copier() {
   }
 }
 
-function enregistrerLegende() {
-  const lien = document.createElement('a')
-  lien.href = URL.createObjectURL(new Blob([legende.value], { type: 'text/plain;charset=utf-8' }))
-  lien.download = nomLegende.value
-  lien.click()
-  setTimeout(() => URL.revokeObjectURL(lien.href), 60_000)
-}
-
 /** Un fichier après l'autre : un téléphone refuse souvent plusieurs téléchargements à la fois. */
 async function toutTelecharger() {
   erreur.value = ''
@@ -76,7 +76,6 @@ async function toutTelecharger() {
       await telecharger(`/api/v1/fichiers/${f.id}`, f.nom)
       faits.value += 1
     }
-    if (legende.value) enregistrerLegende()
   } catch (e) {
     erreur.value = messageApi(e)
   } finally {
@@ -106,7 +105,7 @@ async function un(f: { id: string; nom: string }) {
       <template v-else>Aucun contenu n'est fait pour {{ offre.nom_reseau }} · {{ offre.nom_format }} : voici ce que la mission propose.</template>
     </p>
 
-    <ul v-if="supports.length" class="vignettes" aria-label="Miniatures et visuels">
+    <ul v-if="supports.length && !sansFichiers" class="vignettes" aria-label="Miniatures et visuels">
       <li v-for="s in supports" :key="s.id">
         <button type="button" class="vignette" :aria-label="`Télécharger ${s.nom}`" @click="un(s)">
           <MiniatureVideo v-if="estVideo(s) && s.miniature" :fichier-id="s.miniature.id" :nom="`Miniature de ${s.nom}`" />
@@ -114,7 +113,7 @@ async function un(f: { id: string; nom: string }) {
           <span v-else class="miniature-video miniature-vide" aria-hidden="true">{{ estVideo(s) ? '▶' : '♪' }}</span>
         </button>
         <span class="aide">{{ genre(s) }} · {{ poids(s.taille) }}</span>
-        <button v-if="s.miniature" type="button" class="bouton-lien aide" @click="un(s.miniature)">Miniature seule</button>
+        <button v-if="s.miniature" type="button" class="bouton-lien aide" @click="un(s.miniature)">Couverture seule</button>
       </li>
     </ul>
 
@@ -125,12 +124,9 @@ async function un(f: { id: string; nom: string }) {
     <p v-else class="alerte alerte-info" role="note">Le texte est en cours de nouvelle validation : attendez avant de publier.</p>
 
     <div class="boutons">
-      <button
-        v-if="aTelecharger.length || offre.texte_publication" type="button" class="bouton bouton-petit"
-        :disabled="enCours" @click="toutTelecharger"
-      >
+      <button v-if="aTelecharger.length && !sansFichiers" type="button" class="bouton bouton-petit" :disabled="enCours" @click="toutTelecharger">
         <template v-if="enCours">Téléchargement {{ faits }}/{{ aTelecharger.length }}…</template>
-        <template v-else>Tout télécharger ({{ aTelecharger.length + (offre.texte_publication ? 1 : 0) }} fichier{{ aTelecharger.length + (offre.texte_publication ? 1 : 0) > 1 ? 's' : '' }})</template>
+        <template v-else>{{ boutonTout }}</template>
       </button>
       <button v-if="offre.texte_publication" type="button" class="bouton bouton-secondaire bouton-petit" @click="copier">
         {{ copie ? 'Légende copiée' : 'Copier la légende' }}

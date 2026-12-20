@@ -442,7 +442,8 @@ def main() -> int:
         expect(offre.get_by_text("Prête pour :")).to_be_visible()
         offre.get_by_role("button", name="Télécharger et publier").click()
         expect(offre).to_contain_text("Le dépistage est gratuit et confidentiel")
-        expect(offre.get_by_role("button", name=re.compile("^Tout télécharger"))).to_be_visible()
+        # Pas de fichier dans cette mission : rien à télécharger, la légende seule.
+        expect(offre.get_by_text("Pas de fichier dans cette mission")).to_be_visible()
         expect(offre.get_by_role("button", name="Copier la légende")).to_be_visible()
         controle.verifier(awa, "missions digitales")
         offre.get_by_role("button", name="Je prends cette publication").click()
