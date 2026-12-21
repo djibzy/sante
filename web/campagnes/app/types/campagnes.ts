@@ -934,7 +934,22 @@ export interface PointDuJour {
   moyens: { partenaires_a_relancer: number; contreparties_dues: number; postes_depasses: number }
 }
 
-export interface Journees { journees: { mois: number; nom_mois: string; jour: number | null; date: string; nom: string }[]; note: string }
+/** Une journée mondiale : `jour` est vide pour une semaine ou un mois ; `prochaine` sert au compte à rebours. */
+export interface Journee {
+  cle: string
+  mois: number
+  nom_mois: string
+  jour: number | null
+  date: string
+  nom: string
+  theme: string
+  prochaine: string
+  dans_jours: number
+  retenue: boolean
+  campagnes: { reference: string; nom: string; annee: number }[]
+}
+
+export interface Journees { journees: Journee[]; themes: string[]; note: string }
 
 // --- Moyens : fichiers, budget, partenariats ---------------------------------------------------------
 

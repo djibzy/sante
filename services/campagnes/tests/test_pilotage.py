@@ -720,11 +720,71 @@ async def test_le_rapport_et_les_indicateurs_figes(
 
 async def test_le_repertoire_des_journees_mondiales(client: AsyncClient) -> None:
     repertoire = await ok(await client.get(f"{API}/reference/journees", headers=PROPRIETAIRE))
-    sida = next(j for j in repertoire["journees"] if "sida" in j["nom"])
+    sida = next(j for j in repertoire["journees"] if j["cle"] == "sida")
+    # Aujourd'hui (conftest.MIDI) est le 1er décembre 2026 : la journée tombe aujourd'hui.
     assert sida == {
-        "mois": 12, "nom_mois": "décembre", "jour": 1, "date": "1er décembre",
-        "nom": "Journée mondiale de lutte contre le sida",
+        "cle": "sida", "mois": 12, "nom_mois": "décembre", "jour": 1, "date": "1er décembre",
+        "nom": "Journée mondiale de lutte contre le sida", "theme": "Maladies",
+        "prochaine": "2026-12-01", "dans_jours": 0, "retenue": False, "campagnes": [],
     }  # fmt: skip
+    # Dans l'ordre du calendrier ; une date passée revient l'année suivante.
     mois = [j["mois"] for j in repertoire["journees"]]
     assert mois == sorted(mois) and len(mois) >= 35 and "OMS" in repertoire["note"]
+    tb = next(j for j in repertoire["journees"] if j["cle"] == "tuberculose")
+    assert tb["prochaine"] == "2027-03-24" and tb["dans_jours"] == 113
+    semaine = next(j for j in repertoire["journees"] if j["cle"] == "vaccination")
+    assert semaine["jour"] is None and semaine["prochaine"] == "2027-04-24"
+    assert {j["theme"] for j in repertoire["journees"]} == set(repertoire["themes"])
+    assert len({j["cle"] for j in repertoire["journees"]}) == len(mois)
     assert (await client.get(f"{API}/reference/journees", headers=compte(50))).status_code == 403
+
+
+async def test_les_campagnes_qui_couvraient_une_journee(client: AsyncClient) -> None:
+    vih = await campagne(client)  # du 1er au 31 décembre 2026
+    await campagne(client, nom="Sans dates", debut_le=None, fin_le=None)
+    palu = await campagne(client, nom="Palu", debut_le="2026-04-20", fin_le="2026-04-30")
+    repertoire = await ok(await client.get(f"{API}/reference/journees", headers=PROPRIETAIRE))
+    par_cle = {j["cle"]: j for j in repertoire["journees"]}
+    assert par_cle["sida"]["campagnes"] == [
+        {"reference": vih["reference"], "nom": "Parlons VIH", "annee": 2026}
+    ]
+    assert [c["reference"] for c in par_cle["csu"]["campagnes"]] == [vih["reference"]]
+    # Du 20 au 30 avril : le paludisme (25) et la semaine de la vaccination (à partir du 24).
+    couvertes = {j["cle"] for j in repertoire["journees"] if palu["reference"] in str(j)}
+    assert couvertes == {"paludisme", "vaccination"}
+    assert par_cle["tuberculose"]["campagnes"] == []
+    # Une direction limitée à une campagne ne voit que celle-là.
+    direction = compte(60)
+    await habiliter(client, direction, "direction", campagnes=[palu["reference"]])
+    vue = await ok(await client.get(f"{API}/reference/journees", headers=direction))
+    liees = {j["cle"]: [c["nom"] for c in j["campagnes"]] for j in vue["journees"]}
+    liees = {cle: noms for cle, noms in liees.items() if noms}
+    assert liees == {"paludisme": ["Palu"], "vaccination": ["Palu"]}
+
+
+async def test_retenir_une_journee_pour_l_equipe(client: AsyncClient, app: FastAPI) -> None:
+    url = f"{API}/reference/journees/paludisme/retenue"
+    await ok(await client.put(url, json={"retenue": True}, headers=PROPRIETAIRE), 204)
+    await ok(await client.put(url, json={"retenue": True}, headers=PROPRIETAIRE), 204)
+    repertoire = await ok(await client.get(f"{API}/reference/journees", headers=PROPRIETAIRE))
+    assert [j["cle"] for j in repertoire["journees"] if j["retenue"]] == ["paludisme"]
+    await ok(await client.put(url, json={"retenue": False}, headers=PROPRIETAIRE), 204)
+    repertoire = await ok(await client.get(f"{API}/reference/journees", headers=PROPRIETAIRE))
+    assert not any(j["retenue"] for j in repertoire["journees"])
+    # Une écriture qui ne change rien ne laisse pas de ligne.
+    assert [a for a in await journal(app) if a.startswith("journee.")] == [
+        "journee.retenue", "journee.ecartee",
+    ]  # fmt: skip
+    inconnue = f"{API}/reference/journees/inconnue/retenue"
+    reponse = await client.put(inconnue, json={"retenue": True}, headers=PROPRIETAIRE)
+    assert reponse.status_code == 404
+    # Le responsable des bénévoles lit le répertoire, sans choisir pour l'équipe ; une direction
+    # limitée à une campagne non plus.
+    vih = await campagne(client)
+    responsable, direction = compte(61), compte(62)
+    await habiliter(client, responsable, "responsable_benevoles", toutes=True)
+    await habiliter(client, direction, "direction", campagnes=[vih["reference"]])
+    await ok(await client.get(f"{API}/reference/journees", headers=responsable))
+    for entetes in (responsable, direction):
+        reponse = await client.put(url, json={"retenue": True}, headers=entetes)
+        assert reponse.status_code == 403

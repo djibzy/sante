@@ -27,7 +27,7 @@ Le propriétaire est le seul rôle donné depuis le serveur. Tous les autres se 
 
 | Étape | Où | Ce que l'outil exige |
 |---|---|---|
-| Ouvrir la campagne | Campagnes → Ouvrir une campagne | Le nom suffit ; elle naît en brouillon, invisible des bénévoles. La page rappelle les journées mondiales de la santé, pour choisir une date d'appui |
+| Ouvrir la campagne | Campagnes → Ouvrir une campagne | Le nom suffit ; elle naît en brouillon, invisible des bénévoles. Pour une date d'appui : menu **Journées mondiales** (prochaine date, campagnes déjà faites, journées retenues par la direction), puis « Créer une campagne pour cette journée », qui reprend la journée comme thème |
 | Cadrer | Vue d'ensemble → Modifier le cadrage | Objectif et public, dates, lieux (terrain), canaux (digital) ; la situation de départ et ses sources se notent ici |
 | Planifier | Plan | Rien d'exigé : « Proposer un plan type » donne dix-sept actions à corriger (section 3) |
 | Planifier le terrain | Activités | Au moins une activité avec son lieu ; pour chacune, l'autorisation du lieu, le matériel à emporter et le repli |
