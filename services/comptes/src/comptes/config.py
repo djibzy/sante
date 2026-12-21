@@ -13,6 +13,8 @@ ROLES_EQUIPE = frozenset(
         "prestations:admin",
         "prestations:terrain",
         "campagnes:proprietaire",
+        "formation:admin",
+        "formation:relecteur",
     }
 )
 LONGUEUR_EQUIPE = 12

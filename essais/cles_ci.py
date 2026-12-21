@@ -14,6 +14,7 @@ for nom, valeur in (
     ("BOUTIQUE_JWT_CLE_PUBLIQUE", pem_public(cle.public_key())),
     ("PRESTATIONS_JWT_CLE_PUBLIQUE", pem_public(cle.public_key())),
     ("CAMPAGNES_JWT_CLE_PUBLIQUE", pem_public(cle.public_key())),
+    ("FORMATION_JWT_CLE_PUBLIQUE", pem_public(cle.public_key())),
     # Chiffre au repos la clé du second code (comptes.coffre).
     ("COMPTES_SECOND_FACTEUR_CLE", secrets.token_hex(32)),
 ):

@@ -3,7 +3,7 @@ name = "sante"
 version = "0.1.0"
 description = "Écosystème de santé Mali / AES : socle commun et produits"
 requires-python = ">=3.12"
-dependencies = ["socle", "comptes", "boutique", "prestations", "campagnes"]
+dependencies = ["socle", "comptes", "boutique", "prestations", "campagnes", "formation"]
 
 [tool.uv]
 package = false
@@ -17,6 +17,7 @@ comptes = { workspace = true }
 boutique = { workspace = true }
 prestations = { workspace = true }
 campagnes = { workspace = true }
+formation = { workspace = true }
 
 [dependency-groups]
 dev = [
@@ -41,7 +42,7 @@ ignore = ["B008"]  # Depends() dans les signatures FastAPI
 "**/migrations/versions/*.py" = ["E501"]
 
 [tool.ruff.lint.isort]
-known-first-party = ["socle", "comptes", "boutique", "prestations", "campagnes"]
+known-first-party = ["socle", "comptes", "boutique", "prestations", "campagnes", "formation"]
 
 [tool.mypy]
 python_version = "3.12"
