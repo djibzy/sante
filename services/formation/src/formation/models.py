@@ -1,4 +1,5 @@
-"""Promotions, inscriptions, séries de questions (exercices et quiz), tentatives.
+"""Promotions, inscriptions, séries de questions (exercices et quiz), tentatives, exposés,
+questions proposées par les étudiants.
 
 Aucune donnée de santé : les questions portent sur des cours, jamais sur une personne.
 """
@@ -19,6 +20,7 @@ from sqlalchemy import (
     Text,
     UniqueConstraint,
     Uuid,
+    false,
     true,
 )
 from sqlalchemy.dialects.postgresql import ARRAY, JSONB
@@ -44,6 +46,17 @@ class StatutSerie(StrEnum):
     BROUILLON = "brouillon"
     RELUE = "relue"
     PUBLIEE = "publiee"
+
+
+class StatutProposition(StrEnum):
+    EN_ATTENTE = "en_attente"
+    RETENUE = "retenue"
+    REFUSEE = "refusee"
+
+
+class RoleMembre(StrEnum):
+    GESTION = "formation:admin"
+    RELECTURE = "formation:relecteur"
 
 
 def _valeurs(enumeration: type[StrEnum]) -> str:
@@ -130,6 +143,10 @@ class Serie(IdMixin, HorodatageMixin, Base):
     ouvre_le: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
     ferme_le: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     secondes_par_question: Mapped[int | None] = mapped_column(SmallInteger)
+    # Le grand exercice du mois : la même série, annoncée comme telle.
+    est_mensuelle: Mapped[bool] = mapped_column(
+        nullable=False, default=False, server_default=false()
+    )
     relue_par: Mapped[str] = mapped_column(
         String(120), nullable=False, default="", server_default=""
     )
@@ -173,6 +190,10 @@ class Tentative(IdMixin, Base):
     ordre: Mapped[list[str]] = mapped_column(JSONB, nullable=False)  # questions mélangées
     commencee_le: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
     terminee_le: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # Un exercice refait compte toujours comme fait dans la progression.
+    deja_terminee: Mapped[bool] = mapped_column(
+        nullable=False, default=False, server_default="false"
+    )
     score: Mapped[int] = mapped_column(nullable=False, default=0, server_default="0")
     duree_ms: Mapped[int] = mapped_column(nullable=False, default=0, server_default="0")
 
@@ -202,6 +223,92 @@ class Reponse(IdMixin, Base):
     choix: Mapped[list[int]] = mapped_column(ARRAY(SmallInteger), nullable=False, default=list)
     correcte: Mapped[bool] = mapped_column(nullable=False, default=False)
     hors_delai: Mapped[bool] = mapped_column(nullable=False, default=False)
+
+
+class Expose(IdMixin, HorodatageMixin, Base):
+    """Un exposé planifié, présenté par un ou plusieurs étudiants de la promotion, puis noté."""
+
+    __tablename__ = "exposes"
+    __table_args__ = (
+        CheckConstraint("note IS NULL OR note BETWEEN 0 AND 20", name="note_sur_vingt"),
+    )
+
+    promotion_id: Mapped[UUID] = mapped_column(
+        ForeignKey("promotions.id", ondelete="CASCADE"), index=True, nullable=False
+    )
+    titre: Mapped[str] = mapped_column(String(160), nullable=False)
+    consigne: Mapped[str] = mapped_column(Text, nullable=False, default="", server_default="")
+    lieu: Mapped[str] = mapped_column(String(160), nullable=False, default="", server_default="")
+    prevu_le: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    # Adresse https du support (Drive, PDF en ligne…) : aucun fichier n'est déposé ici.
+    support: Mapped[str] = mapped_column(String(500), nullable=False, default="", server_default="")
+    note: Mapped[int | None] = mapped_column(SmallInteger)
+    appreciation: Mapped[str] = mapped_column(Text, nullable=False, default="", server_default="")
+
+    orateurs: Mapped[list["Orateur"]] = relationship(
+        lazy="raise", cascade="all, delete-orphan", passive_deletes=True
+    )
+
+
+class Orateur(Base):
+    __tablename__ = "orateurs"
+
+    expose_id: Mapped[UUID] = mapped_column(
+        ForeignKey("exposes.id", ondelete="CASCADE"), primary_key=True
+    )
+    inscription_id: Mapped[UUID] = mapped_column(
+        ForeignKey("inscriptions.id", ondelete="CASCADE"), primary_key=True, index=True
+    )
+
+    inscription: Mapped[Inscription] = relationship(lazy="raise")
+
+
+class Proposition(IdMixin, HorodatageMixin, Base):
+    """Une question écrite par un étudiant. Retenue, elle est recopiée dans un brouillon, qui doit
+    encore être relu par le professionnel de santé comme toute autre question."""
+
+    __tablename__ = "propositions"
+    __table_args__ = (
+        CheckConstraint(f"statut IN ({_valeurs(StatutProposition)})", name="statut_valide"),
+    )
+
+    inscription_id: Mapped[UUID] = mapped_column(
+        ForeignKey("inscriptions.id", ondelete="CASCADE"), index=True, nullable=False
+    )
+    enonce: Mapped[str] = mapped_column(Text, nullable=False)
+    choix: Mapped[list[str]] = mapped_column(JSONB, nullable=False)
+    bonnes: Mapped[list[int]] = mapped_column(ARRAY(SmallInteger), nullable=False)
+    explication: Mapped[str] = mapped_column(Text, nullable=False, default="", server_default="")
+    statut: Mapped[str] = mapped_column(
+        String(20), nullable=False, default=StatutProposition.EN_ATTENTE
+    )
+    motif: Mapped[str] = mapped_column(String(300), nullable=False, default="", server_default="")
+
+    inscription: Mapped[Inscription] = relationship(lazy="raise")
+
+
+class MembreEquipe(IdMixin, HorodatageMixin, Base):
+    """Qui a reçu un rôle depuis l'écran de l'équipe. Le droit lui-même vit dans Comptes."""
+
+    __tablename__ = "membres_equipe"
+    __table_args__ = (
+        UniqueConstraint("compte_id", "role", name="uq_membres_equipe_role"),
+        CheckConstraint(f"role IN ({_valeurs(RoleMembre)})", name="role_valide"),
+    )
+
+    compte_id: Mapped[UUID] = mapped_column(Uuid, nullable=False)
+    nom: Mapped[str] = mapped_column(String(120), nullable=False)
+    telephone: Mapped[str] = mapped_column(String(20), nullable=False)
+    role: Mapped[str] = mapped_column(String(40), nullable=False)
+
+
+class RappelEnvoye(Base):
+    """« fermeture:<série> », « expose:<exposé> » : un rappel ne part qu'une fois."""
+
+    __tablename__ = "rappels_envoyes"
+
+    cle: Mapped[str] = mapped_column(String(80), primary_key=True)
+    envoye_le: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
 
 
 class JournalAudit(JournalAuditMixin, Base):

@@ -17,3 +17,10 @@ export function formaterDuree(ms: number): string {
   const minutes = Math.floor(secondes / 60)
   return minutes ? `${minutes} min ${secondes % 60} s` : `${secondes} s`
 }
+
+/** « Quiz », « Exercice » ou « Grand exercice du mois ». */
+export const nomSerie = (s: { type: string, est_mensuelle: boolean }) =>
+  s.est_mensuelle ? 'Grand exercice du mois' : s.type === 'quiz' ? 'Quiz' : 'Exercice'
+
+/** 13.5 devient « 13,5 sur 20 ». */
+export const surVingt = (note: number | null) => (note === null ? '–' : `${String(note).replace('.', ',')} sur 20`)

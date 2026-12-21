@@ -43,6 +43,7 @@ export interface SerieResume {
   ouvre_le: string
   ferme_le: string | null
   secondes_par_question: number | null
+  est_mensuelle: boolean
 }
 
 export interface SerieEtudiant extends SerieResume {
@@ -104,4 +105,59 @@ export interface Resultat {
 export interface Classement {
   quiz_comptes: number
   lignes: { rang: number, pseudonyme: string, points: number, quiz_faits: number, duree_ms: number, vous: boolean }[]
+}
+
+export interface Orateur {
+  inscription_id: string
+  pseudonyme: string
+  nom: string
+}
+
+export interface Expose {
+  id: string
+  titre: string
+  consigne: string
+  lieu: string
+  prevu_le: string
+  support: string
+  orateurs: Orateur[]
+  est_orateur: boolean
+  note: number | null
+  appreciation: string
+}
+
+export interface Proposition extends QuestionSaisie {
+  id: string
+  statut: 'en_attente' | 'retenue' | 'refusee'
+  motif: string
+  cree_le: string
+}
+
+export interface PropositionEquipe extends Proposition {
+  pseudonyme: string
+}
+
+export interface Progression {
+  exercices_faits: number
+  exercices_total: number
+  quiz_faits: number
+  quiz_total: number
+  moyenne_quiz: number | null
+  exposes_faits: number
+  moyenne_exposes: number | null
+  questions_retenues: number
+}
+
+export interface ProgressionEtudiant extends Progression {
+  matricule: string
+  nom: string
+  pseudonyme: string
+}
+
+export interface Membre {
+  id: string
+  nom: string
+  telephone: string
+  role: 'formation:admin' | 'formation:relecteur'
+  cree_le: string
 }

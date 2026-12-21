@@ -73,6 +73,25 @@ PAS_RELIE = "Ce Telegram n'est relié à aucun compte."
 PRIVE_SEULEMENT = "Je ne réponds qu'en conversation privée."
 BOUTIQUE = "La boutique Bibou s'ouvre ici, dans Telegram : produits, panier, commande."
 BOUTIQUE_ABSENTE = "La boutique n'est pas encore ouverte dans Telegram."
+ETUDIANTS = (
+    "Étudiants en santé : exercices, quiz, exposés et classement de votre promotion.\n\n"
+    "La première fois, créez votre compte, puis entrez le code donné par votre classe."
+)
+COMMANDE_ETUDIANTS = {"command": "etudiants", "description": "Ouvrir l'espace étudiants"}
+
+
+def commandes(parametres: ParametresComptes) -> list[dict[str, str]]:
+    """Le menu du bot ; l'espace étudiants n'y paraît qu'une fois réglé."""
+    if not parametres.telegram_mini_app_formation:
+        return COMMANDES
+    return [COMMANDES[0], COMMANDE_ETUDIANTS, *COMMANDES[1:]]
+
+
+def bouton_etudiants(parametres: ParametresComptes) -> dict[str, Any]:
+    return {
+        "text": "Ouvrir l'espace étudiants",
+        "web_app": {"url": parametres.telegram_mini_app_formation},
+    }
 
 
 def bouton_boutique(parametres: ParametresComptes) -> dict[str, Any] | None:
@@ -306,6 +325,10 @@ async def traiter(
         await bot.envoyer(chat_id, texte_relie(utilisateur.nom) if utilisateur else LIEN_INVALIDE)
     elif commande == "/start":
         await bot.envoyer(chat_id, ACCUEIL, bouton_boutique(parametres))
+        if parametres.telegram_mini_app_formation:
+            await bot.envoyer(chat_id, ETUDIANTS, bouton_etudiants(parametres))
+    elif commande == "/etudiants" and parametres.telegram_mini_app_formation:
+        await bot.envoyer(chat_id, ETUDIANTS, bouton_etudiants(parametres))
     elif commande == "/boutique":
         bouton = bouton_boutique(parametres)
         await bot.envoyer(chat_id, BOUTIQUE if bouton else BOUTIQUE_ABSENTE, bouton)
@@ -342,7 +365,7 @@ async def ecouter(
 ) -> None:
     """Lit les messages reçus par le bot, sans fin (attente longue de 50 secondes)."""
     await bot.appeler("deleteWebhook")  # getUpdates ne marche pas si une adresse est réglée
-    await bot.appeler("setMyCommands", commands=COMMANDES)
+    await bot.appeler("setMyCommands", commands=commandes(parametres))
     await regler_bouton_boutique(bot, parametres)
     decalage = 0
     while continuer():

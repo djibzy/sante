@@ -1,13 +1,10 @@
 """Entrer dans une promotion, être accepté, relire et publier, effacer ses données."""
 
-import httpx
 import pytest
 from fastapi import FastAPI
 from httpx import AsyncClient
-from pydantic import SecretStr
 from sqlalchemy import select
 
-from formation import messager
 from formation.models import JournalAudit
 
 from .aides import (
@@ -21,7 +18,7 @@ from .aides import (
     publiee,
     saisie,
 )
-from .conftest import Horloge, jeton
+from .conftest import Bot, Horloge, jeton
 
 
 async def test_inscription_puis_acceptation(client: AsyncClient) -> None:
@@ -116,32 +113,14 @@ async def test_saisies_refusees(client: AsyncClient, erreur: dict[str, object]) 
     await envoyer(client, chemin, saisie(**erreur), attendu=422)
 
 
-async def test_annonce_telegram_aux_seuls_acceptes(
-    app: FastAPI, client: AsyncClient, horloge: Horloge, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    app.state.parametres.url_comptes = "http://comptes"
-    app.state.parametres.cle_services = SecretStr("cle")
-    recus: list[dict[str, object]] = []
-
-    def comptes(requete: httpx.Request) -> httpx.Response:
-        import json
-
-        assert requete.headers["X-Cle-Service"] == "cle"
-        recus.extend(json.loads(requete.content)["messages"])
-        return httpx.Response(200, json={"relies": 1, "non_relies": 0})
-
-    vrai = httpx.AsyncClient
-    monkeypatch.setattr(
-        messager.httpx,
-        "AsyncClient",
-        lambda **_: vrai(transport=httpx.MockTransport(comptes)),
-    )
+async def test_annonces_telegram(client: AsyncClient, horloge: Horloge, bot: Bot) -> None:
     promo = await promotion(client)
     await etudiant(client, promo, "Awa")
+    assert "inscription est acceptée" in bot.recus[0][1]
     await demander(client, promo["code"], jeton(), "Moussa")
     await publiee(client, promo)
-    assert len(recus) == 1
-    assert "Hygiène des mains" in str(recus[0]["texte"])
+    assert len(bot.recus) == 2  # Moussa n'est pas accepté : rien pour lui
+    assert "Hygiène des mains" in bot.recus[1][1]
 
 
 async def test_effacer_ses_donnees(client: AsyncClient, horloge: Horloge) -> None:
@@ -153,4 +132,4 @@ async def test_effacer_ses_donnees(client: AsyncClient, horloge: Horloge) -> Non
     assert donnees["inscriptions"][0]["nom"] == "Awa Diallo"
     assert donnees["tentatives"][0]["score"] is None  # quiz encore ouvert
     await envoyer(client, "/moi/donnees", entetes=awa, attendu=204, methode="DELETE")
-    assert await lire(client, "/moi/donnees", awa) == {"inscriptions": [], "tentatives": []}
+    assert not any((await lire(client, "/moi/donnees", awa)).values())

@@ -7,7 +7,7 @@ from uuid import UUID
 
 from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, StringConstraints, model_validator
 
-from formation.models import StatutInscription, TypeSerie
+from formation.models import RoleMembre, StatutInscription, StatutProposition, TypeSerie
 
 NOTICE_VERSION = "2026-12"
 
@@ -107,6 +107,7 @@ class SaisieSerie(BaseModel):
     ouvre_le: AwareDatetime
     ferme_le: AwareDatetime | None = None
     secondes_par_question: int | None = Field(default=None, ge=10, le=600)
+    est_mensuelle: bool = False
     questions: list[QuestionSaisie] = Field(default=[], max_length=100)
 
     @model_validator(mode="after")
@@ -137,6 +138,7 @@ class SerieResume(Vue):
     ouvre_le: datetime
     ferme_le: datetime | None
     secondes_par_question: int | None
+    est_mensuelle: bool
 
 
 class SerieEquipe(SerieResume):
@@ -214,3 +216,103 @@ class LigneClassement(BaseModel):
 class Classement(BaseModel):
     quiz_comptes: int
     lignes: list[LigneClassement]
+
+
+class CopieSerie(BaseModel):
+    promotion_id: UUID
+
+
+class SaisieExpose(BaseModel):
+    titre: Annotated[str, _texte(3, 160)]
+    consigne: Annotated[str, _texte(0, 1000)] = ""
+    lieu: Annotated[str, _texte(0, 160)] = ""
+    prevu_le: AwareDatetime
+    support: Annotated[
+        str, StringConstraints(strip_whitespace=True, max_length=500, pattern=r"^(https://\S+)?$")
+    ] = ""
+    orateurs: list[UUID] = Field(default=[], max_length=10)  # inscriptions
+
+
+class NoteExpose(BaseModel):
+    note: int | None = Field(ge=0, le=20)
+    appreciation: Annotated[str, _texte(0, 1000)] = ""
+
+
+class OrateurVue(BaseModel):
+    inscription_id: UUID
+    pseudonyme: str
+    nom: str = ""  # rempli pour la gestion seulement
+
+
+class ExposeVue(BaseModel):
+    id: UUID
+    titre: str
+    consigne: str
+    lieu: str
+    prevu_le: datetime
+    support: str
+    orateurs: list[OrateurVue]
+    est_orateur: bool = False
+    note: int | None = None  # pour la gestion et les orateurs seulement
+    appreciation: str = ""
+
+
+class PropositionVue(Vue):
+    id: UUID
+    enonce: str
+    choix: list[str]
+    bonnes: list[int]
+    explication: str
+    statut: str
+    motif: str
+    cree_le: datetime
+
+
+class PropositionEquipe(PropositionVue):
+    pseudonyme: str
+
+
+class DecisionProposition(BaseModel):
+    statut: StatutProposition
+    serie_id: UUID | None = None  # le brouillon où recopier la question retenue
+    motif: Annotated[str, _texte(0, 300)] = ""
+
+    @model_validator(mode="after")
+    def _coherente(self) -> Self:
+        if self.statut == StatutProposition.EN_ATTENTE:
+            raise ValueError("Retenez ou refusez cette question")
+        if self.statut == StatutProposition.RETENUE and self.serie_id is None:
+            raise ValueError("Choisissez le brouillon où ajouter la question")
+        return self
+
+
+class Progression(BaseModel):
+    """Les quiz comptent une fois fermés ; la moyenne porte sur ceux que l'étudiant a passés."""
+
+    exercices_faits: int
+    exercices_total: int
+    quiz_faits: int
+    quiz_total: int
+    moyenne_quiz: float | None  # sur 20
+    exposes_faits: int
+    moyenne_exposes: float | None  # sur 20
+    questions_retenues: int
+
+
+class ProgressionEtudiant(Progression):
+    matricule: str
+    nom: str
+    pseudonyme: str
+
+
+class NouveauMembre(BaseModel):
+    telephone: Annotated[str, _texte(6, 30)]
+    role: RoleMembre
+
+
+class MembreVue(Vue):
+    id: UUID
+    nom: str
+    telephone: str
+    role: str
+    cree_le: datetime

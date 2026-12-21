@@ -2,7 +2,9 @@
 écrit un exercice et un quiz ; la professionnelle de santé relit ; la gestion publie ; deux
 étudiants s'inscrivent avec le code, sont acceptés, font l'exercice (corrigé à chaque question) et
 le quiz (temps compté, à zéro la réponse part seule), puis lisent la correction et le classement
-après la fermeture. Chaque écran passe les règles WCAG 2.1 A et AA d'axe-core (défauts graves et
+après la fermeture. L'équipe importe aussi des questions d'un tableau, planifie et note un exposé,
+retient la question d'une étudiante, copie une série vers une autre promotion, suit la progression
+et donne un rôle. Chaque écran passe les règles WCAG 2.1 A et AA d'axe-core (défauts graves et
 critiques), n'écrit aucune erreur dans la console et tient sur un téléphone.
 
 Les services Comptes et Formation, l'interface et deux comptes de l'équipe doivent exister (voir
@@ -110,6 +112,30 @@ def ecrire_serie(page: Page, titre: str, fermeture: datetime | None) -> None:
         page.locator(f"#explication-{n}").fill(explication)
 
 
+TABLEAU = (
+    "question;choix 1;choix 2;bonnes;explication\r\n"
+    '"Un gant sert-il ""plusieurs fois"" ?";Oui;Non;2;"Un gant,\r\nun soin."\r\n'
+    "Quelle est la bonne tenue ?;Une blouse propre;;1;\r\n"
+)
+
+
+def importer(controle: Controle, page: Page) -> None:
+    """Un tableau enregistré par Excel (Windows-1252), dont la seconde ligne est incomplète."""
+    page.get_by_role("button", name="Écrire une série").click()
+    page.get_by_label("Titre").fill("Révision du mois")
+    page.get_by_label("Grand exercice du mois").check()
+    page.get_by_label("Ajouter des questions depuis un tableau").set_input_files(
+        {"name": "q.csv", "mimeType": "text/csv", "buffer": TABLEAU.encode("cp1252")}
+    )
+    expect(page.get_by_text("1 question ajoutée")).to_be_visible()
+    expect(page.get_by_text("Ligne 3 : écrivez au moins deux choix")).to_be_visible()
+    expect(page.locator("#enonce-0")).to_have_value('Un gant sert-il "plusieurs fois" ?')
+    expect(page.locator("#enonce-1")).to_have_count(0)
+    controle.verifier(page, "equipe-import")
+    page.get_by_role("button", name="Enregistrer le brouillon").click()
+    expect(carte(page, "Révision du mois").get_by_text("Grand exercice du mois")).to_be_visible()
+
+
 def carte(page: Page, titre: str):  # type: ignore[no-untyped-def]
     return page.locator(".serie, .series li").filter(has_text=titre)
 
@@ -199,6 +225,25 @@ def parcours(controle: Controle) -> None:
         gestion.get_by_role("button", name=f"Accepter {nom}").click()
         expect(gestion.get_by_text(f"{nom} entre dans la promotion")).to_be_visible()
 
+    controle.etape = "expose"
+    importer(controle, gestion)
+    gestion.get_by_role("link", name="Exposés").click()
+    gestion.get_by_role("button", name="Planifier un exposé").click()
+    gestion.get_by_label("Sujet").fill("Le tri des déchets de soins")
+    # Déjà commencé : il se note tout de suite.
+    debut = datetime.now(UTC) - timedelta(minutes=5)
+    gestion.get_by_label("Date et heure").fill(f"{debut:%Y-%m-%dT%H:%M}")
+    gestion.get_by_label("Lieu").fill("Salle 3")
+    gestion.get_by_label("Awa Diallo").check()
+    controle.verifier(gestion, "equipe-expose")
+    gestion.get_by_role("button", name="Enregistrer l'exposé").click()
+    gestion.get_by_role("button", name="Noter").click()
+    gestion.get_by_label("Note sur 20").fill("15")
+    gestion.get_by_label("Appréciation").fill("Clair et complet.")
+    gestion.get_by_role("button", name="Enregistrer la note").click()
+    expect(gestion.get_by_text("15 sur 20")).to_be_visible()
+    controle.verifier(gestion, "equipe-exposes")
+
     controle.etape = "quiz"
     aller(awa, "/espace")
     expect(awa.get_by_role("link", name="Groupe Telegram")).to_be_visible()
@@ -242,11 +287,13 @@ def parcours(controle: Controle) -> None:
     controle.verifier(awa, "correction")
     aller(awa, "/espace")
     awa.get_by_role("link", name="Classement").click()
+    awa.wait_for_url("**/classement/**")
     expect(awa.locator("tbody tr").nth(0)).to_contain_text("Moussa")
     expect(awa.locator("tbody tr").nth(1)).to_contain_text("Awa (vous)")
     expect(awa.get_by_text("Keïta")).to_have_count(0)
     controle.verifier(awa, "classement")
 
+    espace_complet(controle, gestion, awa, moussa, adresse, marque)
     controle.etape = "compte"
     aller(awa, "/confidentialite")
     controle.verifier(awa, "confidentialite")
@@ -259,6 +306,82 @@ def parcours(controle: Controle) -> None:
     expect(awa.get_by_text("Entrez dans votre promotion")).to_be_visible()
     aller(awa, "/equipe")
     expect(awa.get_by_text("Ce compte n'a pas accès")).to_be_visible()
+
+
+def espace_complet(
+    controle: Controle, gestion: Page, awa: Page, moussa: Page, adresse: str, marque: str
+) -> None:
+    controle.etape = "expose-etudiant"
+    aller(awa, "/espace")
+    awa.get_by_role("link", name="Exposés").click()
+    expect(awa.get_by_text("Votre note : 15 sur 20")).to_be_visible()
+    controle.verifier(awa, "exposes")
+    aller(moussa, "/espace")
+    moussa.get_by_role("link", name="Exposés").click()
+    expect(moussa.get_by_text("Présenté par Awa")).to_be_visible()
+    expect(moussa.get_by_text("15 sur 20")).to_have_count(0)
+
+    controle.etape = "question-proposee"
+    aller(awa, "/espace")
+    awa.get_by_role("link", name="Proposer une question").click()
+    awa.locator("#enonce-0").fill("Où jette-t-on une aiguille ?")
+    awa.get_by_label("Question 1, choix 1", exact=True).fill("Dans la boîte à aiguilles")
+    awa.get_by_label("Question 1, choix 2", exact=True).fill("Dans la poubelle")
+    awa.get_by_role("button", name="Envoyer la question").click()
+    expect(awa.get_by_text("Cochez la bonne réponse")).to_be_visible()
+    awa.get_by_label("Question 1, choix 1 : bonne réponse").check()
+    awa.get_by_role("button", name="Envoyer la question").click()
+    expect(awa.get_by_text("Question envoyée")).to_be_visible()
+    controle.verifier(awa, "proposer")
+    aller(gestion, f"{adresse}/propositions")
+    controle.verifier(gestion, "equipe-questions")
+    gestion.get_by_role("button", name="Retenir").click()
+    expect(gestion.get_by_text("Question ajoutée au brouillon")).to_be_visible()
+    awa.reload(wait_until="networkidle")
+    expect(awa.get_by_text("Retenue", exact=True)).to_be_visible()
+
+    controle.etape = "progression"
+    aller(awa, "/espace")
+    awa.get_by_role("link", name="Ma progression").click()
+    expect(awa.get_by_text("10 sur 20")).to_be_visible()  # 1 bonne réponse sur 2
+    expect(awa.get_by_text("1 sur 1")).to_have_count(2)  # l'exercice, même en le refaisant
+    controle.verifier(awa, "progression")
+    aller(gestion, f"{adresse}/progression")
+    expect(gestion.locator("tbody tr")).to_have_count(2)
+    controle.verifier(gestion, "equipe-progression")
+    with gestion.expect_download() as fichier:
+        gestion.get_by_role("button", name="Télécharger pour Excel").click()
+    if "Awa Diallo" not in Path(fichier.value.path()).read_text("utf-8-sig"):
+        controle.noter("le tableau de progression ne contient pas Awa")
+
+    controle.etape = "copie"
+    aller(gestion, "/equipe")
+    gestion.get_by_role("button", name="Nouvelle promotion").click()
+    gestion.get_by_label("École").fill("École d'essai")
+    gestion.get_by_label("Filière").fill("Sage-femme")
+    gestion.get_by_label("Classe ou groupe").fill(f"copie {marque}")
+    gestion.get_by_role("button", name="Créer la promotion").click()
+    gestion.locator(".code").wait_for()
+    aller(gestion, adresse)
+    serie = carte(gestion, "Hygiène des mains")
+    serie.get_by_role("button", name="Copier").click()
+    cible = serie.locator("option").filter(has_text=f"copie {marque}").get_attribute("value")
+    serie.get_by_label("Copier vers").select_option(cible)
+    controle.verifier(gestion, "equipe-copie")
+    serie.get_by_role("button", name="Copier la série").click()
+    expect(gestion.get_by_text("est copiée en brouillon")).to_be_visible()
+
+    controle.etape = "equipe-membres"
+    aller(gestion, "/equipe/membres")
+    gestion.get_by_label("Son numéro de téléphone").fill(RELECTRICE)
+    gestion.get_by_role("button", name="Donner ce rôle").click()
+    expect(gestion.get_by_text("fait partie de l'équipe")).to_be_visible()
+    controle.verifier(gestion, "equipe-membres")
+
+    controle.etape = "telegram"
+    aller(moussa, "/telegram")
+    expect(moussa.get_by_text("s'ouvre depuis le bot")).to_be_visible()
+    controle.verifier(moussa, "telegram")
 
 
 def main() -> int:

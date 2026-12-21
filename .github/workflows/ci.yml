@@ -96,6 +96,10 @@ jobs:
       PRESTATIONS_CORS_ORIGINES: '["http://localhost:3001"]'
       CAMPAGNES_CORS_ORIGINES: '["http://localhost:3002"]'
       FORMATION_CORS_ORIGINES: '["http://localhost:3003"]'
+      # Formation donne les rôles de son équipe à travers Comptes. Clé d'essai, sans valeur.
+      COMPTES_CLE_SERVICES: cle-des-parcours-de-l-integration-continue
+      FORMATION_CLE_SERVICES: cle-des-parcours-de-l-integration-continue
+      FORMATION_URL_COMPTES: http://localhost:8001
       PRESTATIONS_URL_PUBLIQUE: http://localhost:3001
       BOUTIQUE_PAIEMENT_MOBILE: simulation
       NUXT_PUBLIC_WHATSAPP: "22376000000"

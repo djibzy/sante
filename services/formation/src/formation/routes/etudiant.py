@@ -9,14 +9,23 @@ from sqlalchemy.orm import selectinload
 
 from formation import passage
 from formation.models import (
+    Expose,
     Inscription,
     JournalAudit,
+    Orateur,
     Promotion,
+    Proposition,
     Serie,
     StatutInscription,
     Tentative,
 )
-from formation.schemas import NOTICE_VERSION, DemandeInscription, InscriptionVue, PromotionVue
+from formation.schemas import (
+    NOTICE_VERSION,
+    DemandeInscription,
+    InscriptionVue,
+    PromotionVue,
+    PropositionVue,
+)
 from socle.audit import journaliser
 from socle.db import session_db
 from socle.limites import LimiteParCompte
@@ -125,6 +134,28 @@ async def mes_donnees(
             }
             for i in inscriptions
         ],
+        "exposes": [
+            {
+                "titre": e.titre,
+                "prevu_le": e.prevu_le.isoformat(),
+                "note": e.note,
+                "appreciation": e.appreciation,
+            }
+            for e in await session.scalars(
+                select(Expose)
+                .join(Orateur, Orateur.expose_id == Expose.id)
+                .where(Orateur.inscription_id.in_([i.id for i in inscriptions]))
+                .order_by(Expose.prevu_le)
+            )
+        ],
+        "questions_proposees": [
+            PropositionVue.model_validate(p).model_dump(mode="json")
+            for p in await session.scalars(
+                select(Proposition)
+                .where(Proposition.inscription_id.in_([i.id for i in inscriptions]))
+                .order_by(Proposition.cree_le)
+            )
+        ],
         "tentatives": [
             {
                 "serie": serie.titre,
@@ -145,7 +176,8 @@ async def mes_donnees(
 async def effacer(
     principal: Principal = Depends(principal_requis), session: AsyncSession = Depends(session_db)
 ) -> None:
-    """Inscriptions, tentatives et réponses. Le journal garde qu'un effacement a eu lieu."""
+    """Inscriptions, tentatives, réponses et questions proposées ; l'étudiant sort de la liste
+    des orateurs. Le journal garde qu'un effacement a eu lieu."""
     await session.execute(delete(Inscription).where(Inscription.compte_id == principal.id))
     journaliser(session, JournalAudit, action="etudiant.efface", acteur_id=principal.id)
     await session.commit()

@@ -8,6 +8,7 @@ const id = useRoute().params.id as string
 const { appeler } = useApiFormation()
 const { estGestionnaire, estRelecteur } = useEquipe()
 const promotion = ref<PromotionEquipe | null>(null)
+const autres = ref<PromotionEquipe[]>([]) // où une série peut être copiée
 const inscriptions = ref<InscriptionEquipe[]>([])
 const series = ref<SerieEquipe[]>([])
 const erreur = ref('')
@@ -17,7 +18,8 @@ const lien = ref('')
 // La série ouverte dans l'éditeur ; « nouvelle » : une page blanche.
 const editee = ref<SerieEquipe | 'nouvelle' | null>(null)
 const lue = ref<string | null>(null)
-const aConfirmer = ref('') // « publier:… » ou « supprimer:… »
+const aConfirmer = ref('') // « publier:… », « supprimer:… » ou « copier:… »
+const cible = ref('')
 
 const attente = computed(() => inscriptions.value.filter(i => i.statut === 'en_attente'))
 const decidees = computed(() => inscriptions.value.filter(i => i.statut !== 'en_attente'))
@@ -29,6 +31,7 @@ async function charger() {
     estGestionnaire.value ? appeler<InscriptionEquipe[]>(`/api/v1/equipe/promotions/${id}/inscriptions`) : [],
   ])
   promotion.value = toutes.find(p => p.id === id) ?? null
+  autres.value = toutes.filter(p => p.id !== id)
   lien.value = promotion.value?.lien_telegram ?? ''
   series.value = desSeries
   inscriptions.value = desInscriptions
@@ -71,6 +74,12 @@ const supprimer = (s: SerieEquipe) => agir(async () => {
   return `« ${s.titre} » est supprimée.`
 })
 
+const copier = (s: SerieEquipe) => agir(async () => {
+  await appeler(`/api/v1/equipe/series/${s.id}/copie`, { method: 'POST', body: { promotion_id: cible.value } })
+  const vers = autres.value.find(p => p.id === cible.value)
+  return `« ${s.titre} » est copiée en brouillon${vers ? ` : ${nomPromotion(vers)}` : ''}. Vérifiez ses dates, puis faites-la relire.`
+})
+
 async function enregistree() {
   editee.value = null
   await agir(async () => 'Brouillon enregistré. Il reste à le faire relire.')
@@ -82,7 +91,7 @@ const ETATS = { brouillon: 'À relire', relue: 'Relue, à publier', publiee: 'Pu
 <template>
   <section class="conteneur">
     <AccesCompte equipe @pret="ouvrir">
-      <p><NuxtLink to="/equipe">Toutes les promotions</NuxtLink></p>
+      <OngletsPromotion :id="id" />
       <div v-if="erreur" class="alerte alerte-erreur" role="alert">{{ erreur }}</div>
       <div v-if="message" class="alerte alerte-succes" role="status">{{ message }}</div>
 
@@ -134,7 +143,7 @@ const ETATS = { brouillon: 'À relire', relue: 'Relue, à publier', publiee: 'Pu
             <article v-for="s in series" :key="s.id" class="carte bloc serie">
               <header>
                 <div>
-                  <span class="aide">{{ s.type === 'quiz' ? 'Quiz' : 'Exercice' }} · {{ s.questions.length }} question{{ s.questions.length > 1 ? 's' : '' }}</span>
+                  <span class="aide">{{ nomSerie(s) }} · {{ s.questions.length }} question{{ s.questions.length > 1 ? 's' : '' }}</span>
                   <h3>{{ s.titre }}</h3>
                 </div>
                 <span class="pastille" :class="{ 'pastille-attente': s.statut !== 'publiee' }">{{ ETATS[s.statut] }}</span>
@@ -144,12 +153,20 @@ const ETATS = { brouillon: 'À relire', relue: 'Relue, à publier', publiee: 'Pu
               </p>
               <ol v-if="lue === s.id" class="questions">
                 <li v-for="q in s.questions" :key="q.id">
-                  <strong>{{ q.enonce }}</strong>
-                  <ul><li v-for="(c, n) in q.choix" :key="n">{{ c }} <strong v-if="q.bonnes.includes(n)" class="juste">Bonne réponse</strong></li></ul>
-                  <p v-if="q.explication" class="aide">{{ q.explication }}</p>
+                  <LectureQuestion :question="q" />
                 </li>
               </ol>
-              <div v-if="aConfirmer.endsWith(s.id)" role="alert">
+              <form v-if="aConfirmer === `copier:${s.id}`" @submit.prevent="copier(s)">
+                <div class="champ">
+                  <label :for="`copie-${s.id}`">Copier vers</label>
+                  <select :id="`copie-${s.id}`" v-model="cible" required><option v-for="p in autres" :key="p.id" :value="p.id">{{ nomPromotion(p) }}, {{ p.ecole }}</option></select>
+                </div>
+                <div class="boutons">
+                  <button type="submit" class="bouton" :disabled="envoi || !cible">Copier la série</button>
+                  <button type="button" class="bouton bouton-discret" @click="aConfirmer = ''">Annuler</button>
+                </div>
+              </form>
+              <div v-else-if="aConfirmer.endsWith(s.id)" role="alert">
                 <p v-if="aConfirmer.startsWith('publier')">Une fois publiée, la série ne se modifie plus et les étudiants sont prévenus. Publier ?</p>
                 <p v-else>Ce brouillon sera supprimé pour toujours. Supprimer ?</p>
                 <div class="boutons">
@@ -165,6 +182,7 @@ const ETATS = { brouillon: 'À relire', relue: 'Relue, à publier', publiee: 'Pu
                 </button>
                 <button v-if="estRelecteur && s.statut === 'brouillon' && lue === s.id" type="button" class="bouton" :disabled="envoi" @click="relire(s)">Valider ces questions et leurs réponses</button>
                 <button v-if="estGestionnaire && s.statut === 'relue'" type="button" class="bouton" @click="aConfirmer = `publier:${s.id}`">Publier</button>
+                <button v-if="estGestionnaire && autres.length" type="button" class="bouton bouton-discret" :aria-label="`Copier « ${s.titre} » vers une autre promotion`" @click="cible = autres[0]!.id; aConfirmer = `copier:${s.id}`">Copier</button>
                 <template v-if="estGestionnaire && s.statut !== 'publiee'">
                   <button type="button" class="bouton bouton-discret" @click="editee = s; message = ''">Modifier</button>
                   <button type="button" class="bouton bouton-discret danger" @click="aConfirmer = `supprimer:${s.id}`">Supprimer</button>
@@ -208,8 +226,6 @@ const ETATS = { brouillon: 'À relire', relue: 'Relue, à publier', publiee: 'Pu
 .serie header { display: flex; flex-wrap: wrap; gap: 8px; justify-content: space-between; align-items: start; }
 .serie h3 { margin: 0; }
 .questions { display: grid; gap: 14px; padding-left: 1.4em; }
-.questions ul { margin: 4px 0; padding-left: 1.1em; }
-.juste { color: var(--succes); font-size: 0.85rem; }
 .etudiants { padding: 4px 12px; }
 .matricule { white-space: nowrap; }
 .tableau td { vertical-align: middle; }

@@ -12,29 +12,35 @@ journal = logging.getLogger("formation.messager")
 PAR_ENVOI = 2000
 
 
-async def annoncer(parametres: ParametresFormation, comptes: list[UUID], texte: str) -> int:
-    """Combien de comptes reliés recevront le message. Une panne du bot n'empêche jamais de
-    publier : la série se voit de toute façon sur le site."""
+async def ecrire(parametres: ParametresFormation, comptes: list[UUID], texte: str) -> int:
+    """Combien de comptes reliés recevront le message ; httpx.HTTPError si Comptes ne répond pas."""
     cle = parametres.cle_services.get_secret_value()
     if not (parametres.url_comptes and cle and comptes):
         return 0
     relies = 0
+    async with httpx.AsyncClient(timeout=15) as client:
+        for debut in range(0, len(comptes), PAR_ENVOI):
+            reponse = await client.post(
+                parametres.url_comptes.rstrip("/") + "/interne/v1/telegram/messages",
+                headers={"X-Cle-Service": cle},
+                json={
+                    "source": "formation",
+                    "messages": [
+                        {"compte_id": str(c), "texte": texte}
+                        for c in comptes[debut : debut + PAR_ENVOI]
+                    ],
+                },
+            )
+            reponse.raise_for_status()
+            relies += int(reponse.json()["relies"])
+    return relies
+
+
+async def annoncer(parametres: ParametresFormation, comptes: list[UUID], texte: str) -> int:
+    """Comme `ecrire`, sans jamais échouer : une panne du bot n'empêche pas de publier, tout se
+    voit de toute façon sur le site."""
     try:
-        async with httpx.AsyncClient(timeout=15) as client:
-            for debut in range(0, len(comptes), PAR_ENVOI):
-                reponse = await client.post(
-                    parametres.url_comptes.rstrip("/") + "/interne/v1/telegram/messages",
-                    headers={"X-Cle-Service": cle},
-                    json={
-                        "source": "formation",
-                        "messages": [
-                            {"compte_id": str(c), "texte": texte}
-                            for c in comptes[debut : debut + PAR_ENVOI]
-                        ],
-                    },
-                )
-                reponse.raise_for_status()
-                relies += int(reponse.json()["relies"])
+        return await ecrire(parametres, comptes, texte)
     except httpx.HTTPError as exc:
         journal.warning("Annonce Telegram non remise : %s", type(exc).__name__)
-    return relies
+        return 0

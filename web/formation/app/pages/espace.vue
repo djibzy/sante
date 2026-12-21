@@ -69,6 +69,9 @@ function precision(s: SerieEtudiant): string {
             <p><strong>{{ i.pseudonyme }}</strong> · matricule <strong class="matricule">{{ i.matricule }}</strong></p>
             <div class="boutons">
               <NuxtLink :to="`/classement/${i.promotion.id}`" class="bouton bouton-secondaire">Classement</NuxtLink>
+              <NuxtLink :to="`/progression/${i.promotion.id}`" class="bouton bouton-secondaire">Ma progression</NuxtLink>
+              <NuxtLink :to="`/exposes/${i.promotion.id}`" class="bouton bouton-secondaire">Exposés</NuxtLink>
+              <NuxtLink :to="`/proposer/${i.promotion.id}`" class="bouton bouton-secondaire">Proposer une question</NuxtLink>
               <a v-if="i.lien_telegram" :href="i.lien_telegram" target="_blank" rel="noopener" class="bouton bouton-secondaire">Groupe Telegram</a>
             </div>
           </template>
@@ -78,9 +81,9 @@ function precision(s: SerieEtudiant): string {
           <template v-for="g in groupes(i.promotion.id)" :key="g.titre">
             <h3>{{ g.titre }}</h3>
             <ul class="series">
-              <li v-for="s in g.series" :key="s.id" class="carte">
+              <li v-for="s in g.series" :key="s.id" class="carte" :class="{ mensuelle: s.est_mensuelle }">
                 <div>
-                  <span class="aide">{{ s.type === 'quiz' ? 'Quiz' : 'Exercice' }}</span>
+                  <span class="aide">{{ nomSerie(s) }}</span>
                   <strong>{{ s.titre }}</strong>
                   <span class="aide">{{ precision(s) }}</span>
                 </div>
@@ -107,4 +110,5 @@ h3 { margin: 20px 0 8px; }
 .series { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
 .series li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; padding: 14px 16px; }
 .series li > div { display: grid; flex: 1 1 220px; }
+.mensuelle { border-left: 5px solid var(--or-du-mali); }
 </style>

@@ -8,8 +8,9 @@ from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from formation import acces
+from formation.messager import annoncer
 from formation.models import Inscription, JournalAudit, Promotion, StatutInscription
-from formation.routes import EQUIPE, GESTION, adresse_ip
+from formation.routes import EQUIPE, GESTION, adresse_ip, parametres
 from formation.schemas import (
     DecisionInscription,
     InscriptionEquipe,
@@ -129,6 +130,9 @@ async def decider(
     inscription = await session.get(Inscription, inscription_id)
     if inscription is None:
         raise acces.introuvable("Inscription")
+    acceptee = (
+        decision.statut == StatutInscription.ACCEPTEE and inscription.statut != decision.statut
+    )
     inscription.statut = decision.statut
     journaliser(
         session,
@@ -141,4 +145,8 @@ async def decider(
         adresse_ip=adresse_ip(request),
     )
     await session.commit()
+    if acceptee:
+        reglages = parametres(request)
+        texte = f"Votre inscription est acceptée : votre espace est ouvert. {reglages.url_publique}"
+        await annoncer(reglages, [inscription.compte_id], texte.strip())
     return InscriptionEquipe.model_validate(inscription)

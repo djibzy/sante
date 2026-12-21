@@ -38,7 +38,10 @@ async function creer() {
     <AccesCompte equipe @pret="charger">
       <div class="entete-page">
         <h1>Promotions</h1>
-        <button v-if="estGestionnaire && !ouvert" type="button" class="bouton" @click="ouvert = true">Nouvelle promotion</button>
+        <div v-if="estGestionnaire && !ouvert" class="boutons">
+          <NuxtLink to="/equipe/membres" class="bouton bouton-secondaire">Équipe et rôles</NuxtLink>
+          <button type="button" class="bouton" @click="ouvert = true">Nouvelle promotion</button>
+        </div>
       </div>
       <div v-if="erreur" class="alerte alerte-erreur" role="alert">{{ erreur }}</div>
 

@@ -9,6 +9,8 @@ export default defineNuxtConfig({
   devtools: { enabled: false },
   css: [fileURLToPath(new URL('./app/assets/css/formation.css', import.meta.url))],
   runtimeConfig: {
+    // L'espace étudiants s'ouvre aussi dans Telegram (mini-app, page /telegram).
+    cadresParents: 'https://web.telegram.org',
     public: {
       // « true » sur un site d'essai : un bandeau le dit sur chaque page (CharteBandeauEssai).
       siteEssai: '',

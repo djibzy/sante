@@ -49,6 +49,24 @@ async def inscription_active(
     return trouvee
 
 
+async def membre(session: AsyncSession, promotion_id: UUID, compte_id: UUID) -> Inscription:
+    inscription = await inscription_active(session, promotion_id, compte_id)
+    if inscription is None:
+        raise introuvable("Promotion")
+    return inscription
+
+
+async def comptes_acceptes(session: AsyncSession, promotion_id: UUID) -> list[UUID]:
+    return list(
+        await session.scalars(
+            select(Inscription.compte_id).where(
+                Inscription.promotion_id == promotion_id,
+                Inscription.statut == StatutInscription.ACCEPTEE,
+            )
+        )
+    )
+
+
 async def serie_etudiant(
     session: AsyncSession, identifiant: UUID, compte_id: UUID
 ) -> tuple[Serie, Inscription]:

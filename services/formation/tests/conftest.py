@@ -1,10 +1,13 @@
 import asyncio
+import json
 import os
 from collections.abc import AsyncIterator, Iterator
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
+from typing import Any
 from uuid import uuid4
 
+import httpx
 import jwt
 import pytest
 from alembic import command
@@ -13,6 +16,7 @@ from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 from fastapi import FastAPI
 from httpx import ASGITransport, AsyncClient
+from pydantic import SecretStr
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import create_async_engine
 from sqlalchemy.pool import NullPool
@@ -34,7 +38,9 @@ CLE_PUBLIQUE = (
 )
 
 
-def jeton(roles: list[str] | None = None, nom: str = "Étudiante") -> dict[str, str]:
+def jeton(
+    roles: list[str] | None = None, nom: str = "Étudiante", telephone: str = ""
+) -> dict[str, str]:
     """En-tête d'autorisation avec un jeton signé comme le ferait le service Comptes."""
     maintenant = datetime.now(UTC)
     valeur = jwt.encode(
@@ -47,6 +53,7 @@ def jeton(roles: list[str] | None = None, nom: str = "Étudiante") -> dict[str, 
             "name": nom,
             "lang": "fr",
             "roles": roles or [],
+            "phone_number": telephone,
             "amr": ["pwd"],
         },
         CLE,
@@ -83,7 +90,10 @@ async def app() -> AsyncIterator[FastAPI]:
     application = creer_app(parametres)
     yield application
     await application.state.moteur.dispose()
-    await _executer("TRUNCATE promotions, journal_audit, limites_debit RESTART IDENTITY CASCADE")
+    await _executer(
+        "TRUNCATE promotions, membres_equipe, rappels_envoyes, journal_audit, limites_debit "
+        "RESTART IDENTITY CASCADE"
+    )
 
 
 class Horloge:
@@ -101,6 +111,48 @@ def horloge(monkeypatch: pytest.MonkeyPatch) -> Horloge:
     valeur = Horloge()
     monkeypatch.setattr(passage, "maintenant", lambda: valeur.instant)
     return valeur
+
+
+class Bot:
+    """Le service Comptes, imité : messages remis au bot et rôles donnés."""
+
+    def __init__(self) -> None:
+        self.recus: list[tuple[str, str]] = []  # compte, texte
+        self.roles: list[tuple[str, bool]] = []  # rôle, retiré
+        self.compte_id = str(uuid4())
+        self.en_panne = False
+
+    def repondre(self, requete: httpx.Request) -> httpx.Response:
+        assert requete.headers["X-Cle-Service"] == "cle"
+        if self.en_panne:
+            return httpx.Response(503)
+        corps = json.loads(requete.content)
+        assert corps["source"] == "formation"
+        if requete.url.path == "/interne/v1/telegram/messages":
+            self.recus += [(m["compte_id"], m["texte"]) for m in corps["messages"]]
+            return httpx.Response(200, json={"relies": len(corps["messages"]), "non_relies": 0})
+        assert requete.url.path == "/interne/v1/roles"
+        if corps["telephone"] == "+22370000099":
+            return httpx.Response(404, json={"detail": "Aucun compte à ce numéro"})
+        self.roles.append((corps["role"], corps["retirer"]))
+        personne = {"compte_id": self.compte_id, "nom": "Dr Awa", "telephone": corps["telephone"]}
+        return httpx.Response(200, json={**personne, "roles": []})
+
+
+@pytest.fixture
+def bot(app: FastAPI, monkeypatch: pytest.MonkeyPatch) -> Bot:
+    faux = Bot()
+    app.state.parametres.url_comptes = "http://comptes"
+    app.state.parametres.cle_services = SecretStr("cle")
+    vrai = httpx.AsyncClient
+
+    class Client(vrai):  # type: ignore[misc,valid-type]
+        def __init__(self, **options: Any) -> None:
+            options.setdefault("transport", httpx.MockTransport(faux.repondre))
+            super().__init__(**options)
+
+    monkeypatch.setattr(httpx, "AsyncClient", Client)
+    return faux
 
 
 @pytest.fixture

@@ -55,6 +55,9 @@ class ParametresComptes(ParametresService, ParametresSms):
     # Adresse HTTPS de la mini-app de vente (https://boutique.<domaine>/telegram) : le bouton du
     # bot l'ouvre. Vide : pas de bouton.
     telegram_mini_app: str = ""
+    # L'espace étudiants (https://formation.<domaine>/telegram), même principe : la commande
+    # /etudiants l'ouvre. Vide : le bot n'en parle pas.
+    telegram_mini_app_formation: str = ""
     # Les données signées qu'une mini-app présente pour ouvrir une session valent ce temps-là.
     telegram_mini_app_secondes: int = 3600
     # Liaison d'un compte à Telegram : le lien donné dans « Mon compte » vaut ce temps-là.

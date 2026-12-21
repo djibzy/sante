@@ -7,7 +7,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request, status
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from formation import acces, passage
+from formation import acces, passage, suivi
 from formation.models import (
     Inscription,
     Question,
@@ -43,42 +43,15 @@ def _etat(serie: Serie, essai: Tentative | None, instant: datetime) -> str:
     return "terminee" if essai.terminee_le else "commencee"
 
 
-async def _membre(session: AsyncSession, promotion_id: UUID, principal: Principal) -> Inscription:
-    inscription = await acces.inscription_active(session, promotion_id, principal.id)
-    if inscription is None:
-        raise acces.introuvable("Promotion")
-    return inscription
-
-
-async def _clore_les_oubliees(session: AsyncSession, promotion_id: UUID, instant: datetime) -> None:
-    """Quiz fermés laissés en route : ils se terminent avec ce qui a été répondu."""
-    lignes = await session.execute(
-        select(Tentative.serie_id, Tentative.inscription_id)
-        .join(Serie, Serie.id == Tentative.serie_id)
-        .where(
-            Serie.promotion_id == promotion_id,
-            Serie.ferme_le <= instant,
-            Tentative.terminee_le.is_(None),
-        )
-        .order_by(Tentative.id)
-    )
-    for serie_id, inscription_id in lignes.all():
-        serie = await acces.serie(session, serie_id)
-        essai = await passage.tentative(session, serie_id, inscription_id)
-        if essai is not None:
-            passage.avancer(serie, essai, instant)
-    await session.commit()
-
-
 @routeur.get("/promotions/{promotion_id}/series", summary="Exercices et quiz de ma promotion")
 async def lister(
     promotion_id: UUID,
     principal: Principal = Depends(principal_requis),
     session: AsyncSession = Depends(session_db),
 ) -> list[SerieEtudiant]:
-    inscription = await _membre(session, promotion_id, principal)
+    inscription = await acces.membre(session, promotion_id, principal.id)
     instant = passage.maintenant()
-    await _clore_les_oubliees(session, promotion_id, instant)
+    await suivi.clore_les_oubliees(session, promotion_id, instant)
     nombre = (
         select(func.count()).where(Question.serie_id == Serie.id).correlate(Serie).scalar_subquery()
     )
@@ -116,7 +89,8 @@ async def commencer(
     if instant < serie.ouvre_le:
         raise HTTPException(status.HTTP_409_CONFLICT, "Cette série n'est pas encore ouverte")
     essai = await passage.tentative(session, serie.id, inscription.id)
-    if essai is not None and essai.terminee_le and recommencer:
+    refait = essai is not None and essai.terminee_le is not None and recommencer
+    if essai is not None and refait:
         if serie.type == TypeSerie.QUIZ:
             raise HTTPException(status.HTTP_409_CONFLICT, "Un quiz ne se passe qu'une fois")
         await session.delete(essai)
@@ -126,6 +100,7 @@ async def commencer(
         if passage.est_fermee(serie, instant):
             raise HTTPException(status.HTTP_409_CONFLICT, "Cette série est fermée")
         essai = passage.nouvelle(serie, inscription.id, instant)
+        essai.deja_terminee = refait
         session.add(essai)
         await session.flush()
     en_cours = passage.avancer(serie, essai, instant)
@@ -195,9 +170,9 @@ async def classement(
     session: AsyncSession = Depends(session_db),
 ) -> Classement:
     """Points des quiz fermés ; à égalité, le plus rapide. Seuls les pseudonymes se voient."""
-    moi = await _membre(session, promotion_id, principal)
+    moi = await acces.membre(session, promotion_id, principal.id)
     instant = passage.maintenant()
-    await _clore_les_oubliees(session, promotion_id, instant)
+    await suivi.clore_les_oubliees(session, promotion_id, instant)
     comptes = (
         Serie.promotion_id == promotion_id,
         Serie.type == TypeSerie.QUIZ,

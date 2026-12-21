@@ -154,7 +154,7 @@ def _utilisateur_telegram(request: Request, donnees: MiniApp) -> dict[str, Any]:
     if utilisateur is None:
         raise HTTPException(
             status.HTTP_401_UNAUTHORIZED,
-            "Ouvrez la boutique depuis le bot Telegram, puis réessayez.",
+            "Ouvrez cette page depuis le bot Telegram, puis réessayez.",
         )
     return utilisateur
 

@@ -486,3 +486,18 @@ async def test_relais_sms_reessaie_puis_abandonne(
         assert await relais_sms.distribuer_un_lot(app.state.sessions, en_panne) == 1
     # Abandonné : il ne repart plus.
     assert await relais_sms.distribuer_un_lot(app.state.sessions, FauxExpediteur()) == 0
+
+
+async def test_espace_etudiants_dans_le_bot(app: FastAPI, bot: FauxBot) -> None:
+    parametres = app.state.parametres
+    # Pas réglé : le bot n'en parle nulle part.
+    assert "etudiants" not in str(telegram.commandes(parametres))
+    assert await recu(app, bot, "/etudiants") == telegram.AIDE
+    await recu(app, bot, "/start")
+    assert bot.dernier() == telegram.ACCUEIL
+
+    parametres.telegram_mini_app_formation = "https://formation.exemple.ml/telegram"
+    assert telegram.commandes(parametres)[1]["command"] == "etudiants"
+    assert await recu(app, bot, "/etudiants") == telegram.ETUDIANTS
+    assert await recu(app, bot, "/start") == telegram.ETUDIANTS
+    assert telegram.bouton_etudiants(parametres)["web_app"]["url"].endswith("/telegram")

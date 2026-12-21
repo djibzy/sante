@@ -103,6 +103,15 @@ donne un nouveau code. Relancez `sudo bash infra/installer.sh --telegram` avec c
   `https://web.telegram.org` (`frame-ancestors`, réglage `cadresParents`) et Caddy n'envoie pas
   `X-Frame-Options` pour Bibou. Les autres sites et toutes les API restent non encadrables.
 
+### Espace étudiants (Formation)
+
+- Adresse : `https://formation.<domaine>/telegram` (`COMPTES_TELEGRAM_MINI_APP_FORMATION`), ouverte
+  par `/etudiants` et proposée après `/start`. Le bouton de menu reste celui de la boutique.
+- Même vérification que Bibou. La première fois, l'étudiant crée son compte ou se connecte, et ce
+  Telegram y est relié.
+- Les données de Telegram se lisent dans un plugin placé avant le routeur : celui-ci réécrit
+  l'adresse en la décodant, ce qui les tronque.
+
 ## Relais SMS des rappels (pour qui n'a pas Telegram)
 
 Les rappels de Campagnes (missions du lendemain, publication du jour) peuvent aussi partir par

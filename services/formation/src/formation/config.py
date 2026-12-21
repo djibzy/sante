@@ -19,5 +19,8 @@ class ParametresFormation(ParametresService):
     url_comptes: str = ""
     cle_services: SecretStr = SecretStr("")
 
+    # Un quiz qui ferme est rappelé ce nombre d'heures avant à qui ne l'a pas passé.
+    rappel_fermeture_heures: int = 3
+
     # Une réponse partie à temps sur un réseau lent n'est pas perdue.
     grace_secondes: int = 3

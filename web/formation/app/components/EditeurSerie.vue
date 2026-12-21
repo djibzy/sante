@@ -14,40 +14,44 @@ const fiche = reactive({
   ouvre_le: versChamp(s?.ouvre_le ?? new Date().toISOString()),
   ferme_le: versChamp(s?.ferme_le ?? null),
   secondes_par_question: s?.secondes_par_question ?? 30,
+  est_mensuelle: s?.est_mensuelle ?? false,
 })
-const vierge = (): QuestionSaisie => ({ enonce: '', choix: ['', '', '', ''], bonnes: [], explication: '' })
 const questions = ref<QuestionSaisie[]>(s?.questions.map(q => ({
   enonce: q.enonce, choix: [...q.choix], bonnes: [...q.bonnes], explication: q.explication,
-})) ?? [vierge()])
+})) ?? [questionVierge()])
 const erreur = ref('')
 const envoi = ref(false)
 
-function basculer(q: QuestionSaisie, i: number) {
-  q.bonnes = q.bonnes.includes(i) ? q.bonnes.filter(b => b !== i) : [...q.bonnes, i]
-}
-
-/** Les choix laissés vides ne partent pas ; les bonnes réponses suivent le nouveau rang. */
-function nettoyer(q: QuestionSaisie): QuestionSaisie {
-  const gardes = q.choix.map((texte, i) => ({ texte: texte.trim(), i })).filter(c => c.texte)
-  return {
-    enonce: q.enonce, explication: q.explication,
-    choix: gardes.map(c => c.texte),
-    bonnes: gardes.flatMap((c, rang) => (q.bonnes.includes(c.i) ? [rang] : [])),
-  }
-}
-
 function probleme(liste: QuestionSaisie[]): string {
   for (const [n, q] of liste.entries()) {
-    if (q.choix.length < 2) return `Question ${n + 1} : écrivez au moins deux choix.`
-    if (new Set(q.choix).size !== q.choix.length) return `Question ${n + 1} : deux choix sont identiques.`
-    if (!q.bonnes.length) return `Question ${n + 1} : cochez la bonne réponse.`
+    const manque = problemeQuestion(q)
+    if (manque) return `Question ${n + 1} : ${manque}`
   }
   if (fiche.ferme_le && fiche.ferme_le <= fiche.ouvre_le) return 'La fermeture doit venir après l\'ouverture.'
   return ''
 }
 
+/** Les questions d'un tableau s'ajoutent à celles déjà écrites ; une question vide leur cède. */
+const importees = ref('')
+const refusees = ref<string[]>([])
+async function importer(evenement: Event) {
+  const champ = evenement.target as HTMLInputElement
+  const fichier = champ.files?.[0]
+  if (!fichier) return
+  importees.value = ''
+  const { questions: lues, problemes } = lireQuestions(await lireFichierTexte(fichier))
+  champ.value = '' // le même fichier, corrigé, peut être repris
+  const ecrites = questions.value.filter(q => q.enonce.trim() || q.choix.some(c => c.trim()))
+  const place = 100 - ecrites.length
+  refusees.value = lues.length > place ? [...problemes, 'Une série compte 100 questions au plus : la suite n\'a pas été prise.'] : problemes
+  const prises = lues.slice(0, place)
+  if (!prises.length) return
+  questions.value = [...ecrites, ...prises]
+  importees.value = `${prises.length} question${prises.length > 1 ? 's ajoutées' : ' ajoutée'}. Relisez-les avant d'enregistrer.`
+}
+
 async function enregistrer() {
-  const liste = questions.value.map(nettoyer)
+  const liste = questions.value.map(nettoyerQuestion)
   erreur.value = probleme(liste)
   if (!erreur.value) {
     envoi.value = true
@@ -91,6 +95,17 @@ async function enregistrer() {
         Heures de Bamako.
       </p>
       <div class="champ"><label for="consigne">Consigne (facultatif)</label><textarea id="consigne" v-model="fiche.consigne" rows="2" maxlength="1000" /></div>
+      <label class="case"><input v-model="fiche.est_mensuelle" type="checkbox"> <span>Grand exercice du mois<br><span class="aide">Mis en avant dans l'espace des étudiants et annoncé comme tel.</span></span></label>
+      <div class="champ">
+        <label for="import">Ajouter des questions depuis un tableau (fichier CSV, facultatif)</label>
+        <input id="import" type="file" accept=".csv,text/csv,text/plain" @change="importer">
+        <span class="aide"><a href="/modele-questions.csv" download>Télécharger le modèle</a>, à remplir dans Excel ou Google Sheets puis à enregistrer au format CSV.</span>
+      </div>
+      <div v-if="importees" class="alerte alerte-succes" role="status">{{ importees }}</div>
+      <div v-if="refusees.length" class="alerte alerte-erreur" role="alert">
+        Lignes à corriger dans le tableau :
+        <ul class="refusees"><li v-for="r in refusees" :key="r">{{ r }}</li></ul>
+      </div>
     </div>
 
     <fieldset v-for="(q, n) in questions" :key="n" class="carte bloc">
@@ -99,19 +114,12 @@ async function enregistrer() {
         <h3 aria-hidden="true">Question {{ n + 1 }}</h3>
         <button v-if="questions.length > 1" type="button" class="bouton bouton-discret danger" :aria-label="`Enlever la question ${n + 1}`" @click="questions.splice(n, 1)">Enlever</button>
       </div>
-      <div class="champ"><label :for="`enonce-${n}`">Question</label><textarea :id="`enonce-${n}`" v-model="q.enonce" rows="2" required minlength="5" maxlength="1000" /></div>
-      <p class="aide">Écrivez les choix, puis cochez la ou les bonnes réponses.</p>
-      <div v-for="(_, i) in q.choix" :key="i" class="choix">
-        <input type="checkbox" :checked="q.bonnes.includes(i)" :aria-label="`Question ${n + 1}, choix ${i + 1} : bonne réponse`" @change="basculer(q, i)">
-        <input v-model="q.choix[i]" type="text" maxlength="300" :aria-label="`Question ${n + 1}, choix ${i + 1}`" :placeholder="`Choix ${i + 1}`">
-      </div>
-      <button v-if="q.choix.length < 6" type="button" class="bouton bouton-discret" @click="q.choix.push('')">Ajouter un choix</button>
-      <div class="champ"><label :for="`explication-${n}`">Explication montrée à la correction</label><textarea :id="`explication-${n}`" v-model="q.explication" rows="2" maxlength="1000" /></div>
+      <ChampsQuestion v-model="questions[n]!" :n="n" />
     </fieldset>
 
     <div v-if="erreur" id="erreur-serie" class="alerte alerte-erreur" role="alert" tabindex="-1">{{ erreur }}</div>
     <div class="boutons">
-      <button type="button" class="bouton bouton-secondaire" :disabled="questions.length >= 100" @click="questions.push(vierge())">Ajouter une question</button>
+      <button type="button" class="bouton bouton-secondaire" :disabled="questions.length >= 100" @click="questions.push(questionVierge())">Ajouter une question</button>
       <button type="submit" class="bouton" :disabled="envoi">Enregistrer le brouillon</button>
       <button type="button" class="bouton bouton-discret" @click="emit('fermer')">Fermer sans enregistrer</button>
     </div>
@@ -121,7 +129,5 @@ async function enregistrer() {
 <style scoped>
 fieldset { min-width: 0; margin-inline: 0; }
 h3 { margin: 0; }
-.choix { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; }
-.choix input[type='checkbox'] { width: 24px; height: 24px; flex-shrink: 0; margin: 0; accent-color: var(--primaire); }
-.choix input[type='text'] { flex: 1; min-width: 0; min-height: 46px; padding: 0 0.9em; border: 1.5px solid var(--bordure); border-radius: 10px; font: inherit; color: inherit; background: var(--surface); }
+.refusees { margin: 0; padding-left: 1.2em; }
 </style>

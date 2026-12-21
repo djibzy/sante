@@ -11,16 +11,15 @@ from sqlalchemy.orm import selectinload
 from formation import acces, passage
 from formation.messager import annoncer
 from formation.models import (
-    Inscription,
     JournalAudit,
     Question,
+    RappelEnvoye,
     Serie,
-    StatutInscription,
     StatutSerie,
-    TypeSerie,
 )
+from formation.rappels import nom_genre
 from formation.routes import EQUIPE, GESTION, RELECTURE, adresse_ip, parametres
-from formation.schemas import Publication, SaisieSerie, SerieEquipe
+from formation.schemas import CopieSerie, Publication, SaisieSerie, SerieEquipe
 from socle.audit import journaliser
 from socle.db import session_db
 from socle.security import Principal
@@ -112,6 +111,29 @@ async def modifier(
     return SerieEquipe.model_validate(serie)
 
 
+@routeur.post(
+    "/series/{serie_id}/copie",
+    status_code=status.HTTP_201_CREATED,
+    summary="Reprendre une série pour une autre promotion (un brouillon, à relire)",
+)
+async def copier(
+    serie_id: UUID,
+    demande: CopieSerie,
+    request: Request,
+    principal: Principal = Depends(GESTION),
+    session: AsyncSession = Depends(session_db),
+) -> SerieEquipe:
+    origine = await acces.serie(session, serie_id)
+    promotion = await acces.promotion(session, demande.promotion_id)
+    copie = Serie(promotion_id=promotion.id, questions=[])
+    _remplir(copie, SaisieSerie.model_validate(origine, from_attributes=True))
+    session.add(copie)
+    await session.flush()
+    _tracer(session, request, principal, "serie.copiee", copie)
+    await session.commit()
+    return SerieEquipe.model_validate(copie)
+
+
 @routeur.delete(
     "/series/{serie_id}", status_code=status.HTTP_204_NO_CONTENT, summary="Supprimer un brouillon"
 )
@@ -163,20 +185,15 @@ async def publier(
     if passage.est_fermee(serie, passage.maintenant()):
         raise _refus("La date de fermeture est déjà passée")
     serie.statut = StatutSerie.PUBLIEE
+    if serie.ouvre_le <= passage.maintenant():  # l'annonce vaut rappel d'ouverture
+        session.add(RappelEnvoye(cle=f"ouverture:{serie.id}", envoye_le=passage.maintenant()))
     _tracer(session, request, principal, "serie.publiee", serie)
     await session.commit()
-    comptes = list(
-        await session.scalars(
-            select(Inscription.compte_id).where(
-                Inscription.promotion_id == serie.promotion_id,
-                Inscription.statut == StatutInscription.ACCEPTEE,
-            )
-        )
-    )
+    comptes = await acces.comptes_acceptes(session, serie.promotion_id)
     # Bamako est à l'heure UTC toute l'année.
     quand = f"{serie.ouvre_le:%d/%m à %H:%M}"
     fin = f", fermeture le {serie.ferme_le:%d/%m à %H:%M}" if serie.ferme_le else ""
-    genre = "Quiz" if serie.type == TypeSerie.QUIZ else "Exercice"
+    genre = nom_genre(serie)
     reglages = parametres(request)
     texte = f"{genre} : {serie.titre}. Ouverture le {quand}{fin}. {reglages.url_publique}".strip()
     return Publication(
