@@ -155,6 +155,10 @@ class Entree(BaseModel):
     model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
 
 
+class JourneeRetenue(Entree):
+    retenue: bool
+
+
 # --- Accès ------------------------------------------------------------------------------------
 
 

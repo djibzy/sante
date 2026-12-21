@@ -26,7 +26,13 @@ from campagnes.referentiel import (
     StatutRisque,
 )
 from campagnes.routes import COORDINATEUR, PILOTE, conflit, introuvable, invalide, parametres
-from campagnes.schemas import AVERTISSEMENT, ActionEntree, EvaluationEntree, RisqueEntree
+from campagnes.schemas import (
+    AVERTISSEMENT,
+    ActionEntree,
+    EvaluationEntree,
+    JourneeRetenue,
+    RisqueEntree,
+)
 from socle.db import session_db
 
 routeur = APIRouter(prefix="/api/v1", tags=["pilotage"])
@@ -36,8 +42,32 @@ CHAINE = 60
 
 
 @routeur.get("/reference/journees", summary="Répertoire des journées mondiales de la santé")
-async def journees_mondiales(_: Contexte = Depends(COORDINATEUR)) -> dict[str, Any]:
-    return journees.repertoire()
+async def journees_mondiales(
+    ctx: Contexte = Depends(COORDINATEUR), session: AsyncSession = Depends(session_db)
+) -> dict[str, Any]:
+    return await journees.repertoire(session, ctx, horloge.aujourd_hui())
+
+
+@routeur.put(
+    "/reference/journees/{cle}/retenue",
+    status_code=SANS_CONTENU,
+    summary="Retenir une journée mondiale pour l'équipe, ou l'écarter",
+)
+async def retenir_une_journee(
+    cle: str,
+    donnees: JourneeRetenue,
+    request: Request,
+    ctx: Contexte = Depends(PILOTE),
+    session: AsyncSession = Depends(session_db),
+) -> None:
+    if not ctx.toutes_campagnes:
+        raise acces.refuser("Retenir une journée demande un accès à toutes les campagnes.")
+    if cle not in journees.PAR_CLE:
+        raise introuvable("Journée inconnue")
+    if await journees.retenir(session, cle, donnees.retenue):
+        action = "journee.retenue" if donnees.retenue else "journee.ecartee"
+        acces.tracer(session, ctx, request, action, "journee", cle)
+    await session.commit()
 
 
 @routeur.get("/campagnes/{reference}/pilotage", summary="Le point du jour : ce qui attend")

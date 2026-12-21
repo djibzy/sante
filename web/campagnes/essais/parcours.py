@@ -283,6 +283,27 @@ def main() -> int:
             succes(proprio, "Vous tenez l'annuaire")
         controle.verifier(proprio, "accueil du propriétaire")
 
+        # Les journées mondiales : le propriétaire en retient une pour l'équipe, puis ouvre le
+        # formulaire d'une campagne à partir d'elle, le thème déjà repris.
+        controle.aller(proprio, "/journees", "journées mondiales")
+        expect(proprio.get_by_role("heading", name="Journées mondiales de la santé")).to_be_visible()
+        sida = "Journée mondiale de lutte contre le sida"
+        proprio.get_by_role("button", name=re.compile(sida)).first.click()
+        fiche_journee = proprio.locator("#journee-choisie")
+        expect(fiche_journee.get_by_role("heading", name=sida)).to_be_visible()
+        fiche_journee.get_by_role("button", name="Retenir cette journée pour l'équipe").click()
+        expect(fiche_journee.get_by_role("button", name="Ne plus retenir cette journée")).to_be_visible()
+        proprio.get_by_role("button", name="Retenues", exact=True).click()
+        expect(proprio.get_by_text("Retenue par l'équipe")).to_have_count(1)
+        controle.verifier(proprio, "journées mondiales")
+        proprio.set_viewport_size({"width": 390, "height": 844})
+        controle.verifier(proprio, "journées mondiales sur téléphone")
+        proprio.set_viewport_size({"width": 1280, "height": 844})
+        fiche_journee.get_by_role("link", name="Créer une campagne pour cette journée").click()
+        proprio.wait_for_url(re.compile(r"/campagnes/nouvelle\?journee=sida"))
+        expect(proprio.get_by_label("Thème")).to_have_value(sida)
+        controle.verifier(proprio, "campagne à partir d'une journée")
+
         controle.aller(proprio, "/campagnes/nouvelle", "ouvrir une campagne")
         proprio.get_by_label("Nom de la campagne").fill(nom_campagne)
         proprio.get_by_label("Thème").fill("Comprendre, se protéger, respecter")

@@ -37,6 +37,7 @@ async function sortir() {
           <template v-if="coordonne">
             <NuxtLink to="/campagnes">Campagnes</NuxtLink>
             <NuxtLink to="/annuaire">Bénévoles</NuxtLink>
+            <NuxtLink to="/journees">Journées mondiales</NuxtLink>
             <NuxtLink v-if="moi?.gere_les_acces" to="/acces">Accès</NuxtLink>
             <NuxtLink v-if="moi?.role === 'proprietaire'" to="/journal">Journal</NuxtLink>
             <NuxtLink v-if="moi?.casquette_benevole" to="/benevole/digital">Mes missions</NuxtLink>

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { Campagne, Journees, Structure } from '~/types/campagnes'
+import type { Campagne, Journee, Journees, Structure } from '~/types/campagnes'
 import type { Cadrage } from '~/utils/cadrage'
 
 // Ouvrir une campagne : elle naît en brouillon. Le lancement viendra après les accords.
@@ -7,7 +7,8 @@ useSeoMeta({ title: 'Ouvrir une campagne', robots: 'noindex' })
 const { appeler } = useApiCampagnes()
 const { quandPret } = useMoi()
 const structures = ref<Structure[]>([])
-const journees = ref<Journees | null>(null)
+const journee = ref<Journee | null>(null)
+const route = useRoute()
 const initial = ref<Cadrage>(cadrageVide())
 const erreur = ref('')
 const envoi = ref(false)
@@ -17,7 +18,13 @@ const REPRISE = 'cadrage-nouvelle'
 quandPret(async () => {
   try {
     structures.value = await appeler<Structure[]>('/api/v1/structures')
-    journees.value = await appeler<Journees>('/api/v1/reference/journees')
+    // Venue de « Journées mondiales » : la journée choisie donne le thème de départ.
+    const cle = typeof route.query.journee === 'string' ? route.query.journee : ''
+    if (cle) {
+      const repertoire = await appeler<Journees>('/api/v1/reference/journees')
+      journee.value = repertoire.journees.find(j => j.cle === cle) ?? null
+      if (journee.value && !initial.value.theme) initial.value = { ...initial.value, theme: journee.value.nom }
+    }
   } catch (e) {
     erreur.value = messageApi(e)
   }
@@ -46,13 +53,13 @@ async function creer(cadrage: Cadrage) {
       <h1>Ouvrir une campagne</h1>
       <p class="rappel">Seul le nom est obligatoire maintenant. Le reste se complète avant le lancement : la vue d'ensemble dira ce qui manque.</p>
       <div v-if="erreur" class="alerte alerte-erreur" role="alert">{{ erreur }}</div>
-      <details v-if="journees" class="carte journees">
-        <summary>Journées mondiales de la santé : choisir une date d'appui</summary>
-        <p class="aide">{{ journees.note }}</p>
-        <ul>
-          <li v-for="j in journees.journees" :key="`${j.date}-${j.nom}`"><strong>{{ j.date }}</strong> · {{ j.nom }}</li>
-        </ul>
-      </details>
+      <div v-if="journee" class="alerte alerte-info">
+        Campagne autour de la <strong>{{ journee.nom }}</strong> ({{ journee.date }} {{ journee.prochaine.slice(0, 4) }}).
+        Choisissez des dates qui couvrent ce jour.
+      </div>
+      <p v-else class="aide journees">
+        Besoin d'une date d'appui ? <NuxtLink to="/journees">Voir les journées mondiales de la santé</NuxtLink>
+      </p>
       <FormulaireCadrage :initial="initial" :structures="structures" libelle="Créer la campagne" :envoi="envoi" :reprise="REPRISE" @enregistrer="creer">
         <NuxtLink to="/campagnes" class="bouton bouton-discret">Annuler</NuxtLink>
       </FormulaireCadrage>
@@ -63,8 +70,5 @@ async function creer(cadrage: Cadrage) {
 <style scoped>
 .etroit { max-width: 820px; }
 h1 { font-size: 1.6rem; }
-.journees { padding: 12px 16px; margin-bottom: 14px; }
-.journees summary { cursor: pointer; font-weight: 600; }
-.journees ul { margin: 8px 0 0; padding-left: 1.2em; columns: 2 280px; }
-.journees li { break-inside: avoid; margin-bottom: 2px; }
+.journees { margin-bottom: 14px; }
 </style>
