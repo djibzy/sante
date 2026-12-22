@@ -15,6 +15,7 @@ ROLES_EQUIPE = frozenset(
         "campagnes:proprietaire",
         "formation:admin",
         "formation:relecteur",
+        "marche:admin",
     }
 )
 LONGUEUR_EQUIPE = 12
@@ -58,6 +59,9 @@ class ParametresComptes(ParametresService, ParametresSms):
     # L'espace étudiants (https://formation.<domaine>/telegram), même principe : la commande
     # /etudiants l'ouvre. Vide : le bot n'en parle pas.
     telegram_mini_app_formation: str = ""
+    # La boutique de la communauté, plusieurs vendeurs (https://marche.<domaine>/telegram) : la
+    # commande /marche l'ouvre. Vide : le bot n'en parle pas.
+    telegram_mini_app_marche: str = ""
     # Les données signées qu'une mini-app présente pour ouvrir une session valent ce temps-là.
     telegram_mini_app_secondes: int = 3600
     # Liaison d'un compte à Telegram : le lien donné dans « Mon compte » vaut ce temps-là.

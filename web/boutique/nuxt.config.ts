@@ -43,6 +43,8 @@ export default defineNuxtConfig({
       apiCampagnes: '',
       // Celle de Formation, de même : ses inscriptions, ses réponses et ses notes.
       apiFormation: '',
+      // Celle du marché (boutique de la communauté) : ses commandes et sa boutique de vendeur.
+      apiMarche: '',
       // Photo du bandeau d'accueil (adresse d'une image, ex. /photos/accueil.jpg dans public/) :
       // des soignants en tenue Bibou. Vide : l'équipe est dessinée aux couleurs de la boutique.
       photoAccueil: '',

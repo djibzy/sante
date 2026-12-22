@@ -14,6 +14,8 @@ const { appeler } = useApiCampagnes()
 const boutique = config.apiBoutique ? useApi(String(config.apiBoutique)) : null
 // Formation (étudiants) aussi. Rien n'y empêche un effacement.
 const formation = config.apiFormation ? useApi(String(config.apiFormation)) : null
+// Le marché (boutique de la communauté) : une commande ou une vente en cours l'empêche.
+const marche = config.apiMarche ? useApi(String(config.apiMarche)) : null
 const { moi, charger: chargerMoi } = useMoi()
 // « Mes missions » : pour un bénévole, ou un membre de la coordination qui l'est aussi.
 const benevole = computed(() => !!moi.value && !moi.value.second_facteur_manquant && (moi.value.role === 'benevole' || moi.value.casquette_benevole))
@@ -81,12 +83,20 @@ async function supprimer() {
         return
       }
     }
+    if (marche) {
+      const { possible, motif } = await marche.appeler<EtatOubli>('/api/v1/moi/oubli')
+      if (!possible) {
+        suppression.erreur = `Boutique de la communauté : ${motif}`
+        return
+      }
+    }
     // Le compte commun se supprime en dernier : s'il l'était d'abord et qu'un produit n'était
     // pas joint ensuite, ses données y resteraient sans que la personne puisse se reconnecter.
     await verifierAvantSuppression(suppression.motDePasse)
     await appeler('/api/v1/moi/oubli', { method: 'POST' })
     if (boutique) await boutique.appeler('/api/v1/mes-donnees/oubli', { method: 'POST' })
     if (formation) await formation.appeler('/api/v1/moi/donnees', { method: 'DELETE' })
+    if (marche) await marche.appeler('/api/v1/moi/oubli', { method: 'POST' })
     await supprimerCompte(suppression.motDePasse)
     fermer()
     await chargerMoi(true)

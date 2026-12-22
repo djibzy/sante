@@ -1,0 +1,88 @@
+/*
+ * La boutique de la communauté : bleu nuit et jaune du mockup, sur la charte commune.
+ * Deux polices légères servies par ce site (licence SIL OFL, dans /polices) : aucune ressource
+ * externe, 42 Ko en tout.
+ */
+@font-face {
+  font-family: 'Bricolage Grotesque';
+  font-weight: 700;
+  font-display: swap;
+  src: url('/polices/bricolage-700-latin.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'Figtree';
+  font-weight: 300 900;
+  font-display: swap;
+  src: url('/polices/figtree-latin.woff2') format('woff2');
+}
+
+:root {
+  --nuit: #181e5c;
+  --nuit-profond: #141939;
+  --jaune: #f5b82e;
+  --jaune-fonce: #e5a512;
+  --primaire: #293388;
+  --primaire-fonce: #1d2468;
+  --primaire-clair: #e4e6fa;
+  --accent: #c47f00;
+  --accent-clair: #fef3d6;
+  --accent-texte: #6b4700;
+  --fond: #f2f3f8;
+  --fond-doux: #e9ebf4;
+  --surface: #ffffff;
+  --texte: #14183a;
+  --texte-doux: #595e7d;
+  --bordure: #dcdfee;
+  --contour: #7d829f;      /* bord des champs et des choix : 3,8:1 sur le blanc */
+  --rayon: 14px;
+  --ombre: none;
+  --police: 'Figtree', system-ui, -apple-system, 'Segoe UI', Roboto, 'Noto Sans', sans-serif;
+  --police-titres: 'Bricolage Grotesque', 'Figtree', system-ui, sans-serif;
+}
+
+h1, h2, h3 { font-family: var(--police-titres); font-weight: 700; letter-spacing: -0.02em; }
+h2 { font-size: 1.55rem; margin: 0; }
+h3 { font-size: 1.15rem; }
+.prix, .total { font-weight: 800; font-variant-numeric: tabular-nums; }
+
+.bouton { border-radius: 10px; min-height: 48px; }
+.bouton-jaune { background: var(--jaune); color: var(--texte); }
+.bouton-jaune:hover { background: var(--jaune-fonce); }
+.bouton-secondaire { background: var(--surface); }
+.danger { color: var(--danger); }
+.champ input, .champ select, .champ textarea { border-color: var(--contour); }
+
+.carte { overflow: hidden; }
+.bloc { padding: 18px; }
+.etroit { max-width: 680px; }
+.pile { display: grid; gap: 16px; }
+.boutons { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.section { margin-top: 36px; }
+.titre-section { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin-bottom: 14px; }
+.grille-champs { display: grid; gap: 0 14px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr)); }
+.titre-section > .aide, .titre-section > a { white-space: nowrap; }
+.liste-nue { list-style: none; margin: 0; padding: 0; }
+
+/* Choix à un seul geste (livraison ou retrait, paiement, tri). */
+.choix { display: flex; flex-wrap: wrap; gap: 8px; border: 0; margin: 0; padding: 0; }
+.choix button, .choix a {
+  min-height: 44px; padding: 0 16px; border: 1px solid var(--contour); border-radius: 10px;
+  background: var(--surface); color: var(--texte); font: inherit; font-weight: 600; cursor: pointer;
+  display: inline-flex; align-items: center; text-decoration: none;
+}
+.choix [aria-pressed='true'], .choix [aria-current='page'] { background: var(--primaire); border-color: var(--primaire); color: #fff; }
+
+.retour { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; font-weight: 600; text-decoration: none; }
+.vide { padding: 28px 18px; text-align: center; }
+.vide .bouton { margin-top: 6px; }
+
+.case { display: flex; gap: 10px; align-items: flex-start; margin-bottom: 1rem; }
+.case input { width: 22px; height: 22px; margin: 1px 0 0; flex: none; accent-color: var(--primaire); }
+.page-compte { max-width: 500px; margin: 0 auto; }
+.page-compte .carte { padding: 22px 18px; }
+.bas { margin: 14px 0 0; text-align: center; }
+
+@media (min-width: 720px) {
+  .bloc { padding: 24px; }
+  .page-compte .carte { padding: 28px; }
+}
