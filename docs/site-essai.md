@@ -135,25 +135,26 @@ site qui n'est pas marqué « site d'essai ».
 
 ## 7. Avec votre nom de domaine, puis l'ouverture
 
-Dès que le domaine est acheté, créez chez le vendeur cinq enregistrements de type A vers
+Dès que le domaine est acheté, créez chez le vendeur six enregistrements de type A vers
 l'adresse de la machine. Pour continuer les essais sous votre nom : `comptes.essai`,
-`boutique.essai`, `prestations.essai`, `campagnes.essai` et `formation.essai`, puis
+`boutique.essai`, `prestations.essai`, `campagnes.essai`, `formation.essai`
+et `professionnels.essai`, puis
 
 ```bash
 sudo bash infra/installer.sh --domaine essai.votre-domaine.ml
 ```
 
-Le jour de l'ouverture, les cinq enregistrements sont `comptes`, `boutique`, `prestations`,
-`campagnes` et `formation`, et l'ordre compte :
+Le jour de l'ouverture, les six enregistrements sont `comptes`, `boutique`, `prestations`,
+`campagnes`, `formation` et `professionnels`, et l'ordre compte :
 
 ```bash
 sudo bash infra/installer.sh --remise-a-zero                               # efface les données et les secrets d'essai
 sudo bash infra/installer.sh --domaine votre-domaine.ml --production      # vrai site, sans bandeau
 ```
 
-Site déjà en ligne sous votre nom, installé avant Formation : créez l'enregistrement `formation`
-avant la mise à jour, sinon l'installation signale que ce site ne répond pas (les autres marchent).
-Sa base et son mot de passe se créent tout seuls.
+Site déjà en ligne sous votre nom, installé avant Formation ou Professionnels : créez les
+enregistrements `formation` et `professionnels` avant la mise à jour, sinon l'installation signale que ce site ne répond pas (les autres marchent).
+Leurs bases et leurs mots de passe se créent tout seuls.
 
 Changer d'adresse ferme les sessions ouvertes : chacun se reconnecte. Avant d'inviter le public, il
 reste à régler dans `infra/.env` ce que `infra/.env.example` décrit (compte SMS, coordonnées,

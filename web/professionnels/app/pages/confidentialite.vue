@@ -38,7 +38,7 @@ onMounted(async () => {
     <h2>Vos droits</h2>
     <p>
       Dans <NuxtLink to="/compte">votre compte</NuxtLink>, vous pouvez télécharger vos données, voir quand votre diplôme a été ouvert, et tout effacer vous-même.
-      Des copies de sauvegarde peuvent garder vos données encore quelques semaines ; la photo y reste chiffrée. Après un effacement, le journal garde la trace des décisions prises, sans votre nom.
+      Des copies de sauvegarde peuvent garder vos données jusqu'à trois mois ; la photo y reste chiffrée. Après un effacement, le journal garde la trace des décisions prises, sans votre nom.
     </p>
   </section>
 </template>

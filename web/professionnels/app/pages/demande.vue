@@ -99,7 +99,7 @@ async function valider() {
         <ul v-if="photos.length" class="photos">
           <li v-for="(p, n) in photos" :key="p.apercu">
             <img :src="p.apercu" :alt="`Photo ${n + 1} de votre diplôme`">
-            <button type="button" class="bouton bouton-discret danger" @click="enlever(n)">Enlever la photo {{ n + 1 }}</button>
+            <button type="button" class="bouton bouton-discret danger" :aria-label="`Enlever la photo ${n + 1}`" @click="enlever(n)">Enlever</button>
           </li>
         </ul>
         <div v-if="photos.length < PHOTOS_MAX" class="champ">

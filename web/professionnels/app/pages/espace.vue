@@ -68,7 +68,7 @@ async function enregistrer() {
             <p class="aide">
               Alertes : {{ [profil.alertes_emploi ? 'emplois' : '', profil.alertes_formation ? 'formations' : ''].filter(Boolean).join(' et ') || 'aucune' }}.
             </p>
-            <button type="button" class="bouton bouton-secondaire" @click="modifie = true">Modifier mon lieu de travail ou mes alertes</button>
+            <button type="button" class="bouton bouton-secondaire" @click="modifie = true">Modifier ma fiche</button>
           </template>
           <form v-else @submit.prevent="enregistrer">
             <div class="champ"><label for="lieu">Lieu de travail</label><input id="lieu" v-model="lieu.lieu_travail" required minlength="2" maxlength="160"></div>

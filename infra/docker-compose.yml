@@ -25,6 +25,7 @@ services:
       PRESTATIONS_DB_MOT_DE_PASSE: ${PRESTATIONS_DB_MOT_DE_PASSE:?}
       CAMPAGNES_DB_MOT_DE_PASSE: ${CAMPAGNES_DB_MOT_DE_PASSE:?}
       FORMATION_DB_MOT_DE_PASSE: ${FORMATION_DB_MOT_DE_PASSE:?relancer infra/installer.sh, qui le tire au hasard}
+      PROFESSIONNELS_DB_MOT_DE_PASSE: ${PROFESSIONNELS_DB_MOT_DE_PASSE:?relancer infra/installer.sh, qui le tire au hasard}
     volumes:
       - donnees-postgres:/var/lib/postgresql/data
       - ./postgres-init.sh:/docker-entrypoint-initdb.d/init.sh:ro
@@ -47,7 +48,7 @@ services:
       # Chiffre au repos la clé du second code ; écrite une fois par infra/installer.sh.
       COMPTES_SECOND_FACTEUR_CLE: ${COMPTES_SECOND_FACTEUR_CLE:?relancer infra/installer.sh, qui la tire au hasard}
       COMPTES_COOKIE_DOMAINE: .${DOMAINE}
-      COMPTES_CORS_ORIGINES: '["https://boutique.${DOMAINE}", "https://prestations.${DOMAINE}", "https://campagnes.${DOMAINE}", "https://formation.${DOMAINE}"]'
+      COMPTES_CORS_ORIGINES: '["https://boutique.${DOMAINE}", "https://prestations.${DOMAINE}", "https://campagnes.${DOMAINE}", "https://formation.${DOMAINE}", "https://professionnels.${DOMAINE}"]'
       # Codes « mot de passe oublié » : même compte SMS que la boutique.
       COMPTES_SMS_FOURNISSEUR: ${SMS_FOURNISSEUR:-journal}
       COMPTES_SMS_EXPEDITEUR: ${SMS_EXPEDITEUR:-}
@@ -330,6 +331,45 @@ services:
     depends_on:
       formation: { condition: service_started }
 
+  # Professionnels de santé : diplômes vérifiés par un modérateur, canal privé, emplois, formations.
+  professionnels:
+    build:
+      context: ..
+      dockerfile: infra/python.Dockerfile
+      args: { SERVICE: professionnels }
+    restart: unless-stopped
+    logging: *journaux
+    environment: &professionnels
+      PROFESSIONNELS_ENVIRONNEMENT: production
+      PROFESSIONNELS_DATABASE_URL: postgresql+asyncpg://professionnels:${PROFESSIONNELS_DB_MOT_DE_PASSE}@postgres:5432/professionnels
+      PROFESSIONNELS_JWT_CLE_PUBLIQUE: ${BOUTIQUE_JWT_CLE_PUBLIQUE:?}
+      # Chiffre les photos de diplômes, hors de la base.
+      PROFESSIONNELS_CLE_DIPLOMES: ${PROFESSIONNELS_CLE_DIPLOMES:?relancer infra/installer.sh, qui la tire au hasard}
+      # Bibou et Campagnes appellent ce service quand une personne y supprime son compte commun.
+      PROFESSIONNELS_CORS_ORIGINES: '["https://professionnels.${DOMAINE}", "https://boutique.${DOMAINE}", "https://campagnes.${DOMAINE}"]'
+      # « true » : la gestion et les modérateurs se connectent avec le second code.
+      PROFESSIONNELS_SECOND_FACTEUR_EXIGE: ${PROFESSIONNELS_SECOND_FACTEUR_EXIGE:-false}
+      # Messages par Telegram et rôles de l'équipe : par le service Comptes.
+      PROFESSIONNELS_URL_COMPTES: http://comptes:8000
+      PROFESSIONNELS_CLE_SERVICES: ${CLE_SERVICES:-}
+      PROFESSIONNELS_URL_PUBLIQUE: https://professionnels.${DOMAINE}
+    depends_on:
+      postgres: { condition: service_healthy }
+
+  # Chaque nuit : photos de diplômes effacées 30 jours après la décision, demandes refusées après
+  # 90 jours, adresses IP du journal après un an.
+  professionnels-entretien:
+    build:
+      context: ..
+      dockerfile: infra/python.Dockerfile
+      args: { SERVICE: professionnels }
+    restart: unless-stopped
+    logging: *journaux
+    command: ["sh", "-c", "while true; do python -m professionnels.entretien; sleep 86400; done"]
+    environment: *professionnels
+    depends_on:
+      professionnels: { condition: service_started }
+
   web-boutique:
     build:
       context: ../web
@@ -343,6 +383,7 @@ services:
       NUXT_PUBLIC_API_COMPTES: https://comptes.${DOMAINE}
       NUXT_PUBLIC_API_CAMPAGNES: https://campagnes.${DOMAINE}
       NUXT_PUBLIC_API_FORMATION: https://formation.${DOMAINE}
+      NUXT_PUBLIC_API_PROFESSIONNELS: https://professionnels.${DOMAINE}
       NUXT_PUBLIC_WHATSAPP: ${WHATSAPP:-}
       NUXT_PUBLIC_ADRESSE: ${ADRESSE_BOUTIQUE:-}
       NUXT_PUBLIC_HORAIRES: ${HORAIRES_BOUTIQUE:-}
@@ -380,6 +421,7 @@ services:
       NUXT_PUBLIC_API_COMPTES: https://comptes.${DOMAINE}
       NUXT_PUBLIC_API_BOUTIQUE: https://boutique.${DOMAINE}
       NUXT_PUBLIC_API_FORMATION: https://formation.${DOMAINE}
+      NUXT_PUBLIC_API_PROFESSIONNELS: https://professionnels.${DOMAINE}
       NUXT_PUBLIC_SITE_BOUTIQUE: https://boutique.${DOMAINE}
       NUXT_PUBLIC_TEXTES_JURIDIQUES_VALIDES: ${TEXTES_JURIDIQUES_VALIDES:-}
       NUXT_PUBLIC_SITE_ESSAI: ${SITE_ESSAI:-}
@@ -399,6 +441,20 @@ services:
       NUXT_PUBLIC_SITE_ESSAI: ${SITE_ESSAI:-}
     depends_on: [formation]
 
+  web-professionnels:
+    build:
+      context: ../web
+      dockerfile: ../infra/web.Dockerfile
+      args: { APP: professionnels }
+    restart: unless-stopped
+    logging: *journaux
+    environment:
+      NUXT_PUBLIC_API_PROFESSIONNELS: https://professionnels.${DOMAINE}
+      NUXT_PUBLIC_API_COMPTES: https://comptes.${DOMAINE}
+      NUXT_PUBLIC_SITE_BOUTIQUE: https://boutique.${DOMAINE}
+      NUXT_PUBLIC_SITE_ESSAI: ${SITE_ESSAI:-}
+    depends_on: [professionnels]
+
   # Sauvegarde de chaque base, chaque nuit, gardée 14 jours dans le volume « sauvegardes ».
   # À recopier régulièrement hors du serveur (voir docs/securite.md).
   sauvegarde:
@@ -411,7 +467,7 @@ services:
       PGHOST: postgres
       PGUSER: postgres
       PGPASSWORD: ${POSTGRES_PASSWORD:?}
-      BASES: comptes boutique prestations campagnes formation
+      BASES: comptes boutique prestations campagnes formation professionnels
       JOURS_CONSERVES: 14
       # Copie chiffrée hors du serveur (vide : sauvegardes seulement sur le serveur).
       COPIE_DISTANTE: ${SAUVEGARDE_COPIE_DISTANTE:-}
@@ -446,7 +502,7 @@ services:
     logging: *journaux
     command: ["python", "-m", "socle.surveillance"]
     environment:
-      SURVEILLANCE_ADRESSES: https://comptes.${DOMAINE}/sante,https://boutique.${DOMAINE}/sante,https://prestations.${DOMAINE}/sante,https://campagnes.${DOMAINE}/sante,https://formation.${DOMAINE}/sante
+      SURVEILLANCE_ADRESSES: https://comptes.${DOMAINE}/sante,https://boutique.${DOMAINE}/sante,https://prestations.${DOMAINE}/sante,https://campagnes.${DOMAINE}/sante,https://formation.${DOMAINE}/sante,https://professionnels.${DOMAINE}/sante
       # Numéros E.164 à prévenir, séparés par des virgules. Pas de « :? » ici : Compose lit tout le
       # fichier, même pour un service qu'on ne lance pas, et refuserait de démarrer les autres.
       # Vide, la surveillance s'arrête d'elle-même en le disant.
@@ -471,7 +527,7 @@ services:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
       - caddy-donnees:/data
       - caddy-config:/config
-    depends_on: [comptes, boutique, web-boutique, prestations, web-prestations, campagnes, web-campagnes, formation, web-formation]
+    depends_on: [comptes, boutique, web-boutique, prestations, web-prestations, campagnes, web-campagnes, formation, web-formation, professionnels, web-professionnels]
 
 volumes:
   sauvegardes:

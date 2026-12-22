@@ -15,8 +15,11 @@ for nom, valeur in (
     ("PRESTATIONS_JWT_CLE_PUBLIQUE", pem_public(cle.public_key())),
     ("CAMPAGNES_JWT_CLE_PUBLIQUE", pem_public(cle.public_key())),
     ("FORMATION_JWT_CLE_PUBLIQUE", pem_public(cle.public_key())),
+    ("PROFESSIONNELS_JWT_CLE_PUBLIQUE", pem_public(cle.public_key())),
     # Chiffre au repos la clé du second code (comptes.coffre).
     ("COMPTES_SECOND_FACTEUR_CLE", secrets.token_hex(32)),
+    # Chiffre les photos de diplômes (professionnels.coffre).
+    ("PROFESSIONNELS_CLE_DIPLOMES", secrets.token_hex(32)),
 ):
     fin = f"FIN_{secrets.token_hex(8)}"
     print(f"{nom}<<{fin}\n{valeur.strip()}\n{fin}")

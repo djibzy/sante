@@ -14,6 +14,8 @@ const { appeler } = useApiCampagnes()
 const boutique = config.apiBoutique ? useApi(String(config.apiBoutique)) : null
 // Formation (étudiants) aussi. Rien n'y empêche un effacement.
 const formation = config.apiFormation ? useApi(String(config.apiFormation)) : null
+// Professionnels de santé : fiche, photos du diplôme et messages.
+const professionnels = config.apiProfessionnels ? useApi(String(config.apiProfessionnels)) : null
 const { moi, charger: chargerMoi } = useMoi()
 // « Mes missions » : pour un bénévole, ou un membre de la coordination qui l'est aussi.
 const benevole = computed(() => !!moi.value && !moi.value.second_facteur_manquant && (moi.value.role === 'benevole' || moi.value.casquette_benevole))
@@ -87,6 +89,7 @@ async function supprimer() {
     await appeler('/api/v1/moi/oubli', { method: 'POST' })
     if (boutique) await boutique.appeler('/api/v1/mes-donnees/oubli', { method: 'POST' })
     if (formation) await formation.appeler('/api/v1/moi/donnees', { method: 'DELETE' })
+    if (professionnels) await professionnels.appeler('/api/v1/moi/donnees', { method: 'DELETE' })
     await supprimerCompte(suppression.motDePasse)
     fermer()
     await chargerMoi(true)

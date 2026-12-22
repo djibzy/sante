@@ -43,6 +43,8 @@ export default defineNuxtConfig({
       apiCampagnes: '',
       // Celle de Formation, de même : ses inscriptions, ses réponses et ses notes.
       apiFormation: '',
+      // Celle des Professionnels, de même : la fiche, les photos du diplôme et les messages.
+      apiProfessionnels: '',
       // Photo du bandeau d'accueil (adresse d'une image, ex. /photos/accueil.jpg dans public/) :
       // des soignants en tenue Bibou. Vide : l'équipe est dessinée aux couleurs de la boutique.
       photoAccueil: '',
