@@ -3,11 +3,12 @@
 import asyncio
 from typing import Annotated, Any
 
+import httpx
 from fastapi import APIRouter, Depends, Form, HTTPException, Request, UploadFile, status
 from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from professionnels import acces, horloge
+from professionnels import acces, horloge, prix_bibou
 from professionnels.coffre import Coffre
 from professionnels.messager import annoncer
 from professionnels.models import (
@@ -179,6 +180,43 @@ async def modifier(
     return ProfilVue.model_validate(profil)
 
 
+@routeur.post(
+    "/moi/prix-professionnel",
+    status_code=status.HTTP_204_NO_CONTENT,
+    summary="Demander le prix professionnel chez Bibou",
+)
+async def demander_prix_professionnel(
+    request: Request,
+    profil: Profil = Depends(acces.professionnel_verifie),
+    session: AsyncSession = Depends(session_db),
+) -> None:
+    """Bibou saura seulement que ce compte a droit au prix : ni le métier, ni le diplôme."""
+    # La fiche reste verrouillée jusqu'au bout : une suspension au même instant passe après.
+    compte_id = profil.compte_id
+    statut = await session.scalar(
+        select(Profil.statut).where(Profil.id == profil.id).with_for_update()
+    )
+    if statut != StatutProfil.VALIDE:
+        raise HTTPException(status.HTTP_409_CONFLICT, "Votre fiche a changé : rechargez la page")
+    try:
+        await prix_bibou.changer(
+            parametres(request), [compte_id], accorder=True, demande_par=compte_id
+        )
+    except httpx.HTTPError as exc:
+        raise HTTPException(
+            status.HTTP_503_SERVICE_UNAVAILABLE, "Le service des comptes ne répond pas : réessayez"
+        ) from exc
+    journaliser(
+        session,
+        JournalAudit,
+        action="prix_bibou.demande",
+        acteur_id=compte_id,
+        objet_type="compte",
+        objet_id=compte_id,
+    )
+    await session.commit()
+
+
 @routeur.get("/moi/donnees", summary="Télécharger mes données")
 async def mes_donnees(
     principal: Principal = Depends(principal_requis), session: AsyncSession = Depends(session_db)
@@ -222,14 +260,17 @@ async def mes_donnees(
     "/moi/donnees", status_code=status.HTTP_204_NO_CONTENT, summary="Effacer mes données"
 )
 async def effacer(
-    principal: Principal = Depends(principal_requis), session: AsyncSession = Depends(session_db)
+    request: Request,
+    principal: Principal = Depends(principal_requis),
+    session: AsyncSession = Depends(session_db),
 ) -> None:
     """Fiche, photos et messages. Une annonce publiée reste, sans son nom : elle appartient à la
     structure qui recrute. Le journal garde qu'un effacement a eu lieu."""
     efface = await session.execute(
-        delete(Profil).where(Profil.compte_id == principal.id).returning(Profil.id)
+        delete(Profil).where(Profil.compte_id == principal.id).returning(Profil.statut)
     )
-    if efface.first() is not None:
+    statut = efface.scalar()
+    if statut is not None:
         journaliser(
             session,
             JournalAudit,
@@ -239,3 +280,5 @@ async def effacer(
             objet_id=principal.id,
         )
     await session.commit()
+    if statut in (StatutProfil.VALIDE, StatutProfil.SUSPENDU):  # plus de diplôme vérifié
+        await prix_bibou.retirer(parametres(request), [principal.id], principal.id)

@@ -31,6 +31,7 @@ onMounted(async () => {
       <li><strong>Les autres professionnels vérifiés</strong> voient votre nom, votre métier et vos messages dans le canal.</li>
       <li><strong>Les modérateurs</strong> voient votre fiche complète et la photo.</li>
       <li><strong>La gestion</strong> voit votre nom à côté des annonces que vous proposez et dans le journal. Jamais votre diplôme.</li>
+      <li><strong>Bibou</strong> ne sait rien de vous, sauf si vous demandez le prix professionnel : il sait alors que votre compte y a droit. Une suspension, ou l'effacement de vos données ici, le retire.</li>
     </ul>
     <p>Dans le groupe Telegram, les autres membres voient ce que votre profil Telegram montre. Vous pouvez y cacher votre numéro dans les réglages de Telegram.</p>
     <h2>Vos patients</h2>

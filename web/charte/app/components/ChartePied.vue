@@ -1,7 +1,9 @@
 <script setup lang="ts">
 // Pied de page commun : chaque produit se présente comme une marque de Yasal Santé.
 // « sombre » : le produit pose un fond foncé sur le pied de page ; le logo passe en blanc.
-defineProps<{ nom: string, sombre?: boolean }>()
+import type { Outil } from '../composables/useOutils'
+
+defineProps<{ nom: string, ici: Outil, sombre?: boolean }>()
 const annee = new Date().getFullYear()
 </script>
 
@@ -15,6 +17,7 @@ const annee = new Date().getFullYear()
           <slot />
           <p>© {{ annee }} Yasal Santé</p>
         </div>
+        <CharteOutils :ici="ici" />
       </div>
     </div>
   </footer>

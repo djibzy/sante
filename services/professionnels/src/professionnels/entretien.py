@@ -4,6 +4,9 @@
 - la fiche d'une demande refusée et sans suite, après 90 jours ;
 - les adresses IP du journal, après un an.
 
+Il rejoue aussi le retrait du prix professionnel de Bibou pour les fiches suspendues, au cas où le
+service Comptes ne répondait pas le jour de la suspension.
+
     python -m professionnels.entretien
 """
 
@@ -14,7 +17,7 @@ from datetime import timedelta
 from sqlalchemy import delete, select, update
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
-from professionnels import horloge
+from professionnels import horloge, prix_bibou
 from professionnels.config import ParametresProfessionnels
 from professionnels.models import JournalAudit, Photo, Profil, StatutProfil
 from socle.db import creer_moteur, fabrique_sessions
@@ -61,7 +64,13 @@ async def passer(
             "refus": len(refus.all()),
             "adresses": len(adresses.all()),
         }
+        suspendus = list(
+            await session.scalars(
+                select(Profil.compte_id).where(Profil.statut == StatutProfil.SUSPENDU)
+            )
+        )
         await session.commit()
+    bilan["prix_retires"] = await prix_bibou.retirer(parametres, suspendus)
     return bilan
 
 

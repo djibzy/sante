@@ -7,7 +7,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import undefer
 
-from professionnels import acces, horloge
+from professionnels import acces, horloge, prix_bibou
 from professionnels.coffre import Coffre, PhotoIllisible
 from professionnels.messager import annoncer
 from professionnels.models import (
@@ -43,6 +43,7 @@ LIBELLES = {
     "demande.envoyee": "Demande envoyée",
     "demande.decidee": "Demande décidée",
     "diplome.consulte": "Diplôme consulté",
+    "prix_bibou.demande": "Prix professionnel demandé chez Bibou",
     "profil.efface": "Données effacées par la personne",
     "annonce.publiee": "Annonce publiée",
     "annonce.corrigee": "Annonce corrigée",
@@ -179,6 +180,8 @@ async def decider(
     )
     await session.commit()
     p = parametres(request)
+    if decision.statut == StatutProfil.SUSPENDU:
+        await prix_bibou.retirer(p, [profil.compte_id], principal.id)
     # Le motif ne passe pas par Telegram : il se lit sur le site.
     texte = {
         StatutProfil.VALIDE: "Votre diplôme est vérifié : votre espace professionnel est ouvert.",

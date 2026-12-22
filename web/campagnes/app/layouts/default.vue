@@ -68,7 +68,7 @@ async function sortir() {
     <main>
       <slot />
     </main>
-    <ChartePied nom="Yasal Campagnes" sombre>
+    <ChartePied nom="Yasal Campagnes" ici="campagnes" sombre>
       <p>
         Aucune donnée de santé n'est demandée ni gardée, pour personne.
         <NuxtLink to="/confidentialite">Ce que l'outil garde sur vous</NuxtLink>.

@@ -26,7 +26,7 @@ const { autorise } = useEquipe()
     <main>
       <slot />
     </main>
-    <ChartePied nom="Yasal Santé Pro" sombre>
+    <ChartePied nom="Yasal Santé Pro" ici="professionnels" sombre>
       <p>
         Le catalogue des formations est ouvert à tous, l'espace privé aux professionnels vérifiés. N'écrivez jamais d'information sur un patient.
         <NuxtLink to="/confidentialite">Vos données</NuxtLink>
