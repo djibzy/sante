@@ -15,6 +15,8 @@ ROLES_EQUIPE = frozenset(
         "campagnes:proprietaire",
         "formation:admin",
         "formation:relecteur",
+        "professionnels:admin",
+        "professionnels:moderateur",
         "marche:admin",
     }
 )

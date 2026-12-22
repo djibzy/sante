@@ -1,0 +1,44 @@
+<script setup lang="ts">
+import type { Notice } from '~/types/professionnels'
+
+useSeoMeta({ title: 'Vos données', robots: 'noindex' })
+const { appeler } = useApiProfessionnels()
+const notice = ref<Notice | null>(null)
+onMounted(async () => {
+  notice.value = await appeler<Notice>('/api/v1/notice').catch(() => null)
+})
+</script>
+
+<template>
+  <section class="conteneur etroit">
+    <h1>Vos données dans Yasal Santé Pro</h1>
+    <p v-if="notice?.responsable">Responsable de ces données : <strong>{{ notice.responsable }}</strong>. Contact : {{ notice.contact }}.</p>
+    <p v-else class="alerte alerte-info">Cette notice est un projet : le responsable des données n'est pas encore indiqué, et aucun diplôme n'est demandé.</p>
+    <h2>La photo de votre diplôme</h2>
+    <ul>
+      <li>Elle sert à une seule chose : vérifier que vous êtes professionnel de santé.</li>
+      <li>Elle est chiffrée dès sa réception. Seuls les modérateurs désignés peuvent l'ouvrir, et chaque ouverture est notée avec sa date.</li>
+      <li>Elle est effacée {{ notice?.photos_jours ?? 30 }} jours après la décision. Nous gardons seulement le résultat.</li>
+    </ul>
+    <h2>Ce que nous gardons aussi</h2>
+    <ul>
+      <li>Votre nom, votre métier, votre lieu de travail, votre ville et, si vous le donnez, votre numéro au tableau de l'Ordre.</li>
+      <li>Vos messages dans le canal et les annonces que vous proposez.</li>
+      <li>Une demande refusée et sans suite est effacée au bout de {{ notice?.refus_jours ?? 90 }} jours.</li>
+    </ul>
+    <h2>Qui voit quoi</h2>
+    <ul>
+      <li><strong>Les autres professionnels vérifiés</strong> voient votre nom, votre métier et vos messages dans le canal.</li>
+      <li><strong>Les modérateurs</strong> voient votre fiche complète et la photo.</li>
+      <li><strong>La gestion</strong> voit votre nom à côté des annonces que vous proposez et dans le journal. Jamais votre diplôme.</li>
+    </ul>
+    <p>Dans le groupe Telegram, les autres membres voient ce que votre profil Telegram montre. Vous pouvez y cacher votre numéro dans les réglages de Telegram.</p>
+    <h2>Vos patients</h2>
+    <p>N'écrivez jamais d'information sur un patient, même sans son nom. Un tel message est retiré.</p>
+    <h2>Vos droits</h2>
+    <p>
+      Dans <NuxtLink to="/compte">votre compte</NuxtLink>, vous pouvez télécharger vos données, voir quand votre diplôme a été ouvert, et tout effacer vous-même.
+      Des copies de sauvegarde peuvent garder vos données jusqu'à trois mois ; la photo y reste chiffrée. Après un effacement, le journal garde la trace des décisions prises, sans votre nom.
+    </p>
+  </section>
+</template>

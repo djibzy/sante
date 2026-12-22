@@ -139,6 +139,16 @@ pas à pas pour le fondateur : `docs/securiser-serveur.md`, partie B).
 - Seuls le numéro de la conversation et le nom affiché par Telegram sont gardés ; ils partent avec
   la suppression du compte et figurent (le nom seulement) dans « Mes données ».
 
+## Diplômes des professionnels (décembre 2026)
+
+- Photos chiffrées (AES-256-GCM) avec `PROFESSIONNELS_CLE_DIPLOMES`, qui n'est ni dans la base ni dans
+  ses sauvegardes : une copie de la base seule ne montre aucun diplôme. Gardez cette clé avec la copie
+  de `infra/.env`.
+- Lues par les seuls modérateurs désignés, ouverture journalisée avant l'envoi, effacées 30 jours
+  après la décision. Détail et limites : [professionnels.md](professionnels.md).
+- Demandes fermées à l'installation : à n'ouvrir qu'après l'accord du juriste et la déclaration à
+  l'APDP.
+
 ## Reste à faire, par priorité
 
 1. **Avant l'ouverture** : renseigner la copie chiffrée hors du serveur (`SAUVEGARDE_*` et

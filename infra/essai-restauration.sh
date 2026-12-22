@@ -28,6 +28,7 @@ for base in $BASES; do
       prestations) echo "   partenaires : $(compter partenaires "$essai"), demandes : $(compter demandes "$essai"), collectes : $(compter collectes "$essai")" ;;
       campagnes) echo "   campagnes : $(compter campagnes "$essai"), fiches : $(compter profils "$essai"), accès : $(compter membres "$essai"), missions : $(compter affectations "$essai"), relevés : $(compter releves_digitaux "$essai")" ;;
       formation) echo "   promotions : $(compter promotions "$essai"), inscriptions : $(compter inscriptions "$essai"), séries : $(compter series "$essai")" ;;
+      professionnels) echo "   professionnels : $(compter profils "$essai"), annonces : $(compter annonces "$essai"), messages : $(compter messages "$essai")" ;;
       marche) echo "   boutiques : $(compter boutiques "$essai"), produits : $(compter produits "$essai"), commandes : $(compter commandes "$essai")" ;;
     esac
   else

@@ -28,7 +28,7 @@ DOMAINE = os.environ.get("REPETITION_DOMAINE", "essai.localhost")
 TELEPHONE = os.environ.get("REPETITION_TELEPHONE", "70 00 00 10")
 MOT_DE_PASSE = os.environ.get("REPETITION_MOT_DE_PASSE", "campagnes-equipe-2026")
 ESSAI = os.environ.get("REPETITION_SITE_ESSAI", "true") == "true"
-SITES = ("boutique", "prestations", "campagnes", "formation", "marche")
+SITES = ("boutique", "prestations", "campagnes", "formation", "professionnels", "marche")
 # Les sites qui s'ouvrent aussi dans Telegram (mini-app).
 MINI_APPS = ("boutique", "formation", "marche")
 INTERNE = DOMAINE.endswith("localhost")  # Caddy signe lui-même : certificats inconnus du navigateur
@@ -161,6 +161,9 @@ def main() -> int:
         page.get_by_role("button", name="Donner ce rôle").click()
         expect(page.get_by_role("alert")).to_contain_text("ucun compte")
 
+        etape = "équipe des Professionnels"
+        page.goto(adresse("professionnels", "/equipe/reglages"), wait_until="networkidle")
+        expect(page.get_by_label("Recevoir des diplômes")).not_to_be_checked()  # fermé par défaut
         # Le marché joint Bibou par le réseau interne : son catalogue arrive.
         etape = "équipe du marché"
         page.goto(adresse("marche", "/equipe"), wait_until="networkidle")

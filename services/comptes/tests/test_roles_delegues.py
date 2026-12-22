@@ -90,3 +90,12 @@ async def test_formation_ne_donne_que_ses_roles(app: FastAPI, client: AsyncClien
     for role in ("admin", "boutique:admin"):
         assert (await changer(client, role, source="formation")).status_code == 403
     assert (await changer(client, "formation:admin")).status_code == 403  # depuis la boutique
+
+
+async def test_professionnels_ne_donne_que_ses_roles(app: FastAPI, client: AsyncClient) -> None:
+    app.state.parametres.cle_services = SecretStr(CLE)
+    await inscrire(client)
+    donne = await changer(client, "professionnels:moderateur", source="professionnels")
+    assert donne.json()["roles"] == ["professionnels:moderateur"]
+    for role in ("admin", "formation:relecteur"):
+        assert (await changer(client, role, source="professionnels")).status_code == 403

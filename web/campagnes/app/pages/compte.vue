@@ -14,6 +14,8 @@ const { appeler } = useApiCampagnes()
 const boutique = config.apiBoutique ? useApi(String(config.apiBoutique)) : null
 // Formation (étudiants) aussi. Rien n'y empêche un effacement.
 const formation = config.apiFormation ? useApi(String(config.apiFormation)) : null
+// Professionnels de santé : fiche, photos du diplôme et messages.
+const professionnels = config.apiProfessionnels ? useApi(String(config.apiProfessionnels)) : null
 // Le marché (boutique de la communauté) : une commande ou une vente en cours l'empêche.
 const marche = config.apiMarche ? useApi(String(config.apiMarche)) : null
 const { moi, charger: chargerMoi } = useMoi()
@@ -96,6 +98,7 @@ async function supprimer() {
     await appeler('/api/v1/moi/oubli', { method: 'POST' })
     if (boutique) await boutique.appeler('/api/v1/mes-donnees/oubli', { method: 'POST' })
     if (formation) await formation.appeler('/api/v1/moi/donnees', { method: 'DELETE' })
+    if (professionnels) await professionnels.appeler('/api/v1/moi/donnees', { method: 'DELETE' })
     if (marche) await marche.appeler('/api/v1/moi/oubli', { method: 'POST' })
     await supprimerCompte(suppression.motDePasse)
     fermer()

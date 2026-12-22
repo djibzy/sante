@@ -125,3 +125,21 @@ formation.{$DOMAINE} {
 		reverse_proxy web-formation:3000
 	}
 }
+
+professionnels.{$DOMAINE} {
+	import securite
+	handle /sante {
+		reverse_proxy professionnels:8000
+	}
+
+	handle /api/* {
+		# Trois photos de diplôme de 10 Mo au plus.
+		request_body {
+			max_size 32MB
+		}
+		reverse_proxy professionnels:8000
+	}
+	handle {
+		reverse_proxy web-professionnels:3000
+	}
+}

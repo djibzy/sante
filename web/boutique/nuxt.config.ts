@@ -43,6 +43,8 @@ export default defineNuxtConfig({
       apiCampagnes: '',
       // Celle de Formation, de même : ses inscriptions, ses réponses et ses notes.
       apiFormation: '',
+      // Celle des Professionnels, de même : la fiche, les photos du diplôme et les messages.
+      apiProfessionnels: '',
       // Celle du marché (boutique de la communauté) : ses commandes et sa boutique de vendeur.
       apiMarche: '',
       // Photo du bandeau d'accueil (adresse d'une image, ex. /photos/accueil.jpg dans public/) :
