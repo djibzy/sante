@@ -487,6 +487,8 @@ async def test_le_budget_et_les_partenariats(client: AsyncClient, app: FastAPI) 
     espace = await ok(await client.get(f"{API}/espace-partenaire", headers=moussa))
     assert espace["campagnes"][0]["partenariats"] == [
         {
+            "id": financement["id"], "revision": 1, "reponse_attendue": False,
+            "montant_demande": None,
             "libelle_nature": "Financement", "objet": "Impression des affiches",
             "montant_promis": 150000, "montant_recu": 120000, "libelle_statut": "Reçu",
             "contrepartie": "Logo sur les affiches et rapport de fin de campagne",
@@ -618,3 +620,54 @@ async def test_l_export_ne_contient_rien_de_nominatif(client: AsyncClient, app: 
     assert (
         await client.get(f"{API}/campagnes/{ref}/export.zip", headers=mariam)
     ).status_code == 403
+
+
+async def test_le_partenaire_repond_a_une_demande(client: AsyncClient, app: FastAPI) -> None:
+    ca = await campagne(client)
+    ref = ca["reference"]
+    moussa, structure = await _partenaire(client, ca)
+    mairie = await ok(
+        await client.post(f"{API}/structures", headers=PROPRIETAIRE, json={"nom": "Mairie"}), 201
+    )
+
+    async def demander_a(structure_id: str, **champs: Any) -> dict[str, Any]:
+        corps = {"structure_id": structure_id, "objet": "Affiches", "statut": "demande", **champs}
+        reponse = await client.post(
+            f"{API}/campagnes/{ref}/partenariats", headers=PROPRIETAIRE, json=corps
+        )
+        ligne: dict[str, Any] = await ok(reponse, 201)
+        return ligne
+
+    async def repondre(ligne: dict[str, Any], reponse: str, attendu: int, **qui: Any) -> Any:
+        return await ok(
+            await client.post(
+                f"{API}/espace-partenaire/partenariats/{ligne['id']}/reponse",
+                headers=qui.get("entetes", moussa),
+                json={"reponse": reponse, "revision_attendue": ligne["revision"]},
+            ),
+            attendu,
+        )
+
+    affiches = await demander_a(structure["id"], montant_demande=80000)
+    salle = await demander_a(structure["id"], objet="Une salle")
+    future = await demander_a(structure["id"], objet="Un repas", statut="a_contacter")
+    ailleurs = await demander_a(mairie["id"])
+
+    espace = await ok(await client.get(f"{API}/espace-partenaire", headers=moussa))
+    vues = {p["objet"]: p for p in espace["campagnes"][0]["partenariats"]}
+    assert vues["Affiches"]["reponse_attendue"] and vues["Affiches"]["montant_demande"] == 80000
+    assert vues["Un repas"]["reponse_attendue"] is False
+
+    await repondre(affiches, "accepter", 403, entetes=PROPRIETAIRE)
+    await repondre(ailleurs, "accepter", 404)  # la demande faite à une autre structure
+    await repondre(future, "accepter", 409)  # rien ne lui est encore demandé
+    pris = await repondre(affiches, "accepter", 200)
+    assert pris["libelle_statut"] == "Promis" and pris["montant_promis"] == 80000
+    await repondre({**affiches, "revision": 2}, "decliner", 409)  # une seule réponse
+    assert (await repondre(salle, "decliner", 200))["libelle_statut"] == "Refusé"
+
+    lignes = (await ok(await client.get(f"{API}/campagnes/{ref}/moyens", headers=PROPRIETAIRE)))[
+        "partenariats"
+    ]["lignes"]
+    assert [bool(p["repondu_le"]) for p in lignes] == [True, True, False, False]
+    assert (await journal(app)).count("partenariat.reponse") == 2

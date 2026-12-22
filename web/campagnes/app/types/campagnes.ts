@@ -704,6 +704,10 @@ export interface EspacePartenaire {
     indicateurs: { code: string; libelle: string; definition: string; cible: number | null; total: string; atteint: number | null }[]
     /** Ce que la structure apporte et ce qui lui est dû : sa ligne, jamais celle d'une autre. */
     partenariats: {
+      id: string
+      revision: number
+      reponse_attendue: boolean
+      montant_demande: number | null
       libelle_nature: string
       objet: string
       montant_promis: number | null
@@ -1074,6 +1078,8 @@ export interface Partenariat {
   a_relancer: boolean
   contrepartie: string
   contrepartie_rendue: boolean
+  /** La structure a répondu elle-même, depuis son espace. */
+  repondu_le: string | null
   revision: number
 }
 

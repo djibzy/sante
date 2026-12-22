@@ -225,6 +225,7 @@ quandPret(() => Promise.all([chargerCampagne(), charger()]), PILOTAGE)
             <p v-if="p.montant_demande !== null || p.montant_promis !== null || p.montant_recu !== null" class="aide">
               Demandé {{ fcfa(p.montant_demande) }} · promis {{ fcfa(p.montant_promis) }} · reçu {{ fcfa(p.montant_recu) }}
             </p>
+            <p v-if="p.repondu_le" class="aide">{{ p.structure }} a répondu depuis son espace le {{ formaterDate(p.repondu_le) }}.</p>
             <p v-if="p.prochaine_action"><strong :class="{ retard: p.a_relancer }">{{ p.a_relancer ? 'À relancer' : 'Prochaine action' }} :</strong> {{ p.prochaine_action }}<template v-if="p.echeance"> (pour le {{ jourLong(p.echeance) }})</template></p>
             <p v-if="p.contrepartie" class="aide">En retour : {{ p.contrepartie }} · {{ p.contrepartie_rendue ? 'rendu' : 'à rendre' }}</p>
             <div v-if="modifiable" class="boutons"><button type="button" class="bouton bouton-discret" @click="editerSoutien(p)">Suivre</button></div>
