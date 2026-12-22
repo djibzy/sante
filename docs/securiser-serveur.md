@@ -8,7 +8,7 @@ des deux ne peut vous enfermer dehors si vous suivez l'ordre ci-dessous.
 Le second code est le code à 6 chiffres d'une application d'authentification sur votre
 téléphone (Google Authenticator, Microsoft Authenticator, Aegis…). Une fois exigé, le
 propriétaire, la direction et le responsable des bénévoles de Campagnes, la gestion et l'atelier
-de Bibou, la gestion et les agents de Prestations ne peuvent plus ouvrir leurs écrans avec le seul
+de Bibou, la gestion et les agents de Prestations, la gestion et les relecteurs de Formation ne peuvent plus ouvrir leurs écrans avec le seul
 mot de passe. Les bénévoles, partenaires et clients ne sont pas concernés.
 
 1. **Activez le vôtre d'abord** : sur Campagnes, **Mon compte → Second code de connexion**.

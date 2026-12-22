@@ -12,6 +12,8 @@ const { utilisateur, attendre, changerMotDePasse, mesDonnees, verifierAvantSuppr
 const { appeler } = useApiCampagnes()
 // La boutique Bibou partage le même compte : si son API est connue, elle est prévenue aussi.
 const boutique = config.apiBoutique ? useApi(String(config.apiBoutique)) : null
+// Formation (étudiants) aussi. Rien n'y empêche un effacement.
+const formation = config.apiFormation ? useApi(String(config.apiFormation)) : null
 const { moi, charger: chargerMoi } = useMoi()
 // « Mes missions » : pour un bénévole, ou un membre de la coordination qui l'est aussi.
 const benevole = computed(() => !!moi.value && !moi.value.second_facteur_manquant && (moi.value.role === 'benevole' || moi.value.casquette_benevole))
@@ -84,6 +86,7 @@ async function supprimer() {
     await verifierAvantSuppression(suppression.motDePasse)
     await appeler('/api/v1/moi/oubli', { method: 'POST' })
     if (boutique) await boutique.appeler('/api/v1/mes-donnees/oubli', { method: 'POST' })
+    if (formation) await formation.appeler('/api/v1/moi/donnees', { method: 'DELETE' })
     await supprimerCompte(suppression.motDePasse)
     fermer()
     await chargerMoi(true)

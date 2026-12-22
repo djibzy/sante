@@ -38,10 +38,10 @@ set -euo pipefail
 ici="$(cd "$(dirname "$0")" && pwd)"
 cd "$ici"
 
-PRODUITS="comptes boutique prestations campagnes"
+PRODUITS="comptes boutique prestations campagnes formation"
 # Une image par ligne de construction ; les services jumeaux (envoi, entretien) la réutilisent.
-IMAGES="comptes boutique prestations campagnes web-boutique web-prestations web-campagnes sauvegarde"
-ROLES_EQUIPE="boutique:admin prestations:admin campagnes:proprietaire"
+IMAGES="comptes boutique prestations campagnes formation web-boutique web-prestations web-campagnes web-formation sauvegarde"
+ROLES_EQUIPE="boutique:admin prestations:admin campagnes:proprietaire formation:admin"
 
 domaine="" email="" telephone="" action="installer" demo="" marque="" memoire_d_appoint="oui" telegram=""
 utilisateur=""
@@ -100,7 +100,7 @@ compose() { docker compose "$@"; }
 # Les secrets que l'installateur tire lui-même : mots de passe des bases, clé qui chiffre au repos
 # la clé du second code, clé partagée entre les services (écrire par le bot Telegram), et paire de clés qui signe les connexions (sur plusieurs lignes, entre
 # guillemets).
-SECRETS_TIRES="POSTGRES_PASSWORD COMPTES_DB_MOT_DE_PASSE BOUTIQUE_DB_MOT_DE_PASSE PRESTATIONS_DB_MOT_DE_PASSE CAMPAGNES_DB_MOT_DE_PASSE COMPTES_SECOND_FACTEUR_CLE CLE_SERVICES COMPTES_JWT_CLE_PRIVEE BOUTIQUE_JWT_CLE_PUBLIQUE"
+SECRETS_TIRES="POSTGRES_PASSWORD COMPTES_DB_MOT_DE_PASSE BOUTIQUE_DB_MOT_DE_PASSE PRESTATIONS_DB_MOT_DE_PASSE CAMPAGNES_DB_MOT_DE_PASSE FORMATION_DB_MOT_DE_PASSE COMPTES_SECOND_FACTEUR_CLE CLE_SERVICES COMPTES_JWT_CLE_PRIVEE BOUTIQUE_JWT_CLE_PUBLIQUE"
 
 # Le fichier de réglages donné, sans les secrets tirés par l'installateur.
 sans_secrets() {
@@ -151,7 +151,7 @@ verifier() {
       note "✗ https://$produit.$domaine ne répond pas en HTTPS"
     fi
   done
-  for produit in boutique prestations campagnes; do
+  for produit in boutique prestations campagnes formation; do
     interroger "$produit.$domaine" / || manque="$manque page-$produit"
   done
   [ -z "$manque" ]
@@ -181,14 +181,14 @@ fi
 
 # Le second code de connexion exigé de l'équipe (docs/securite.md). Sans danger de se fermer
 # dehors : un compte refusé faute de second code garde « Mon compte » pour l'activer sur place.
-REGLAGES_SECOND_CODE="CAMPAGNES_SECOND_FACTEUR_EXIGE BOUTIQUE_SECOND_FACTEUR_EXIGE PRESTATIONS_SECOND_FACTEUR_EXIGE"
+REGLAGES_SECOND_CODE="CAMPAGNES_SECOND_FACTEUR_EXIGE BOUTIQUE_SECOND_FACTEUR_EXIGE PRESTATIONS_SECOND_FACTEUR_EXIGE FORMATION_SECOND_FACTEUR_EXIGE"
 etat_second_code() {
   local nom manque=""
   for nom in $REGLAGES_SECOND_CODE; do
     [ "$(reglage "$nom")" = "true" ] || manque="$manque ${nom%%_*}"
   done
   if [ -z "$manque" ]; then
-    note "✓ second code de connexion exigé de l'équipe (Campagnes, Bibou, Prestations)"
+    note "✓ second code de connexion exigé de l'équipe (Campagnes, Bibou, Prestations, Formation)"
   else
     note "⚠ second code pas encore exigé :$(printf '%s' "$manque" | tr '[:upper:]' '[:lower:]')"
     note "  une fois le vôtre activé (Mon compte) : sudo bash infra/installer.sh --exiger-second-code"
@@ -199,13 +199,14 @@ if [ "$action" = "exiger-second-code" ] || [ "$action" = "ne-plus-exiger-second-
   valeur="true"; [ "$action" = "exiger-second-code" ] || valeur="false"
   [ -w .env ] || arreter "infra/.env n'est modifiable que par l'administrateur de la machine : relancez la commande avec sudo."
   for nom in $REGLAGES_SECOND_CODE; do regler "$nom" "$valeur"; done
-  dire "Second code de connexion : $( [ "$valeur" = true ] && echo "exigé" || echo "plus exigé") (Campagnes, Bibou, Prestations)"
-  # Seuls les trois services relisent leurs réglages ; rien n'est reconstruit.
-  compose up --detach campagnes boutique prestations > /dev/null \
+  dire "Second code de connexion : $( [ "$valeur" = true ] && echo "exigé" || echo "plus exigé") (Campagnes, Bibou, Prestations, Formation)"
+  # Seuls ces services relisent leurs réglages ; rien n'est reconstruit.
+  compose up --detach campagnes boutique prestations formation > /dev/null \
     || arreter "réglage écrit dans infra/.env, mais les services n'ont pas redémarré : sudo bash infra/installer.sh"
   if [ "$valeur" = "true" ]; then
     note "Le propriétaire, la direction et le responsable des bénévoles (Campagnes), la gestion et"
-    note "l'atelier (Bibou), la gestion et les agents (Prestations) entrent désormais avec le code de"
+    note "l'atelier (Bibou), la gestion et les agents (Prestations), la gestion et les relecteurs"
+    note "(Formation) entrent désormais avec le code de"
     note "leur application d'authentification. Qui ne l'a pas encore voit un écran pour l'activer :"
     note "personne n'est enfermé dehors. Téléphone perdu : --sans-second-code \"numéro\"."
     note "Revenir en arrière : sudo bash infra/installer.sh --ne-plus-exiger-second-code"
@@ -361,7 +362,7 @@ if [ ! -f .env ]; then
 # .env.example : recopiez ici ceux dont vous avez besoin, puis relancez infra/installer.sh.
 DOMAINE=$domaine
 EMAIL_ADMIN=$email
-# « true » : bandeau « site d'essai » sur les trois interfaces, et remise à zéro permise.
+# « true » : bandeau « site d'essai » sur chaque interface, et remise à zéro permise.
 SITE_ESSAI=$marque
 # Ce que les moteurs de recherche peuvent faire du site (« all » : l'indexer).
 ROBOTS="all"
@@ -440,6 +441,26 @@ for image in $IMAGES; do
   fi
 done
 
+# Une base par produit. PostgreSQL les crée à son premier démarrage ; ici, un produit ajouté depuis
+# reçoit la sienne, et ce qui existe ne change pas. Par l'adresse 127.0.0.1 : pendant sa toute
+# première préparation, PostgreSQL n'y répond pas encore, et on attend qu'il ait fini.
+dire "Bases de données"
+if ! compose up --detach --quiet-pull postgres > "$journal" 2>&1; then
+  tail -n 40 "$journal"
+  rm -f "$journal"
+  arreter "PostgreSQL n'a pas démarré (voir ci-dessus)."
+fi
+essais=0
+until compose exec -T postgres env PGHOST=127.0.0.1 sh /docker-entrypoint-initdb.d/init.sh > "$journal" 2>&1; do
+  essais=$((essais + 1))
+  if [ "$essais" -ge 30 ]; then
+    tail -n 20 "$journal"
+    rm -f "$journal"
+    arreter "les bases ne sont pas prêtes (voir ci-dessus). Journaux : cd infra && docker compose logs --tail 50 postgres"
+  fi
+  sleep 2
+done
+
 # « --build » : les services jumeaux (envoi, entretien) reprennent l'image qui vient d'être
 # construite ; sans lui, ils garderaient l'ancienne version après une mise à jour.
 dire "Démarrage (PostgreSQL et Caddy se téléchargent la première fois)"
@@ -482,6 +503,7 @@ dire "C'est en ligne"
 note "Bibou (boutique)      https://boutique.$domaine"
 note "Prestations (linge)   https://prestations.$domaine"
 note "Campagnes             https://campagnes.$domaine"
+note "Formation (étudiants) https://formation.$domaine"
 [ "$marque" = "true" ] && note "Site d'essai : un bandeau le dit sur chaque page, les moteurs de recherche ne l'indexent pas."
 cat << FIN
 

@@ -41,6 +41,8 @@ export default defineNuxtConfig({
       // L'API de Campagnes, si elle est en service : supprimer son compte depuis Bibou y efface
       // aussi sa demande, son accès et sa fiche de bénévole (vide : Campagnes n'est pas prévenu).
       apiCampagnes: '',
+      // Celle de Formation, de même : ses inscriptions, ses réponses et ses notes.
+      apiFormation: '',
       // Photo du bandeau d'accueil (adresse d'une image, ex. /photos/accueil.jpg dans public/) :
       // des soignants en tenue Bibou. Vide : l'équipe est dessinée aux couleurs de la boutique.
       photoAccueil: '',

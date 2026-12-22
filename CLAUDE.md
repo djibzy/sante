@@ -21,7 +21,7 @@ campagnes, puis orientation médicale) sur un socle commun. Références :
   journal ; port 8004 ; essai de charge rejouable dans
   `essais/charge/`)
 - `services/formation/` : pilote étudiants (promotions, inscriptions, exercices et quiz relus par un
-  professionnel de santé, classement ; `docs/formation.md` ; port 8005 ; pas encore dans `infra/`)
+  professionnel de santé, classement ; `docs/formation.md` ; port 8005)
 - `web/` : interfaces Nuxt ; `web/charte/` est la couche commune (styles, session, client des
   API, CSP), `web/boutique/` l'application Bibou, `web/prestations/` celle des prestations,
   `web/campagnes/` celle de Campagnes (port 3002 ; son `package-lock.json` reprend celui de
@@ -31,7 +31,7 @@ campagnes, puis orientation médicale) sur un socle commun. Références :
   commande ; site d'essai sans nom de domaine : `docs/site-essai.md` ; second code exigé et
   accès SSH par clé avec retour arrière automatique : `docs/securiser-serveur.md`,
   `infra/securiser-ssh.sh`), `essais/repetition.py`
-  (les trois sites derrière Caddy ; la tâche « déploiement » de l'intégration continue rejoue
+  (les sites derrière Caddy ; la tâche « déploiement » de l'intégration continue rejoue
   l'installation complète) ; `docs/` : décisions d'architecture, marque (`docs/marque.md`)
 
 La boutique s'appelle **Bibou**, « par Yasal Santé » (marque mère). Couleurs de Bibou dans

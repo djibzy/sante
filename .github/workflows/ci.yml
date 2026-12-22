@@ -2,7 +2,8 @@ name: Intégration continue
 
 on:
   push:
-    branches: [main]
+    # Formation se construit à part : sa branche passe les mêmes contrôles, sans demande de fusion.
+    branches: [main, formation/pilote-etudiants]
   pull_request:
 
 jobs:
@@ -221,7 +222,7 @@ jobs:
       - name: Noms des sites sur cette machine
         run: >-
           echo "127.0.0.1 comptes.essai.localhost boutique.essai.localhost
-          prestations.essai.localhost campagnes.essai.localhost" | sudo tee -a /etc/hosts
+          prestations.essai.localhost campagnes.essai.localhost formation.essai.localhost" | sudo tee -a /etc/hosts
       - uses: astral-sh/setup-uv@v6
       - uses: actions/setup-node@v4
         with:
@@ -232,7 +233,7 @@ jobs:
         run: |
           (cd web/campagnes && npm ci --ignore-scripts)
           uvx --from playwright==1.49.1 playwright install --with-deps chromium
-      - name: Trois sites derrière Caddy, une session pour les trois
+      - name: Les sites derrière Caddy, une session pour tous
         run: uv run --no-project --with playwright==1.49.1 python infra/essais/repetition.py
       - name: Campagne de bout en bout sur l'installation complète
         env:
@@ -248,10 +249,10 @@ jobs:
         run: |
           sudo bash infra/installer.sh --code-de-secours "70 00 00 10" | grep "Code de secours" > /dev/null
           sudo bash infra/installer.sh --etat
-      - name: Second code exigé de l'équipe des trois produits, puis retiré
+      - name: Second code exigé de l'équipe de chaque produit, puis retiré
         run: |
           sudo bash infra/installer.sh --exiger-second-code
-          for produit in CAMPAGNES BOUTIQUE PRESTATIONS; do
+          for produit in CAMPAGNES BOUTIQUE PRESTATIONS FORMATION; do
             sudo grep -qx "${produit}_SECOND_FACTEUR_EXIGE=true" infra/.env
           done
           appel() { curl --silent --insecure --resolve "$1.essai.localhost:443:127.0.0.1" "${@:2}"; }
@@ -272,10 +273,19 @@ jobs:
           attendre campagnes /api/v1/campagnes second_facteur_exige
           attendre boutique /api/v1/admin/commandes second_facteur_exige
           attendre prestations /api/v1/admin/demandes second_facteur_exige
+          attendre formation /api/v1/equipe/promotions second_facteur_exige
           # « Mon compte » reste ouvert pour l'activer : personne n'est enfermé dehors.
           attendre campagnes /api/v1/moi '"second_facteur_manquant":true'
           sudo bash infra/installer.sh --ne-plus-exiger-second-code
           attendre campagnes /api/v1/moi '"second_facteur_manquant":false'
+      - name: Un serveur installé avant Formation reçoit sa base à la mise à jour
+        run: |
+          base() { sudo docker compose --project-directory infra exec -T postgres psql -U postgres -tAc "$1"; }
+          sudo docker compose --project-directory infra stop formation formation-rappels sauvegarde
+          base "DROP DATABASE formation WITH (FORCE)"; base "DROP ROLE formation"
+          sudo sed -i '/^FORMATION_DB_MOT_DE_PASSE=/d' infra/.env
+          sudo bash infra/installer.sh
+          [ "$(base "SELECT count(*) FROM pg_database WHERE datname = 'formation'")" = 1 ]
       - name: Remise à zéro du site d'essai, puis nouveau départ
         run: |
           secret() { sudo grep -A1 "^$1=" infra/.env; }  # -A1 : la clé est sur plusieurs lignes

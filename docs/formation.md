@@ -59,12 +59,10 @@ bot la commande `/etudiants`. Vide, le bot ne change pas. Voir [telegram.md](tel
 
 ## Avant l'ouverture au public
 
-- [ ] Mise en ligne : `infra/` (Docker Compose, Caddy, base, sauvegarde, service des rappels,
-  réglage du bot) ne connaît pas encore Formation. Caddy : pas de `X-Frame-Options` pour ce site,
-  sinon Telegram sur le web ne l'affiche pas.
+- [x] Installation (`infra/`) : site, base, sauvegarde, rappels, bot. Une fois la branche fusionnée, la
+  prochaine mise à jour du serveur met Formation en ligne avec le reste.
 - [ ] Essai avec le vrai bot : seules des données signées comme les siennes ont été essayées.
-- [ ] Suppression du compte Yasal depuis Bibou ou Campagnes : elle n'efface pas encore les données de
-  Formation (l'étudiant peut le faire dans Formation, écran « Compte »).
+- [x] Supprimer son compte Yasal depuis Bibou ou Campagnes efface aussi les données de Formation.
 - [ ] La notice (`web/formation/app/pages/confidentialite.vue`) : la faire relire, et y ajouter le
   responsable du traitement, son contact et la durée de conservation.
 - [ ] Une école, un professionnel de santé relecteur et les premières questions.
