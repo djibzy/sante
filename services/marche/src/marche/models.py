@@ -155,6 +155,11 @@ class Produit(IdMixin, HorodatageMixin, Base):
 
     boutique: Mapped[Boutique] = relationship(lazy="raise")
 
+    @property
+    def attend_sa_photo(self) -> bool:
+        """Un vendeur montre ce qu'il vend ; les photos de Bibou se tiennent dans Bibou."""
+        return not self.photo and self.boutique.source != SourceBoutique.BIBOU
+
 
 class Commande(IdMixin, HorodatageMixin, Base):
     __tablename__ = "commandes"

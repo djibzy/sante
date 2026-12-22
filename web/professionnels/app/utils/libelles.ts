@@ -22,6 +22,7 @@ export const STATUTS_ANNONCE: Record<Annonce['statut'], string> = {
   publiee: 'En ligne',
   refusee: 'Refusée',
   retiree: 'Retirée',
+  pourvue: 'Pourvue',
 }
 
 /** « 0 » : gratuit ; vide : non précisé. */

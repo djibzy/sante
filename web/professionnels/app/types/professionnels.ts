@@ -48,7 +48,7 @@ export interface SaisieAnnonce {
 
 export interface Annonce extends SaisieAnnonce {
   id: string
-  statut: 'proposee' | 'publiee' | 'refusee' | 'retiree'
+  statut: 'proposee' | 'publiee' | 'refusee' | 'retiree' | 'pourvue'
   motif: string
   publiee_le: string | null
 }

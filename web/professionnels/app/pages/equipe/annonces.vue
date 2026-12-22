@@ -27,7 +27,7 @@ async function enregistrer() {
   })
   if (reussi) edition.value = ''
 }
-const faire = (a: AnnonceEquipe, action: 'publication' | 'retrait' | 'refus', suite: string) => agir(async () => {
+const faire = (a: AnnonceEquipe, action: 'publication' | 'retrait' | 'refus' | 'pourvue', suite: string) => agir(async () => {
   await appeler(`/api/v1/equipe/annonces/${a.id}/${action}`, { method: 'POST', body: action === 'refus' ? { motif: refus.motif } : undefined })
   refus.annonce = refus.motif = ''
   return `« ${a.titre} » : ${suite}`
@@ -73,6 +73,7 @@ const faire = (a: AnnonceEquipe, action: 'publication' | 'retrait' | 'refus', su
             <button v-if="a.statut !== 'publiee'" type="button" class="bouton" :disabled="envoi" @click="faire(a, 'publication', 'en ligne.')">{{ a.statut === 'proposee' ? 'Publier' : 'Remettre en ligne' }}</button>
             <button type="button" class="bouton bouton-secondaire" :disabled="envoi" @click="editer(a)">Corriger</button>
             <button v-if="a.statut === 'proposee'" type="button" class="bouton bouton-discret danger" @click="refus.annonce = a.id; refus.motif = ''">Refuser</button>
+            <button v-if="a.statut === 'publiee'" type="button" class="bouton bouton-secondaire" :disabled="envoi" @click="faire(a, 'pourvue', 'pourvue, elle ne se voit plus.')">Pourvue</button>
             <button v-if="a.statut === 'publiee'" type="button" class="bouton bouton-discret danger" :disabled="envoi" @click="faire(a, 'retrait', 'retirée du site.')">Retirer</button>
           </div>
         </CarteAnnonce>

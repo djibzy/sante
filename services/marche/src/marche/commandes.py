@@ -76,6 +76,7 @@ def _chiffrer_ligne(ligne: LigneDemandee, produit: Produit, demande: int) -> Lig
         not produit.boutique.est_en_vente
         or not (produit.est_visible and produit.est_disponible)
         or produit.motif_retrait
+        or produit.attend_sa_photo
     ):
         probleme = "N'est plus en vente"
     elif bool(produit.choix) != (choix is not None) or (ligne.choix and choix is None):

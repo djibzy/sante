@@ -129,3 +129,24 @@ async def test_canal(client: AsyncClient) -> None:
     await envoyer(client, chemin, None, awa, 404, "DELETE")
     mien = await envoyer(client, "/canal", {"texte": "Erreur"}, awa, 201)
     await envoyer(client, f"/canal/{mien['id']}", None, awa, 204, "DELETE")
+
+
+async def test_annonce_pourvue(client: AsyncClient) -> None:
+    await ouvrir(client)
+    awa, _ = await verifiee(client)
+    moussa, _ = await verifiee(client, "Moussa Keïta")
+    mienne = await envoyer(client, "/annonces", annonce(), awa, 201)
+    chemin = f"/annonces/{mienne['id']}/pourvue"
+    await envoyer(client, chemin, None, awa, 409)  # pas encore en ligne
+    await envoyer(client, f"/equipe/annonces/{mienne['id']}/publication")
+    await envoyer(client, chemin, None, moussa, 404)  # pas la sienne
+    await envoyer(client, chemin, None, jeton(), 403)
+    assert len(await lire(client, "/annonces?type=emploi", moussa)) == 1
+
+    assert (await envoyer(client, chemin, None, awa))["statut"] == "pourvue"
+    assert await lire(client, "/annonces?type=emploi", moussa) == []
+    assert (await lire(client, "/equipe/journal", GESTION))[0]["action"] == "Annonce pourvue"
+    # Si la personne se désiste, la gestion la remet en ligne ; elle peut aussi la dire pourvue.
+    await envoyer(client, f"/equipe/annonces/{mienne['id']}/publication")
+    await envoyer(client, f"/equipe{chemin}")
+    await envoyer(client, f"/equipe{chemin}", attendu=409)
