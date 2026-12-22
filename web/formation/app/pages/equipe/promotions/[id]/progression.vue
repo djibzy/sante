@@ -10,7 +10,6 @@ const { erreur, envoi, charge, agir, ouvrir } = useActions(async () => {
   lignes.value = await appeler<ProgressionEtudiant[]>(chemin)
 })
 const exporter = () => agir(() => telecharger(`${chemin}.csv`, 'progression.csv'))
-const nombre = (n: number | null) => (n === null ? '–' : String(n).replace('.', ','))
 </script>
 
 <template>
@@ -23,38 +22,7 @@ const nombre = (n: number | null) => (n === null ? '–' : String(n).replace('.'
       </div>
       <div v-if="erreur" class="alerte alerte-erreur" role="alert">{{ erreur }}</div>
       <p v-if="charge && !lignes.length">Aucun étudiant accepté pour le moment.</p>
-      <template v-if="lignes.length">
-        <p class="aide">Moyennes sur 20. Un quiz compte une fois fermé.</p>
-        <div class="carte tableau-defilant" tabindex="0" role="region" aria-label="Progression des étudiants">
-          <table class="tableau">
-            <thead>
-              <tr>
-                <th scope="col">Étudiant</th><th scope="col" class="nombre">Exercices</th><th scope="col" class="nombre">Quiz</th>
-                <th scope="col" class="nombre">Moyenne quiz</th><th scope="col" class="nombre">Exposés</th>
-                <th scope="col" class="nombre">Moyenne exposés</th><th scope="col" class="nombre">Questions retenues</th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr v-for="l in lignes" :key="l.matricule">
-                <th scope="row">{{ l.nom }}<br><span class="aide">{{ l.matricule }}</span></th>
-                <td class="nombre">{{ l.exercices_faits }} / {{ l.exercices_total }}</td>
-                <td class="nombre">{{ l.quiz_faits }} / {{ l.quiz_total }}</td>
-                <td class="nombre">{{ nombre(l.moyenne_quiz) }}</td>
-                <td class="nombre">{{ l.exposes_faits }}</td>
-                <td class="nombre">{{ nombre(l.moyenne_exposes) }}</td>
-                <td class="nombre">{{ l.questions_retenues }}</td>
-              </tr>
-            </tbody>
-          </table>
-        </div>
-      </template>
+      <TableauProgression v-if="lignes.length" :lignes="lignes" />
     </AccesCompte>
   </section>
 </template>
-
-<style scoped>
-.carte { padding: 4px 12px; }
-thead .nombre { white-space: normal; }
-tbody th { font-weight: 650; min-width: 140px; }
-tbody th .aide { font-weight: 400; white-space: nowrap; }
-</style>

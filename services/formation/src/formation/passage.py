@@ -28,8 +28,17 @@ def est_fermee(serie: Serie, instant: datetime) -> bool:
 
 
 def resultats_visibles(serie: Serie, instant: datetime) -> bool:
-    """Un quiz ne se corrige qu'une fois fermé pour tous : sinon le premier donne les réponses."""
-    return serie.type == TypeSerie.EXERCICE or est_fermee(serie, instant)
+    """Un quiz, ou un examen à date commune, ne se corrige qu'une fois fermé pour tous : sinon le
+    premier donne les réponses."""
+    return se_refait(serie) or est_fermee(serie, instant)
+
+
+def se_refait(serie: Serie) -> bool:
+    """Un exercice, ou un examen blanc que chacun passe quand il veut. Un quiz, ou un examen à
+    date commune, ne se passe qu'une fois."""
+    return serie.type == TypeSerie.EXERCICE or (
+        serie.type == TypeSerie.EXAMEN and serie.ferme_le is None
+    )
 
 
 async def tentative(
@@ -66,9 +75,10 @@ def _limite(serie: Serie, reponse: Reponse) -> datetime | None:
     return min(limite, serie.ferme_le) if serie.ferme_le else limite
 
 
-def _clore(essai: Tentative, instant: datetime) -> None:
+def clore(essai: Tentative, instant: datetime) -> None:
     essai.terminee_le = instant
     essai.score = sum(r.correcte for r in essai.reponses)
+    essai.meilleur_score = max(essai.meilleur_score or 0, essai.score)
     essai.duree_ms = sum(
         int((r.repondue_le - r.servie_le).total_seconds() * 1000)
         for r in essai.reponses
@@ -76,9 +86,28 @@ def _clore(essai: Tentative, instant: datetime) -> None:
     )
 
 
-def avancer(serie: Serie, essai: Tentative, instant: datetime) -> Reponse | None:
-    """La réponse en attente (question servie, temps non écoulé), ou rien si c'est fini."""
+def limite_examen(serie: Serie, essai: Tentative) -> datetime:
+    fin = essai.commencee_le + timedelta(minutes=serie.duree_minutes or 0)
+    return min(fin, serie.ferme_le) if serie.ferme_le else fin
+
+
+def rendre(essai: Tentative, instant: datetime) -> None:
+    """La copie entière d'un examen : sa durée court du début à la remise."""
+    clore(essai, instant)
+    essai.duree_ms = int((instant - essai.commencee_le).total_seconds() * 1000)
+
+
+def avancer(
+    serie: Serie, essai: Tentative, instant: datetime, grace_secondes: int = 0
+) -> Reponse | None:
+    """La réponse en attente (question servie, temps non écoulé), ou rien si c'est fini. Un examen
+    blanc n'a pas de question en attente : sa copie est seulement rendue à l'heure dite."""
     if essai.terminee_le:
+        return None
+    if serie.type == TypeSerie.EXAMEN:
+        fin = limite_examen(serie, essai)
+        if instant >= fin + timedelta(seconds=grace_secondes):
+            rendre(essai, fin)
         return None
     en_attente = next((r for r in essai.reponses if r.repondue_le is None), None)
     if en_attente is not None:
@@ -90,7 +119,7 @@ def avancer(serie: Serie, essai: Tentative, instant: datetime) -> Reponse | None
     faites = {str(r.question_id) for r in essai.reponses}
     suivante = next((q for q in essai.ordre if q not in faites), None)
     if suivante is None or est_fermee(serie, instant):
-        _clore(essai, instant)
+        clore(essai, instant)
         return None
     servie = Reponse(
         tentative_id=essai.id,
@@ -117,10 +146,8 @@ def repondre(
         raise HTTPException(status.HTTP_409_CONFLICT, "Cette question n'est pas celle en cours")
     if reponse.repondue_le is not None:
         return reponse  # envoi répété sur un réseau lent : la première réponse reste
-    question = _question(serie, question_id)
-    choisis = sorted(set(choix))
-    if choisis and (choisis[0] < 0 or choisis[-1] >= len(question.choix)):
-        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "Ce choix n'existe pas")
+    question = la_question(serie, question_id)
+    choisis = choix_valides(question, choix)
     limite = _limite(serie, reponse)
     if limite is not None and instant > limite + timedelta(seconds=grace_secondes):
         reponse.repondue_le = limite
@@ -132,12 +159,19 @@ def repondre(
     return reponse
 
 
-def _question(serie: Serie, identifiant: UUID) -> Question:
+def la_question(serie: Serie, identifiant: UUID) -> Question:
     return next(q for q in serie.questions if q.id == identifiant)
 
 
+def choix_valides(question: Question, choix: list[int]) -> list[int]:
+    choisis = sorted(set(choix))
+    if choisis and (choisis[0] < 0 or choisis[-1] >= len(question.choix)):
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "Ce choix n'existe pas")
+    return choisis
+
+
 def correction(serie: Serie, reponse: Reponse) -> Correction:
-    question = _question(serie, reponse.question_id)
+    question = la_question(serie, reponse.question_id)
     return Correction(
         question_id=question.id,
         enonce=question.enonce,
@@ -159,7 +193,7 @@ def vue(
 ) -> Avancement:
     servie = None
     if en_cours is not None:
-        question = _question(serie, en_cours.question_id)
+        question = la_question(serie, en_cours.question_id)
         limite = _limite(serie, en_cours)
         servie = QuestionServie(
             id=question.id,

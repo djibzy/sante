@@ -60,7 +60,7 @@ async function sortir() {
           <button type="button" class="bouton bouton-discret danger" @click="effacement = true">Effacer mes données</button>
         </div>
         <div v-else role="alert">
-          <p>Vous quitterez vos promotions. Vos réponses, vos notes et votre place au classement seront effacées pour toujours. Votre compte Yasal reste ouvert.</p>
+          <p>Vous quitterez vos promotions. Vos réponses, vos notes et votre place au classement seront effacées pour toujours. Un pack payé est perdu, sans remboursement automatique. Votre compte Yasal reste ouvert.</p>
           <div class="boutons">
             <button type="button" class="bouton effacer" :disabled="envoi" @click="effacer">Effacer définitivement</button>
             <button type="button" class="bouton bouton-discret" @click="effacement = false">Annuler</button>
