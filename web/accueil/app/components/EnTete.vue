@@ -2,10 +2,10 @@
 const { boutique } = useEspaces()
 const ouvert = ref(false)
 const LIENS = [
-  { nom: 'Boutique Bibou', ancre: '#bibou' },
-  { nom: 'Campagnes', ancre: '#campagnes' },
-  { nom: 'Tous les espaces', ancre: '#espaces' },
-  { nom: 'Mon compte', ancre: '#compte' },
+  { nom: 'Trouver un soin', ancre: '#annuaire' },
+  { nom: 'Se former', ancre: '#formation' },
+  { nom: 'S\'informer', ancre: '#informer' },
+  { nom: 'Nos services', ancre: '#services' },
 ]
 </script>
 

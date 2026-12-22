@@ -1,5 +1,5 @@
 // Page d'accueil de Yasal Santé, à l'adresse principale du domaine : elle présente la marque mère,
-// met Bibou et Campagnes en avant, et mène à chaque espace, qui garde sa propre adresse.
+// ouvre trois portes (soins, formation, information) et mène à chaque espace, qui garde sa propre adresse.
 import { fileURLToPath } from 'node:url'
 
 export default defineNuxtConfig({
