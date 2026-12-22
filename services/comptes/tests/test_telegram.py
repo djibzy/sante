@@ -501,3 +501,16 @@ async def test_espace_etudiants_dans_le_bot(app: FastAPI, bot: FauxBot) -> None:
     assert await recu(app, bot, "/etudiants") == telegram.ETUDIANTS
     assert await recu(app, bot, "/start") == telegram.ETUDIANTS
     assert telegram.bouton_etudiants(parametres)["web_app"]["url"].endswith("/telegram")
+
+
+async def test_boutique_de_la_communaute_dans_le_bot(app: FastAPI, bot: FauxBot) -> None:
+    parametres = app.state.parametres
+    # Pas réglée : le bot n'en parle nulle part.
+    assert "marche" not in str(telegram.commandes(parametres))
+    assert await recu(app, bot, "/marche") == telegram.AIDE
+
+    parametres.telegram_mini_app_marche = "https://marche.exemple.ml/telegram"
+    assert telegram.commandes(parametres)[1]["command"] == "marche"
+    assert await recu(app, bot, "/marche") == telegram.MARCHE
+    assert await recu(app, bot, "/start") == telegram.MARCHE
+    assert telegram.bouton_marche(parametres)["web_app"]["url"].endswith("/telegram")

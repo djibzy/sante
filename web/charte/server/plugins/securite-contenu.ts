@@ -6,7 +6,7 @@ import { randomBytes } from 'node:crypto'
  * injecté dans une page (nom de produit, avis…) ne pourrait pas lancer de script. Les appels ne
  * vont qu'aux services déclarés dans la configuration publique (clés « api… » : l'API du produit
  * et le service Comptes) ; aucune page ne peut être affichée dans le cadre d'un autre site, sauf
- * ceux du réglage serveur `cadresParents` (Bibou et Formation : Telegram, pour leur mini-app).
+ * ceux du réglage serveur `cadresParents` (Bibou, Formation, marché : Telegram, pour leur mini-app).
  */
 const origine = (adresse: string) => {
   try {
@@ -28,7 +28,7 @@ export default defineNitroPlugin((nitro) => {
 
     const config = useRuntimeConfig(event) as Record<string, unknown>
     const publique = config.public as Record<string, unknown>
-    // Sites autorisés à afficher l'interface dans un cadre (Bibou et Formation : Telegram sur le web,
+    // Sites autorisés à afficher l'interface dans un cadre (Bibou, Formation, marché : Telegram sur le web,
     // pour leur mini-app) ; par défaut, aucun.
     const parents = String(config.cadresParents ?? '').split(/\s+/).filter(o => /^https:\/\/[a-z0-9.-]+$/.test(o))
     const services = Object.keys(publique)

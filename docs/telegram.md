@@ -112,6 +112,13 @@ donne un nouveau code. Relancez `sudo bash infra/installer.sh --telegram` avec c
 - Les données de Telegram se lisent dans un plugin placé avant le routeur : celui-ci réécrit
   l'adresse en la décodant, ce qui les tronque.
 
+### Boutique de la communauté (le marché)
+
+- Adresse : `https://marche.<domaine>/telegram` (`COMPTES_TELEGRAM_MINI_APP_MARCHE`), ouverte par
+  `/marche` et proposée après `/start`. Le bouton de menu reste celui de Bibou.
+- On achète sans compte. Pour vendre, ou recevoir ici « commande prête », la personne se connecte
+  une fois : ce Telegram est alors relié à son compte.
+
 ## Relais SMS des rappels (pour qui n'a pas Telegram)
 
 Les rappels de Campagnes (missions du lendemain, publication du jour) peuvent aussi partir par

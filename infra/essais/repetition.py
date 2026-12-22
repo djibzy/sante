@@ -28,9 +28,9 @@ DOMAINE = os.environ.get("REPETITION_DOMAINE", "essai.localhost")
 TELEPHONE = os.environ.get("REPETITION_TELEPHONE", "70 00 00 10")
 MOT_DE_PASSE = os.environ.get("REPETITION_MOT_DE_PASSE", "campagnes-equipe-2026")
 ESSAI = os.environ.get("REPETITION_SITE_ESSAI", "true") == "true"
-SITES = ("boutique", "prestations", "campagnes", "formation")
+SITES = ("boutique", "prestations", "campagnes", "formation", "marche")
 # Les sites qui s'ouvrent aussi dans Telegram (mini-app).
-MINI_APPS = ("boutique", "formation")
+MINI_APPS = ("boutique", "formation", "marche")
 INTERNE = DOMAINE.endswith("localhost")  # Caddy signe lui-même : certificats inconnus du navigateur
 # 401 : session absente avant la connexion. NUXT_E5002 : manifeste interrompu par la navigation.
 IGNORES: tuple[str, ...] = ("401", "NUXT_E5002")
@@ -84,9 +84,10 @@ def main() -> int:
         ):
             erreurs.append(f"{etape} : réponse {reponse.status}")
         etape = "photos des produits"
-        reponse = page.request.get(adresse("boutique", "/medias/absente.webp"))
-        if reponse.status != 404 or "json" not in reponse.headers.get("content-type", ""):
-            erreurs.append(f"{etape} : /medias ne mène pas au service de la boutique")
+        for site in ("boutique", "marche"):
+            reponse = page.request.get(adresse(site, "/medias/absente.webp"))
+            if reponse.status != 404 or "json" not in reponse.headers.get("content-type", ""):
+                erreurs.append(f"{etape} : /medias ne mène pas au service de {site}")
 
         # 2. Les pages d'entrée : en-têtes, bandeau d'essai, aucune erreur dans le navigateur.
         for site in SITES:
@@ -103,7 +104,7 @@ def main() -> int:
                 if nom not in entetes:
                     erreurs.append(f"{etape} : en-tête {nom} absent")
             # Qui peut afficher la page dans un cadre : personne, sauf Telegram sur le web pour
-            # Bibou et Formation (mini-apps) ; la politique de contenu le dit, X-Frame-Options aussi
+            # les mini-apps (MINI_APPS) ; la politique de contenu le dit, X-Frame-Options aussi
             # pour les autres sites.
             cadres = (
                 "frame-ancestors https://web.telegram.org"
@@ -159,6 +160,13 @@ def main() -> int:
         etape = NUMERO_INCONNU
         page.get_by_role("button", name="Donner ce rôle").click()
         expect(page.get_by_role("alert")).to_contain_text("ucun compte")
+
+        # Le marché joint Bibou par le réseau interne : son catalogue arrive.
+        etape = "équipe du marché"
+        page.goto(adresse("marche", "/equipe"), wait_until="networkidle")
+        page.get_by_role("button", name="Relire le catalogue de Bibou").click()
+        expect(page.get_by_role("status")).to_contain_text("articles repris")
+        expect(page.get_by_role("heading", name="Bibou")).to_be_visible()
 
         # 5. Se déconnecter de Bibou ferme la session partout.
         etape = "déconnexion partagée"
