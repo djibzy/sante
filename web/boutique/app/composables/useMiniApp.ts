@@ -13,10 +13,17 @@ export function useMiniApp() {
   return { initData, actif: computed(() => !!initData.value) }
 }
 
-/** Les données de Telegram, lues à l'ouverture (dans le « # » de l'adresse) ou gardées. */
+let lues: string | undefined
+
+/** Les données de Telegram, lues à l'ouverture (dans le « # » de l'adresse) ou gardées. L'adresse
+ * n'est lue qu'une fois, avant le routeur (voir plugins/telegram.client) : il la réécrit ensuite. */
 export function lireInitData(): string {
-  const parametres = new URLSearchParams(window.location.hash.slice(1))
-  const recues = parametres.get('tgWebAppData')
+  lues ??= lireAdresse()
+  return lues
+}
+
+function lireAdresse(): string {
+  const recues = new URLSearchParams(window.location.hash.slice(1)).get('tgWebAppData')
   try {
     if (recues) sessionStorage.setItem(CLE, recues)
     return recues ?? sessionStorage.getItem(CLE) ?? ''

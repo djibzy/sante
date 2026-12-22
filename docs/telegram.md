@@ -91,6 +91,8 @@ donne un nouveau code. Relancez `sudo bash infra/installer.sh --telegram` avec c
   `essai.localhost`.
 - Telegram ouvre la page avec ses données signées après `#` (`tgWebAppData`). Le script de
   Telegram n'est pas chargé : la politique de sécurité de Bibou reste sans script d'un autre site.
+  Ces données sont lues avant le routeur, qui réécrit l'adresse en la décodant et casserait la
+  signature (`plugins/telegram.client.ts` ; essai : `web/boutique/essais/telegram.py`).
 - `POST /api/v1/auth/telegram/mini-app` (Comptes) vérifie la signature (HMAC-SHA256, clé dérivée
   du jeton du bot, données de moins d'une heure) et ouvre la session du compte relié à ce
   Telegram. Refusé pour un compte de l'équipe ou protégé par un second code (connexion habituelle).
