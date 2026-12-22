@@ -1,18 +1,20 @@
 """Promotions, inscriptions, séries de questions (exercices et quiz), tentatives, exposés,
-questions proposées par les étudiants.
+questions proposées par les étudiants, révision, packs payants et abonnements d'écoles.
 
 Aucune donnée de santé : les questions portent sur des cours, jamais sur une personne.
 """
 
-from datetime import datetime
+from datetime import date, datetime
 from enum import StrEnum
 from uuid import UUID
 
 from sqlalchemy import (
     CheckConstraint,
+    Date,
     DateTime,
     ForeignKey,
     Identity,
+    Index,
     Integer,
     MetaData,
     SmallInteger,
@@ -21,6 +23,7 @@ from sqlalchemy import (
     UniqueConstraint,
     Uuid,
     false,
+    text,
     true,
 )
 from sqlalchemy.dialects.postgresql import ARRAY, JSONB
@@ -37,9 +40,25 @@ class StatutInscription(StrEnum):
     REFUSEE = "refusee"
 
 
+class GenrePromotion(StrEnum):
+    CLASSE = "classe"  # entrée par un code, acceptée par l'équipe
+    PACK = "pack"  # entrée par un paiement, pour une durée
+
+
+class MoyenPaiement(StrEnum):
+    ORANGE_MONEY = "orange_money"
+    MOOV_MONEY = "moov_money"
+    WAVE = "wave"
+    ESPECES = "especes"
+    VIREMENT = "virement"
+    OFFERT = "offert"
+
+
 class TypeSerie(StrEnum):
     EXERCICE = "exercice"  # sans chronomètre, corrigé question par question
     QUIZ = "quiz"  # chronométré, une tentative, corrigé et classé après la fermeture
+    # Temps compté pour l'ensemble : on passe d'une question à l'autre et on change d'avis.
+    EXAMEN = "examen"
 
 
 class StatutSerie(StrEnum):
@@ -67,12 +86,58 @@ class Base(DeclarativeBase):
     metadata = MetaData(naming_convention=CONVENTION_NOMMAGE)
 
 
+class Abonnement(IdMixin, HorodatageMixin, Base):
+    """Une école paie pour ses étudiants : un nombre de places, jusqu'à une date (incluse). Passé
+    cette date, ses classes sont en pause ; rien n'est effacé."""
+
+    __tablename__ = "abonnements"
+    __table_args__ = (
+        CheckConstraint("places > 0", name="places_positives"),
+        CheckConstraint("prix_par_etudiant_fcfa >= 0", name="prix_valide"),
+    )
+
+    ecole: Mapped[str] = mapped_column(String(160), nullable=False)
+    places: Mapped[int] = mapped_column(Integer, nullable=False)
+    prix_par_etudiant_fcfa: Mapped[int] = mapped_column(Integer, nullable=False)
+    fin: Mapped[date] = mapped_column(Date, nullable=False)
+    note: Mapped[str] = mapped_column(Text, nullable=False, default="", server_default="")
+    # Code d'une seule personne : il s'efface quand elle l'a entré.
+    code_responsable: Mapped[str | None] = mapped_column(String(12), unique=True)
+
+
+class Responsable(IdMixin, HorodatageMixin, Base):
+    """La personne que l'école désigne : elle lit la progression des classes abonnées."""
+
+    __tablename__ = "responsables"
+    __table_args__ = (
+        UniqueConstraint("abonnement_id", "compte_id", name="uq_responsables_personne"),
+    )
+
+    abonnement_id: Mapped[UUID] = mapped_column(
+        ForeignKey("abonnements.id", ondelete="CASCADE"), nullable=False
+    )
+    compte_id: Mapped[UUID] = mapped_column(Uuid, index=True, nullable=False)
+    nom: Mapped[str] = mapped_column(String(120), nullable=False)
+
+
 class Promotion(IdMixin, HorodatageMixin, Base):
-    """Une classe d'une école. Le code d'invitation se donne aux étudiants ; il ne suffit pas :
-    l'équipe accepte chaque inscription."""
+    """Une classe d'une école, ou un pack vendu à qui le veut. Le code d'invitation d'une classe
+    ne suffit pas : l'équipe accepte chaque inscription. Un pack s'ouvre avec un paiement."""
 
     __tablename__ = "promotions"
-    __table_args__ = (CheckConstraint("annee BETWEEN 1 AND 3", name="annee_valide"),)
+    __table_args__ = (
+        CheckConstraint("annee BETWEEN 1 AND 3", name="annee_valide"),
+        CheckConstraint(f"genre IN ({_valeurs(GenrePromotion)})", name="genre_valide"),
+        CheckConstraint(
+            "genre <> 'pack' OR (titre <> '' AND prix_fcfa IS NOT NULL AND prix_fcfa >= 0 "
+            "AND duree_jours IS NOT NULL AND duree_jours > 0 AND abonnement_id IS NULL)",
+            name="pack_complet",
+        ),
+    )
+
+    genre: Mapped[str] = mapped_column(
+        String(20), nullable=False, default=GenrePromotion.CLASSE, server_default="classe"
+    )
 
     ecole: Mapped[str] = mapped_column(String(160), nullable=False)
     filiere: Mapped[str] = mapped_column(String(120), nullable=False)
@@ -82,7 +147,19 @@ class Promotion(IdMixin, HorodatageMixin, Base):
     lien_telegram: Mapped[str] = mapped_column(
         String(200), nullable=False, default="", server_default=""
     )
+    # Classe : les inscriptions sont ouvertes. Pack : il est en vente.
     est_ouverte: Mapped[bool] = mapped_column(nullable=False, default=True, server_default=true())
+    abonnement_id: Mapped[UUID | None] = mapped_column(
+        ForeignKey("abonnements.id", ondelete="RESTRICT"), index=True
+    )
+    # Pour un pack seulement.
+    titre: Mapped[str] = mapped_column(String(120), nullable=False, default="", server_default="")
+    description: Mapped[str] = mapped_column(Text, nullable=False, default="", server_default="")
+    prix_fcfa: Mapped[int | None] = mapped_column(Integer)
+    duree_jours: Mapped[int | None] = mapped_column(Integer)
+    comment_payer: Mapped[str] = mapped_column(Text, nullable=False, default="", server_default="")
+
+    abonnement: Mapped[Abonnement | None] = relationship(lazy="raise")
 
 
 class Inscription(IdMixin, HorodatageMixin, Base):
@@ -102,6 +179,8 @@ class Inscription(IdMixin, HorodatageMixin, Base):
     statut: Mapped[str] = mapped_column(
         String(20), nullable=False, default=StatutInscription.EN_ATTENTE
     )
+    # Pack : l'accès payé court jusque-là. Vide pour une classe.
+    expire_le: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     notice_version: Mapped[str] = mapped_column(String(20), nullable=False)
     notice_acceptee_le: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
 
@@ -115,8 +194,48 @@ class Inscription(IdMixin, HorodatageMixin, Base):
         return f"YS-{self.cree_le:%y}-{self.numero:04d}"
 
 
+class Paiement(IdMixin, Base):
+    """Un versement reçu et noté par l'équipe, pour un pack ou pour un abonnement. Il reste, sans
+    le nom, quand l'étudiant efface ses données : c'est une pièce de la comptabilité."""
+
+    __tablename__ = "paiements"
+    __table_args__ = (
+        CheckConstraint(f"moyen IN ({_valeurs(MoyenPaiement)})", name="moyen_valide"),
+        CheckConstraint(
+            "(moyen = 'offert' AND montant_fcfa = 0) OR (moyen <> 'offert' AND montant_fcfa > 0)",
+            name="montant_valide",
+        ),
+        # Le même reçu mobile money ne sert pas deux fois.
+        Index(
+            "uq_paiements_reference",
+            "moyen",
+            "reference",
+            unique=True,
+            postgresql_where=text("reference <> '' AND annule_le IS NULL"),
+        ),
+    )
+
+    inscription_id: Mapped[UUID | None] = mapped_column(
+        ForeignKey("inscriptions.id", ondelete="SET NULL"), index=True
+    )
+    abonnement_id: Mapped[UUID | None] = mapped_column(
+        ForeignKey("abonnements.id", ondelete="RESTRICT"), index=True
+    )
+    promotion_id: Mapped[UUID | None] = mapped_column(  # le pack payé
+        ForeignKey("promotions.id", ondelete="SET NULL"), index=True
+    )
+    montant_fcfa: Mapped[int] = mapped_column(Integer, nullable=False)
+    moyen: Mapped[str] = mapped_column(String(20), nullable=False)
+    reference: Mapped[str] = mapped_column(
+        String(80), nullable=False, default="", server_default=""
+    )
+    jours: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default="0")
+    enregistre_le: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    annule_le: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
 class Serie(IdMixin, HorodatageMixin, Base):
-    """Une série de questions pour une promotion : exercice ou quiz."""
+    """Une série de questions pour une promotion : exercice, quiz ou examen blanc."""
 
     __tablename__ = "series"
     __table_args__ = (
@@ -125,6 +244,10 @@ class Serie(IdMixin, HorodatageMixin, Base):
         CheckConstraint(
             "type <> 'quiz' OR (secondes_par_question IS NOT NULL AND ferme_le IS NOT NULL)",
             name="quiz_chronometre",
+        ),
+        CheckConstraint("type <> 'examen' OR duree_minutes IS NOT NULL", name="examen_chronometre"),
+        CheckConstraint(
+            "duree_minutes IS NULL OR duree_minutes BETWEEN 5 AND 300", name="duree_valide"
         ),
         CheckConstraint(
             "secondes_par_question IS NULL OR secondes_par_question BETWEEN 10 AND 600",
@@ -143,6 +266,9 @@ class Serie(IdMixin, HorodatageMixin, Base):
     ouvre_le: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
     ferme_le: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     secondes_par_question: Mapped[int | None] = mapped_column(SmallInteger)
+    duree_minutes: Mapped[int | None] = mapped_column(SmallInteger)  # examen blanc
+    # Pack : un extrait, ouvert à qui n'a pas encore payé.
+    est_libre: Mapped[bool] = mapped_column(nullable=False, default=False, server_default=false())
     # Le grand exercice du mois : la même série, annoncée comme telle.
     est_mensuelle: Mapped[bool] = mapped_column(
         nullable=False, default=False, server_default=false()
@@ -174,7 +300,8 @@ class Question(IdMixin, Base):
 
 
 class Tentative(IdMixin, Base):
-    """Une seule par étudiant et par série ; un exercice peut être recommencé (elle est refaite)."""
+    """Une seule par étudiant et par série ; un exercice, ou un examen blanc sans fermeture, peut
+    être recommencé (elle est refaite)."""
 
     __tablename__ = "tentatives"
     __table_args__ = (
@@ -195,6 +322,8 @@ class Tentative(IdMixin, Base):
         nullable=False, default=False, server_default="false"
     )
     score: Mapped[int] = mapped_column(nullable=False, default=0, server_default="0")
+    # Gardé quand la série est refaite. Vide tant qu'aucun passage n'est terminé.
+    meilleur_score: Mapped[int | None] = mapped_column(Integer)
     duree_ms: Mapped[int] = mapped_column(nullable=False, default=0, server_default="0")
 
     reponses: Mapped[list["Reponse"]] = relationship(
@@ -223,6 +352,22 @@ class Reponse(IdMixin, Base):
     choix: Mapped[list[int]] = mapped_column(ARRAY(SmallInteger), nullable=False, default=list)
     correcte: Mapped[bool] = mapped_column(nullable=False, default=False)
     hors_delai: Mapped[bool] = mapped_column(nullable=False, default=False)
+
+
+class Revision(Base):
+    """Où en est un étudiant avec une question : chaque bonne réponse l'éloigne, une erreur la
+    ramène vite (voir formation.revision)."""
+
+    __tablename__ = "revisions"
+
+    inscription_id: Mapped[UUID] = mapped_column(
+        ForeignKey("inscriptions.id", ondelete="CASCADE"), primary_key=True
+    )
+    question_id: Mapped[UUID] = mapped_column(
+        ForeignKey("questions.id", ondelete="CASCADE"), primary_key=True, index=True
+    )
+    palier: Mapped[int] = mapped_column(SmallInteger, nullable=False)
+    revoir_le: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
 
 
 class Expose(IdMixin, HorodatageMixin, Base):

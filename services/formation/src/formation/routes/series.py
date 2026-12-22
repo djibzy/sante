@@ -11,7 +11,9 @@ from sqlalchemy.orm import selectinload
 from formation import acces, passage
 from formation.messager import annoncer
 from formation.models import (
+    GenrePromotion,
     JournalAudit,
+    Promotion,
     Question,
     RappelEnvoye,
     Serie,
@@ -45,9 +47,11 @@ def _tracer(
     )
 
 
-def _remplir(serie: Serie, saisie: SaisieSerie) -> None:
+def _remplir(serie: Serie, saisie: SaisieSerie, promotion: Promotion) -> None:
     for champ, valeur in saisie.model_dump(exclude={"questions"}).items():
         setattr(serie, champ, valeur)
+    if promotion.genre != GenrePromotion.PACK:
+        serie.est_libre = False  # un extrait n'a de sens que dans un pack
     serie.questions = [
         Question(rang=rang, **q.model_dump()) for rang, q in enumerate(saisie.questions, 1)
     ]
@@ -84,7 +88,7 @@ async def creer(
 ) -> SerieEquipe:
     promotion = await acces.promotion(session, promotion_id)
     serie = Serie(promotion_id=promotion.id, questions=[])
-    _remplir(serie, saisie)
+    _remplir(serie, saisie, promotion)
     session.add(serie)
     await session.flush()
     _tracer(session, request, principal, "serie.creee", serie)
@@ -105,7 +109,7 @@ async def modifier(
         raise _refus("Une série publiée ne se modifie plus")
     serie.questions = []
     await session.flush()  # les anciens rangs sont libres avant d'écrire les nouveaux
-    _remplir(serie, saisie)
+    _remplir(serie, saisie, serie.promotion)
     _tracer(session, request, principal, "serie.modifiee", serie)
     await session.commit()
     return SerieEquipe.model_validate(serie)
@@ -126,7 +130,7 @@ async def copier(
     origine = await acces.serie(session, serie_id)
     promotion = await acces.promotion(session, demande.promotion_id)
     copie = Serie(promotion_id=promotion.id, questions=[])
-    _remplir(copie, SaisieSerie.model_validate(origine, from_attributes=True))
+    _remplir(copie, SaisieSerie.model_validate(origine, from_attributes=True), promotion)
     session.add(copie)
     await session.flush()
     _tracer(session, request, principal, "serie.copiee", copie)

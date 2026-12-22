@@ -1,15 +1,21 @@
 """L'équipe : promotions et inscriptions."""
 
-import secrets
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, Request, status
+from fastapi import APIRouter, Depends, HTTPException, Request, status
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import selectinload
 
-from formation import acces
+from formation import abonnements, acces
 from formation.messager import annoncer
-from formation.models import Inscription, JournalAudit, Promotion, StatutInscription
+from formation.models import (
+    GenrePromotion,
+    Inscription,
+    JournalAudit,
+    Promotion,
+    StatutInscription,
+)
 from formation.routes import EQUIPE, GESTION, adresse_ip, parametres
 from formation.schemas import (
     DecisionInscription,
@@ -23,8 +29,6 @@ from socle.db import session_db
 from socle.security import Principal
 
 routeur = APIRouter(prefix="/api/v1/equipe", tags=["équipe"])
-# Sans 0, O, 1, I ni L : le code se dicte et se recopie sans erreur.
-ALPHABET = "ABCDEFGHJKMNPQRSTUVWXYZ23456789"
 
 
 @routeur.get("/promotions", summary="Toutes les promotions")
@@ -60,7 +64,7 @@ async def creer(
 ) -> PromotionEquipe:
     promotion = Promotion(
         **donnees.model_dump(),
-        code="".join(secrets.choice(ALPHABET) for _ in range(8)),
+        code=abonnements.nouveau_code(),
         est_ouverte=True,
     )
     session.add(promotion)
@@ -87,6 +91,8 @@ async def modifier(
     session: AsyncSession = Depends(session_db),
 ) -> PromotionEquipe:
     promotion = await acces.promotion(session, promotion_id)
+    if promotion.genre == GenrePromotion.PACK:
+        raise HTTPException(status.HTTP_409_CONFLICT, "Un pack se règle dans ses propres réglages")
     changements = donnees.model_dump(exclude_none=True)
     for champ, valeur in changements.items():
         setattr(promotion, champ, valeur)
@@ -127,9 +133,15 @@ async def decider(
     principal: Principal = Depends(GESTION),
     session: AsyncSession = Depends(session_db),
 ) -> InscriptionEquipe:
-    inscription = await session.get(Inscription, inscription_id)
+    inscription = await session.scalar(
+        select(Inscription)
+        .options(selectinload(Inscription.promotion))
+        .where(Inscription.id == inscription_id)
+    )
     if inscription is None:
         raise acces.introuvable("Inscription")
+    if decision.statut == StatutInscription.ACCEPTEE:
+        await abonnements.verifier_place(session, inscription)
     acceptee = (
         decision.statut == StatutInscription.ACCEPTEE and inscription.statut != decision.statut
     )

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { Inscription, SerieEtudiant } from '~/types/formation'
+import type { Ecole, Inscription, SerieEtudiant } from '~/types/formation'
 
 // Le tableau de bord de l'étudiant : pour chaque promotion, son matricule, le groupe Telegram,
 // puis ce qu'il y a à faire, ce qui vient et ce qui est passé.
@@ -7,12 +7,19 @@ useSeoMeta({ title: 'Mon espace', robots: 'noindex' })
 const { appeler } = useApiFormation()
 const inscriptions = ref<Inscription[] | null>(null)
 const series = ref<Record<string, SerieEtudiant[]>>({})
+const ecoles = ref<Ecole[]>([])
 const erreur = ref('')
+
+// Un pack montre son sommaire avant le paiement ; une classe s'ouvre quand on y est accepté.
+const montree = (i: Inscription) => i.acces === 'ouvert' || (i.promotion.genre === 'pack' && i.statut !== 'refusee')
 
 async function charger() {
   try {
-    const liste = await appeler<Inscription[]>('/api/v1/inscriptions')
-    const actives = liste.filter(i => i.statut === 'acceptee')
+    const [liste, suivies] = await Promise.all([
+      appeler<Inscription[]>('/api/v1/inscriptions'), appeler<Ecole[]>('/api/v1/ecole'),
+    ])
+    ecoles.value = suivies
+    const actives = liste.filter(montree)
     const recues = await Promise.all(actives.map(i => appeler<SerieEtudiant[]>(`/api/v1/promotions/${i.promotion.id}/series`)))
     series.value = Object.fromEntries(actives.map((i, n) => [i.promotion.id, recues[n]!]))
     inscriptions.value = liste
@@ -25,6 +32,7 @@ const GROUPES = [
   { titre: 'À faire', etats: ['ouverte', 'commencee'] },
   { titre: 'Bientôt', etats: ['a_venir'] },
   { titre: 'Terminé', etats: ['terminee', 'fermee'] },
+  { titre: 'Avec le pack', etats: ['verrouillee'] },
 ]
 const groupes = (id: string) => GROUPES
   .map(g => ({ titre: g.titre, series: (series.value[id] ?? []).filter(s => g.etats.includes(s.etat)) }))
@@ -35,8 +43,12 @@ function precision(s: SerieEtudiant): string {
   if (s.etat === 'a_venir') return `${questions} · ouvre le ${formaterDateHeure(s.ouvre_le)}`
   if (s.etat === 'fermee') return 'Fermé, vous n\'y avez pas participé'
   if (s.etat === 'terminee' && s.score === null) return `Envoyé · correction le ${formaterDateHeure(s.ferme_le!)}`
-  if (s.etat === 'terminee') return `Votre note : ${s.score} sur ${s.nombre_questions}`
-  const temps = s.secondes_par_question ? ` · ${s.secondes_par_question} s par question` : ''
+  if (s.etat === 'terminee') {
+    const meilleure = s.meilleur_score !== null && s.meilleur_score > s.score! ? ` · votre meilleure : ${s.meilleur_score}` : ''
+    return `Votre note : ${s.score} sur ${s.nombre_questions}${meilleure}`
+  }
+  if (s.etat === 'verrouillee') return `${questions}${s.duree_minutes ? ` · ${s.duree_minutes} minutes` : ''}`
+  const temps = s.secondes_par_question ? ` · ${s.secondes_par_question} s par question` : s.duree_minutes ? ` · ${s.duree_minutes} minutes` : ''
   return `${questions}${temps}${s.ferme_le ? ` · ferme le ${formaterDateHeure(s.ferme_le)}` : ''}`
 }
 </script>
@@ -49,25 +61,44 @@ function precision(s: SerieEtudiant): string {
         {{ erreur }} <button type="button" class="bouton bouton-discret" @click="erreur = ''; charger()">Réessayer</button>
       </div>
       <p v-else-if="!inscriptions" class="aide" role="status">Chargement…</p>
-      <div v-else-if="!inscriptions.length" class="carte bloc">
+      <div v-for="e in ecoles" :key="e.id" class="carte bloc">
+        <h2>{{ e.ecole }}</h2>
+        <p>Vous suivez les classes de cette école.</p>
+        <NuxtLink to="/ecole" class="bouton">Voir la progression</NuxtLink>
+      </div>
+      <div v-if="inscriptions && !inscriptions.length && !ecoles.length" class="carte bloc">
         <h2>Entrez dans votre promotion</h2>
         <p>Demandez le code à l'équipe ou à votre responsable de classe.</p>
-        <NuxtLink to="/rejoindre" class="bouton">Entrer le code</NuxtLink>
+        <div class="boutons">
+          <NuxtLink to="/rejoindre" class="bouton">Entrer le code</NuxtLink>
+          <NuxtLink to="/packs" class="bouton bouton-secondaire">Préparer mon examen seul</NuxtLink>
+        </div>
       </div>
 
       <section v-for="i in inscriptions ?? []" :key="i.id" class="promotion">
         <header class="carte bloc">
           <h2>{{ nomPromotion(i.promotion) }}</h2>
-          <p class="aide">{{ i.promotion.ecole }}</p>
-          <p v-if="i.statut === 'en_attente'" class="alerte alerte-info" role="status">
+          <p class="aide">{{ i.promotion.genre === 'pack' ? i.promotion.filiere : i.promotion.ecole }}</p>
+          <template v-if="i.promotion.genre === 'pack'">
+            <CommentPayer :inscription="i" />
+            <div v-if="i.acces === 'ouvert'" class="boutons">
+              <NuxtLink :to="`/revision/${i.promotion.id}`" class="bouton">Réviser</NuxtLink>
+              <NuxtLink :to="`/progression/${i.promotion.id}`" class="bouton bouton-secondaire">Ma progression</NuxtLink>
+            </div>
+          </template>
+          <p v-else-if="i.statut === 'en_attente'" class="alerte alerte-info" role="status">
             Votre demande est envoyée. L'équipe la vérifie ; les exercices s'ouvriront ici ensuite.
           </p>
           <p v-else-if="i.statut === 'refusee'" class="alerte alerte-info" role="status">
             Votre demande n'a pas été acceptée. Si c'est une erreur, parlez-en à votre responsable de classe.
           </p>
+          <p v-else-if="i.acces === 'en_pause'" class="alerte alerte-info" role="status">
+            L'abonnement de votre école est terminé. Vos résultats sont gardés : vous les retrouverez quand elle le renouvellera.
+          </p>
           <template v-else>
             <p><strong>{{ i.pseudonyme }}</strong> · matricule <strong class="matricule">{{ i.matricule }}</strong></p>
             <div class="boutons">
+              <NuxtLink :to="`/revision/${i.promotion.id}`" class="bouton">Réviser</NuxtLink>
               <NuxtLink :to="`/classement/${i.promotion.id}`" class="bouton bouton-secondaire">Classement</NuxtLink>
               <NuxtLink :to="`/progression/${i.promotion.id}`" class="bouton bouton-secondaire">Ma progression</NuxtLink>
               <NuxtLink :to="`/exposes/${i.promotion.id}`" class="bouton bouton-secondaire">Exposés</NuxtLink>
@@ -76,27 +107,30 @@ function precision(s: SerieEtudiant): string {
             </div>
           </template>
         </header>
-        <template v-if="i.statut === 'acceptee'">
+        <template v-if="montree(i)">
           <p v-if="!groupes(i.promotion.id).length" class="aide">Aucun exercice pour le moment. Revenez bientôt.</p>
           <template v-for="g in groupes(i.promotion.id)" :key="g.titre">
             <h3>{{ g.titre }}</h3>
             <ul class="series">
               <li v-for="s in g.series" :key="s.id" class="carte" :class="{ mensuelle: s.est_mensuelle }">
                 <div>
-                  <span class="aide">{{ nomSerie(s) }}</span>
+                  <span class="aide">{{ nomSerie(s) }}<template v-if="s.est_libre && i.acces !== 'ouvert'"> · extrait gratuit</template></span>
                   <strong>{{ s.titre }}</strong>
                   <span class="aide">{{ precision(s) }}</span>
                 </div>
-                <NuxtLink v-if="s.etat === 'ouverte' || s.etat === 'commencee'" :to="`/series/${s.id}`" class="bouton">
+                <NuxtLink v-if="s.etat === 'ouverte' || s.etat === 'commencee'" :to="`/${s.type === 'examen' ? 'examens' : 'series'}/${s.id}`" class="bouton">
                   {{ s.etat === 'commencee' ? 'Reprendre' : 'Commencer' }}
                 </NuxtLink>
-                <NuxtLink v-else-if="s.score !== null" :to="`/resultat/${s.id}`" class="bouton bouton-secondaire">Correction</NuxtLink>
+                <span v-else-if="s.score !== null" class="boutons">
+                  <NuxtLink v-if="s.type === 'examen' && !s.ferme_le" :to="`/examens/${s.id}`" class="bouton bouton-discret">Refaire</NuxtLink>
+                  <NuxtLink :to="`/resultat/${s.id}`" class="bouton bouton-secondaire">Correction</NuxtLink>
+                </span>
               </li>
             </ul>
           </template>
         </template>
       </section>
-      <p v-if="inscriptions?.length"><NuxtLink to="/rejoindre">Rejoindre une autre promotion</NuxtLink></p>
+      <p v-if="inscriptions?.length"><NuxtLink to="/rejoindre">Rejoindre une autre promotion</NuxtLink> · <NuxtLink to="/packs">Préparer mon examen</NuxtLink></p>
     </AccesCompte>
   </section>
 </template>

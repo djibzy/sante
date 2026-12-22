@@ -16,6 +16,7 @@ const { utilisateur } = useSession()
         <NuxtLink to="/connexion" class="bouton bouton-secondaire">J'ai déjà un compte</NuxtLink>
       </template>
     </div>
+    <p><NuxtLink to="/packs">Seul, sans votre école ? Voir les packs pour préparer l'examen</NuxtLink></p>
     <h2>Comment ça marche</h2>
     <ol class="etapes">
       <li><strong>Entrez le code de votre promotion.</strong> L'équipe vous le donne, puis vérifie votre inscription.</li>

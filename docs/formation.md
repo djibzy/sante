@@ -26,14 +26,42 @@ reviennent s'entraîner.
 - **Équipe** (`/equipe/membres`) : la gestion donne les deux rôles, par Comptes ; personne ne change
   les siens. Le premier rôle se donne en ligne de commande.
 
+## Pack examen et abonnement école
+
+Décision D56. Les prix proposés (5 000 et 2 000 FCFA) sont à tester ; tout se change à l'écran.
+
+**Un pack** (`/equipe`, « Nouveau pack ») se vend à chaque étudiant.
+1. La gestion le crée, y écrit ses examens blancs et ses exercices, les fait relire et les publie.
+   Une série cochée « Extrait gratuit » s'ouvre avant le paiement.
+2. Elle écrit « Comment payer », puis met le pack en vente : il paraît sur `/packs`.
+3. L'étudiant fait sa demande et paie hors du site. L'argent arrivé, la gestion note le paiement avec
+   sa référence : l'accès s'ouvre pour la durée du pack. Payer de nouveau prolonge.
+4. Le bot prévient à l'ouverture, puis sept jours avant la fin.
+
+**Un abonnement** (`/equipe/abonnements`) se vend à une école : nombre de places, prix par étudiant,
+dernier jour. On y rattache des classes ; les places se comptent sur l'ensemble. Le code remis à la
+personne désignée par l'école ne sert qu'une fois ; elle voit ses classes sur `/ecole`.
+
+**Examen blanc** : toute la copie, une durée. Sans date de fermeture, chacun le passe quand il veut et
+peut le refaire (la meilleure note reste). Avec une fermeture, un seul essai, correction pour tous à
+la fin.
+
+**Révision** : les questions des exercices ouverts, des quiz fermés et des examens rendus.
+
+Pas encore là : le paiement en ligne (il faut un compte chez un agrégateur mobile money).
+
 ## Règles tenues par le serveur
 
 - **Le temps** : une question n'est servie qu'une fois ; recharger la page ne redonne pas de temps.
   Une réponse est encore acceptée `FORMATION_GRACE_SECONDES` (3) après la limite, pour le réseau.
 - **Pas de fuite** : ni les bonnes réponses, ni le score d'un quiz ouvert ne sortent de l'API.
 - **Une promotion ne voit pas l'autre** : ses séries et son classement répondent « introuvable ».
+- **Accès payé** : `acces.est_ouvert` est la seule règle (inscription acceptée, pack non expiré,
+  abonnement en cours). Un pack ne s'ouvre pas sans paiement noté, même « offert ».
+- **Révision** : une question n'y entre que si l'étudiant a déjà droit à sa correction.
 - **Relecture** : obligatoire, en propre, et perdue dès qu'une question change.
 - **Données** : aucune donnée de santé. L'étudiant télécharge et efface les siennes dans son compte.
+  Un paiement reste dans la comptabilité, sans lien avec la personne.
 
 Ce que le pilote n'empêche pas : deux étudiants côte à côte qui se parlent. Le classement sert à
 motiver, pas à délivrer un diplôme.
@@ -65,4 +93,6 @@ bot la commande `/etudiants`. Vide, le bot ne change pas. Voir [telegram.md](tel
 - [x] Supprimer son compte Yasal depuis Bibou ou Campagnes efface aussi les données de Formation.
 - [ ] La notice (`web/formation/app/pages/confidentialite.vue`) : la faire relire, et y ajouter le
   responsable du traitement, son contact et la durée de conservation.
+- [ ] Avant de vendre un pack : assez de questions relues, le numéro où payer, et les conditions de
+  vente (remboursement, durée).
 - [ ] Une école, un professionnel de santé relecteur et les premières questions.

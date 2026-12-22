@@ -1,9 +1,10 @@
-import type { Promotion } from '~/types/formation'
+import type { Moyen, Promotion } from '~/types/formation'
 
 const ANNEES = ['', '1re année', '2e année', '3e année']
 
-/** « Soins infirmiers, 1re année, groupe A ». */
+/** « Soins infirmiers, 1re année, groupe A » ; un pack porte son titre. */
 export function nomPromotion(p: Promotion): string {
+  if (p.genre === 'pack') return p.titre
   return [p.filiere, ANNEES[p.annee], p.classe].filter(Boolean).join(', ')
 }
 
@@ -18,9 +19,25 @@ export function formaterDuree(ms: number): string {
   return minutes ? `${minutes} min ${secondes % 60} s` : `${secondes} s`
 }
 
-/** « Quiz », « Exercice » ou « Grand exercice du mois ». */
+const NOMS: Record<string, string> = { exercice: 'Exercice', quiz: 'Quiz', examen: 'Examen blanc' }
+
+/** « Quiz », « Exercice », « Examen blanc » ou « Grand exercice du mois ». */
 export const nomSerie = (s: { type: string, est_mensuelle: boolean }) =>
-  s.est_mensuelle ? 'Grand exercice du mois' : s.type === 'quiz' ? 'Quiz' : 'Exercice'
+  s.est_mensuelle ? 'Grand exercice du mois' : NOMS[s.type]!
 
 /** 13.5 devient « 13,5 sur 20 ». */
 export const surVingt = (note: number | null) => (note === null ? '–' : `${String(note).replace('.', ',')} sur 20`)
+
+/** 1 devient « 1 question », 3 « 3 questions ». */
+export const compter = (n: number, mot: string) => `${n} ${mot.split(' ').map(m => (n > 1 ? `${m}s` : m)).join(' ')}`
+
+export const MOYENS: Record<Moyen, string> = {
+  orange_money: 'Orange Money', moov_money: 'Moov Money', wave: 'Wave', especes: 'Espèces', virement: 'Virement', offert: 'Offert',
+}
+
+/** Un temps qui reste : 3725 s devient « 1:02:05 », 65 s « 1:05 ». */
+export function formaterCompte(secondes: number): string {
+  const [h, m, s] = [Math.floor(secondes / 3600), Math.floor(secondes / 60) % 60, secondes % 60]
+  const deux = (n: number) => String(n).padStart(2, '0')
+  return h ? `${h}:${deux(m)}:${deux(s)}` : `${m}:${deux(s)}`
+}

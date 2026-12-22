@@ -3,7 +3,7 @@ import type { QuestionSaisie, SerieEquipe, TypeSerie } from '~/types/formation'
 
 // Écrire ou reprendre un brouillon. Les heures sont celles de Bamako. Enregistrer remet la série
 // à relire : une question changée n'a plus été vérifiée par personne.
-const props = defineProps<{ promotion: string, serie: SerieEquipe | null }>()
+const props = defineProps<{ promotion: string, serie: SerieEquipe | null, pack?: boolean }>()
 const emit = defineEmits<{ enregistree: [], fermer: [] }>()
 const { appeler } = useApiFormation()
 const s = props.serie
@@ -14,13 +14,21 @@ const fiche = reactive({
   ouvre_le: versChamp(s?.ouvre_le ?? new Date().toISOString()),
   ferme_le: versChamp(s?.ferme_le ?? null),
   secondes_par_question: s?.secondes_par_question ?? 30,
+  duree_minutes: s?.duree_minutes ?? 60,
   est_mensuelle: s?.est_mensuelle ?? false,
+  est_libre: s?.est_libre ?? false,
 })
 const questions = ref<QuestionSaisie[]>(s?.questions.map(q => ({
   enonce: q.enonce, choix: [...q.choix], bonnes: [...q.bonnes], explication: q.explication,
 })) ?? [questionVierge()])
 const erreur = ref('')
 const envoi = ref(false)
+
+const REGLES: Record<TypeSerie, string> = {
+  exercice: 'Sans limite de temps, corrigé à chaque question, à refaire autant qu\'on veut.',
+  quiz: 'Temps compté, un seul essai, correction après la fermeture.',
+  examen: 'Toutes les questions ensemble, une durée pour le tout.',
+}
 
 function probleme(liste: QuestionSaisie[]): string {
   for (const [n, q] of liste.entries()) {
@@ -57,7 +65,8 @@ async function enregistrer() {
     envoi.value = true
     const body = {
       ...fiche, ouvre_le: depuisChamp(fiche.ouvre_le), ferme_le: depuisChamp(fiche.ferme_le),
-      secondes_par_question: fiche.type === 'quiz' ? fiche.secondes_par_question : null, questions: liste,
+      secondes_par_question: fiche.type === 'quiz' ? fiche.secondes_par_question : null,
+      duree_minutes: fiche.type === 'examen' ? fiche.duree_minutes : null, questions: liste,
     }
     try {
       if (s) await appeler(`/api/v1/equipe/series/${s.id}`, { method: 'PUT', body })
@@ -83,19 +92,22 @@ async function enregistrer() {
       <div class="grille-champs">
         <div class="champ">
           <label for="type">Type</label>
-          <select id="type" v-model="fiche.type"><option value="exercice">Exercice</option><option value="quiz">Quiz</option></select>
+          <select id="type" v-model="fiche.type"><option value="exercice">Exercice</option><option value="quiz">Quiz</option><option value="examen">Examen blanc</option></select>
         </div>
         <div class="champ"><label for="titre">Titre</label><input id="titre" v-model="fiche.titre" required minlength="3" maxlength="160"></div>
         <div class="champ"><label for="ouvre">Ouverture</label><input id="ouvre" v-model="fiche.ouvre_le" type="datetime-local" required></div>
         <div class="champ"><label for="ferme">Fermeture{{ fiche.type === 'quiz' ? '' : ' (facultatif)' }}</label><input id="ferme" v-model="fiche.ferme_le" type="datetime-local" :required="fiche.type === 'quiz'"></div>
         <div v-if="fiche.type === 'quiz'" class="champ"><label for="temps">Secondes par question</label><input id="temps" v-model.number="fiche.secondes_par_question" type="number" min="10" max="600" required></div>
+        <div v-if="fiche.type === 'examen'" class="champ"><label for="duree">Durée de l'examen (minutes)</label><input id="duree" v-model.number="fiche.duree_minutes" type="number" min="5" max="300" required></div>
       </div>
       <p class="aide">
-        {{ fiche.type === 'quiz' ? 'Temps compté, un seul essai, correction après la fermeture.' : 'Sans limite de temps, corrigé à chaque question, à refaire autant qu\'on veut.' }}
+        {{ REGLES[fiche.type] }}
+        <template v-if="fiche.type === 'examen'">{{ fiche.ferme_le ? 'Avec une fermeture : un seul essai, correction pour tous à la fermeture.' : 'Sans fermeture : chacun le passe quand il veut, voit sa correction en rendant sa copie, et peut le refaire.' }}</template>
         Heures de Bamako.
       </p>
       <div class="champ"><label for="consigne">Consigne (facultatif)</label><textarea id="consigne" v-model="fiche.consigne" rows="2" maxlength="1000" /></div>
       <label class="case"><input v-model="fiche.est_mensuelle" type="checkbox"> <span>Grand exercice du mois<br><span class="aide">Mis en avant dans l'espace des étudiants et annoncé comme tel.</span></span></label>
+      <label v-if="pack" class="case"><input v-model="fiche.est_libre" type="checkbox"> <span>Extrait gratuit<br><span class="aide">Ouvert à qui n'a pas encore payé le pack, pour l'essayer.</span></span></label>
       <div class="champ">
         <label for="import">Ajouter des questions depuis un tableau (fichier CSV, facultatif)</label>
         <input id="import" type="file" accept=".csv,text/csv,text/plain" @change="importer">

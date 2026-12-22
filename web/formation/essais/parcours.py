@@ -4,8 +4,9 @@
 le quiz (temps compté, à zéro la réponse part seule), puis lisent la correction et le classement
 après la fermeture. L'équipe importe aussi des questions d'un tableau, planifie et note un exposé,
 retient la question d'une étudiante, copie une série vers une autre promotion, suit la progression
-et donne un rôle. Chaque écran passe les règles WCAG 2.1 A et AA d'axe-core (défauts graves et
-critiques), n'écrit aucune erreur dans la console et tient sur un téléphone.
+et donne un rôle. Un pack se demande, se paie et s'ouvre : examen blanc, révision ; une école
+abonnée suit ses classes. Chaque écran passe les règles WCAG 2.1 A et AA (axe-core, défauts
+graves et critiques), n'écrit aucune erreur dans la console et tient sur un téléphone.
 
 Les services Comptes et Formation, l'interface et deux comptes de l'équipe doivent exister (voir
 .github/workflows/ci.yml).
@@ -49,6 +50,7 @@ class Controle:
         self.erreurs: list[str] = []
         self.etape = ""
         self.rang = 0
+        self.muet = False
 
     def page(self, largeur: int = 390) -> Page:
         contexte = self.navigateur.new_context(
@@ -60,7 +62,7 @@ class Controle:
         return page
 
     def noter(self, texte: str) -> None:
-        if not any(i in texte for i in IGNORES):
+        if not self.muet and not any(i in texte for i in IGNORES):
             self.erreurs.append(f"{self.etape} : {texte}")
 
     def verifier(self, page: Page, etape: str) -> None:
@@ -95,8 +97,13 @@ def se_connecter(page: Page, telephone: str, retour: str) -> None:
     page.wait_for_url(f"**{retour}")
 
 
-def ecrire_serie(page: Page, titre: str, fermeture: datetime | None) -> None:
+def ecrire_serie(
+    page: Page, titre: str, fermeture: datetime | None, minutes: int | None = None
+) -> None:
     page.get_by_role("button", name="Écrire une série").click()
+    if minutes:
+        page.get_by_label("Type").select_option("examen")
+        page.get_by_label("Durée de l'examen (minutes)").fill(str(minutes))
     if fermeture:
         page.get_by_label("Type").select_option("quiz")
         page.get_by_label("Fermeture").fill(f"{fermeture:%Y-%m-%dT%H:%M}")
@@ -294,6 +301,7 @@ def parcours(controle: Controle) -> None:
     controle.verifier(awa, "classement")
 
     espace_complet(controle, gestion, awa, moussa, adresse, marque)
+    pack_et_ecole(controle, gestion, relectrice, moussa, adresse, marque)
     controle.etape = "compte"
     aller(awa, "/confidentialite")
     controle.verifier(awa, "confidentialite")
@@ -382,6 +390,162 @@ def espace_complet(
     aller(moussa, "/telegram")
     expect(moussa.get_by_text("s'ouvre depuis le bot")).to_be_visible()
     controle.verifier(moussa, "telegram")
+
+
+def pack_et_ecole(
+    controle: Controle, gestion: Page, relectrice: Page, moussa: Page, adresse: str, marque: str
+) -> None:
+    controle.etape = "pack-creation"
+    nom = f"Pack examen {marque}"
+    aller(gestion, "/equipe")
+    gestion.get_by_role("button", name="Nouveau pack").click()
+    gestion.get_by_label("Nom du pack").fill(nom)
+    controle.verifier(gestion, "equipe-pack-nouveau")
+    gestion.get_by_role("button", name="Créer le pack").click()
+    gestion.wait_for_url("**/equipe/promotions/**")
+    expect(gestion.get_by_role("heading", name="Pas encore en vente")).to_be_visible()
+    pack = "/equipe/promotions/" + gestion.url.rsplit("/", 1)[1]
+    ecrire_serie(gestion, "Examen blanc n° 1", None, minutes=60)
+    controle.verifier(gestion, "equipe-examen")
+    gestion.get_by_role("button", name="Enregistrer le brouillon").click()
+    expect(carte(gestion, "Examen blanc n° 1")).to_be_visible()
+    ecrire_serie(gestion, "Essai gratuit", None)
+    gestion.get_by_label("Extrait gratuit").check()
+    gestion.get_by_role("button", name="Enregistrer le brouillon").click()
+    expect(carte(gestion, "Essai gratuit")).to_be_visible()
+    aller(relectrice, pack)
+    for titre in ("Examen blanc n° 1", "Essai gratuit"):
+        carte(relectrice, titre).get_by_role("button", name="Lire les questions").click()
+        relectrice.get_by_role("button", name="Valider ces questions").click()
+        expect(relectrice.get_by_text(f"« {titre} » est relue")).to_be_visible()
+    aller(gestion, pack)
+    for titre in ("Examen blanc n° 1", "Essai gratuit"):
+        carte(gestion, titre).get_by_role("button", name="Publier").click()
+        gestion.get_by_role("button", name="Oui, publier").click()
+        expect(gestion.get_by_text(f"« {titre} » est publiée")).to_be_visible()
+    gestion.get_by_role("button", name="Prix et réglages").click()
+    gestion.get_by_label("Comment payer").fill("Orange Money au 70 00 00 00, au nom de l'essai.")
+    controle.verifier(gestion, "equipe-pack-reglages")
+    gestion.get_by_role("button", name="Enregistrer", exact=True).click()
+    expect(gestion.get_by_text("Réglages enregistrés")).to_be_visible()
+    gestion.get_by_role("button", name="Mettre en vente").click()
+    expect(gestion.get_by_text("Le pack est en vente")).to_be_visible()
+
+    controle.etape = "pack-demande"
+    aller(moussa, "/packs")
+    controle.verifier(moussa, "packs")
+    vitrine = moussa.locator("article").filter(has_text=nom)
+    expect(vitrine).to_contain_text(re.compile(r"5.000 FCFA pour 90 jours"))
+    expect(vitrine).to_contain_text("1 examen blanc")
+    vitrine.get_by_role("link", name="Essayer gratuitement").click()
+    moussa.get_by_label("Pseudonyme").fill("Moussa")
+    moussa.get_by_role("checkbox").check()
+    controle.verifier(moussa, "pack-demande")
+    moussa.get_by_role("button", name="Envoyer ma demande").click()
+    expect(moussa.get_by_text("Orange Money au 70 00 00 00")).to_be_visible()
+    moussa.get_by_role("link", name="Ouvrir mon espace").click()
+    expect(carte(moussa, "Essai gratuit").get_by_role("link", name="Commencer")).to_be_visible()
+    expect(carte(moussa, "Examen blanc n° 1").get_by_role("link")).to_have_count(0)
+    controle.verifier(moussa, "espace-pack-a-payer")
+
+    controle.etape = "pack-paiement"
+    aller(gestion, pack)
+    gestion.get_by_role("button", name="Paiement reçu de Moussa Keïta").click()
+    gestion.get_by_label("Référence").fill(f"OM{marque}")
+    controle.verifier(gestion, "equipe-pack-paiement")
+    gestion.get_by_role("button", name="Noter et ouvrir l'accès").click()
+    expect(gestion.get_by_text("Paiement noté : l'accès de Moussa Keïta")).to_be_visible()
+    gestion.get_by_text("Paiements notés (1)").click()
+    controle.verifier(gestion, "equipe-pack-acces")
+
+    examen_et_revision(controle, moussa)
+
+    controle.etape = "ecole"
+    aller(gestion, "/equipe")
+    gestion.get_by_role("link", name="Écoles abonnées").click()
+    gestion.get_by_role("button", name="Abonner une école").click()
+    gestion.get_by_label("École", exact=True).fill(f"École {marque}")
+    gestion.get_by_label("Nombre d'étudiants").fill("300")
+    gestion.get_by_label("Dernier jour").fill(f"{datetime.now(UTC) + timedelta(days=200):%Y-%m-%d}")
+    expect(gestion.get_by_text(re.compile(r"600.000 FCFA"))).to_be_visible()
+    controle.verifier(gestion, "equipe-abonnement")
+    gestion.get_by_role("button", name="Enregistrer").click()
+    fiche = gestion.locator("article").filter(has_text=f"École {marque}")
+    choix = fiche.get_by_label("Rattacher une classe")
+    choix.select_option(adresse.rsplit("/", 1)[1])
+    fiche.get_by_role("button", name="Rattacher", exact=True).click()
+    expect(gestion.get_by_text("Classe rattachée")).to_be_visible()
+    fiche.get_by_role("button", name="Noter un versement").click()
+    fiche.get_by_label("Moyen").select_option("virement")
+    fiche.get_by_label("Montant reçu (FCFA)").fill("300000")
+    fiche.get_by_role("button", name="Noter le versement").click()
+    expect(fiche.get_by_text(re.compile(r"300.000 FCFA reçus sur 600.000 FCFA"))).to_be_visible()
+    fiche.get_by_role("button", name="Créer un code d'accès").click()
+    code = fiche.locator(".code").inner_text()
+    controle.verifier(gestion, "equipe-abonnements")
+    directrice = controle.page()
+    se_connecter(directrice, RELECTRICE, "/ecole")
+    directrice.get_by_label("Code de l'école").fill(code)
+    directrice.get_by_role("button", name="Suivre cette école").click()
+    expect(directrice.get_by_text("Vous suivez maintenant cette école")).to_be_visible()
+    controle.verifier(directrice, "ecole")
+    directrice.locator("article").filter(has_text=f"École {marque}").get_by_role(
+        "link", name="Progression"
+    ).click()
+    expect(directrice.get_by_text("Awa Diallo")).to_be_visible()
+    controle.verifier(directrice, "ecole-progression")
+
+
+def examen_et_revision(controle: Controle, page: Page) -> None:
+    controle.etape = "examen"
+    aller(page, "/espace")
+    expect(page.get_by_text("Votre accès est ouvert jusqu'au")).to_be_visible()
+    controle.verifier(page, "espace-pack-ouvert")
+    carte(page, "Examen blanc n° 1").get_by_role("link", name="Commencer").click()
+    expect(page.get_by_role("timer")).to_be_visible()
+    premiere = page.locator("fieldset").first
+    enonce = premiere.locator(".enonce").inner_text()
+    premiere.locator("label.reponse").filter(has_text=BONNES[enonce]).click()
+    expect(page.get_by_text("1 sur 2 faites")).to_be_visible()
+    controle.verifier(page, "examen")
+    # Sans réseau, la réponse attend puis repart seule.
+    page.context.set_offline(True)
+    controle.muet = True  # le navigateur note lui-même la coupure
+    seconde = page.locator("fieldset").nth(1)
+    seconde.locator("label.reponse").first.click()
+    expect(page.get_by_text("Pas de réseau. Continuez")).to_be_visible()
+    page.context.set_offline(False)
+    expect(page.get_by_text("Pas de réseau. Continuez")).to_have_count(0, timeout=15_000)
+    controle.muet = False
+    page.reload(wait_until="networkidle")
+    expect(page.get_by_text("2 sur 2 faites")).to_be_visible()
+    # Changer d'avis : la seconde question devient fausse.
+    enonce = seconde.locator(".enonce").inner_text()
+    for option in seconde.locator("label.reponse").all():
+        if option.inner_text().strip() != BONNES[enonce]:
+            option.click()
+    page.get_by_role("button", name="Rendre ma copie").click()
+    controle.verifier(page, "examen-remise")
+    page.get_by_role("button", name="Oui, rendre ma copie").click()
+    expect(page.get_by_text("Votre note : 1 sur 2")).to_be_visible()
+    controle.verifier(page, "examen-rendu")
+    page.get_by_role("link", name="Voir la correction").click()
+    expect(page.get_by_text("Juste", exact=True)).to_have_count(1)
+
+    controle.etape = "revision"
+    aller(page, "/espace")
+    page.locator("section.promotion").filter(has_text="Pack examen").get_by_role(
+        "link", name="Réviser"
+    ).click()
+    # La question ratée à l'examen vient d'abord.
+    expect(page.locator("legend")).to_have_text(enonce)
+    controle.verifier(page, "revision")
+    repondre(page)
+    expect(page.get_by_text("Cette question reviendra le")).to_be_visible()
+    controle.verifier(page, "revision-correction")
+    page.get_by_role("button", name="Question suivante").click()
+    # Quatre questions dans le pack ; celle-ci ne revient pas tout de suite.
+    expect(page.locator(".compteurs div").filter(has_text="Nouvelles")).to_contain_text("3")
 
 
 def main() -> int:

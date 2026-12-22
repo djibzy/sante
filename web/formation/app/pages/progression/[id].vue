@@ -11,6 +11,7 @@ const { erreur, ouvrir } = useActions(async () => {
 const lignes = computed(() => p.value && [
   { nom: 'Exercices terminés', faits: p.value.exercices_faits, total: p.value.exercices_total },
   { nom: 'Quiz passés', faits: p.value.quiz_faits, total: p.value.quiz_total },
+  { nom: 'Examens blancs passés', faits: p.value.examens_faits, total: p.value.examens_total },
 ])
 </script>
 
@@ -26,15 +27,16 @@ const lignes = computed(() => p.value && [
             <p><span>{{ l.nom }}</span><strong>{{ l.faits }} sur {{ l.total }}</strong></p>
             <progress :value="l.faits" :max="l.total || 1" :aria-label="l.nom" />
           </div>
-          <p class="aide">Un quiz compte ici une fois fermé.</p>
+          <p class="aide">Un quiz compte ici une fois fermé. Pour un examen blanc refait, c'est la meilleure note.</p>
         </div>
         <dl class="carte bloc notes">
           <div><dt>Moyenne des quiz</dt><dd>{{ surVingt(p.moyenne_quiz) }}</dd></div>
+          <div><dt>Moyenne des examens blancs</dt><dd>{{ surVingt(p.moyenne_examens) }}</dd></div>
           <div><dt>Moyenne des exposés</dt><dd>{{ surVingt(p.moyenne_exposes) }}</dd></div>
           <div><dt>Exposés présentés</dt><dd>{{ p.exposes_faits }}</dd></div>
           <div><dt>Questions retenues</dt><dd>{{ p.questions_retenues }}</dd></div>
         </dl>
-        <p class="aide">Vous et l'équipe êtes les seuls à voir cette page.</p>
+        <p class="aide">Vous et l'équipe voyez cette page, ainsi que la personne désignée par votre école si elle est abonnée.</p>
       </template>
       <p><NuxtLink to="/espace">Retour à mon espace</NuxtLink></p>
     </AccesCompte>
