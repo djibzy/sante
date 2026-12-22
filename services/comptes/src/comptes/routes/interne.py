@@ -212,6 +212,7 @@ ROLES_DELEGUES: dict[str, frozenset[str]] = {
     "boutique": frozenset({"boutique:admin", "boutique:atelier", "boutique:partenaire"}),
     "formation": frozenset({"formation:admin", "formation:relecteur"}),
     "professionnels": frozenset({"professionnels:admin", "professionnels:moderateur"}),
+    "annuaire": frozenset({"annuaire:admin", "annuaire:verificateur"}),
 }
 # Le prix professionnel de Bibou suit un diplôme vérifié : Professionnels l'accorde à une personne
 # qui l'a demandé, et le retire. C'est un prix, pas un accès d'équipe.
