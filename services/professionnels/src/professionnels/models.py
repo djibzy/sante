@@ -21,6 +21,7 @@ from sqlalchemy import (
     UniqueConstraint,
     Uuid,
     false,
+    true,
 )
 from sqlalchemy.dialects.postgresql import ARRAY
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
@@ -50,6 +51,31 @@ class StatutProfil(StrEnum):
 class TypeAnnonce(StrEnum):
     EMPLOI = "emploi"
     FORMATION = "formation"
+
+
+class Theme(StrEnum):
+    """Le thème d'une formation, pour le catalogue public."""
+
+    SOINS = "soins"
+    URGENCES = "urgences"
+    MERE_ENFANT = "mere_enfant"
+    MEDICAMENTS = "medicaments"
+    LABORATOIRE = "laboratoire"
+    HYGIENE = "hygiene"
+    PREVENTION = "prevention"
+    GESTION = "gestion"
+    NUMERIQUE = "numerique"
+    AUTRE = "autre"
+
+
+class EtatFormation(StrEnum):
+    """Ce que le catalogue affiche ; se déduit des dates (professionnels.routes.catalogue)."""
+
+    OUVERT = "ouvert"
+    BIENTOT = "bientot"
+    CLOS = "clos"  # complète, ou inscriptions finies, mais pas encore commencée
+    EN_COURS = "en_cours"
+    TERMINE = "termine"
 
 
 class StatutAnnonce(StrEnum):
@@ -132,6 +158,8 @@ class Annonce(IdMixin, HorodatageMixin, Base):
         CheckConstraint(f"type IN ({_valeurs(TypeAnnonce)})", name="type_valide"),
         CheckConstraint(f"statut IN ({_valeurs(StatutAnnonce)})", name="statut_valide"),
         CheckConstraint("cout_fcfa IS NULL OR cout_fcfa >= 0", name="cout_positif"),
+        CheckConstraint(f"theme IN ('', {_valeurs(Theme)})", name="theme_valide"),
+        CheckConstraint("NOT publique OR type = 'formation'", name="publique_formation"),
     )
 
     type: Mapped[str] = mapped_column(String(20), nullable=False)
@@ -144,8 +172,9 @@ class Annonce(IdMixin, HorodatageMixin, Base):
     contrat: Mapped[str] = mapped_column(String(60), nullable=False, default="")  # emploi
     cout_fcfa: Mapped[int | None] = mapped_column(Integer)  # formation ; 0 : gratuite
     debut_le: Mapped[date | None] = mapped_column(Date)
-    # Dernier jour pour répondre : passé, l'annonce ne se voit plus.
-    date_limite: Mapped[date] = mapped_column(Date, nullable=False)
+    # Dernier jour pour répondre : passé, les membres ne voient plus l'annonce. Vide seulement pour
+    # une formation dont les inscriptions ne sont pas ouvertes.
+    date_limite: Mapped[date | None] = mapped_column(Date)
     # Métiers visés ; vide : tous.
     metiers: Mapped[list[str]] = mapped_column(ARRAY(String(20)), nullable=False, default=list)
     auteur_id: Mapped[UUID | None] = mapped_column(
@@ -153,6 +182,17 @@ class Annonce(IdMixin, HorodatageMixin, Base):
     )
     motif: Mapped[str] = mapped_column(String(300), nullable=False, default="")
     publiee_le: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+    # Formations seulement. « publique » : dans le catalogue ouvert à tous, contact compris.
+    publique: Mapped[bool] = mapped_column(nullable=False, default=False, server_default=false())
+    theme: Mapped[str] = mapped_column(String(20), nullable=False, default="", server_default="")
+    ville: Mapped[str] = mapped_column(String(80), nullable=False, default="", server_default="")
+    en_ligne: Mapped[bool] = mapped_column(nullable=False, default=False, server_default=false())
+    fin_le: Mapped[date | None] = mapped_column(Date)
+    lien: Mapped[str] = mapped_column(String(300), nullable=False, default="", server_default="")
+    inscriptions_ouvertes: Mapped[bool] = mapped_column(
+        nullable=False, default=True, server_default=true()
+    )
 
     auteur: Mapped[Profil | None] = relationship(lazy="raise")
 

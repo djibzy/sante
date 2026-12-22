@@ -54,6 +54,7 @@ watch(type, () => {
       </div>
       <p v-if="annonces.length && !affichees.length" role="status">Aucune annonce avec ces choix. <button type="button" class="bouton bouton-discret" @click="lieu = contrat = ''">Tout voir</button></p>
       <CarteAnnonce v-for="a in affichees" :key="a.id" :annonce="a" />
+      <p v-if="type === 'formation'"><NuxtLink to="/formations">Voir aussi le catalogue public</NuxtLink></p>
       <p v-if="annonces.length" class="aide">Yasal Santé relaie ces annonces sans être l'employeur. Ne payez jamais pour postuler à un emploi.</p>
     </AccesCompte>
   </section>

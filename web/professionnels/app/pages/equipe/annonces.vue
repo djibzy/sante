@@ -59,7 +59,7 @@ const faire = (a: AnnonceEquipe, action: 'publication' | 'retrait' | 'refus' | '
           <template #etat>
             <p>
               <span class="pastille" :class="a.statut === 'publiee' && !estPassee(a) ? 'pastille-succes' : 'pastille-attente'">{{ a.statut === 'publiee' && estPassee(a) ? 'Terminée' : STATUTS_ANNONCE[a.statut] }}</span>
-              <span class="aide"> {{ a.type === 'emploi' ? 'Emploi' : 'Formation' }}<template v-if="a.auteur"> · proposée par {{ a.auteur }}</template><template v-if="a.motif"> · {{ a.motif }}</template></span>
+              <span class="aide"> {{ a.type === 'emploi' ? 'Emploi' : 'Formation' }}<template v-if="a.publique"> · catalogue public</template><template v-if="a.auteur"> · proposée par {{ a.auteur }}</template><template v-if="a.motif"> · {{ a.motif }}</template></span>
             </p>
           </template>
           <form v-if="refus.annonce === a.id" @submit.prevent="faire(a, 'refus', 'proposition refusée.')">
