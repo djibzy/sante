@@ -24,6 +24,7 @@ from boutique.routes import (
     explorer,
     exports,
     gestion,
+    interne,
     logos,
     mes_donnees,
     messagerie,
@@ -70,6 +71,7 @@ def creer_app(parametres: ParametresBoutique | None = None) -> FastAPI:
             tableau.routeur,
             exports.routeur,
             tenues.routeur_equipe,
+            interne.routeur,
         ],
     )
     # Photos des produits envoyées par l'équipe (derrière Caddy en production : /medias/…).

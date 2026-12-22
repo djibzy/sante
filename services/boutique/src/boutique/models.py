@@ -593,6 +593,8 @@ class MouvementStock(IdMixin, Base):
     quantite: Mapped[int] = mapped_column(nullable=False)  # positive en entrée, négative en sortie
     motif: Mapped[str] = mapped_column(String(20), nullable=False)
     commande_id: Mapped[UUID | None] = mapped_column(ForeignKey("commandes.id"), index=True)
+    # Vendu sur le marché : la référence de la commande passée là-bas (boutique.routes.interne).
+    vente_marche: Mapped[str | None] = mapped_column(String(20), index=True)
     note: Mapped[str] = mapped_column(String(300), nullable=False, default="", server_default="")
     acteur_id: Mapped[UUID | None] = mapped_column(Uuid)
     cree_le: Mapped[datetime] = mapped_column(

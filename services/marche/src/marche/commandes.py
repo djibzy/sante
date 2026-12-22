@@ -21,6 +21,7 @@ from marche.models import (
     Ligne,
     ModeRemise,
     Produit,
+    SourceBoutique,
     SousCommande,
     StatutCommande,
 )
@@ -47,6 +48,11 @@ SUITES: dict[str, frozenset[str]] = {
 
 def maintenant() -> datetime:
     return datetime.now(UTC)
+
+
+def chez_bibou(boutique: Boutique) -> bool:
+    """Son stock se tient dans Bibou : on lui dit ce qui se vend et s'annule ici."""
+    return boutique.source == SourceBoutique.BIBOU
 
 
 def empreinte(cle: str) -> str:
@@ -183,11 +189,13 @@ async def passer(
                 boutique_id=part.boutique.id,
                 frais_livraison=part.livraison,
                 total_produits=part.produits,
+                stock_a_dire=chez_bibou(produits[part.lignes[0].produit_id].boutique),
                 lignes=[
                     Ligne(
                         produit_id=x.produit_id,
                         nom=x.nom,
                         choix=x.libelle_choix[:120],
+                        cle_choix=(x.choix or "")[:60],
                         prix_unitaire=x.prix,
                         quantite=x.quantite,
                     )
@@ -232,6 +240,7 @@ async def avancer(session: AsyncSession, part: SousCommande, statut: str, motif:
     part.close_le = maintenant()
     if statut == StatutCommande.ANNULEE:
         part.motif = motif
+        part.stock_a_dire = chez_bibou(part.boutique)
         # Le stock revient, dans l'ordre des produits (comme à la commande).
         for ligne in sorted(part.lignes, key=lambda x: str(x.produit_id)):
             await session.execute(

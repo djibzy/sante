@@ -85,6 +85,7 @@ class Voisins:
         self.messages: list[tuple[str, str]] = []  # compte, texte
         self.fiches: list[dict[str, Any]] = []
         self.en_panne = False
+        self.ventes: list[tuple[str, list[dict[str, Any]]]] = []  # commande, articles
 
     def repondre(self, requete: httpx.Request) -> httpx.Response:
         if self.en_panne:
@@ -96,6 +97,11 @@ class Voisins:
             assert corps["source"] == "marche"
             self.messages += [(m["compte_id"], m["texte"]) for m in corps["messages"]]
             return httpx.Response(200, json={"relies": 1, "non_relies": 0})
+        if chemin.startswith("/interne/v1/ventes-marche/"):
+            assert requete.method == "PUT" and requete.headers["X-Cle-Service"] == "cle"
+            articles = json.loads(requete.content)["articles"]
+            self.ventes.append((chemin.rpartition("/")[2], articles))
+            return httpx.Response(204)
         if chemin == "/api/v1/rayons":
             return httpx.Response(200, json=[{"slug": "tuniques", "univers": "tenues"}])
         if chemin == "/api/v1/produits":

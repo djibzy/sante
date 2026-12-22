@@ -35,8 +35,9 @@ les messages des commandes de Bibou.
 
 - Bibou arrive fermée, sans numéro, retrait seulement : l'équipe règle sa fiche, puis l'ouvre.
 - Restent sur Bibou : les articles brodés ou imprimés à la demande (acompte) et la papeterie à en-tête.
-- Une commande passée ici se prépare ici, dans l'espace vendeur. Le stock de Bibou ne baisse pas
-  tout seul : l'atelier le corrige dans Bibou.
+- Une commande passée ici se prépare ici, dans l'espace vendeur. Ce qui s'y vend, ou s'y
+  annule, est dit au stock de Bibou dans la minute (seulement pour un article dont le stock est
+  compté là-bas) ; si Bibou ne répond pas, le marché réessaie jusqu'à y arriver.
 
 ## Mettre en route
 
