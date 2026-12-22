@@ -1,10 +1,10 @@
 <script setup lang="ts">
-const { boutique, campagnes, formation, prestations, telegram } = useEspaces()
+const { boutique, telegram } = useEspaces()
 const MENU = [
-  { nom: 'Boutique Bibou', lien: boutique() },
-  { nom: 'Campagnes', lien: campagnes() },
-  { nom: 'Formation', lien: formation() },
-  { nom: 'Linge et studio', lien: prestations() },
+  { nom: 'Trouver un soin', lien: '#annuaire' },
+  { nom: 'Se former', lien: '#formation' },
+  { nom: 'S\'informer', lien: '#informer' },
+  { nom: 'Nos services', lien: '#services' },
 ]
 </script>
 

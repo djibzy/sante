@@ -1,5 +1,5 @@
 """Contrôle de la page d'accueil de Yasal Santé, dans un vrai navigateur, sur téléphone et sur
-ordinateur : le menu, le choix « Vous êtes… », les règles WCAG 2.1 A et AA (axe-core, défauts
+ordinateur : le menu, les trois portes, les affiches, les règles WCAG 2.1 A et AA (axe-core, défauts
 graves et critiques), la largeur de l'écran, aucune erreur dans la console. Chaque lien doit mener
 à une page qui existe : la page ne vaut que par les espaces qu'elle ouvre.
 
@@ -20,11 +20,10 @@ SANS_LIENS = os.environ.get("ACCUEIL_SANS_LIENS") == "1"
 CAPTURES = os.environ.get("ACCUEIL_CAPTURES")  # dossier où garder une image de la page
 AXE = (Path(__file__).resolve().parents[1] / "node_modules" / "axe-core" / "axe.min.js").read_text()
 REGLES = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]
-PROFILS = {
-    "Étudiant en santé": "Réviser avec ma promotion",
-    "Clinique, CSCom": "Confier le linge",
-    "ONG, association": "Lancer une campagne",
-    "Soignant": "Suivre ma commande",
+PORTES = {
+    "Trouver un soin": (True, "Inscrire mon centre"),
+    "Se former": (False, "Commencer à réviser"),
+    "S'informer": (True, "Voir nos affiches"),
 }
 
 
@@ -60,9 +59,9 @@ def main() -> int:
             )
             page.on("pageerror", lambda x, e=etape: erreurs.append(f"{e} : exception {x}"))
             page.goto(ADRESSE, wait_until="networkidle")
-            expect(page.get_by_role("heading", level=1)).to_contain_text("Des tenues pour ceux")
+            expect(page.get_by_role("heading", level=1)).to_contain_text("Trouver un soin")
             # Les images sous l'écran se chargent en descendant.
-            for image in page.locator("img").all():
+            for image in page.locator("img:visible").all():
                 image.scroll_into_view_if_needed()
                 expect(image).to_have_js_property("complete", True)
                 if not image.evaluate("i => i.naturalWidth"):
@@ -80,18 +79,31 @@ def main() -> int:
                 if CAPTURES:
                     page.evaluate("scrollTo(0, 0)")
                     page.screenshot(path=f"{CAPTURES}/{largeur}-menu.png")
-                menu.get_by_role("link", name="Campagnes").click()
+                menu.get_by_role("link", name="Nos services").click()
                 expect(menu).to_be_hidden()
             else:
-                menu.get_by_role("link", name="Campagnes").click()
-            expect(page).to_have_url(f"{ADRESSE}/#campagnes")
+                menu.get_by_role("link", name="Nos services").click()
+            expect(page).to_have_url(f"{ADRESSE}/#services")
 
-            for profil, attendu in PROFILS.items():
-                bouton = page.get_by_role("button", name=profil)
-                bouton.click()
-                expect(bouton).to_have_attribute("aria-pressed", "true")
-                expect(page.locator(".liens a").filter(has_text=attendu)).to_be_visible()
-                adresses |= liens(page)
+            for nom, (bientot, action) in PORTES.items():
+                porte = page.locator(".porte").filter(has=page.get_by_role("heading", name=nom))
+                expect(porte.get_by_role("link", name=action)).to_be_visible()
+                # Une porte qui ne mène pas encore à son espace le dit, et elle seule.
+                expect(porte.get_by_text("Bientôt")).to_have_count(1 if bientot else 0)
+            # Pas de recherche tant que l'annuaire est vide : elle ne trouverait rien.
+            expect(page.get_by_role("searchbox")).to_have_count(0)
+
+            page.get_by_role("button", name="Voir les affiches").click()
+            affiches = page.locator("#affiches img")
+            expect(affiches).to_have_count(4)
+            for affiche in affiches.all():
+                affiche.scroll_into_view_if_needed()
+                expect(affiche).to_be_visible()
+                assert affiche.get_attribute("alt")
+            controler(page, f"{etape}, affiches ouvertes", erreurs)
+            page.get_by_role("button", name="Replier les affiches").click()
+            expect(affiches.first).to_be_hidden()
+            adresses |= liens(page)
             page.close()
 
         if not SANS_LIENS:
