@@ -1,6 +1,6 @@
 """Où en est chaque étudiant : exercices, quiz fermés, exposés, questions retenues."""
 
-from datetime import datetime
+from datetime import datetime, timedelta
 from uuid import UUID
 
 from sqlalchemy import func, select
@@ -22,13 +22,15 @@ from formation.schemas import Progression
 
 
 async def clore_les_oubliees(session: AsyncSession, promotion_id: UUID, instant: datetime) -> None:
-    """Quiz fermés laissés en route : ils se terminent avec ce qui a été répondu."""
+    """Quiz fermés et examens dont le temps est passé, laissés en route : ils se terminent avec ce
+    qui a été répondu."""
     lignes = await session.execute(
         select(Tentative.serie_id, Tentative.inscription_id)
         .join(Serie, Serie.id == Tentative.serie_id)
         .where(
             Serie.promotion_id == promotion_id,
-            Serie.ferme_le <= instant,
+            (Serie.ferme_le <= instant)
+            | (Tentative.commencee_le + Serie.duree_minutes * timedelta(minutes=1) <= instant),
             Tentative.terminee_le.is_(None),
         )
         .order_by(Tentative.id)
@@ -39,6 +41,10 @@ async def clore_les_oubliees(session: AsyncSession, promotion_id: UUID, instant:
         if essai is not None:
             passage.avancer(serie, essai, instant)
     await session.commit()
+
+
+def _sur_vingt(obtenus: int, possibles: int) -> float | None:
+    return round(20 * obtenus / possibles, 1) if possibles else None
 
 
 async def progressions(
@@ -57,16 +63,23 @@ async def progressions(
                     Serie.promotion_id == promotion_id,
                     Serie.statut == StatutSerie.PUBLIEE,
                     Serie.ouvre_le <= instant,
-                    (Serie.type == TypeSerie.EXERCICE) | (Serie.ferme_le <= instant),
+                    (Serie.type == TypeSerie.EXERCICE)
+                    | (Serie.ferme_le <= instant)
+                    | ((Serie.type == TypeSerie.EXAMEN) & Serie.ferme_le.is_(None)),
                 )
             )
         ).all()
     }
     faits: dict[UUID, dict[str, int]] = {i: {} for i in inscriptions}
-    points: dict[UUID, list[int]] = {i: [0, 0] for i in inscriptions}  # obtenus, possibles
-    for serie_id, inscription_id, score in (
+    # Par genre noté : points obtenus, points possibles.
+    points = {i: {TypeSerie.QUIZ: [0, 0], TypeSerie.EXAMEN: [0, 0]} for i in inscriptions}
+    for serie_id, inscription_id, meilleur in (
         await session.execute(
-            select(Tentative.serie_id, Tentative.inscription_id, Tentative.score).where(
+            select(
+                Tentative.serie_id,
+                Tentative.inscription_id,
+                func.coalesce(Tentative.meilleur_score, Tentative.score),
+            ).where(
                 Tentative.inscription_id.in_(inscriptions),
                 Tentative.terminee_le.is_not(None) | Tentative.deja_terminee,
             )
@@ -76,9 +89,9 @@ async def progressions(
             continue
         genre, questions = series[serie_id]
         faits[inscription_id][genre] = faits[inscription_id].get(genre, 0) + 1
-        if genre == TypeSerie.QUIZ:
-            points[inscription_id][0] += score
-            points[inscription_id][1] += questions
+        if genre in points[inscription_id]:
+            points[inscription_id][TypeSerie(genre)][0] += meilleur
+            points[inscription_id][TypeSerie(genre)][1] += questions
     exposes = {
         i: (n, moyenne)
         for i, n, moyenne in (
@@ -106,14 +119,16 @@ async def progressions(
     genres = [genre for genre, _ in series.values()]
     resultat = {}
     for i in inscriptions:
-        obtenus, possibles = points[i]
         presentes, moyenne = exposes.get(i, (0, None))
         resultat[i] = Progression(
             exercices_faits=faits[i].get(TypeSerie.EXERCICE, 0),
             exercices_total=genres.count(TypeSerie.EXERCICE),
             quiz_faits=faits[i].get(TypeSerie.QUIZ, 0),
             quiz_total=genres.count(TypeSerie.QUIZ),
-            moyenne_quiz=round(20 * obtenus / possibles, 1) if possibles else None,
+            moyenne_quiz=_sur_vingt(*points[i][TypeSerie.QUIZ]),
+            examens_faits=faits[i].get(TypeSerie.EXAMEN, 0),
+            examens_total=genres.count(TypeSerie.EXAMEN),
+            moyenne_examens=_sur_vingt(*points[i][TypeSerie.EXAMEN]),
             exposes_faits=presentes,
             moyenne_exposes=round(float(moyenne), 1) if moyenne is not None else None,
             questions_retenues=retenues.get(i, 0),

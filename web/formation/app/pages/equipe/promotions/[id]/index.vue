@@ -15,6 +15,8 @@ const erreur = ref('')
 const message = ref('')
 const envoi = ref(false)
 const lien = ref('')
+const packs = usePacksConnus()
+const estPack = computed(() => promotion.value?.genre === 'pack')
 // La série ouverte dans l'éditeur ; « nouvelle » : une page blanche.
 const editee = ref<SerieEquipe | 'nouvelle' | null>(null)
 const lue = ref<string | null>(null)
@@ -31,6 +33,7 @@ async function charger() {
     estGestionnaire.value ? appeler<InscriptionEquipe[]>(`/api/v1/equipe/promotions/${id}/inscriptions`) : [],
   ])
   promotion.value = toutes.find(p => p.id === id) ?? null
+  if (estPack.value && !packs.value.includes(id)) packs.value = [...packs.value, id]
   autres.value = toutes.filter(p => p.id !== id)
   lien.value = promotion.value?.lien_telegram ?? ''
   series.value = desSeries
@@ -97,15 +100,16 @@ const ETATS = { brouillon: 'À relire', relue: 'Relue, à publier', publiee: 'Pu
 
       <template v-if="promotion">
         <h1>{{ nomPromotion(promotion) }}</h1>
-        <p>{{ promotion.ecole }}</p>
+        <p>{{ estPack ? promotion.filiere : promotion.ecole }}</p>
 
         <EditeurSerie
-          v-if="editee" :key="editee === 'nouvelle' ? 'nouvelle' : editee.id" :promotion="id"
+          v-if="editee" :key="editee === 'nouvelle' ? 'nouvelle' : editee.id" :promotion="id" :pack="estPack"
           :serie="editee === 'nouvelle' ? null : editee" @enregistree="enregistree" @fermer="editee = null"
         />
 
         <template v-else>
-          <section v-if="estGestionnaire" class="carte bloc" aria-labelledby="titre-code">
+          <GestionPack v-if="estPack && estGestionnaire" :key="promotion.id" :pack="promotion" :inscriptions="inscriptions" :envoi="envoi" @agir="agir" />
+          <section v-else-if="estGestionnaire" class="carte bloc" aria-labelledby="titre-code">
             <h2 id="titre-code">Inscriptions {{ promotion.est_ouverte ? 'ouvertes' : 'fermées' }}</h2>
             <p>Code à donner aux étudiants : <strong class="code">{{ promotion.code }}</strong></p>
             <form class="lien" @submit.prevent="regler({ lien_telegram: lien })">
@@ -120,7 +124,7 @@ const ETATS = { brouillon: 'À relire', relue: 'Relue, à publier', publiee: 'Pu
             </button>
           </section>
 
-          <section v-if="attente.length" class="carte bloc" aria-labelledby="titre-attente">
+          <section v-if="attente.length && !estPack" class="carte bloc" aria-labelledby="titre-attente">
             <h2 id="titre-attente">Demandes à vérifier ({{ attente.length }})</h2>
             <p class="aide">Comparez les noms avec la liste de la classe avant d'accepter.</p>
             <ul class="lignes">
@@ -135,7 +139,7 @@ const ETATS = { brouillon: 'À relire', relue: 'Relue, à publier', publiee: 'Pu
           </section>
 
           <div class="entete-page">
-            <h2 class="titre-series">Exercices et quiz</h2>
+            <h2 class="titre-series">Exercices, quiz et examens blancs</h2>
             <button v-if="estGestionnaire" type="button" class="bouton" @click="editee = 'nouvelle'; message = ''">Écrire une série</button>
           </div>
           <p v-if="!series.length">Aucune série pour le moment.</p>
@@ -149,7 +153,7 @@ const ETATS = { brouillon: 'À relire', relue: 'Relue, à publier', publiee: 'Pu
                 <span class="pastille" :class="{ 'pastille-attente': s.statut !== 'publiee' }">{{ ETATS[s.statut] }}</span>
               </header>
               <p class="aide">
-                Ouvre le {{ formaterDateHeure(s.ouvre_le) }}<template v-if="s.ferme_le">, ferme le {{ formaterDateHeure(s.ferme_le) }}</template><template v-if="s.secondes_par_question"> · {{ s.secondes_par_question }} s par question</template><template v-if="s.relue_par"> · relue par {{ s.relue_par }}</template>
+                Ouvre le {{ formaterDateHeure(s.ouvre_le) }}<template v-if="s.ferme_le">, ferme le {{ formaterDateHeure(s.ferme_le) }}</template><template v-if="s.secondes_par_question"> · {{ s.secondes_par_question }} s par question</template><template v-if="s.duree_minutes"> · {{ s.duree_minutes }} minutes</template><template v-if="s.est_libre"> · extrait gratuit</template><template v-if="s.relue_par"> · relue par {{ s.relue_par }}</template>
               </p>
               <ol v-if="lue === s.id" class="questions">
                 <li v-for="q in s.questions" :key="q.id">
@@ -191,7 +195,7 @@ const ETATS = { brouillon: 'À relire', relue: 'Relue, à publier', publiee: 'Pu
             </article>
           </div>
 
-          <template v-if="estGestionnaire && decidees.length">
+          <template v-if="estGestionnaire && decidees.length && !estPack">
             <h2>Étudiants</h2>
             <div class="carte tableau-defilant etudiants" tabindex="0" role="region" aria-label="Étudiants de la promotion">
               <table class="tableau">

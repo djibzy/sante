@@ -9,6 +9,8 @@ useSeoMeta({ title: 'Vos données', robots: 'noindex' })
     <ul>
       <li>Votre nom, votre promotion, votre pseudonyme et votre matricule.</li>
       <li>Vos réponses aux exercices et aux quiz, vos notes et le temps mis pour répondre.</li>
+      <li>Votre avancée dans la révision : les questions vues et la date où elles reviennent.</li>
+      <li>Si vous achetez un pack : la date, le montant, le moyen et la référence du paiement. Aucun code secret, aucun compte bancaire.</li>
       <li>Les questions que vous proposez, avec la réponse de l'équipe.</li>
       <li>Vos exposés : leur sujet, leur date, votre note et l'appréciation.</li>
       <li>La date à laquelle vous avez accepté cette notice.</li>
@@ -18,13 +20,15 @@ useSeoMeta({ title: 'Vos données', robots: 'noindex' })
     <ul>
       <li><strong>Votre promotion</strong> voit votre pseudonyme, vos points et votre temps dans le classement, et les exposés que vous présentez. Ni votre nom, ni vos notes d'exposé.</li>
       <li><strong>L'équipe de Yasal Santé</strong> voit votre nom, votre pseudonyme et votre progression, pour vérifier votre inscription et vous suivre.</li>
+      <li><strong>La personne désignée par votre école</strong>, si votre école est abonnée, voit votre nom, votre matricule, votre pseudonyme et votre progression dans sa classe : exercices, quiz, examens blancs, exposés, moyennes. Ni vos paiements, ni vos packs achetés seul.</li>
       <li><strong>Le professionnel qui relit les questions</strong> ne voit pas la liste des étudiants.</li>
     </ul>
     <p>Dans le groupe Telegram de votre promotion, les autres membres voient ce que votre profil Telegram montre. Vous pouvez y cacher votre numéro, dans les réglages de Telegram.</p>
-    <p>Si votre compte est relié au bot Telegram, il vous prévient : inscription acceptée, série publiée, quiz bientôt fermé, correction disponible, exposé du lendemain.</p>
+    <p>Si votre compte est relié au bot Telegram, il vous prévient : inscription acceptée, série publiée, quiz bientôt fermé, correction disponible, exposé du lendemain, paiement reçu, fin prochaine de votre pack.</p>
     <h2>Vos droits</h2>
     <p>
       Dans <NuxtLink to="/compte">votre compte</NuxtLink>, vous pouvez télécharger vos données de Formation ou les effacer vous-même, à tout moment.
+      Un paiement déjà noté reste dans nos comptes, sans lien avec votre nom ; seule sa référence est gardée.
       Des copies de sauvegarde chiffrées peuvent les garder encore quelques semaines.
     </p>
   </section>

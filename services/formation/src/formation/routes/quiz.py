@@ -7,8 +7,9 @@ from fastapi import APIRouter, Depends, HTTPException, Request, status
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from formation import acces, passage, suivi
+from formation import acces, examen, passage, suivi
 from formation.models import (
+    GenrePromotion,
     Inscription,
     Question,
     Serie,
@@ -21,6 +22,7 @@ from formation.routes import parametres
 from formation.schemas import (
     Avancement,
     Classement,
+    CopieExamen,
     EnvoiReponse,
     LigneClassement,
     Resultat,
@@ -49,8 +51,13 @@ async def lister(
     principal: Principal = Depends(principal_requis),
     session: AsyncSession = Depends(session_db),
 ) -> list[SerieEtudiant]:
-    inscription = await acces.membre(session, promotion_id, principal.id)
+    """Qui n'a pas (ou plus) l'accès à un pack en voit le sommaire, et peut ouvrir ses extraits."""
+    inscription = await acces.mon_inscription(session, promotion_id, principal.id)
     instant = passage.maintenant()
+    ouvert = acces.etat(inscription, instant) == "ouvert"
+    pack = inscription.promotion.genre == GenrePromotion.PACK
+    if not ouvert and (not pack or inscription.statut == StatutInscription.REFUSEE):
+        acces.exiger_ouvert(inscription)
     await suivi.clore_les_oubliees(session, promotion_id, instant)
     nombre = (
         select(func.count()).where(Question.serie_id == Serie.id).correlate(Serie).scalar_subquery()
@@ -68,13 +75,59 @@ async def lister(
         SerieEtudiant(
             **SerieResume.model_validate(serie).model_dump(),
             nombre_questions=total,
-            etat=_etat(serie, essai, instant),
+            etat=_etat(serie, essai, instant) if ouvert or serie.est_libre else "verrouillee",
             score=essai.score
             if essai and essai.terminee_le and passage.resultats_visibles(serie, instant)
+            else None,
+            meilleur_score=essai.meilleur_score
+            if essai and passage.resultats_visibles(serie, instant)
             else None,
         )
         for serie, essai, total in lignes.all()
     ]
+
+
+def _verifier_genre(serie: Serie, *, examen_attendu: bool) -> None:
+    if (serie.type == TypeSerie.EXAMEN) != examen_attendu:
+        raise HTTPException(
+            status.HTTP_409_CONFLICT,
+            "Cette série n'est pas un examen blanc"
+            if examen_attendu
+            else "Un examen blanc s'ouvre en entier",
+        )
+
+
+async def _tentative(
+    session: AsyncSession,
+    serie: Serie,
+    inscription: Inscription,
+    instant: datetime,
+    *,
+    recommencer: bool,
+) -> Tentative:
+    """Celle en cours ou déjà terminée ; une nouvelle si c'est la première fois, ou si l'étudiant
+    demande à refaire une série qui se refait."""
+    if instant < serie.ouvre_le:
+        raise HTTPException(status.HTTP_409_CONFLICT, "Cette série n'est pas encore ouverte")
+    essai = await passage.tentative(session, serie.id, inscription.id)
+    if essai is not None and not (essai.terminee_le and recommencer):
+        return essai
+    if essai is not None and not passage.se_refait(serie):
+        nom = "Un quiz" if serie.type == TypeSerie.QUIZ else "Cet examen"
+        raise HTTPException(status.HTTP_409_CONFLICT, f"{nom} ne se passe qu'une fois")
+    if passage.est_fermee(serie, instant):
+        raise HTTPException(status.HTTP_409_CONFLICT, "Cette série est fermée")
+    nouvel_essai = passage.nouvelle(serie, inscription.id, instant)
+    if essai is not None:
+        nouvel_essai.deja_terminee = True
+        nouvel_essai.meilleur_score = essai.meilleur_score
+        await session.delete(essai)
+        await session.flush()
+    if serie.type == TypeSerie.EXAMEN:
+        examen.distribuer(nouvel_essai, instant)
+    session.add(nouvel_essai)
+    await session.flush()
+    return nouvel_essai
 
 
 @routeur.post("/series/{serie_id}/passage", summary="Commencer, ou reprendre où l'on en était")
@@ -85,24 +138,9 @@ async def commencer(
     session: AsyncSession = Depends(session_db),
 ) -> Avancement:
     serie, inscription = await acces.serie_etudiant(session, serie_id, principal.id)
+    _verifier_genre(serie, examen_attendu=False)
     instant = passage.maintenant()
-    if instant < serie.ouvre_le:
-        raise HTTPException(status.HTTP_409_CONFLICT, "Cette série n'est pas encore ouverte")
-    essai = await passage.tentative(session, serie.id, inscription.id)
-    refait = essai is not None and essai.terminee_le is not None and recommencer
-    if essai is not None and refait:
-        if serie.type == TypeSerie.QUIZ:
-            raise HTTPException(status.HTTP_409_CONFLICT, "Un quiz ne se passe qu'une fois")
-        await session.delete(essai)
-        await session.flush()
-        essai = None
-    if essai is None:
-        if passage.est_fermee(serie, instant):
-            raise HTTPException(status.HTTP_409_CONFLICT, "Cette série est fermée")
-        essai = passage.nouvelle(serie, inscription.id, instant)
-        essai.deja_terminee = refait
-        session.add(essai)
-        await session.flush()
+    essai = await _tentative(session, serie, inscription, instant, recommencer=recommencer)
     en_cours = passage.avancer(serie, essai, instant)
     await session.commit()
     return passage.vue(serie, essai, en_cours, instant)
@@ -117,6 +155,7 @@ async def repondre(
     session: AsyncSession = Depends(session_db),
 ) -> Avancement:
     serie, inscription = await acces.serie_etudiant(session, serie_id, principal.id)
+    _verifier_genre(serie, examen_attendu=False)
     essai = await passage.tentative(session, serie.id, inscription.id)
     if essai is None:
         raise HTTPException(status.HTTP_409_CONFLICT, "Commencez d'abord cette série")
@@ -135,6 +174,69 @@ async def repondre(
     return passage.vue(serie, essai, en_cours, instant, reponse)
 
 
+@routeur.post("/series/{serie_id}/examen", summary="Ouvrir l'examen blanc, ou y revenir")
+async def ouvrir_examen(
+    serie_id: UUID,
+    recommencer: bool = False,
+    principal: Principal = Depends(principal_requis),
+    session: AsyncSession = Depends(session_db),
+) -> CopieExamen:
+    serie, inscription = await acces.serie_etudiant(session, serie_id, principal.id)
+    _verifier_genre(serie, examen_attendu=True)
+    instant = passage.maintenant()
+    essai = await _tentative(session, serie, inscription, instant, recommencer=recommencer)
+    passage.avancer(serie, essai, instant)
+    await session.commit()
+    return examen.vue(serie, essai, instant)
+
+
+async def _copie(
+    session: AsyncSession, serie_id: UUID, principal: Principal
+) -> tuple[Serie, Tentative]:
+    serie, inscription = await acces.serie_etudiant(session, serie_id, principal.id)
+    _verifier_genre(serie, examen_attendu=True)
+    essai = await passage.tentative(session, serie.id, inscription.id)
+    if essai is None:
+        raise HTTPException(status.HTTP_409_CONFLICT, "Commencez d'abord cet examen")
+    return serie, essai
+
+
+@routeur.put(
+    "/series/{serie_id}/examen/reponses",
+    status_code=status.HTTP_204_NO_CONTENT,
+    summary="Enregistrer une réponse, qui peut encore changer",
+)
+async def noter_reponse(
+    serie_id: UUID,
+    envoi: EnvoiReponse,
+    request: Request,
+    principal: Principal = Depends(principal_requis),
+    session: AsyncSession = Depends(session_db),
+) -> None:
+    serie, essai = await _copie(session, serie_id, principal)
+    instant = passage.maintenant()
+    passage.avancer(serie, essai, instant, parametres(request).grace_secondes)
+    if essai.terminee_le is not None:
+        await session.commit()
+        raise HTTPException(status.HTTP_409_CONFLICT, "Le temps est écoulé, la copie est rendue")
+    examen.repondre(serie, essai, envoi.question_id, envoi.choix, instant)
+    await session.commit()
+
+
+@routeur.post("/series/{serie_id}/examen/remise", summary="Rendre sa copie")
+async def remettre(
+    serie_id: UUID,
+    principal: Principal = Depends(principal_requis),
+    session: AsyncSession = Depends(session_db),
+) -> CopieExamen:
+    serie, essai = await _copie(session, serie_id, principal)
+    instant = passage.maintenant()
+    if essai.terminee_le is None:  # un second envoi ne change rien
+        passage.rendre(essai, min(instant, passage.limite_examen(serie, essai)))
+    await session.commit()
+    return examen.vue(serie, essai, instant)
+
+
 @routeur.get("/series/{serie_id}/resultat", summary="Ma correction")
 async def resultat(
     serie_id: UUID,
@@ -145,12 +247,15 @@ async def resultat(
     instant = passage.maintenant()
     if not passage.resultats_visibles(serie, instant):
         raise HTTPException(
-            status.HTTP_409_CONFLICT, "La correction s'ouvre à la fermeture du quiz"
+            status.HTTP_409_CONFLICT,
+            "La correction s'ouvre à la fermeture du quiz"
+            if serie.type == TypeSerie.QUIZ
+            else "La correction s'ouvre à la fermeture de l'examen",
         )
     essai = await passage.tentative(session, serie.id, inscription.id)
     if essai is None:
         raise acces.introuvable("Tentative")
-    if passage.est_fermee(serie, instant):
+    if passage.est_fermee(serie, instant) or serie.type == TypeSerie.EXAMEN:
         passage.avancer(serie, essai, instant)
         await session.commit()
     if not essai.terminee_le:
@@ -159,7 +264,10 @@ async def resultat(
         serie=SerieResume.model_validate(serie),
         total=len(essai.ordre),
         score=essai.score,
-        corrections=[passage.correction(serie, r) for r in essai.reponses],
+        corrections=[
+            passage.correction(serie, r)
+            for r in sorted(essai.reponses, key=lambda r: essai.ordre.index(str(r.question_id)))
+        ],
     )
 
 

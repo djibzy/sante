@@ -114,10 +114,7 @@ onBeforeUnmount(() => {
           <fieldset>
             <legend ref="titre" tabindex="-1">{{ etape.question.enonce }}</legend>
             <p v-if="etape.question.plusieurs" class="aide">Plusieurs réponses sont bonnes : cochez-les toutes.</p>
-            <label v-for="(texte, i) in etape.question.choix" :key="`${etape.question.id}-${i}`" class="reponse" :class="{ cochee: coches.includes(i) }">
-              <input :type="etape.question.plusieurs ? 'checkbox' : 'radio'" name="choix" :checked="coches.includes(i)" @change="cocher(i)">
-              <span>{{ texte }}</span>
-            </label>
+            <OptionsReponse :question="etape.question" :coches="coches" @cocher="cocher" />
           </fieldset>
           <button type="submit" class="bouton bouton-large" :disabled="envoi || !coches.length">Valider ma réponse</button>
           <p v-if="estQuiz" class="aide note">Une réponse validée ne se change plus.</p>
@@ -151,10 +148,6 @@ progress { width: 100%; height: 8px; margin-bottom: 14px; accent-color: var(--pr
 fieldset { border: 0; margin: 0 0 14px; padding: 0; min-width: 0; display: grid; gap: 8px; }
 legend { padding: 0; margin-bottom: 12px; font-size: 1.2rem; font-weight: 650; line-height: 1.35; }
 legend:focus, .fin h2:focus { outline: none; }
-.reponse { display: flex; gap: 12px; align-items: center; min-height: 52px; padding: 10px 14px; border: 1.5px solid var(--bordure); border-radius: 12px; cursor: pointer; }
-.reponse input { width: 22px; height: 22px; flex-shrink: 0; margin: 0; accent-color: var(--primaire); }
-.reponse.cochee { border-color: var(--primaire); background: var(--primaire-clair); }
-.reponse:focus-within { outline: 3px solid var(--accent); outline-offset: 2px; }
 .note { margin: 10px 0 0; text-align: center; }
 .fin h2 { margin-top: 0; }
 </style>

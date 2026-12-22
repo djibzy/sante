@@ -46,6 +46,7 @@ async function valider() {
           </label>
           <button type="submit" class="bouton bouton-large" :disabled="envoi">Envoyer ma demande</button>
         </form>
+        <p class="bas"><NuxtLink to="/ecole">Vous représentez une école abonnée ?</NuxtLink></p>
       </div>
     </AccesCompte>
   </section>

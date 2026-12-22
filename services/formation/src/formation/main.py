@@ -4,13 +4,17 @@ from fastapi import FastAPI
 
 from formation.config import ParametresFormation
 from formation.routes import (
+    ecole,
     equipe,
     etudiant,
     exposes,
     membres,
+    packs,
+    paiements,
     progression,
     propositions,
     quiz,
+    revision,
     series,
 )
 from socle.application import creer_application
@@ -24,11 +28,16 @@ def creer_app(parametres: ParametresFormation | None = None) -> FastAPI:
         routeurs=[
             etudiant.routeur,
             quiz.routeur,
+            revision.routeur,
+            packs.routeur,
+            ecole.routeur,
             exposes.routeur,
             propositions.routeur,
             progression.routeur,
             equipe.routeur,
             series.routeur,
             membres.routeur,
+            paiements.routeur,
+            ecole.routeur_equipe,
         ],
     )

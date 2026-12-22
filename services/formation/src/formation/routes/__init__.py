@@ -1,5 +1,5 @@
 """Routes de l'API Formation : étudiant (compte connecté), équipe (formation:admin) et relecture
-(formation:relecteur)."""
+(formation:relecteur), et la personne désignée par une école abonnée."""
 
 from fastapi import Depends, HTTPException, Request, status
 

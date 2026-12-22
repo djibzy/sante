@@ -10,7 +10,7 @@ defineProps<{ correction: Correction }>()
   <div class="correction">
     <p>
       <span class="pastille" :class="correction.correcte ? 'pastille-succes' : 'pastille-danger'">
-        {{ correction.correcte ? 'Juste' : correction.hors_delai ? 'Temps écoulé' : 'Faux' }}
+        {{ correction.correcte ? 'Juste' : correction.hors_delai ? 'Temps écoulé' : correction.votre_choix.length ? 'Faux' : 'Sans réponse' }}
       </span>
     </p>
     <h2>{{ correction.enonce }}</h2>
