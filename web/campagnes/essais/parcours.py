@@ -311,12 +311,15 @@ def main() -> int:
         proprio.get_by_label("Fin", exact=True).fill(
             (aujourd_hui + timedelta(days=30)).strftime("%d/%m/%Y")
         )
+        proprio.get_by_role("button", name="Suivant").click()
         proprio.get_by_label("Commune").fill("Bamako")
         proprio.get_by_label("Lieux de terrain").fill("Lafiabougou, Hamdallaye")
         proprio.get_by_label("Public visé").fill("Jeunes de 18 à 30 ans")
+        proprio.get_by_role("button", name="Suivant").click()
         proprio.get_by_label("Objectif", exact=True).fill("Faire connaître les lieux de dépistage")
         proprio.get_by_label("Changement attendu").fill("Savoir où se faire dépister")
         proprio.get_by_label("Canaux de diffusion").fill("Facebook, WhatsApp")
+        proprio.get_by_role("button", name="Suivant").click()
         proprio.get_by_label(re.compile("Ouvrir l'espace partenaire")).check()
         proprio.get_by_label("Ce qui est attendu des partenaires").fill("Soutenir six causeries")
         controle.verifier(proprio, "ouvrir une campagne")
@@ -749,6 +752,7 @@ def main() -> int:
 
         # Le cadrage se corrige, une cible se fixe, le plan s'enrichit puis se ferme.
         controle.aller(proprio, f"{base}/cadrage", "cadrage")
+        proprio.get_by_role("button", name="Où et pour qui").click()
         proprio.get_by_label("Public visé").fill("Jeunes de 18 à 30 ans et leurs parents")
         controle.verifier(proprio, "cadrage")
         proprio.get_by_role("button", name="Enregistrer le cadrage").click()

@@ -182,6 +182,19 @@ async function recruter(ouvrir: boolean) {
   }
 }
 
+async function copier() {
+  erreur.value = message.value = ''
+  envoi.value = true
+  try {
+    const copie = await appeler<Campagne>(`/api/v1/campagnes/${reference.value}/copie`, { method: 'POST' })
+    await navigateTo({ path: `/campagnes/${copie.reference}/cadrage`, query: { copie: reference.value } })
+  } catch (e) {
+    erreur.value = messageApi(e)
+  } finally {
+    envoi.value = false
+  }
+}
+
 async function supprimer() {
   erreur.value = message.value = ''
   envoi.value = true
@@ -360,6 +373,10 @@ quandPret(async () => {
               >{{ confirme === s.vers ? 'Oui, confirmer' : s.libelle }}</button>
               <button v-if="confirme" type="button" class="bouton bouton-discret" @click="confirme = null">Annuler</button>
             </div>
+            <template v-if="moi?.toutes_campagnes">
+              <div class="boutons suppression"><button type="button" class="bouton bouton-secondaire" :disabled="envoi" @click="copier">Copier cette campagne</button></div>
+              <p class="aide">Pour repartir de celle-ci : le cadrage, les activités et les textes se recopient dans un brouillon, sans dates, sans bénévoles et sans accords.</p>
+            </template>
             <div v-if="campagne.cycle === 'brouillon'" class="boutons suppression">
               <BoutonSupprimer
                 libelle="Supprimer cette campagne…" :envoi="envoi"

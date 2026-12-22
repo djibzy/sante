@@ -35,7 +35,25 @@ async function charger() {
 }
 
 function sansEffet() {
-  note.value = 'Aperçu : ce bouton ouvre un écran réservé au partenaire. Chez lui, il y mène.'
+  note.value = 'Aperçu : ce bouton est réservé au partenaire. Ici, il ne fait rien.'
+}
+
+const envoi = ref(false)
+async function repondre(p: EspacePartenaire['campagnes'][number]['partenariats'][number], reponse: 'accepter' | 'decliner') {
+  if (apercu.value) return sansEffet()
+  envoi.value = true
+  let rate = ''
+  try {
+    await appeler(`/api/v1/espace-partenaire/partenariats/${p.id}/reponse`, {
+      method: 'POST', body: { reponse, revision_attendue: p.revision },
+    })
+  } catch (e) {
+    rate = messageApi(e)
+  }
+  await charger()
+  envoi.value = false
+  if (rate) erreur.value = rate
+  else note.value = reponse === 'accepter' ? 'Merci ! Votre accord est noté, la direction vous recontacte.' : 'C\'est noté : pas cette fois. Merci d\'avoir répondu.'
 }
 
 quandPret(charger, roles.value)
@@ -93,6 +111,11 @@ watch(() => route.query.structure, () => { if (apercu.value) charger() })
               <li v-for="(p, i) in c.partenariats" :key="i">
                 <p><strong>{{ p.libelle_nature }}</strong> · {{ p.objet }} · {{ p.libelle_statut.toLowerCase() }}</p>
                 <p v-if="p.montant_promis !== null || p.montant_recu !== null" class="aide">Promis : {{ fcfa(p.montant_promis) }} · reçu : {{ fcfa(p.montant_recu) }}</p>
+                <p v-if="p.montant_demande !== null">Demandé : {{ fcfa(p.montant_demande) }}</p>
+                <div v-if="p.reponse_attendue && c.ouverte" class="boutons reponse">
+                  <button type="button" class="bouton bouton-petit" :disabled="envoi" @click="repondre(p, 'accepter')">Nous prenons</button>
+                  <button type="button" class="bouton bouton-discret bouton-petit" :disabled="envoi" @click="repondre(p, 'decliner')">Pas cette fois</button>
+                </div>
                 <p v-if="p.contrepartie" class="aide">Ce qui vous est dû : {{ p.contrepartie }} · {{ p.contrepartie_rendue ? 'rendu' : 'à venir' }}</p>
               </li>
             </ul>
@@ -143,4 +166,5 @@ th[scope=row] { font-weight: 600; }
 .activites { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
 .activites li { padding: 10px 12px; border: 1px solid var(--bordure); border-radius: 10px; }
 .activites p { margin: 0; }
+.reponse { margin: 8px 0; }
 </style>

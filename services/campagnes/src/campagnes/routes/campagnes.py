@@ -15,7 +15,14 @@ from campagnes import acces, horloge, liens, vues
 from campagnes.acces import Contexte
 from campagnes.comptages import decomposer
 from campagnes.models import Activite, Affectation, Campagne, Contenu, Structure
-from campagnes.referentiel import LANCEES, PILOTAGE, Cycle, StatutActivite, StatutContenu
+from campagnes.referentiel import (
+    LANCEES,
+    PILOTAGE,
+    Autorisation,
+    Cycle,
+    StatutActivite,
+    StatutContenu,
+)
 from campagnes.routes import (
     COORDINATEUR,
     PILOTE,
@@ -55,6 +62,20 @@ CADRAGE = (
     "taille_audience", "langues", "debut_le", "fin_le", "objectif", "changement", "canaux",
     "constat", "sources_constat", "relecture_clinique_requise", "portail_partenaire",
     "objectif_partenaire", "recrutement_ouvert", "conservation_jusqu_au",
+)  # fmt: skip
+
+# Ce qu'une copie reprend. Ni dates, ni accords, ni chiffres, ni nom de personne, ni fichier : une
+# copie est un brouillon à dater et à faire valider comme une campagne neuve.
+A_COPIER = (
+    "theme", "mode", "structure_id", "region", "commune", "lieux", "public", "taille_audience",
+    "langues", "objectif", "changement", "canaux", "constat", "sources_constat",
+    "relecture_clinique_requise", "objectif_partenaire", "slogan", "couleur",
+    "attestation_jours_requis", "attestation_ouverture", "remuneree",
+)  # fmt: skip
+ACTIVITE_A_COPIER = ("titre", "nature", "lieu", "prevu", "materiel", "secours")
+CONTENU_A_COPIER = (
+    "titre", "format", "canal", "texte_publication", "mots_cles", "legendes", "comptes",
+    "liens_comptes",
 )  # fmt: skip
 
 
@@ -193,6 +214,64 @@ async def creer_une_campagne(
     acces.tracer(session, ctx, request, "campagne.creee", "campagne", campagne.reference)
     await session.commit()
     return await _detail(session, ctx, request, campagne)
+
+
+@routeur.post(
+    "/campagnes/{reference}/copie",
+    status_code=status.HTTP_201_CREATED,
+    summary="Repartir d'une campagne déjà faite",
+)
+async def copier_une_campagne(
+    reference: str,
+    request: Request,
+    ctx: Contexte = Depends(PILOTE),
+    session: AsyncSession = Depends(session_db),
+) -> dict[str, Any]:
+    if not ctx.toutes_campagnes:
+        raise acces.refuser("Ouvrir une campagne demande un accès à toutes les campagnes.")
+    source = await acces.campagne(session, ctx, reference)
+    copie = Campagne(
+        nom=f"Copie de {source.nom}"[:200],
+        cree_par=ctx.compte_id,
+        **{champ: getattr(source, champ) for champ in A_COPIER},
+    )
+    session.add(copie)
+    await session.flush()
+    for a in await _activites(session, source):
+        if a.statut == StatutActivite.ANNULEE:
+            continue
+        a_demander = a.autorisation != Autorisation.SANS_OBJET
+        session.add(
+            Activite(
+                campagne_id=copie.id,
+                autorisation=Autorisation.A_DEMANDER if a_demander else Autorisation.SANS_OBJET,
+                **{champ: getattr(a, champ) for champ in ACTIVITE_A_COPIER},
+            )
+        )
+    # Les textes de la chaîne de YASAL, à valider de nouveau ; ceux d'un partenaire sont à lui.
+    textes = await session.scalars(
+        select(Contenu)
+        .where(
+            Contenu.campagne_id == source.id,
+            Contenu.structure_id.is_(None),
+            Contenu.retire_le.is_(None),
+        )
+        .order_by(Contenu.id)
+    )
+    for c in textes:
+        session.add(
+            Contenu(
+                campagne_id=copie.id,
+                depose_par=ctx.compte_id,
+                **{champ: getattr(c, champ) for champ in CONTENU_A_COPIER},
+            )
+        )
+    acces.tracer(
+        session, ctx, request, "campagne.copiee", "campagne", copie.reference,
+        {"source": source.reference},
+    )  # fmt: skip
+    await session.commit()
+    return await _detail(session, ctx, request, copie)
 
 
 @routeur.get("/campagnes/{reference}", summary="Une campagne")
