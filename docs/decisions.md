@@ -72,3 +72,4 @@ ajoutant une nouvelle ligne qui la remplace, avec sa raison.
 - **Connexion** : numéro de téléphone (E.164, région par défaut ML) et mot de passe Argon2 ;
   verrouillage de 15 minutes après 5 échecs.
 - **Recherche du catalogue** : `unaccent` et `pg_trgm` dans PostgreSQL, sans moteur externe.
+| D64 | L'accueil de Bibou s'ouvre sur « Écrivez votre nom, nous le brodons » : le visiteur voit son nom et sa fonction sur une blouse ou une tunique, dans une couleur qui existe au catalogue, puis « Choisir ma taille » le mène à la fiche, où le texte à broder est déjà rempli. Le nom reste dans l'onglet (`sessionStorage`) : jamais dans une adresse, ni envoyé avant la commande | Maquette choisie par le fondateur (22 décembre 2026) : la broderie est ce qui distingue Bibou. L'exemple « Aminata Traoré » n'est jamais repris dans une commande, car un texte brodé demande un acompte. Le réglage de photo d'accueil, jamais utilisé, est retiré. Réversible |
