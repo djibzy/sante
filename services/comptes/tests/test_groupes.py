@@ -27,10 +27,14 @@ class BotDeGroupe:
         self.appels: list[tuple[str, dict[str, Any]]] = []
         self.messages: list[tuple[int, str]] = []
         self.role = "member"
+        self.sujet: int | None = None
         self.refus: set[str] = set()
 
-    async def envoyer(self, chat_id: int, texte: str, bouton: Any = None) -> None:
+    async def envoyer(
+        self, chat_id: int, texte: str, bouton: Any = None, sujet: int | None = None
+    ) -> None:
         self.messages.append((chat_id, texte))
+        self.sujet = sujet
 
     async def appeler(self, methode: str, **donnees: Any) -> Any:
         if methode in self.refus:
@@ -140,6 +144,28 @@ async def test_relier_un_groupe(app: FastAPI, bot: BotDeGroupe, formation: Forma
     await recevoir(app, bot, message=dans_le_groupe("", migrate_to_chat_id=-100999))
     async with app.state.sessions() as session:
         assert list(await session.scalars(select(GroupeTelegram.chat_id))) == [-100999]
+
+
+async def test_groupe_a_sujets(
+    app: FastAPI, client: AsyncClient, bot: BotDeGroupe, formation: Formation
+) -> None:
+    dans_un_sujet = {"message_thread_id": 12, "is_topic_message": True}
+    await recevoir(app, bot, message=dans_le_groupe("/start CODE12", **dans_un_sujet))
+    groupe = formation.recus[-1]["groupe_id"]
+    assert bot.sujet == 12
+    await agir(client, groupe, action="message", texte="Les staffs sont ouverts")
+    assert bot.appels[-1][1]["message_thread_id"] == 12
+
+    # Un code refusé ailleurs ne déplace pas le bot ; un nouveau code accepté, oui.
+    formation.reponse = groupes.ReponseProduit(texte="Ce code ne marche plus")
+    await recevoir(app, bot, message=dans_le_groupe("/start VIEUX"))
+    await agir(client, groupe, action="message", texte="Encore")
+    assert bot.appels[-1][1]["message_thread_id"] == 12
+    formation.reponse = groupes.ReponseProduit(accepter=True, texte="C'est relié")
+    # Une réponse à un message porte aussi un numéro de fil, sans être dans un sujet.
+    await recevoir(app, bot, message=dans_le_groupe("/start CODE13", message_thread_id=40))
+    await agir(client, groupe, action="message", texte="Encore")
+    assert "message_thread_id" not in bot.appels[-1][1]
 
 
 async def test_demande_d_entree(

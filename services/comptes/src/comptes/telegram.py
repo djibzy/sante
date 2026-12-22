@@ -172,8 +172,17 @@ class Telegram:
             )
         return corps.get("result")
 
-    async def envoyer(self, chat_id: int, texte: str, bouton: dict[str, Any] | None = None) -> None:
+    async def envoyer(
+        self,
+        chat_id: int,
+        texte: str,
+        bouton: dict[str, Any] | None = None,
+        sujet: int | None = None,
+    ) -> None:
+        """`sujet` : dans un groupe à sujets, celui où écrire."""
         donnees: dict[str, Any] = {}
+        if sujet is not None:
+            donnees["message_thread_id"] = sujet
         if bouton is not None:
             donnees["reply_markup"] = {"inline_keyboard": [[bouton]]}
         await self.appeler(

@@ -23,6 +23,7 @@ def upgrade() -> None:
         sa.Column("chat_id", sa.BigInteger(), nullable=False),
         sa.Column("titre", sa.String(length=160), nullable=False),
         sa.Column("source", sa.String(length=30), nullable=False),
+        sa.Column("sujet_id", sa.BigInteger(), nullable=True),
         sa.Column(
             "permissions", postgresql.JSONB(none_as_null=True, astext_type=sa.Text()), nullable=True
         ),

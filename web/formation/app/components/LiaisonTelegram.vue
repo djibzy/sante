@@ -13,7 +13,9 @@ const erreur = ref('')
 const message = ref('')
 const envoi = ref(false)
 const aDelier = ref(false)
-const pret = computed(() => etat.value?.joignable && etat.value.administrateur && !etat.value.manquants.length)
+// À l'entrée de la communauté, le bot n'a qu'à épingler ses annonces : aucun pouvoir sur les membres.
+const manquants = computed(() => etat.value?.manquants.filter(m => props.promotion || m === 'épingler les messages') ?? [])
+const pret = computed(() => etat.value?.joignable && etat.value.administrateur && !manquants.value.length)
 
 async function agir(action: () => Promise<string>) {
   erreur.value = message.value = ''
@@ -62,7 +64,7 @@ const delier = () => agir(async () => {
       <p>Groupe Telegram relié : <strong>{{ groupe.titre }}</strong><template v-if="etat?.membres"> · {{ compter(etat.membres, 'membre') }}</template></p>
       <p v-if="etat && !etat.joignable" class="alerte alerte-erreur" role="alert">Le bot ne voit plus ce groupe. Vérifiez qu'il y est encore, ou reliez-le de nouveau.</p>
       <p v-else-if="etat && !pret" class="alerte alerte-info">
-        Dans le groupe, faites du bot un administrateur et accordez-lui : {{ etat.manquants.join(', ') || 'le rôle d\'administrateur' }}.
+        Dans le groupe, faites du bot un administrateur et accordez-lui : {{ manquants.join(', ') || 'le rôle d\'administrateur' }}.
         <button type="button" class="bouton bouton-discret" :disabled="envoi" @click="agir(async () => { await verifier(); return '' })">Vérifier de nouveau</button>
       </p>
       <p v-else-if="pret" class="aide">Le bot a tous les droits qu'il lui faut.</p>
@@ -85,6 +87,7 @@ const delier = () => agir(async () => {
         <li v-if="promotion">Dans Telegram, créez d'abord le groupe, sans personne d'autre que l'équipe.</li>
         <li><a :href="liaison.lien" target="_blank" rel="noopener" class="bouton">Ajouter le bot au groupe</a> Choisissez le groupe et gardez les droits proposés.</li>
         <li>Le bot y écrit un message : c'est relié. S'il n'écrit rien, envoyez dans le groupe : <code>{{ liaison.commande }}</code></li>
+        <li v-if="!promotion">Votre groupe a des sujets ? Ouvrez le sujet des annonces et envoyez-y : <code>{{ liaison.commande }}</code> Le bot n'écrira que là.</li>
       </ol>
       <p class="aide">Ce lien vaut {{ liaison.minutes }} minutes. Ne le partagez pas.</p>
       <button type="button" class="bouton bouton-secondaire" @click="emit('change')">C'est fait</button>

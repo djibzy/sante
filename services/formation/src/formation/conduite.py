@@ -47,6 +47,7 @@ journal = logging.getLogger("formation.conduite")
 
 VEILLE = timedelta(days=1)
 SANS_REPONSE = timedelta(hours=3)
+LAISSER_REPONDRE = timedelta(minutes=30)  # date fixée le jour même : pas d'alerte aussitôt
 ANNONCE = timedelta(minutes=15)
 EXPOSE = timedelta(minutes=5)
 INTERVENTION = timedelta(minutes=1)  # exercice proposé : l'étudiant dit pourquoi
@@ -176,8 +177,13 @@ async def _preparer(
         except Refus as exc:  # le bot n'est plus dans ce groupe : ne pas recommencer sans fin
             journal.warning("Annonce refusée par Telegram : %s", exc)
         await session.commit()
+    demande_le = await session.scalar(
+        select(RappelEnvoye.envoye_le).where(RappelEnvoye.cle == f"staff-confirmer:{marque}")
+    )
     if (
         instant >= staff.prevu_le - SANS_REPONSE
+        and demande_le is not None
+        and instant >= demande_le + LAISSER_REPONDRE
         and not staffs.est_confirme(staff)
         and await _une_fois(session, f"staff-silence:{marque}")
     ):
@@ -278,6 +284,12 @@ class Seance:
         self.staff.etape, self.staff.fin_etape_le = Etape.ANNONCE, self.staff.prevu_le
 
     async def ouvrir(self) -> None:
+        assert self.staff.prevu_le is not None
+        if self.instant < self.staff.prevu_le:
+            # Commencée en avance par l'équipe : l'exposé se note dès la fin, sans attendre l'heure.
+            self.staff.prevu_le = self.instant
+            if self.staff.expose:
+                self.staff.expose.prevu_le = self.instant
         await self.fermer()
         if self.staff.genre == GenreStaff.EXPOSE:
             await self.dire(

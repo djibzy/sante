@@ -118,7 +118,7 @@ const retirer = (s: StaffExposant) => agir(async () => {
           </template>
 
           <h2>Au programme</h2>
-          <ListeStaffs :staffs="aVenir" vide="Aucun staff prévu pour le moment. Proposez un sujet !" />
+          <ListeStaffs :staffs="aVenir" vide="Aucun staff prévu pour le moment. Proposez un sujet !" />
           <template v-if="passes.length">
             <h2>Déjà passés</h2>
             <ListeStaffs :staffs="passes" vide="" />

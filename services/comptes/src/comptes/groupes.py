@@ -3,7 +3,8 @@
 Le bot reste muet dans un groupe : il n'y répond à aucune discussion et n'en garde rien. Il n'y
 fait que ce qu'un produit lui demande (`agir`), et transmet au produit trois choses seulement :
 
-- un code de liaison tapé dans le groupe (`/start <code>`) : ce groupe est à ce produit ;
+- un code de liaison tapé dans le groupe (`/start <code>`) : ce groupe est à ce produit ; dans un
+  groupe à sujets, le bot n'écrira que dans le sujet où le code a été tapé ;
 - une demande d'entrée : le produit dit si ce compte peut entrer ;
 - un bouton appuyé sous un message du bot : le produit répond par une phrase.
 
@@ -112,7 +113,9 @@ async def message_recu(
         return
     if destinataire and destinataire.lower() != parametres.telegram_bot.lower():
         return
-    await _relier(sessions, bot, parametres, message["chat"], code.strip()[:64])
+    # Hors d'un groupe à sujets, Telegram donne aussi un `message_thread_id` aux simples réponses.
+    sujet = message.get("message_thread_id") if message.get("is_topic_message") else None
+    await _relier(sessions, bot, parametres, message["chat"], sujet, code.strip()[:64])
 
 
 async def _relier(
@@ -120,6 +123,7 @@ async def _relier(
     bot: "Telegram",
     parametres: ParametresComptes,
     chat: dict[str, Any],
+    sujet: int | None,
     code: str,
 ) -> None:
     titre = str(chat.get("title") or "Groupe")[:160]
@@ -142,6 +146,7 @@ async def _relier(
             journal.warning("Liaison de groupe non transmise : %s", type(exc).__name__)
             reponse = ReponseProduit(texte=PANNE)
         if reponse.accepter:
+            groupe.sujet_id = sujet
             journaliser(
                 session,
                 JournalAudit,
@@ -154,7 +159,7 @@ async def _relier(
             await session.delete(groupe)
         await session.commit()
     if reponse.texte:
-        await bot.envoyer(chat["id"], reponse.texte)
+        await bot.envoyer(chat["id"], reponse.texte, sujet=sujet)
 
 
 async def entree_demandee(
@@ -172,10 +177,10 @@ async def entree_demandee(
     if not isinstance(chat_id, int) or not isinstance(personne, int):
         return
     async with sessions() as session:
-        groupe_id = await session.scalar(
-            select(GroupeTelegram.id).where(GroupeTelegram.chat_id == chat_id)
+        groupe = await session.scalar(
+            select(GroupeTelegram).where(GroupeTelegram.chat_id == chat_id)
         )
-        if groupe_id is None:
+        if groupe is None:
             return  # un groupe que le bot ne tient pas : ses administrateurs décident
         compte = await _compte(session, personne)
     try:
@@ -183,7 +188,7 @@ async def entree_demandee(
             parametres,
             {
                 "type": "entree",
-                "groupe_id": str(groupe_id),
+                "groupe_id": str(groupe.id),
                 "compte_id": str(compte) if compte else None,
             },
         )
@@ -198,7 +203,7 @@ async def entree_demandee(
         except ErreurTelegram as exc:
             journal.info("Réponse à une demande d'entrée non remise : %s", exc)
     if reponse.accepter and reponse.texte_groupe:
-        await bot.envoyer(chat_id, reponse.texte_groupe)
+        await bot.envoyer(chat_id, reponse.texte_groupe, sujet=groupe.sujet_id)
 
 
 async def bouton_appuye(
@@ -274,6 +279,8 @@ async def agir(
     chat = groupe.chat_id
     if demande.action == "message":
         donnees: dict[str, Any] = {}
+        if groupe.sujet_id is not None:
+            donnees["message_thread_id"] = groupe.sujet_id
         if demande.boutons:
             donnees["reply_markup"] = {
                 "inline_keyboard": [

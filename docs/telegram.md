@@ -1,6 +1,6 @@
 # Bot Telegram de Yasal Santé
 
-Le bot sert à trois choses, construites l'une après l'autre (décision D39) :
+Le bot sert à quatre choses, construites l'une après l'autre (décision D39) :
 
 1. **Codes de connexion** (fait) : une personne relie son compte au bot depuis « Mon compte » ;
    quand elle oublie son mot de passe, le code arrive dans Telegram, gratuitement, au lieu d'un SMS.
@@ -11,6 +11,8 @@ Le bot sert à trois choses, construites l'une après l'autre (décision D39) :
    d'une campagne (onglet « Missions », bouton « Envoyer une annonce par Telegram »).
 3. **Mini-app de vente de Bibou** (fait) : le bouton « Boutique » du bot (et la commande
    `/boutique`) ouvre Bibou dans Telegram, pour la vente seulement.
+4. **Staffs de Formation** : il annonce et conduit les séances dans les groupes Telegram des étudiants
+   (voir « Groupes des staffs » plus bas et [formation.md](formation.md)).
 
 ## Créer le bot (une fois, sur votre téléphone)
 
@@ -113,6 +115,21 @@ donne un nouveau code. Relancez `sudo bash infra/installer.sh --telegram` avec c
   Telegram y est relié.
 - Les données de Telegram se lisent dans un plugin placé avant le routeur : celui-ci réécrit
   l'adresse en la décodant, ce qui les tronque.
+
+### Groupes des staffs (Formation)
+
+- `comptes/groupes.py`, table `groupes_telegram` (migration 0009). Dans un groupe, le bot ne répond à
+  aucune discussion. Il ne transmet à Formation (`COMPTES_URL_FORMATION`,
+  `/interne/v1/telegram/evenements`) que : le code qui relie le groupe, une demande d'entrée, un
+  bouton appuyé. Formation ne reçoit jamais un numéro Telegram.
+- Formation agit par `/interne/v1/telegram/groupes/{id}/actions` : message, parole du groupe, parole
+  de l'exposant, lien d'entrée, sortie, message désépinglé.
+- Droits du bot dans un groupe de staffs : restreindre, inviter, épingler, ajouter des
+  administrateurs (dans un groupe fermé, seuls les administrateurs écrivent : l'exposant le devient
+  le temps de parler, sans pouvoir sur les autres). À l'entrée de la communauté : épingler seulement.
+- Fermer la parole garde les réglages du groupe et les rend ensuite tels quels.
+- Groupe à sujets : le bot n'écrit que dans le sujet où le code a été envoyé. Un nouveau code envoyé
+  ailleurs le déplace.
 
 ### Boutique de la communauté (le marché)
 

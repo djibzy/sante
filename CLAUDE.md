@@ -22,7 +22,7 @@ campagnes, puis orientation médicale) sur un socle commun. Références :
   `essais/charge/`)
 - `services/formation/` : pilote étudiants (promotions, inscriptions, exercices et quiz relus par un
   professionnel de santé, classement, examens blancs, révision, packs payants, abonnements
-  d'écoles ; `docs/formation.md` ; port 8005)
+  d'écoles, staffs conduits par le bot dans des groupes Telegram ; `docs/formation.md` ; port 8005)
 - `services/professionnels/` : professionnels de santé (diplôme vérifié par un modérateur, canal privé,
   emplois, formations continues ; photos chiffrées ; `docs/professionnels.md` ; port 8006)
 - `services/marche/` : boutique de la communauté, plusieurs vendeurs dont Bibou (`docs/marche.md` ;

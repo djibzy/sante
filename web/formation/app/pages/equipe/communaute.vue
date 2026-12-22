@@ -36,7 +36,7 @@ const creer = (annee: number) => agir(async () => {
             <header>
               <h3><NuxtLink v-if="a.promotion" :to="`/equipe/promotions/${a.promotion.id}/staffs`">{{ a.promotion.titre }}</NuxtLink><template v-else>Staffs, {{ ANNEES[a.annee] }}</template></h3>
               <span v-if="!a.promotion" class="pastille pastille-attente">Pas encore ouvert</span>
-              <span v-else-if="a.promotion.en_attente" class="pastille pastille-accent">{{ a.promotion.en_attente }} à vérifier</span>
+              <NuxtLink v-else-if="a.promotion.en_attente" :to="`/equipe/promotions/${a.promotion.id}`" class="pastille pastille-accent">{{ compter(a.promotion.en_attente, 'demande') }} à vérifier</NuxtLink>
             </header>
             <template v-if="a.promotion">
               <p class="aide">{{ compter(a.promotion.acceptes, 'étudiant') }}</p>
@@ -52,6 +52,7 @@ const creer = (annee: number) => agir(async () => {
           <article v-for="g in entrees" :key="g.id" class="carte bloc"><LiaisonTelegram :groupe="g" :promotion="null" @change="recharger" /></article>
           <article v-if="!entrees.length || ajout" class="carte bloc"><LiaisonTelegram :groupe="null" :promotion="null" @change="recharger" /></article>
         </div>
+        <p v-if="vue.lien_invitation">Pour votre canal, ou pour une école, publiez ce lien. Il ouvre le bot, qui explique les staffs et inscrit : <code>{{ vue.lien_invitation }}</code></p>
         <button v-if="entrees.length && !ajout" type="button" class="bouton bouton-discret" @click="ajout = true">Ajouter un autre groupe d'entrée</button>
       </template>
     </AccesCompte>
@@ -62,5 +63,8 @@ const creer = (annee: number) => agir(async () => {
 article { margin: 0; }
 article header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
 article h3 { margin: 0; }
+article > .bouton { margin-top: 10px; }
+.liste-cartes + p { margin-top: 16px; }
 .entree { margin-top: 32px; }
+code { user-select: all; overflow-wrap: anywhere; }
 </style>

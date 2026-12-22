@@ -327,6 +327,7 @@ export interface GroupeTelegram {
 
 export interface CommunauteEquipe {
   telegram_regle: boolean
+  lien_invitation: string
   promotions: PromotionEquipe[]
   groupes: GroupeTelegram[]
 }

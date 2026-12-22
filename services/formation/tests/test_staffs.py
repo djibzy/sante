@@ -1,5 +1,6 @@
 """Les staffs, de l'inscription d'un étudiant de n'importe quelle école au bilan de la séance."""
 
+from datetime import timedelta
 from typing import Any
 from uuid import uuid4
 
@@ -50,7 +51,8 @@ class Scene:
     async def relier(self, groupe: str, promotion_id: str | None) -> dict[str, Any]:
         lien = await envoyer(self.client, "/equipe/groupes/liaison", {"promotion_id": promotion_id})
         code = lien["commande"].split(" ")[1]
-        assert lien["lien"].startswith(f"https://t.me/EssaiBot?startgroup={code}&admin=")
+        droits = "invite_users" if promotion_id else "pin_messages"
+        assert lien["lien"] == f"https://t.me/EssaiBot?startgroup={code}&admin={droits}"
         return await self.transmettre(type="relier", groupe_id=groupe, titre="Staffs 1", code=code)
 
     async def ouvrir(self) -> None:
@@ -166,6 +168,7 @@ async def test_code_de_groupe(scene: Scene, client: AsyncClient) -> None:
     await scene.relier(nouveau, scene.promo["id"])
     vue = await lire(client, "/equipe/communaute", GESTION)
     assert {g["id"] for g in vue["groupes"]} == {entree, nouveau} and vue["telegram_regle"]
+    assert vue["lien_invitation"].endswith("?start=staffs")
     assert (await lire(client, f"/equipe/groupes/{nouveau}/etat", GESTION))["membres"] == 12
     await envoyer(client, f"/equipe/groupes/{entree}/invitation", attendu=204)
     assert scene.bot.groupe[-1]["boutons"] == [
@@ -361,7 +364,8 @@ async def test_la_seance_entiere(scene: Scene, client: AsyncClient) -> None:
     await envoyer(client, f"/equipe/exposes/{vu['expose_id']}/note", avis)
     chemin = f"/promotions/{scene.promo['id']}/staffs"
     assert (await lire(client, chemin, awa))["les_miens"][0]["note"] == 16
-    assert "16" not in str((await lire(client, chemin, moussa))["programme"])
+    programme = (await lire(client, chemin, moussa))["programme"]
+    assert "note" not in programme[0] and "Clair" not in str(programme)
     progres = await lire(client, f"/promotions/{scene.promo['id']}/progression", moussa)
     assert (progres["staffs_suivis"], progres["staffs_total"]) == (1, 1)
     assert progres["moyenne_staffs"] == 13.3
@@ -468,3 +472,30 @@ async def test_une_classe_a_aussi_ses_staffs(scene: Scene, client: AsyncClient) 
                   {"ecole": "INFSS", "filiere": "Infirmier", "pseudonyme": "Awa",
                    "accepte_notice": True}, jeton(), 404)  # fmt: skip
     assert await lire(client, f"/equipe/promotions/{classe['id']}/staffs", GESTION) == []
+
+
+async def test_commencee_en_avance(scene: Scene, client: AsyncClient) -> None:
+    """L'équipe commence avant l'heure : l'exposé se note quand même dès la fin."""
+    awa = await scene.etudiant("Awa")
+    staff = await scene.pret(awa)
+    await scene.passer(hours=33, minutes=46)
+    await envoyer(client, f"/equipe/staffs/{staff}/conduite", {"geste": "suivant"})
+    assert await scene.passer(seconds=3) == 1
+    assert "C'est parti" in scene.bot.dits()[-1]
+    await envoyer(client, f"/equipe/staffs/{staff}/conduite", {"geste": "arreter"})
+    assert await scene.passer(seconds=3) == 1
+    vu = await scene.staff(staff)
+    await envoyer(client, f"/equipe/exposes/{vu['expose_id']}/note", {"note": 12})
+
+
+async def test_date_fixee_le_jour_meme(scene: Scene, client: AsyncClient) -> None:
+    """Pas d'alerte « sans réponse » avant d'avoir laissé une demi-heure pour répondre."""
+    awa = await scene.etudiant("Awa")
+    staff = await scene.proposer(awa)
+    dans_deux_heures = (scene.horloge.instant + timedelta(hours=2)).isoformat()
+    await scene.retenir(staff, dans_deux_heures)
+    scene.bot.recus.clear()
+    await scene.passer(seconds=3)
+    assert compte(GESTION) not in [c for c, _ in scene.bot.recus]
+    await scene.passer(minutes=31)
+    assert "Pas de réponse" in scene.bot.recus[-1][1]

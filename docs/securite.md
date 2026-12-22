@@ -136,6 +136,10 @@ pas à pas pour le fondateur : `docs/securiser-serveur.md`, partie B).
 - Mini-app de Bibou : la session d'un compte relié s'ouvre sur la signature de Telegram (moins
   d'une heure), jamais pour un compte de l'équipe ou protégé par un second code. Les pages de
   Bibou peuvent être encadrées par `https://web.telegram.org` seulement.
+- Groupes des staffs : administrateur, le bot reçoit tous les messages du groupe ; il les ignore et
+  n'en garde rien. Formation ne garde que les présences et les réponses données par boutons. Un code
+  de liaison vaut une heure, une seule fois. À l'entrée de la communauté, le bot n'a aucun pouvoir
+  sur les membres.
 - Seuls le numéro de la conversation et le nom affiché par Telegram sont gardés ; ils partent avec
   la suppression du compte et figurent (le nom seulement) dans « Mes données ».
 

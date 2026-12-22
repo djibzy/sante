@@ -699,6 +699,7 @@ class EtatGroupeVue(BaseModel):
 
 class CommunauteEquipe(BaseModel):
     telegram_regle: bool
+    lien_invitation: str = ""  # à publier où le bot n'est pas : un canal, une école
     promotions: list[PromotionEquipe]
     groupes: list[GroupeVue]
 

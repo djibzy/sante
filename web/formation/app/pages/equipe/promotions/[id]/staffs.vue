@@ -9,12 +9,14 @@ const { appeler } = useApiFormation()
 const { estGestionnaire, estRelecteur } = useEquipe()
 const staffs = ref<StaffEquipe[]>([])
 const relie = ref(true)
+const communautes = useCommunautesConnues()
 const { erreur, message, envoi, charge, agir, ouvrir } = useActions(async () => {
   const [liste, communaute] = await Promise.all([
     appeler<StaffEquipe[]>(`/api/v1/equipe/promotions/${id}/staffs`),
     estGestionnaire.value ? appeler<CommunauteEquipe>('/api/v1/equipe/communaute') : null,
   ])
   staffs.value = liste
+  if (communaute) communautes.value = communaute.promotions.map(p => p.id)
   relie.value = !communaute || communaute.groupes.some(g => g.promotion_id === id)
 })
 
@@ -28,14 +30,17 @@ const sections = computed(() => [
   { titre: 'Non retenus ou annulés', liste: staffs.value.filter(s => s.statut === 'refuse' || s.statut === 'annule') },
 ].filter(s => s.liste.length))
 
-// Pendant une séance, l'écran se met à jour tout seul.
+// Autour d'une séance, l'écran se met à jour tout seul.
+const PROCHE = 20 * 60_000
+const aSuivre = () => enCours.value.length || staffs.value.some(s =>
+  s.statut === 'retenu' && s.etape === 'attente' && Math.abs(new Date(s.prevu_le!).getTime() - maintenant.value) < PROCHE)
 const maintenant = ref(Date.now())
 let minuteur: ReturnType<typeof setInterval> | undefined
 onMounted(() => {
   let tours = 0
   minuteur = setInterval(async () => {
     maintenant.value = Date.now()
-    if (enCours.value.length && ++tours % 4 === 0) {
+    if (aSuivre() && ++tours % 4 === 0) {
       try {
         staffs.value = await appeler<StaffEquipe[]>(`/api/v1/equipe/promotions/${id}/staffs`)
       } catch { /* réseau absent un instant : l'écran se rattrape au tour suivant */ }

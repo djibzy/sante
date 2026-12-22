@@ -39,7 +39,7 @@ async function valider() {
         <div class="champ">
           <label for="nom">Prénom et nom</label>
           <input id="nom" v-model="formulaire.nom" autocomplete="name" required minlength="2">
-          <span class="aide">Votre vrai nom, comme à l'école : seule l'équipe le voit.</span>
+          <span class="aide">Votre vrai nom, comme à l'école. L'équipe seule le voit, sauf si vous présentez un staff.</span>
         </div>
         <div class="champ">
           <label for="telephone">Numéro de téléphone</label>

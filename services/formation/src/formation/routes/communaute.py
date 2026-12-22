@@ -69,8 +69,13 @@ async def lire(
     )
     nombres = {(p, s): n for p, s, n in lignes.all()}
     groupes = await session.scalars(select(Groupe).order_by(Groupe.relie_le))
+    try:
+        bot = (await le_bot(parametres(request)))["nom"]
+    except (httpx.HTTPError, Refus):
+        bot = ""  # l'écran reste utile sans ce lien
     return CommunauteEquipe(
         telegram_regle=regle(parametres(request)),
+        lien_invitation=f"https://t.me/{bot}?start=staffs" if bot else "",
         promotions=[
             PromotionEquipe.model_validate(p).model_copy(
                 update={
@@ -159,8 +164,10 @@ async def relier(
         adresse_ip=adresse_ip(request),
     )
     await session.commit()
+    # À l'entrée de la communauté, le bot n'annonce que : aucun pouvoir sur les membres.
+    droits = bot["droits"] if demande.promotion_id else "pin_messages"
     return LiaisonGroupe(
-        lien=f"https://t.me/{bot['nom']}?startgroup={code}&admin={bot['droits']}",
+        lien=f"https://t.me/{bot['nom']}?startgroup={code}&admin={droits}",
         commande=f"/start@{bot['nom']} {code}",
         minutes=MINUTES,
     )
