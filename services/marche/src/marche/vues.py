@@ -2,9 +2,16 @@
 
 from typing import Any
 
-from sqlalchemy import ColumnElement, and_
+from sqlalchemy import ColumnElement, and_, or_
 
-from marche.models import Boutique, Commande, Produit, StatutBoutique, StatutCommande
+from marche.models import (
+    Boutique,
+    Commande,
+    Produit,
+    SourceBoutique,
+    StatutBoutique,
+    StatutCommande,
+)
 from marche.schemas import BoutiqueVue, Choix, CommandeVue, ProduitVue
 
 PEU = 5
@@ -18,6 +25,8 @@ def en_vente() -> ColumnElement[bool]:
         Produit.est_visible,
         Produit.est_disponible,
         Produit.motif_retrait == "",
+        # La même règle que Produit.attend_sa_photo.
+        or_(Produit.photo != "", Boutique.source == SourceBoutique.BIBOU),
     )
 
 

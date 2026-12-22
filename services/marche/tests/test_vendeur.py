@@ -6,7 +6,7 @@ from fastapi import FastAPI
 from httpx import AsyncClient
 from PIL import Image
 
-from .aides import EQUIPE, FICHE, appeler, produit, vendeur
+from .aides import EQUIPE, FICHE, appeler, commande, poser_photo, produit, vendeur
 from .conftest import jeton
 
 
@@ -98,3 +98,15 @@ async def test_photo_reencodee_et_remplacee(app: FastAPI, client: AsyncClient) -
     assert Image.open(BytesIO(servie.content)).size == (1200, 600)
     faux = {"fichier": ("photo.jpg", b"<svg onload=alert(1)>")}
     await appeler(client, "POST", chemin, None, v.entetes, 422, files=faux)
+
+
+async def test_pas_de_vente_sans_photo(client: AsyncClient) -> None:
+    v = await vendeur(client)
+    p = await produit(client, v, avec_photo=False)
+    assert (await appeler(client, "GET", "/produits"))["total"] == 0
+    await appeler(client, "GET", f"/produits/{p['id']}", attendu=404)
+    await appeler(client, "POST", "/commandes", commande(2000, (p, 1)), attendu=409)
+
+    await poser_photo(client, v, p["id"])
+    assert (await appeler(client, "GET", "/produits"))["total"] == 1
+    await appeler(client, "POST", "/commandes", commande(2000, (p, 1)), attendu=201)

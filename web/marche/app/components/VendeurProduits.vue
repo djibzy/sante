@@ -78,7 +78,8 @@ async function importer() {
     const bilan = await appeler<{ crees: number, modifies: number, erreurs: string[] }>(
       `/api/v1/vendeur/boutiques/${props.boutique.id}/import`, { method: 'POST', body: donnees })
     erreursImport.value = bilan.erreurs
-    return `${pluriel(bilan.crees, 'produit')} en plus, ${bilan.modifies} mis à jour.`
+    const suite = bilan.crees ? ' Ajoutez une photo à chacun pour le mettre en vente.' : ''
+    return `${pluriel(bilan.crees, 'produit')} en plus, ${bilan.modifies} mis à jour.${suite}`
   })
   if (champCsv.value) champCsv.value.value = ''
 }
@@ -94,6 +95,7 @@ const etat = (p: ProduitVendeur) => {
   if (p.motif_retrait) return `Retiré par l'équipe : ${p.motif_retrait}`
   if (!p.est_disponible) return 'Plus vendu sur Bibou'
   if (!p.est_visible) return 'Masqué'
+  if (!p.photo && !deBibou.value) return 'Ajoutez une photo pour le vendre'
   return p.stock === 0 ? 'Épuisé' : 'En vente'
 }
 </script>
@@ -123,6 +125,7 @@ const etat = (p: ProduitVendeur) => {
         <PhotoProduit :photo="apercu || (produits.find(p => p.id === saisie!.id)?.photo ?? '')" :rayon="saisie.categorie || 'maison'" class="carte apercu" />
         <BoutonPhoto :envoi="envoi" @choisie="poserPhoto">Photo du produit</BoutonPhoto>
       </div>
+      <p class="aide">Sans photo, le produit est gardé dans votre liste mais les clients ne le voient pas.</p>
       <div class="champ">
         <label for="p-nom">Nom du produit</label>
         <input id="p-nom" v-model="saisie.nom" required minlength="2" maxlength="200" placeholder="Pansements, boîte de 20">

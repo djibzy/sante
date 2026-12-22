@@ -15,6 +15,10 @@ async function envoyer() {
   })
   if (reussi) reprendre()
 }
+const trouvee = (a: Annonce) => agir(async () => {
+  await appeler(`/api/v1/annonces/${a.id}/pourvue`, { method: 'POST' })
+  return `« ${a.titre} » ne se voit plus. Merci de l'avoir dit.`
+})
 </script>
 
 <template>
@@ -35,9 +39,17 @@ async function envoyer() {
             <span class="pastille" :class="a.statut === 'publiee' ? 'pastille-succes' : 'pastille-attente'">{{ STATUTS_ANNONCE[a.statut] }}</span>
             <strong> {{ a.titre }}</strong>
             <span v-if="a.motif"> · {{ a.motif }}</span>
+            <p v-if="a.statut === 'publiee'" class="suite">
+              <button type="button" class="bouton bouton-secondaire" :disabled="envoi" @click="trouvee(a)">{{ a.type === 'emploi' ? 'Le poste est pourvu' : 'La formation est complète' }}</button>
+            </p>
           </li>
         </ul>
       </template>
     </AccesCompte>
   </section>
 </template>
+
+<style scoped>
+.pastille { margin-right: 6px; }
+.suite { margin: 10px 0 0; }
+</style>
