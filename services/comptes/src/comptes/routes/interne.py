@@ -127,6 +127,7 @@ async def _relayer_par_sms(
 ROLES_DELEGUES: dict[str, frozenset[str]] = {
     "boutique": frozenset({"boutique:admin", "boutique:atelier", "boutique:partenaire"}),
     "formation": frozenset({"formation:admin", "formation:relecteur"}),
+    "professionnels": frozenset({"professionnels:admin", "professionnels:moderateur"}),
 }
 SANS_COMPTE = (
     "Aucun compte à ce numéro : la personne crée d'abord son compte (« Créer mon compte »), "

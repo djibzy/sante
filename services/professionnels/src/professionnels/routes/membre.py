@@ -1,0 +1,241 @@
+"""Le professionnel : demander la vérification de son diplôme, tenir sa fiche, ses données."""
+
+import asyncio
+from typing import Annotated, Any
+
+from fastapi import APIRouter, Depends, Form, HTTPException, Request, UploadFile, status
+from sqlalchemy import delete, select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from professionnels import acces, horloge
+from professionnels.coffre import Coffre
+from professionnels.messager import annoncer
+from professionnels.models import (
+    Annonce,
+    JournalAudit,
+    MembreEquipe,
+    Message,
+    Photo,
+    Profil,
+    RoleMembre,
+    StatutProfil,
+)
+from professionnels.photos import PhotoRefusee, nettoyer
+from professionnels.routes import parametres
+from professionnels.schemas import (
+    NOTICE_VERSION,
+    AnnonceVue,
+    MonEspace,
+    Notice,
+    ProfilVue,
+    SaisieDemande,
+    SaisieLieu,
+)
+from socle.audit import journaliser
+from socle.db import session_db
+from socle.ids import uuid7
+from socle.limites import LimiteParCompte
+from socle.security import Principal, principal_requis
+
+routeur = APIRouter(prefix="/api/v1", tags=["professionnel"])
+ENVOIS = LimiteParCompte("demande", 10, 3600)
+
+
+def _refus(message: str) -> HTTPException:
+    return HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, message)
+
+
+@routeur.get("/notice", summary="Qui tient les données, et si les demandes sont ouvertes")
+async def notice(request: Request, session: AsyncSession = Depends(session_db)) -> Notice:
+    reglages = await acces.reglages(session)
+    p = parametres(request)
+    return Notice(
+        responsable=reglages.responsable,
+        contact=reglages.contact,
+        depots_ouverts=reglages.depots_ouverts,
+        photos_jours=p.photos_jours_apres_decision,
+        refus_jours=p.refus_jours,
+    )
+
+
+@routeur.get("/moi", summary="Ma fiche et l'état de ma demande")
+async def moi(
+    principal: Principal = Depends(principal_requis), session: AsyncSession = Depends(session_db)
+) -> MonEspace:
+    profil = await acces.profil_du_compte(session, principal.id)
+    reglages = await acces.reglages(session)
+    verifie = profil is not None and profil.statut == StatutProfil.VALIDE
+    return MonEspace(
+        profil=ProfilVue.model_validate(profil) if profil else None,
+        depots_ouverts=reglages.depots_ouverts,
+        lien_telegram=reglages.lien_telegram if verifie else "",
+    )
+
+
+async def _photos_propres(request: Request, photos: list[UploadFile]) -> list[bytes]:
+    p = parametres(request)
+    if not 1 <= len(photos) <= p.photos_max:
+        raise _refus(f"Joignez de 1 à {p.photos_max} photos de votre diplôme")
+    propres = []
+    for photo in photos:
+        contenu = await photo.read(p.photo_octets_max + 1)
+        if len(contenu) > p.photo_octets_max:
+            raise HTTPException(
+                status.HTTP_413_CONTENT_TOO_LARGE,
+                f"Photo trop lourde : {p.photo_octets_max // 1_000_000} Mo au plus",
+            )
+        try:
+            propres.append(await asyncio.to_thread(nettoyer, contenu))
+        except PhotoRefusee as exc:
+            raise _refus(str(exc)) from exc
+    return propres
+
+
+@routeur.post(
+    "/demande",
+    status_code=status.HTTP_201_CREATED,
+    summary="Demander la vérification de mon diplôme (de nouveau après un refus)",
+    dependencies=[Depends(ENVOIS)],
+)
+async def demander(
+    request: Request,
+    donnees: Annotated[str, Form(description="La fiche, en JSON (SaisieDemande)")],
+    photos: list[UploadFile],
+    accepte_notice: Annotated[bool, Form()] = False,
+    principal: Principal = Depends(principal_requis),
+    session: AsyncSession = Depends(session_db),
+) -> ProfilVue:
+    if not (await acces.reglages(session)).depots_ouverts:
+        raise HTTPException(
+            status.HTTP_403_FORBIDDEN, "Les demandes ne sont pas encore ouvertes : revenez bientôt"
+        )
+    if not accepte_notice:
+        raise _refus("Lisez et acceptez la notice pour envoyer votre demande")
+    try:
+        saisie = SaisieDemande.model_validate_json(donnees)
+    except ValueError as exc:
+        raise _refus("Vérifiez les champs du formulaire") from exc
+    profil = await session.scalar(
+        select(Profil).where(Profil.compte_id == principal.id).with_for_update()
+    )
+    if profil and profil.statut == StatutProfil.VALIDE:
+        raise HTTPException(status.HTTP_409_CONFLICT, "Votre diplôme est déjà vérifié")
+    if profil and profil.statut == StatutProfil.SUSPENDU:
+        raise HTTPException(
+            status.HTTP_409_CONFLICT, "Votre accès est suspendu : écrivez à l'équipe"
+        )
+    propres = await _photos_propres(request, photos)
+    instant = horloge.maintenant()
+    if profil is None:
+        profil = Profil(compte_id=principal.id)
+        session.add(profil)
+    for champ, valeur in saisie.model_dump().items():
+        setattr(profil, champ, valeur)
+    profil.nom = principal.nom[:120]
+    profil.statut = StatutProfil.EN_ATTENTE
+    profil.motif = ""
+    profil.demande_le = profil.notice_acceptee_le = instant
+    profil.notice_version = NOTICE_VERSION
+    profil.decide_le = profil.decide_par = None
+    await session.flush()
+    await session.execute(delete(Photo).where(Photo.profil_id == profil.id))
+    coffre: Coffre = request.app.state.coffre
+    for contenu in propres:
+        identifiant = uuid7()
+        session.add(
+            Photo(id=identifiant, profil_id=profil.id, contenu=coffre.fermer(contenu, identifiant))
+        )
+    journaliser(
+        session,
+        JournalAudit,
+        action="demande.envoyee",
+        acteur_id=principal.id,
+        objet_type="compte",
+        objet_id=principal.id,
+    )
+    moderateurs = list(
+        await session.scalars(
+            select(MembreEquipe.compte_id).where(MembreEquipe.role == RoleMembre.MODERATION)
+        )
+    )
+    await session.commit()
+    p = parametres(request)
+    await annoncer(p, moderateurs, f"Un diplôme est à vérifier. {p.url_publique}/equipe")
+    return ProfilVue.model_validate(profil)
+
+
+@routeur.patch("/moi", summary="Changer mon lieu de travail et mes alertes")
+async def modifier(
+    saisie: SaisieLieu,
+    principal: Principal = Depends(principal_requis),
+    session: AsyncSession = Depends(session_db),
+) -> ProfilVue:
+    profil = await acces.profil_du_compte(session, principal.id)
+    if profil is None:
+        raise acces.introuvable("Fiche")
+    for champ, valeur in saisie.model_dump().items():
+        setattr(profil, champ, valeur)
+    await session.commit()
+    return ProfilVue.model_validate(profil)
+
+
+@routeur.get("/moi/donnees", summary="Télécharger mes données")
+async def mes_donnees(
+    principal: Principal = Depends(principal_requis), session: AsyncSession = Depends(session_db)
+) -> dict[str, Any]:
+    """Y compris chaque date où un modérateur a ouvert une photo du diplôme."""
+    profil = await acces.profil_du_compte(session, principal.id)
+    if profil is None:
+        return {"fiche": None}
+    photos = await session.scalars(select(Photo.id).where(Photo.profil_id == profil.id))
+    lectures = await session.scalars(
+        select(JournalAudit.cree_le)
+        .where(
+            JournalAudit.action == "diplome.consulte",
+            JournalAudit.objet_id == str(principal.id),
+            JournalAudit.cree_le >= profil.cree_le,
+        )
+        .order_by(JournalAudit.cree_le)
+    )
+    messages = await session.scalars(
+        select(Message).where(Message.auteur_id == profil.id).order_by(Message.cree_le)
+    )
+    annonces = await session.scalars(
+        select(Annonce).where(Annonce.auteur_id == profil.id).order_by(Annonce.cree_le)
+    )
+    return {
+        "fiche": ProfilVue.model_validate(profil).model_dump(mode="json"),
+        "notice": {
+            "version": profil.notice_version,
+            "acceptee_le": profil.notice_acceptee_le.isoformat(),
+        },
+        "photos_du_diplome_gardees": len(photos.all()),
+        "diplome_consulte_le": [instant.isoformat() for instant in lectures],
+        "messages": [{"texte": m.texte, "le": m.cree_le.isoformat()} for m in messages],
+        "annonces_proposees": [
+            AnnonceVue.model_validate(a).model_dump(mode="json") for a in annonces
+        ],
+    }
+
+
+@routeur.delete(
+    "/moi/donnees", status_code=status.HTTP_204_NO_CONTENT, summary="Effacer mes données"
+)
+async def effacer(
+    principal: Principal = Depends(principal_requis), session: AsyncSession = Depends(session_db)
+) -> None:
+    """Fiche, photos et messages. Une annonce publiée reste, sans son nom : elle appartient à la
+    structure qui recrute. Le journal garde qu'un effacement a eu lieu."""
+    efface = await session.execute(
+        delete(Profil).where(Profil.compte_id == principal.id).returning(Profil.id)
+    )
+    if efface.first() is not None:
+        journaliser(
+            session,
+            JournalAudit,
+            action="profil.efface",
+            acteur_id=principal.id,
+            objet_type="compte",
+            objet_id=principal.id,
+        )
+    await session.commit()

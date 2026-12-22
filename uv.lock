@@ -14,6 +14,7 @@ members = [
     "comptes",
     "formation",
     "prestations",
+    "professionnels",
     "sante",
     "socle",
 ]
@@ -1245,6 +1246,29 @@ requires-dist = [
 ]
 
 [[package]]
+name = "professionnels"
+version = "0.1.0"
+source = { editable = "services/professionnels" }
+dependencies = [
+    { name = "alembic" },
+    { name = "httpx" },
+    { name = "pillow" },
+    { name = "python-multipart" },
+    { name = "socle" },
+    { name = "uvicorn", extra = ["standard"] },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "alembic", specifier = ">=1.14" },
+    { name = "httpx", specifier = ">=0.27" },
+    { name = "pillow", specifier = ">=11" },
+    { name = "python-multipart", specifier = ">=0.0.18" },
+    { name = "socle", editable = "socle" },
+    { name = "uvicorn", extras = ["standard"], specifier = ">=0.32" },
+]
+
+[[package]]
 name = "pycparser"
 version = "3.12"
 source = { registry = "https://pypi.org/simple" }
@@ -1552,6 +1576,7 @@ dependencies = [
     { name = "comptes" },
     { name = "formation" },
     { name = "prestations" },
+    { name = "professionnels" },
     { name = "socle" },
 ]
 
@@ -1572,6 +1597,7 @@ requires-dist = [
     { name = "comptes", editable = "services/comptes" },
     { name = "formation", editable = "services/formation" },
     { name = "prestations", editable = "services/prestations" },
+    { name = "professionnels", editable = "services/professionnels" },
     { name = "socle", editable = "socle" },
 ]
 
