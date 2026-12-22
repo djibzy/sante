@@ -2,12 +2,19 @@
 d'Ordre et les photos ne sortent que par `DemandeEquipe`, lue par les modérateurs."""
 
 from datetime import date, datetime
-from typing import Annotated
+from typing import Annotated, Literal
 from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints, field_validator
 
-from professionnels.models import Metier, RoleMembre, StatutProfil, TypeAnnonce
+from professionnels.models import (
+    EtatFormation,
+    Metier,
+    RoleMembre,
+    StatutProfil,
+    Theme,
+    TypeAnnonce,
+)
 
 NOTICE_VERSION = "2026-12"
 
@@ -19,6 +26,12 @@ def _texte(minimum: int, maximum: int) -> StringConstraints:
 LienTelegram = Annotated[
     str,
     StringConstraints(strip_whitespace=True, pattern=r"^(https://t\.me/[A-Za-z0-9_+/-]{3,150})?$"),
+]
+
+
+LienSite = Annotated[
+    str,
+    StringConstraints(strip_whitespace=True, max_length=300, pattern=r"^(https://[^\s<>\"]{4,})?$"),
 ]
 
 
@@ -86,8 +99,16 @@ class SaisieAnnonce(BaseModel):
     contrat: Annotated[str, _texte(0, 60)] = ""
     cout_fcfa: int | None = Field(default=None, ge=0, le=100_000_000)
     debut_le: date | None = None
-    date_limite: date
+    date_limite: date | None = None
     metiers: list[Metier] = Field(default=[], max_length=len(Metier))
+    # Formation seulement (professionnels.routes.annonces les vide pour un emploi).
+    publique: bool = False
+    theme: Theme | Literal[""] = ""
+    ville: Annotated[str, _texte(0, 80)] = ""
+    en_ligne: bool = False
+    fin_le: date | None = None
+    lien: LienSite = ""
+    inscriptions_ouvertes: bool = True
 
     @field_validator("metiers")
     @classmethod
@@ -107,14 +128,42 @@ class AnnonceVue(Vue):
     contrat: str
     cout_fcfa: int | None
     debut_le: date | None
-    date_limite: date
+    date_limite: date | None
     metiers: list[str]
+    publique: bool
+    theme: str
+    ville: str
+    en_ligne: bool
+    fin_le: date | None
+    lien: str
+    inscriptions_ouvertes: bool
     motif: str
     publiee_le: datetime | None
 
 
 class AnnonceEquipe(AnnonceVue):
     auteur: str  # nom du professionnel qui l'a proposée ; vide : l'équipe
+
+
+class FormationPublique(BaseModel):
+    """Ce que tout le monde lit dans le catalogue : jamais qui l'a proposée, ni la relecture."""
+
+    id: UUID
+    etat: EtatFormation
+    titre: str
+    structure: str
+    theme: str
+    ville: str
+    en_ligne: bool
+    lieu: str
+    description: str
+    contact: str
+    lien: str
+    cout_fcfa: int | None
+    debut_le: date | None
+    fin_le: date | None
+    date_limite: date | None
+    metiers: list[str]
 
 
 class Refus(BaseModel):

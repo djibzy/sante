@@ -1,10 +1,10 @@
 """Parcours de contrôle des Professionnels, dans un vrai navigateur : la gestion ouvre les demandes ;
 une infirmière envoie la photo de son diplôme ; la modératrice la refuse, puis valide le second
 envoi ; l'espace s'ouvre (annonces, canal, groupe Telegram). L'infirmière propose une formation, que
-la gestion publie ; un message signalé est retiré ; l'accès est suspendu puis rétabli ; le journal
-montre qui a ouvert le diplôme ; tout s'efface. Chaque écran passe les règles WCAG 2.1 A et AA
-d'axe-core (défauts graves et critiques), n'écrit aucune erreur dans la console et tient sur un
-téléphone.
+la gestion publie et que tout le monde trouve dans le catalogue ; un message signalé est retiré ;
+l'accès est suspendu puis rétabli ; le journal montre qui a ouvert le diplôme ; tout s'efface.
+Chaque écran passe les règles WCAG 2.1 A et AA d'axe-core (défauts graves et critiques), n'écrit
+aucune erreur dans la console et tient sur un téléphone.
 
 Les services Comptes et Professionnels, l'interface et deux comptes de l'équipe doivent exister (voir
 .github/workflows/ci.yml).
@@ -121,6 +121,50 @@ def remplir_annonce(page: Page, type_: str, titre: str) -> None:
     page.get_by_label("Dernier jour").fill(f"{datetime.now(UTC) + timedelta(days=20):%Y-%m-%d}")
     page.get_by_label("Description").fill("Annonce fictive, écrite par le parcours de contrôle.")
     page.get_by_label("Comment répondre").fill("70 00 00 00")
+    if type_ == "formation":
+        page.get_by_label("Thème").select_option("soins")
+        page.get_by_label("Ville").fill("Bamako")
+        page.get_by_label("Début").fill(f"{debut_formation():%Y-%m-%d}")
+        expect(page.get_by_label("La montrer à tout le monde")).to_be_checked()
+
+
+def debut_formation() -> datetime:
+    return datetime.now(UTC) + timedelta(days=30)
+
+
+def catalogue_public(controle: Controle, titre: str) -> None:
+    """Sans compte : les filtres, l'adresse qui garde les choix, la fiche."""
+    for largeur, ecran in ((390, "telephone"), (1280, "ordinateur")):
+        controle.etape = f"formations-{ecran}"
+        passant = controle.page(largeur)
+        aller(passant, "/formations")
+        lien = passant.get_by_role("link", name=titre)
+        expect(lien).to_be_visible()
+        controle.verifier(passant, f"formations-{ecran}")
+        passant.get_by_label("Prix").select_option("gratuit")
+        expect(lien).to_have_count(0)
+        passant.get_by_role("button", name="Tout voir").click()
+        passant.get_by_label("Prix").select_option("payant")
+        passant.get_by_label("Ville").select_option("bamako")
+        passant.get_by_label("Thème").select_option("soins")
+        passant.get_by_label("Métier").select_option("medecin")
+        passant.get_by_role("button", name="Ouvert (").click()
+        mois = passant.get_by_role("group", name="Mois de début").get_by_role("button")
+        rang = (debut_formation().month - datetime.now(UTC).month) % 12
+        mois.nth(rang).click()
+        expect(mois.nth(rang)).to_have_attribute("aria-pressed", "true")
+        expect(lien).to_be_visible()
+        passant.goto(passant.url, wait_until="networkidle")  # l'adresse garde les choix
+        expect(passant.get_by_label("Ville")).to_have_value("bamako")
+        controle.verifier(passant, f"formations-filtrees-{ecran}")
+        passant.get_by_role("button", name="Terminé (").click()
+        expect(lien).to_have_count(0)
+        passant.get_by_role("button", name="Tout voir").click()
+        lien.click()
+        expect(passant.get_by_role("heading", name=titre)).to_be_visible()
+        expect(passant.get_by_text("70 00 00 00")).to_be_visible()
+        controle.verifier(passant, f"formation-{ecran}")
+        passant.context.close()
 
 
 def parcours(controle: Controle) -> None:
@@ -231,6 +275,7 @@ def parcours(controle: Controle) -> None:
     aller(awa, "/annonces?type=emploi")
     awa.get_by_role("button", name="Formations", exact=True).click()
     expect(awa.get_by_role("heading", name=soins)).to_be_visible()
+    catalogue_public(controle, soins)
 
     controle.etape = "canal"
     aller(moderatrice, "/equipe/canal")

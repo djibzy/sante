@@ -511,6 +511,7 @@ services:
     restart: unless-stopped
     logging: *journaux
     environment:
+      NUXT_API_PROFESSIONNELS_INTERNE: http://professionnels:8000
       NUXT_PUBLIC_API_PROFESSIONNELS: https://professionnels.${DOMAINE}
       NUXT_PUBLIC_API_COMPTES: https://comptes.${DOMAINE}
       NUXT_PUBLIC_SITE_BOUTIQUE: https://boutique.${DOMAINE}

@@ -9,6 +9,8 @@ export default defineNuxtConfig({
   devtools: { enabled: false },
   css: [fileURLToPath(new URL('./app/assets/css/professionnels.css', import.meta.url))],
   runtimeConfig: {
+    // Adresse de l'API vue depuis le serveur Nuxt (réseau interne en production) : le catalogue public.
+    apiProfessionnelsInterne: '',
     public: {
       // « true » sur un site d'essai : un bandeau le dit sur chaque page (CharteBandeauEssai).
       siteEssai: '',
