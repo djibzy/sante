@@ -914,14 +914,21 @@ def partenariat(p: Partenariat, structure_: Structure) -> dict[str, Any]:
         ),
         "contrepartie": p.contrepartie,
         "contrepartie_rendue": p.contrepartie_rendue,
+        "repondu_le": p.repondu_le,
         "revision": p.revision,
     }
 
 
 def partenariat_partage(p: Partenariat) -> dict[str, Any]:
     """Pour le partenaire lui-même : ce qu'il apporte et ce qui lui est dû ; ni la prochaine
-    action de l'équipe, ni les autres partenaires."""
+    action de l'équipe, ni les autres partenaires. Tant que sa réponse est attendue, il voit aussi
+    le montant qu'on lui demande."""
+    attendue = p.statut == StatutPartenariat.DEMANDE
     return {
+        "id": p.id,
+        "revision": p.revision,
+        "reponse_attendue": attendue,
+        "montant_demande": p.montant_demande if attendue else None,
         "libelle_nature": LIBELLES_PARTENARIAT[NaturePartenariat(p.nature)],
         "objet": p.objet,
         "montant_promis": p.montant_promis,

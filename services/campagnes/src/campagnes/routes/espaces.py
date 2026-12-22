@@ -32,6 +32,7 @@ from campagnes.referentiel import (
     Genre,
     Reponse,
     StatutMission,
+    StatutPartenariat,
     StatutPlan,
 )
 from campagnes.routes import (
@@ -552,3 +553,41 @@ async def espace_partenaire(
         "campagnes": campagnes,
         "note": "Vous voyez uniquement ce que la direction partage avec votre structure.",
     }
+
+
+@routeur.post(
+    "/espace-partenaire/partenariats/{partenariat_id}/reponse",
+    summary="Nous prenons, ou pas cette fois",
+    dependencies=[LIMITE_SAISIES],
+)
+async def repondre_a_une_demande(
+    partenariat_id: UUID,
+    donnees: ReponseEntree,
+    request: Request,
+    ctx: Contexte = Depends(PARTENAIRE),
+    session: AsyncSession = Depends(session_db),
+) -> dict[str, Any]:
+    p = await session.get(Partenariat, partenariat_id, with_for_update=True)
+    if p is None or p.structure_id != ctx.structure_id or not ctx.couvre(p.campagne_id):
+        raise introuvable("Demande inconnue")
+    campagne = await acces.campagne_par_id(session, ctx, p.campagne_id)
+    if not campagne.portail_partenaire:
+        raise introuvable("Demande inconnue")
+    acces.verifier_revision(p, donnees.revision_attendue)
+    acces.ouverte(campagne)
+    if p.statut != StatutPartenariat.DEMANDE:
+        raise conflit("Cette demande n'attend plus de réponse. Écrivez à la direction.")
+    if donnees.reponse == "accepter":
+        p.statut = StatutPartenariat.PROMIS
+        if p.montant_promis is None:
+            p.montant_promis = p.montant_demande
+    else:
+        p.statut = StatutPartenariat.REFUSE
+    p.repondu_le = horloge.maintenant()
+    p.revision += 1
+    acces.tracer(
+        session, ctx, request, "partenariat.reponse", "partenariat", p.id,
+        {"campagne": campagne.reference, "statut": p.statut},
+    )  # fmt: skip
+    await session.commit()
+    return vues.partenariat_partage(p)

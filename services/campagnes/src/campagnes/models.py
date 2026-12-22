@@ -954,6 +954,8 @@ class Partenariat(IdMixin, HorodatageMixin, Base):
     # Ce que la campagne doit au partenaire : son logo sur les affiches, un rapport, une mention.
     contrepartie: Mapped[str] = mapped_column(String(TEXTE), nullable=False, default="")
     contrepartie_rendue: Mapped[bool] = mapped_column(nullable=False, default=False)
+    # Quand la structure a répondu elle-même, depuis son espace, à ce qui lui est demandé.
+    repondu_le: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     revision: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
 
 

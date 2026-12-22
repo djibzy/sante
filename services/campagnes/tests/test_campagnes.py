@@ -9,7 +9,18 @@ from sqlalchemy import select
 
 from campagnes.models import Activite
 
-from .aides import API, PROPRIETAIRE, activite, campagne, compte, habiliter, journal, lancer, ok
+from .aides import (
+    API,
+    PROPRIETAIRE,
+    activite,
+    campagne,
+    compte,
+    contenu_valide,
+    habiliter,
+    journal,
+    lancer,
+    ok,
+)
 
 
 async def _cycle(client: AsyncClient, ca: dict[str, Any], cycle: str) -> Any:
@@ -349,3 +360,28 @@ async def test_contenus_valides_par_version(client: AsyncClient) -> None:
 async def test_lancer_reunit_les_prerequis(client: AsyncClient) -> None:
     ca = await lancer(client, await campagne(client))
     assert ca["cycle"] == "en_cours" and ca["prerequis"]["pret"]
+
+
+async def test_copier_une_campagne(client: AsyncClient, app: FastAPI) -> None:
+    ca = await campagne(client, portail_partenaire=True)
+    ref = ca["reference"]
+    await activite(client, ref, titre="Causerie", partage_partenaire=True)
+    await contenu_valide(client, ref)
+    copier = f"{API}/campagnes/{ref}/copie"
+    mariam = compte(30, "Mariam")
+    await habiliter(client, mariam, "direction", campagnes=[ref], nom="Mariam")
+    assert (await client.post(copier, headers=mariam)).status_code == 403
+
+    copie = await ok(await client.post(copier, headers=PROPRIETAIRE), 201)
+    assert copie["reference"] != ref and copie["cycle"] == "brouillon"
+    assert copie["nom"] == f"Copie de {ca['nom']}" and copie["public"] == ca["public"]
+    # À dater, à faire valider, à ouvrir de nouveau : rien de tout cela ne se recopie.
+    assert copie["debut_le"] is None and copie["fin_le"] is None
+    assert copie["portail_partenaire"] is False and copie["recrutement_ouvert"] is False
+    base = f"{API}/campagnes/{copie['reference']}"
+    (causerie,) = await ok(await client.get(f"{base}/activites", headers=PROPRIETAIRE))
+    assert causerie["titre"] == "Causerie" and causerie["jour"] is None
+    assert causerie["responsable"] == "" and causerie["partage_partenaire"] is False
+    (texte,) = await ok(await client.get(f"{base}/contenus", headers=PROPRIETAIRE))
+    assert texte["statut"] == "idee" and texte["version_approuvee"] is None
+    assert "campagne.copiee" in await journal(app)

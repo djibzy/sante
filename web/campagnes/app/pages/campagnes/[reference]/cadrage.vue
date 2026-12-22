@@ -54,6 +54,7 @@ async function enregistrer(cadrage: Cadrage) {
     <AccesRole :roles="PILOTAGE">
       <EnteteCampagne :campagne="campagne" :reference="reference" :erreur="erreurCampagne" />
       <h2>Modifier le cadrage</h2>
+      <p v-if="$route.query.copie" class="alerte alerte-succes" role="status">Copie de {{ $route.query.copie }} créée, en brouillon. Donnez-lui son nom et ses dates ; ses activités et ses textes sont à dater et à valider de nouveau.</p>
       <div v-if="erreur" class="alerte alerte-erreur" role="alert">{{ erreur }}</div>
       <p v-if="campagne && !campagne.ouverte" class="alerte alerte-info" role="note">Cette campagne est clôturée : son cadrage ne se modifie plus.</p>
       <FormulaireCadrage v-else-if="initial" :initial="initial" :structures="structures" libelle="Enregistrer le cadrage" :envoi="envoi" :reprise="reprise" @enregistrer="enregistrer">
