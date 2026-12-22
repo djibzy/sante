@@ -446,6 +446,7 @@ services:
       NUXT_PUBLIC_HORAIRES: ${HORAIRES_BOUTIQUE:-}
       NUXT_PUBLIC_SITE_PRESTATIONS: https://prestations.${DOMAINE}
       NUXT_PUBLIC_SITE_ESSAI: ${SITE_ESSAI:-}
+      NUXT_PUBLIC_DOMAINE: ${DOMAINE}
       # « true » une fois les conditions, la confidentialité et les mentions validées par un juriste.
       NUXT_PUBLIC_TEXTES_JURIDIQUES_VALIDES: ${TEXTES_JURIDIQUES_VALIDES:-}
     depends_on: [boutique]
@@ -464,6 +465,7 @@ services:
       NUXT_PUBLIC_SITE_BOUTIQUE: https://boutique.${DOMAINE}
       NUXT_PUBLIC_WHATSAPP: ${WHATSAPP:-}
       NUXT_PUBLIC_SITE_ESSAI: ${SITE_ESSAI:-}
+      NUXT_PUBLIC_DOMAINE: ${DOMAINE}
     depends_on: [prestations]
 
   web-campagnes:
@@ -483,6 +485,7 @@ services:
       NUXT_PUBLIC_SITE_BOUTIQUE: https://boutique.${DOMAINE}
       NUXT_PUBLIC_TEXTES_JURIDIQUES_VALIDES: ${TEXTES_JURIDIQUES_VALIDES:-}
       NUXT_PUBLIC_SITE_ESSAI: ${SITE_ESSAI:-}
+      NUXT_PUBLIC_DOMAINE: ${DOMAINE}
     depends_on: [campagnes]
 
   web-formation:
@@ -497,6 +500,7 @@ services:
       NUXT_PUBLIC_API_COMPTES: https://comptes.${DOMAINE}
       NUXT_PUBLIC_SITE_BOUTIQUE: https://boutique.${DOMAINE}
       NUXT_PUBLIC_SITE_ESSAI: ${SITE_ESSAI:-}
+      NUXT_PUBLIC_DOMAINE: ${DOMAINE}
     depends_on: [formation]
 
   web-professionnels:
@@ -511,6 +515,7 @@ services:
       NUXT_PUBLIC_API_COMPTES: https://comptes.${DOMAINE}
       NUXT_PUBLIC_SITE_BOUTIQUE: https://boutique.${DOMAINE}
       NUXT_PUBLIC_SITE_ESSAI: ${SITE_ESSAI:-}
+      NUXT_PUBLIC_DOMAINE: ${DOMAINE}
     depends_on: [professionnels]
 
   web-marche:
@@ -526,6 +531,7 @@ services:
       NUXT_PUBLIC_API_COMPTES: https://comptes.${DOMAINE}
       NUXT_PUBLIC_SITE_BOUTIQUE: https://boutique.${DOMAINE}
       NUXT_PUBLIC_SITE_ESSAI: ${SITE_ESSAI:-}
+      NUXT_PUBLIC_DOMAINE: ${DOMAINE}
     depends_on: [marche]
 
   # Sauvegarde de chaque base, chaque nuit, gardée 14 jours dans le volume « sauvegardes ».

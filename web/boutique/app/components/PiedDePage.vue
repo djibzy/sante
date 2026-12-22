@@ -63,6 +63,7 @@ const annee = new Date().getFullYear()
         Les articles du domaine pharmaceutique ne sont ni vendus ni affichés avec un prix en ligne :
         notre pharmacien partenaire les délivre.
       </p>
+      <CharteOutils v-if="!miniApp" ici="boutique" />
       <div class="bas-pied">
         <nav class="liens-legaux" aria-label="Informations légales">
           <NuxtLink to="/conditions">Conditions de vente</NuxtLink>

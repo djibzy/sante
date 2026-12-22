@@ -119,6 +119,7 @@ class Bot:
     def __init__(self) -> None:
         self.recus: list[tuple[str, str]] = []  # compte, texte
         self.roles: list[tuple[str, bool]] = []  # rôle, retiré
+        self.prix: list[tuple[list[str], bool]] = []  # comptes, accordé
         self.compte_id = str(uuid4())
         self.en_panne = False
 
@@ -131,6 +132,9 @@ class Bot:
         if requete.url.path == "/interne/v1/telegram/messages":
             self.recus += [(m["compte_id"], m["texte"]) for m in corps["messages"]]
             return httpx.Response(200, json={"relies": len(corps["messages"]), "non_relies": 0})
+        if requete.url.path == "/interne/v1/prix-professionnel":
+            self.prix.append((corps["comptes"], corps["accorder"]))
+            return httpx.Response(200, json={"changes": len(corps["comptes"])})
         assert requete.url.path == "/interne/v1/roles"
         if corps["telephone"] == "+22370000099":
             return httpx.Response(404, json={"detail": "Aucun compte à ce numéro"})

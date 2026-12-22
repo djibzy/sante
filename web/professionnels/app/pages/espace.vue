@@ -12,6 +12,17 @@ const { erreur, message, envoi, agir, ouvrir } = useActions(async () => {
   espace.value = await appeler<MonEspace>('/api/v1/moi')
   if (profil.value) for (const cle of Object.keys(lieu)) Object.assign(lieu, { [cle]: profil.value[cle as keyof typeof lieu] })
 })
+// Le prix professionnel de Bibou : la personne le demande, son compte commun le porte ensuite.
+const siteBoutique = useRuntimeConfig().public.siteBoutique
+const { aLeRole, rafraichir } = useSession()
+const prixPro = computed(() => aLeRole('boutique:pro'))
+async function demanderPrix() {
+  await agir(async () => {
+    await appeler('/api/v1/moi/prix-professionnel', { method: 'POST' })
+    await rafraichir()
+    return 'Le prix professionnel est ouvert chez Bibou. Connectez-vous-y avec ce compte.'
+  })
+}
 async function enregistrer() {
   modifie.value = !await agir(async () => {
     await appeler('/api/v1/moi', { method: 'PATCH', body: { ...lieu } })
@@ -56,6 +67,18 @@ async function enregistrer() {
           <NuxtLink to="/proposer" class="carte"><strong>Proposer une annonce</strong><span class="aide">Un poste ou une formation à faire connaître</span></NuxtLink>
           <a v-if="espace?.lien_telegram" :href="espace.lien_telegram" target="_blank" rel="noopener" class="carte"><strong>Groupe Telegram</strong><span class="aide">Ce lien est pour vous : ne le partagez pas</span></a>
         </nav>
+
+        <section v-if="profil.statut === 'valide'" class="carte bloc" aria-labelledby="titre-prix">
+          <h2 id="titre-prix">Le prix professionnel chez Bibou</h2>
+          <template v-if="prixPro">
+            <p>Il est ouvert pour votre compte. Connectez-vous chez Bibou : le prix baisse dans votre panier, sur les articles concernés.</p>
+            <a :href="siteBoutique" class="bouton bouton-secondaire">Aller chez Bibou</a>
+          </template>
+          <template v-else>
+            <p>Votre diplôme est vérifié : vous pouvez acheter vos tenues au prix professionnel. Bibou saura seulement que vous y avez droit, pas votre métier ni votre diplôme.</p>
+            <button type="button" class="bouton" :disabled="envoi" @click="demanderPrix">Demander le prix professionnel</button>
+          </template>
+        </section>
 
         <section class="carte bloc" aria-labelledby="titre-fiche">
           <h2 id="titre-fiche">Ma fiche</h2>

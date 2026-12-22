@@ -183,7 +183,12 @@ async def test_conservation(client: AsyncClient, app: FastAPI, horloge: Horloge)
         await session.commit()
 
     horloge.avancer(days=29)
-    assert await passer(sessions, parametres) == {"photos": 0, "refus": 0, "adresses": 0}
+    assert await passer(sessions, parametres) == {
+        "photos": 0,
+        "refus": 0,
+        "adresses": 0,
+        "prix_retires": 0,
+    }
     horloge.avancer(days=2)
     assert (await passer(sessions, parametres))["photos"] == 2
     horloge.avancer(days=60)
@@ -223,3 +228,36 @@ async def test_equipe(client: AsyncClient, bot: Bot, app: FastAPI) -> None:
     assert await lire(client, "/equipe/membres", GESTION) == []
     app.state.parametres.cle_services = SecretStr("")
     await envoyer(client, "/equipe/membres", corps, attendu=503)
+
+
+async def test_prix_professionnel_chez_bibou(client: AsyncClient, app: FastAPI, bot: Bot) -> None:
+    await ouvrir(client)
+    # Sans diplôme vérifié, ni même une demande en attente : refusé.
+    moussa = jeton(nom="Moussa")
+    await envoyer(client, "/moi/prix-professionnel", None, moussa, 403)
+    await demander(client, moussa)
+    await envoyer(client, "/moi/prix-professionnel", None, moussa, 403)
+
+    awa, profil = await verifiee(client)
+    assert bot.prix == []  # rien ne part sans qu'elle le demande
+    await envoyer(client, "/moi/prix-professionnel", None, awa, 204)
+    ((comptes, accorde),) = bot.prix
+    assert len(comptes) == 1 and accorde is True
+    journal = await lire(client, "/equipe/journal", GESTION)
+    assert journal[0]["action"] == "Prix professionnel demandé chez Bibou"
+
+    # Une panne se dit, et ne laisse pas croire que c'est fait.
+    bot.en_panne = True
+    await envoyer(client, "/moi/prix-professionnel", None, awa, 503)
+    # Elle n'empêche pas de suspendre ; l'entretien de la nuit rejoue le retrait.
+    await decider(client, profil, "suspendu")
+    bot.en_panne = False
+    bilan = await passer(app.state.sessions, app.state.parametres)
+    assert bilan["prix_retires"] == 1 and bot.prix[-1] == (comptes, False)
+    await envoyer(client, "/moi/prix-professionnel", None, awa, 403)
+
+    # Rétablie, elle le redemande ; effacer sa fiche le retire.
+    await decider(client, profil, "valide")
+    await envoyer(client, "/moi/prix-professionnel", None, awa, 204)
+    await envoyer(client, "/moi/donnees", None, awa, 204, "DELETE")
+    assert bot.prix[-2:] == [(comptes, True), (comptes, False)]

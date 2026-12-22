@@ -6,12 +6,13 @@ Compose (`http://comptes:8000`), avec la clé partagée `COMPTES_CLE_SERVICES` d
 
 Un service ne donne que ses propres rôles d'équipe (ROLES_DELEGUES) : jamais « admin », jamais
 ceux d'un autre produit. Le service vérifie lui-même, avant d'appeler, que la personne connectée
-en a le droit ; Comptes journalise qui l'a demandé.
+en a le droit ; Comptes journalise qui l'a demandé. Seule exception : Professionnels accorde le prix
+professionnel de Bibou (`/prix-professionnel`), qui n'ouvre aucun écran d'équipe.
 """
 
 import hmac
 from datetime import UTC, datetime, timedelta
-from typing import Any
+from typing import Any, Literal
 from uuid import UUID
 
 import httpx
@@ -212,6 +213,9 @@ ROLES_DELEGUES: dict[str, frozenset[str]] = {
     "formation": frozenset({"formation:admin", "formation:relecteur"}),
     "professionnels": frozenset({"professionnels:admin", "professionnels:moderateur"}),
 }
+# Le prix professionnel de Bibou suit un diplôme vérifié : Professionnels l'accorde à une personne
+# qui l'a demandé, et le retire. C'est un prix, pas un accès d'équipe.
+ROLE_PRIX_PRO = "boutique:pro"
 SANS_COMPTE = (
     "Aucun compte à ce numéro : la personne crée d'abord son compte (« Créer mon compte »), "
     "puis vous l'ajoutez"
@@ -274,3 +278,45 @@ async def changer_role(
         telephone=utilisateur.telephone,
         roles=list(utilisateur.roles),
     )
+
+
+class PrixProfessionnel(BaseModel):
+    source: Literal["professionnels"]
+    comptes: list[UUID] = Field(min_length=1, max_length=2000)
+    accorder: bool
+    demande_par: UUID | None = Field(default=None, description="Vide : fait par le service seul")
+
+
+@routeur.post(
+    "/prix-professionnel",
+    summary="Accorder ou retirer le prix professionnel de Bibou, selon le diplôme vérifié",
+    dependencies=[Depends(service_reconnu)],
+)
+async def changer_prix_professionnel(
+    demande: PrixProfessionnel, session: AsyncSession = Depends(session_db)
+) -> dict[str, int]:
+    """Combien de comptes ont vraiment changé. Un compte absent ou fermé est ignoré."""
+    comptes = await session.scalars(
+        select(Utilisateur)
+        .where(Utilisateur.id.in_(demande.comptes), Utilisateur.est_actif.is_(True))
+        .order_by(Utilisateur.id)
+        .with_for_update()
+    )
+    changes = 0
+    for compte in comptes:
+        if (ROLE_PRIX_PRO in compte.roles) == demande.accorder:
+            continue
+        autres = [role for role in compte.roles if role != ROLE_PRIX_PRO]
+        compte.roles = [*autres, ROLE_PRIX_PRO] if demande.accorder else autres
+        journaliser(
+            session,
+            JournalAudit,
+            action="utilisateur.role_attribue" if demande.accorder else "utilisateur.role_retire",
+            acteur_id=demande.demande_par,
+            objet_type="utilisateur",
+            objet_id=compte.id,
+            details={"role": ROLE_PRIX_PRO, "par": demande.source},
+        )
+        changes += 1
+    await session.commit()
+    return {"changes": changes}

@@ -59,3 +59,12 @@ responsable des données et son contact renseignés.
 - [ ] Exiger le second code de l'équipe (`installer.sh --exiger-second-code`).
 - [ ] Créer l'enregistrement `professionnels` chez le vendeur du nom de domaine, puis mettre à jour.
 - [ ] Créer le groupe Telegram et trouver les premières annonces.
+
+## Prix professionnel chez Bibou
+
+Une personne vérifiée le demande dans « Mon espace ». Ce service appelle Comptes
+(`POST /interne/v1/prix-professionnel`, clé partagée), qui met le rôle `boutique:pro` sur le compte
+commun et le trace : Bibou sait que le compte a droit au prix, rien d'autre. Une suspension ou
+l'effacement de la fiche le retire ; `professionnels.entretien` rejoue le retrait chaque nuit pour les
+fiches suspendues. Une structure sans diplôme passe par un devis, ou par
+`python -m comptes.outils attribuer-role`.
