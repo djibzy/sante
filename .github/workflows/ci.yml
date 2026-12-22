@@ -154,7 +154,7 @@ jobs:
           PGPASSWORD=postgres psql -h localhost -U postgres -c "CREATE DATABASE comptes" \
             -c "CREATE DATABASE boutique" -c "CREATE DATABASE prestations" \
             -c "CREATE DATABASE campagnes" -c "CREATE DATABASE formation" \
-            -c "CREATE DATABASE professionnels"
+            -c "CREATE DATABASE professionnels" \
             -c "CREATE DATABASE marche"
           uv run python essais/cles_ci.py >> "$GITHUB_ENV"
           (cd services/comptes && uv run alembic upgrade head)
