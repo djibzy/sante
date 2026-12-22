@@ -411,3 +411,6 @@ jobs:
       - name: Interface du marché
         working-directory: web/marche
         run: npm audit --omit=dev --audit-level=high
+      - name: Interface de l'accueil
+        working-directory: web/accueil
+        run: npm audit --omit=dev --audit-level=high
