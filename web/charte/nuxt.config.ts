@@ -12,6 +12,13 @@ document.addEventListener('submit',f,true);w.__libererEnvois=function(){document
 
 export default defineNuxtConfig({
   css: [join(dossier, './app/assets/css/charte.css')],
+  runtimeConfig: {
+    public: {
+      // Le domaine qui porte tous les produits (« exemple.ml » donne boutique.exemple.ml…), pour
+      // passer de l'un à l'autre (CharteOutils). Vide : aucun lien. NUXT_PUBLIC_DOMAINE.
+      domaine: '',
+    },
+  },
   app: {
     head: {
       script: [{ innerHTML: ENVOI_RETENU, tagPosition: 'head' }],

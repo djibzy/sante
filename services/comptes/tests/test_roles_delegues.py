@@ -99,3 +99,43 @@ async def test_professionnels_ne_donne_que_ses_roles(app: FastAPI, client: Async
     assert donne.json()["roles"] == ["professionnels:moderateur"]
     for role in ("admin", "formation:relecteur"):
         assert (await changer(client, role, source="professionnels")).status_code == 403
+
+
+async def test_prix_professionnel_d_un_diplome_verifie(app: FastAPI, client: AsyncClient) -> None:
+    compte = (await inscrire(client))["utilisateur"]["id"]
+
+    async def prix(accorder: bool, cle: str = CLE, source: str = "professionnels") -> Response:
+        corps = {
+            "source": source,
+            "comptes": [compte, str(uuid4())],  # un compte inconnu est ignoré
+            "accorder": accorder,
+            "demande_par": compte,
+        }
+        return await client.post(
+            "/interne/v1/prix-professionnel", json=corps, headers={"X-Cle-Service": cle}
+        )
+
+    assert (await prix(True)).status_code == 403  # aucune clé réglée
+    app.state.parametres.cle_services = SecretStr(CLE)
+    assert (await prix(True, cle="autre")).status_code == 403
+    assert (await prix(True, source="marche")).status_code == 422
+    assert (await prix(True)).json() == {"changes": 1}
+    assert (await prix(True)).json() == {"changes": 0}  # déjà accordé
+    autre = await changer(client, "boutique:partenaire")
+    assert autre.json()["roles"] == ["boutique:pro", "boutique:partenaire"]
+    assert (await prix(False)).json() == {"changes": 1}
+    apres = await changer(client, "boutique:partenaire", retirer=True)
+    assert apres.json()["roles"] == []
+
+    async with app.state.sessions() as session:
+        traces = (
+            await session.scalars(
+                select(JournalAudit)
+                .where(JournalAudit.details["role"].as_string() == "boutique:pro")
+                .order_by(JournalAudit.cree_le)
+            )
+        ).all()
+    assert [(t.action, t.details["par"]) for t in traces] == [
+        ("utilisateur.role_attribue", "professionnels"),
+        ("utilisateur.role_retire", "professionnels"),
+    ]

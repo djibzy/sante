@@ -50,6 +50,7 @@ const chercher = () => navigateTo({ path: '/recherche', query: texte.value.trim(
           <NuxtLink to="/confidentialite">Vos données</NuxtLink>
         </nav>
         <p class="note">Chaque boutique vend et livre ses propres produits. Aucun médicament n'est vendu ici : demandez à votre pharmacie.</p>
+        <CharteOutils ici="marche" />
       </div>
     </footer>
   </div>
