@@ -23,6 +23,7 @@ des campagnes de sensibilisation (bénévoles, missions, partenaires, bilan). Ma
 | `web/formation/` | Formation : espace de l'étudiant et de l'équipe (Nuxt) | 3003 |
 | `web/professionnels/` | Professionnels : espace du professionnel et de l'équipe (Nuxt) | 3004 |
 | `web/marche/` | Le marché : achats, espace vendeur, équipe (Nuxt), aussi dans Telegram | 3005 |
+| `web/accueil/` | Page d'accueil de Yasal Santé (Nuxt), à l'adresse principale : mène à chaque espace | 3006 |
 | `infra/` | Mise en production : Docker Compose, Caddy, PostgreSQL | |
 
 Documents de référence : [dossier de projet](https://claude.ai/artifact/1RG4A9vTti9ycmD12kiJ98),
@@ -65,6 +66,7 @@ cd web/campagnes && npm ci && npm run dev            # http://localhost:3002
 cd web/formation && npm ci && npm run dev            # http://localhost:3003
 cd web/professionnels && npm ci && npm run dev        # http://localhost:3004
 cd web/marche && npm ci && npm run dev               # http://localhost:3005
+cd web/accueil && npm ci && npm run dev              # http://localhost:3006
 ```
 
 Pour que les interfaces parlent aux API en local, ajouter au `.env` :

@@ -534,6 +534,25 @@ services:
       NUXT_PUBLIC_DOMAINE: ${DOMAINE}
     depends_on: [marche]
 
+  # La page d'accueil de Yasal Santé, à l'adresse principale du domaine.
+  web-accueil:
+    build:
+      context: ../web
+      dockerfile: ../infra/web.Dockerfile
+      args: { APP: accueil }
+    restart: unless-stopped
+    logging: *journaux
+    environment:
+      NUXT_PUBLIC_API_COMPTES: https://comptes.${DOMAINE}
+      NUXT_PUBLIC_SITE_ACCUEIL: https://${DOMAINE}
+      NUXT_PUBLIC_SITE_BOUTIQUE: https://boutique.${DOMAINE}
+      NUXT_PUBLIC_SITE_PRESTATIONS: https://prestations.${DOMAINE}
+      NUXT_PUBLIC_SITE_CAMPAGNES: https://campagnes.${DOMAINE}
+      NUXT_PUBLIC_SITE_FORMATION: https://formation.${DOMAINE}
+      NUXT_PUBLIC_WHATSAPP: ${WHATSAPP:-}
+      NUXT_PUBLIC_TELEGRAM_BOT: ${TELEGRAM_BOT:-}
+      NUXT_PUBLIC_SITE_ESSAI: ${SITE_ESSAI:-}
+
   # Sauvegarde de chaque base, chaque nuit, gardée 14 jours dans le volume « sauvegardes ».
   # À recopier régulièrement hors du serveur (voir docs/securite.md).
   sauvegarde:
@@ -606,7 +625,7 @@ services:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
       - caddy-donnees:/data
       - caddy-config:/config
-    depends_on: [comptes, boutique, web-boutique, prestations, web-prestations, campagnes, web-campagnes, formation, web-formation, professionnels, web-professionnels, marche, web-marche]
+    depends_on: [comptes, boutique, web-boutique, prestations, web-prestations, campagnes, web-campagnes, formation, web-formation, professionnels, web-professionnels, marche, web-marche, web-accueil]
 
 volumes:
   sauvegardes:
