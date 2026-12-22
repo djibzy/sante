@@ -12,6 +12,7 @@ Les services Comptes et Annuaire, l'interface et deux comptes de l'équipe doive
 
 import os
 import random
+import re
 import sys
 from pathlib import Path
 
@@ -106,7 +107,8 @@ def parcours(controle: Controle) -> None:
     controle.etape = "ajout"
     equipe = controle.page()
     se_connecter(equipe, VERIFICATRICE, "/equipe")
-    expect(equipe.get_by_role("link", name="Équipe", exact=True)).to_have_count(1)  # sans la gestion
+    # Un seul lien « Équipe », celui du haut : l'onglet du même nom est réservé à la gestion.
+    expect(equipe.get_by_role("link", name="Équipe", exact=True)).to_have_count(1)
     controle.verifier(equipe, "equipe-file")
     equipe.get_by_role("link", name="Ajouter un centre").first.click()
     equipe.wait_for_url("**/equipe/ajouter")
@@ -134,7 +136,7 @@ def parcours(controle: Controle) -> None:
     controle.etape = "recherche"
     aller(public, "/")
     public.get_by_role("button", name="Maternité").click()
-    public.wait_for_url("**service=maternite**")
+    public.wait_for_url(re.compile("service=maternite"))
     public.get_by_label("Que cherchez-vous").fill(nom.upper())
     public.get_by_label("Commune").select_option("commune-4")
     public.get_by_role("button", name="Chercher").click()
