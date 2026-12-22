@@ -2,8 +2,7 @@ name: Intégration continue
 
 on:
   push:
-    # Formation se construit à part : sa branche passe les mêmes contrôles, sans demande de fusion.
-    branches: [main, formation/pilote-etudiants]
+    branches: [main]
   pull_request:
 
 jobs:
