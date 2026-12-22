@@ -1,11 +1,12 @@
 """Offres d'emploi et formations continues : lues par les professionnels vérifiés, proposées par
 eux, publiées par la gestion."""
 
+from datetime import date
 from typing import Any
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Request, status
-from sqlalchemy import or_, select
+from sqlalchemy import ColumnElement, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
@@ -22,18 +23,56 @@ routeur = APIRouter(prefix="/api/v1", tags=["annonces"])
 PROPOSITIONS = LimiteParCompte("annonce", 10, 86_400)
 
 
-def _verifier_date(saisie: SaisieAnnonce) -> None:
-    if saisie.date_limite < horloge.maintenant().date():
-        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "La date limite est déjà passée")
+# Ce qui n'existe que pour une formation, remis à vide pour un emploi.
+SANS_FORMATION: dict[str, Any] = {
+    "cout_fcfa": None,
+    "publique": False,
+    "theme": "",
+    "ville": "",
+    "en_ligne": False,
+    "fin_le": None,
+    "lien": "",
+    "inscriptions_ouvertes": True,
+}
+
+
+def _defaut(saisie: SaisieAnnonce, limite_connue: date | None) -> str:
+    """Ce qui manque ou se contredit, dit à la personne ; vide si tout va bien. Une date limite
+    passée se garde quand on corrige autre chose (une formation en cours, par exemple)."""
+    ouverte = saisie.type == TypeAnnonce.EMPLOI or saisie.inscriptions_ouvertes
+    if ouverte and saisie.date_limite is None:
+        return "Indiquez le dernier jour pour répondre"
+    passee = saisie.date_limite and saisie.date_limite < horloge.maintenant().date()
+    if passee and saisie.date_limite != limite_connue:
+        return "La date limite est déjà passée"
+    if saisie.type == TypeAnnonce.EMPLOI:
+        return ""
+    if saisie.fin_le and (saisie.debut_le is None or saisie.fin_le < saisie.debut_le):
+        return "La formation doit finir après avoir commencé : vérifiez les deux dates"
+    if saisie.publique:
+        if not saisie.theme:
+            return "Choisissez un thème : le catalogue public s'en sert pour ranger la formation"
+        if not (saisie.ville or saisie.en_ligne):
+            return "Indiquez la ville, ou cochez « en ligne »"
+        if saisie.inscriptions_ouvertes and saisie.debut_le is None:
+            return "Indiquez le début : sans lui, le catalogue ne sait pas quand la dire en cours"
+    return ""
+
+
+def _verifier(saisie: SaisieAnnonce, limite_connue: date | None = None) -> None:
+    if defaut := _defaut(saisie, limite_connue):
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, defaut)
 
 
 def _champs(saisie: SaisieAnnonce) -> dict[str, Any]:
-    """Une offre d'emploi n'a pas de coût, une formation pas de contrat."""
+    """Une offre d'emploi n'a pas de coût ni de thème, une formation pas de contrat."""
     champs = saisie.model_dump()
-    champs["cout_fcfa" if saisie.type == TypeAnnonce.EMPLOI else "contrat"] = (
-        None if saisie.type == TypeAnnonce.EMPLOI else ""
-    )
+    champs |= SANS_FORMATION if saisie.type == TypeAnnonce.EMPLOI else {"contrat": ""}
     return champs
+
+
+def _repondre_encore() -> ColumnElement[bool]:
+    return or_(Annonce.date_limite.is_(None), Annonce.date_limite >= horloge.maintenant().date())
 
 
 @routeur.get("/annonces", summary="Annonces en cours, celles de mon métier d'abord")
@@ -47,7 +86,7 @@ async def lister(
         .where(
             Annonce.type == type,
             Annonce.statut == StatutAnnonce.PUBLIEE,
-            Annonce.date_limite >= horloge.maintenant().date(),
+            _repondre_encore(),
         )
         .order_by(
             or_(Annonce.metiers == [], Annonce.metiers.contains([profil.metier])).desc(),
@@ -80,7 +119,7 @@ async def proposer(
     profil: Profil = Depends(acces.professionnel_verifie),
     session: AsyncSession = Depends(session_db),
 ) -> AnnonceVue:
-    _verifier_date(saisie)
+    _verifier(saisie)
     annonce = Annonce(**_champs(saisie), statut=StatutAnnonce.PROPOSEE, auteur_id=profil.id)
     session.add(annonce)
     await session.commit()
@@ -172,7 +211,7 @@ async def creer(
     principal: Principal = Depends(GESTION),
     session: AsyncSession = Depends(session_db),
 ) -> AnnonceEquipe:
-    _verifier_date(saisie)
+    _verifier(saisie)
     annonce = Annonce(
         **_champs(saisie),
         statut=StatutAnnonce.PUBLIEE,
@@ -195,8 +234,8 @@ async def corriger(
     principal: Principal = Depends(GESTION),
     session: AsyncSession = Depends(session_db),
 ) -> AnnonceEquipe:
-    _verifier_date(saisie)
     annonce = await _trouver(session, annonce_id)
+    _verifier(saisie, annonce.date_limite)
     for champ, valeur in _champs(saisie).items():
         setattr(annonce, champ, valeur)
     tracer(session, request, principal, "annonce.corrigee", "annonce", annonce.id)
@@ -214,7 +253,7 @@ async def publier(
     annonce = await _trouver(session, annonce_id)
     if annonce.statut == StatutAnnonce.PUBLIEE:
         raise HTTPException(status.HTTP_409_CONFLICT, "Cette annonce est déjà publiée")
-    if annonce.date_limite < horloge.maintenant().date():
+    if annonce.date_limite and annonce.date_limite < horloge.maintenant().date():
         raise HTTPException(
             status.HTTP_409_CONFLICT, "La date limite est passée : corrigez-la avant de publier"
         )

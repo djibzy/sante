@@ -42,7 +42,37 @@ export interface SaisieAnnonce {
   contrat: string
   cout_fcfa: number | null
   debut_le: string | null
-  date_limite: string
+  date_limite: string | null
+  metiers: string[]
+  // Formation seulement.
+  publique: boolean
+  theme: string
+  ville: string
+  en_ligne: boolean
+  fin_le: string | null
+  lien: string
+  inscriptions_ouvertes: boolean
+}
+
+export type EtatFormation = 'ouvert' | 'bientot' | 'clos' | 'en_cours' | 'termine'
+
+/** Une formation du catalogue public. */
+export interface Formation {
+  id: string
+  etat: EtatFormation
+  titre: string
+  structure: string
+  theme: string
+  ville: string
+  en_ligne: boolean
+  lieu: string
+  description: string
+  contact: string
+  lien: string
+  cout_fcfa: number | null
+  debut_le: string | null
+  fin_le: string | null
+  date_limite: string | null
   metiers: string[]
 }
 
