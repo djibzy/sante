@@ -16,6 +16,26 @@ Décision D57. Deuxième temps du dossier d'architecture, après les étudiants 
 
 Un modérateur peut suspendre un accès, puis le rétablir. Il traite les messages signalés du canal.
 
+## Le catalogue public des formations
+
+`/formations`, sans compte (décision D65). Une formation y entre si la gestion l'a publiée et si la
+case « catalogue public » est cochée ; elle a alors un thème, une ville ou « en ligne », et un début.
+Les annonces écrites avant le catalogue restent entre membres : leur contact n'était pas donné pour
+être public. Un emploi n'y entre jamais. Le nom de la personne qui propose n'est pas montré.
+
+| État | Quand |
+| --- | --- |
+| Bientôt | la case « inscriptions pas encore ouvertes » est cochée |
+| Ouvert | on peut répondre, jusqu'à la date limite comprise |
+| Inscriptions closes | date limite passée, ou formation marquée complète, avant le début |
+| En cours | du début à la fin (un seul jour si la fin est vide) |
+| Terminé | après la fin ; la formation reste un an dans le catalogue |
+
+L'état se calcule à la lecture (`professionnels.routes.catalogue`), rien n'est à changer à la main,
+sauf pour ouvrir les inscriptions. Les filtres (état, mois, thème, métier, ville, prix) sont dans
+l'adresse, qui se partage. Pas d'inscription ni de paiement ici : le contact ou le lien de
+l'organisateur. Le bouton « Proposer une formation » attend l'ouverture des demandes.
+
 ## La photo du diplôme
 
 - Réencodée à l'arrivée (JPEG, sans les données cachées de l'appareil, 2 200 pixels au plus), puis

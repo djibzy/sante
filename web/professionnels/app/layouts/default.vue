@@ -12,6 +12,7 @@ const { autorise } = useEquipe()
           <CharteLogo nom="Yasal Santé" sous-titre="Pro" />
         </NuxtLink>
         <nav class="liens" aria-label="Navigation principale">
+          <NuxtLink to="/formations">Formations</NuxtLink>
           <template v-if="utilisateur">
             <NuxtLink to="/espace">Mon espace</NuxtLink>
             <NuxtLink v-if="autorise" to="/equipe">Équipe</NuxtLink>
@@ -27,7 +28,7 @@ const { autorise } = useEquipe()
     </main>
     <ChartePied nom="Yasal Santé Pro" ici="professionnels" sombre>
       <p>
-        Réservé aux professionnels de santé. N'écrivez jamais d'information sur un patient.
+        Le catalogue des formations est ouvert à tous, l'espace privé aux professionnels vérifiés. N'écrivez jamais d'information sur un patient.
         <NuxtLink to="/confidentialite">Vos données</NuxtLink>
       </p>
     </ChartePied>

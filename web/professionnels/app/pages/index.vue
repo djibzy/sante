@@ -14,6 +14,7 @@ const { utilisateur } = useSession()
         <NuxtLink to="/connexion" class="bouton bouton-secondaire">J'ai déjà un compte</NuxtLink>
       </template>
     </div>
+    <p><NuxtLink to="/formations">Voir le catalogue des formations, sans compte</NuxtLink></p>
     <h2>Comment ça marche</h2>
     <ol class="etapes">
       <li><strong>Photographiez votre diplôme.</strong> Indiquez aussi votre métier et votre lieu de travail.</li>
