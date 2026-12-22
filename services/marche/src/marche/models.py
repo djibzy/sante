@@ -204,6 +204,10 @@ class SousCommande(IdMixin, HorodatageMixin, Base):
     motif: Mapped[str] = mapped_column(String(300), nullable=False, default="", server_default="")
     prete_le: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     close_le: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # Vendu ou annulé chez Bibou, pas encore dit à son stock (marche.bibou.dire_les_ventes).
+    stock_a_dire: Mapped[bool] = mapped_column(
+        nullable=False, default=False, server_default=false()
+    )
 
     commande: Mapped[Commande] = relationship(lazy="raise", back_populates="parts")
     boutique: Mapped[Boutique] = relationship(lazy="raise")
@@ -224,6 +228,9 @@ class Ligne(IdMixin, Base):
     )
     nom: Mapped[str] = mapped_column(String(200), nullable=False)
     choix: Mapped[str] = mapped_column(String(120), nullable=False, default="", server_default="")
+    cle_choix: Mapped[str] = mapped_column(
+        String(60), nullable=False, default="", server_default=""
+    )
     prix_unitaire: Mapped[int] = mapped_column(nullable=False)
     quantite: Mapped[int] = mapped_column(nullable=False)
 
