@@ -21,7 +21,7 @@ const chercher = () => navigateTo({ path: '/recherche', query: texte.value.trim(
     <CharteBandeauEssai />
     <header class="entete">
       <div class="conteneur entete-contenu">
-        <NuxtLink to="/" class="marque"><strong>Yasal Santé</strong> boutique</NuxtLink>
+        <NuxtLink to="/" class="marque">Le marché <strong>Yasal</strong></NuxtLink>
         <form class="recherche" role="search" @submit.prevent="chercher">
           <Picto nom="loupe" />
           <label for="recherche" class="visuellement-cache">Rechercher un produit</label>
@@ -69,8 +69,9 @@ main { flex: 1; padding-top: 18px; padding-bottom: 48px; }
 .acces a { min-height: 48px; display: inline-flex; align-items: center; justify-content: center; border-radius: 10px; text-decoration: none; }
 .acces-compte { width: 48px; background: var(--primaire-clair); color: var(--primaire); }
 .acces-panier { gap: 8px; padding: 0 16px; background: var(--primaire); color: #fff; font-weight: 700; }
-.annonce { position: fixed; inset: auto 12px 16px; z-index: 20; display: grid; justify-items: center; pointer-events: none; }
-.annonce p { margin: 0; padding: 12px 16px; border-radius: 12px; background: var(--nuit-profond); color: #fff; pointer-events: auto; box-shadow: 0 6px 24px rgb(20 25 57 / 0.3); }
+/* En haut : en bas, le message cachait le prix et les boutons du panier. */
+.annonce { position: fixed; inset: 12px 12px auto; z-index: 20; display: grid; justify-items: center; pointer-events: none; }
+.annonce p { margin: 0; padding: 8px 14px; border-radius: 10px; font-size: 0.95rem; background: var(--nuit-profond); color: #fff; pointer-events: auto; box-shadow: 0 6px 24px rgb(20 25 57 / 0.3); }
 .annonce a { color: var(--jaune); font-weight: 700; margin-left: 6px; }
 .pied { background: var(--nuit-profond); color: #fff; padding: 26px 0; }
 .pied p { margin: 0; }

@@ -64,6 +64,11 @@ class ParametresComptes(ParametresService, ParametresSms):
     # La boutique de la communauté, plusieurs vendeurs (https://marche.<domaine>/telegram) : la
     # commande /marche l'ouvre. Vide : le bot n'en parle pas.
     telegram_mini_app_marche: str = ""
+    # Les autres outils, ouverts dans le navigateur par le menu du bot (/start et /menu). Adresses
+    # HTTPS. Vides : le menu ne les montre pas.
+    telegram_site_campagnes: str = ""
+    telegram_site_professionnels: str = ""
+    telegram_site_prestations: str = ""
     # Les données signées qu'une mini-app présente pour ouvrir une session valent ce temps-là.
     telegram_mini_app_secondes: int = 3600
     # Liaison d'un compte à Telegram : le lien donné dans « Mon compte » vaut ce temps-là.

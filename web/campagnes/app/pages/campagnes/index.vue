@@ -62,7 +62,4 @@ quandPret(async () => {
 <style scoped>
 .lien-carte { text-decoration: none; color: var(--texte); }
 .lien-carte:hover { border-color: var(--primaire); }
-.onglets { display: flex; flex-wrap: wrap; gap: 6px 18px; margin: 4px 0 14px; border-bottom: 1px solid var(--bordure); }
-.onglets a { padding: 8px 2px; text-decoration: none; color: var(--texte-doux, var(--texte)); border-bottom: 3px solid transparent; }
-.onglets a.actif { color: var(--texte); font-weight: 600; border-bottom-color: var(--primaire); }
 </style>

@@ -85,6 +85,13 @@ donne un nouveau code. Relancez `sudo bash infra/installer.sh --telegram` avec c
 - Preuves manquantes : même service, à `HEURE_RAPPELS` ; seules les publications dont la mission
   accepte encore les rapports sont rappelées (par défaut jusqu'au lendemain à 10 h).
 
+### Menu de tous les outils
+
+- `/start` et `/menu` montrent un bouton par outil : Bibou, le marché et l'espace étudiants
+  s'ouvrent dans Telegram (mini-apps) ; Campagnes, Professionnels et Prestations s'ouvrent dans le
+  navigateur (`COMPTES_TELEGRAM_SITE_CAMPAGNES`, `…_PROFESSIONNELS`, `…_PRESTATIONS`). Un outil
+  sans adresse réglée n'a pas de bouton.
+
 ### Mini-app de vente (Bibou)
 
 - Adresse : `https://boutique.<domaine>/telegram` (`COMPTES_TELEGRAM_MINI_APP`). Le bot la règle
@@ -110,7 +117,7 @@ donne un nouveau code. Relancez `sudo bash infra/installer.sh --telegram` avec c
 ### Espace étudiants (Formation)
 
 - Adresse : `https://formation.<domaine>/telegram` (`COMPTES_TELEGRAM_MINI_APP_FORMATION`), ouverte
-  par `/etudiants` et proposée après `/start`. Le bouton de menu reste celui de la boutique.
+  par `/etudiants` et par le menu. Le bouton de menu reste celui de la boutique.
 - Même vérification que Bibou. La première fois, l'étudiant crée son compte ou se connecte, et ce
   Telegram y est relié.
 - Les données de Telegram se lisent dans un plugin placé avant le routeur : celui-ci réécrit
@@ -134,7 +141,7 @@ donne un nouveau code. Relancez `sudo bash infra/installer.sh --telegram` avec c
 ### Boutique de la communauté (le marché)
 
 - Adresse : `https://marche.<domaine>/telegram` (`COMPTES_TELEGRAM_MINI_APP_MARCHE`), ouverte par
-  `/marche` et proposée après `/start`. Le bouton de menu reste celui de Bibou.
+  `/marche` et par le menu. Le bouton de menu reste celui de Bibou.
 - On achète sans compte. Pour vendre, ou recevoir ici « commande prête », la personne se connecte
   une fois : ce Telegram est alors relié à son compte.
 

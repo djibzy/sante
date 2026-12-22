@@ -25,7 +25,7 @@ export default defineNuxtConfig({
   app: {
     head: {
       htmlAttrs: { lang: 'fr' },
-      titleTemplate: '%s – Yasal Santé boutique',
+      titleTemplate: '%s – Le marché Yasal',
       meta: [
         { name: 'viewport', content: 'width=device-width, initial-scale=1' },
         { name: 'theme-color', content: '#181e5c' },

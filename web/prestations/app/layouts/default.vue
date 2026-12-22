@@ -17,7 +17,6 @@ const equipe = computed(() => aLeRole(GESTION) || aLeRole(TERRAIN))
           <NuxtLink to="/studio">Studio</NuxtLink>
           <a :href="`${config.public.siteBoutique}/commande-equipe`">Tenues</a>
           <NuxtLink v-if="equipe" to="/equipe">Équipe</NuxtLink>
-          <NuxtLink v-else-if="!utilisateur" to="/connexion" class="discret">Espace équipe</NuxtLink>
         </nav>
       </div>
       <div class="conteneur"><div class="fil-couture" aria-hidden="true" /></div>
@@ -31,6 +30,7 @@ const equipe = computed(() => aLeRole(GESTION) || aLeRole(TERRAIN))
         Tenues brodées et identité de votre structure avec
         <a :href="config.public.siteBoutique">Bibou, notre boutique</a>.
       </p>
+      <p v-if="!utilisateur"><NuxtLink to="/connexion">Espace équipe</NuxtLink></p>
     </ChartePied>
   </div>
 </template>
@@ -53,5 +53,4 @@ main { flex: 1; padding: 24px 0 8px; }
   padding-top: 22px; border-top: 0; background: var(--banco); color: var(--coton);
 }
 .page .pied::before { content: ''; display: block; height: 14px; max-width: 1088px; margin: 0 auto 2rem; background: var(--motif-bogolan) repeat-x left center; }
-.liens .discret { color: var(--texte-doux); font-weight: 500; }
 </style>

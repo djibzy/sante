@@ -22,7 +22,7 @@ const espaceDeTravail = computed(() => /^\/(gestion|atelier|partenaire)(\/|$)/.t
         <div><strong>Brodé à Bamako</strong><span>Dans notre atelier, à votre nom.</span></div>
         <div><strong>Espèces ou mobile money</strong><span>{{ paiement }}</span></div>
         <div><strong>Suivi étape par étape</strong><span>{{ suivi }}</span></div>
-        <div><strong>Prix professionnel</strong><span>Pour les soignants et les structures.</span></div>
+        <div><strong>Devis pour les structures</strong><span>CSCom, cliniques, écoles, ONG.</span></div>
       </div>
     </section>
     <BannieresCote v-if="!espaceDeTravail" />
