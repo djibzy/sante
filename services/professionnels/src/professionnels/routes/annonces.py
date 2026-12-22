@@ -16,7 +16,7 @@ from professionnels.routes import GESTION, parametres, tracer
 from professionnels.schemas import AnnonceEquipe, AnnonceVue, Refus, SaisieAnnonce
 from socle.db import session_db
 from socle.limites import LimiteParCompte
-from socle.security import Principal
+from socle.security import Principal, principal_requis
 
 routeur = APIRouter(prefix="/api/v1", tags=["annonces"])
 PROPOSITIONS = LimiteParCompte("annonce", 10, 86_400)
@@ -87,6 +87,21 @@ async def proposer(
     return AnnonceVue.model_validate(annonce)
 
 
+@routeur.post("/annonces/{annonce_id}/pourvue", summary="Mon annonce a trouvé : la retirer")
+async def pourvue(
+    annonce_id: UUID,
+    request: Request,
+    principal: Principal = Depends(principal_requis),
+    profil: Profil = Depends(acces.professionnel_verifie),
+    session: AsyncSession = Depends(session_db),
+) -> AnnonceVue:
+    annonce = await _trouver(session, annonce_id)
+    if annonce.auteur_id != profil.id:
+        raise acces.introuvable("Annonce")
+    await _pourvoir(session, request, principal, annonce)
+    return AnnonceVue.model_validate(annonce)
+
+
 # --- La gestion ---------------------------------------------------------------------------------
 
 
@@ -107,6 +122,16 @@ async def _trouver(session: AsyncSession, identifiant: UUID) -> Annonce:
     if annonce is None:
         raise acces.introuvable("Annonce")
     return annonce
+
+
+async def _pourvoir(
+    session: AsyncSession, request: Request, principal: Principal, annonce: Annonce
+) -> None:
+    if annonce.statut != StatutAnnonce.PUBLIEE:
+        raise HTTPException(status.HTTP_409_CONFLICT, "Cette annonce n'est pas en ligne")
+    annonce.statut = StatutAnnonce.POURVUE
+    tracer(session, request, principal, "annonce.pourvue", "annonce", annonce.id)
+    await session.commit()
 
 
 async def _prevenir(request: Request, session: AsyncSession, annonce: Annonce) -> None:
@@ -235,4 +260,16 @@ async def retirer(
     annonce.statut = StatutAnnonce.RETIREE
     tracer(session, request, principal, "annonce.retiree", "annonce", annonce.id)
     await session.commit()
+    return _vue_equipe(annonce)
+
+
+@routeur.post("/equipe/annonces/{annonce_id}/pourvue", summary="Marquer une annonce pourvue")
+async def marquer_pourvue(
+    annonce_id: UUID,
+    request: Request,
+    principal: Principal = Depends(GESTION),
+    session: AsyncSession = Depends(session_db),
+) -> AnnonceEquipe:
+    annonce = await _trouver(session, annonce_id)
+    await _pourvoir(session, request, principal, annonce)
     return _vue_equipe(annonce)

@@ -16,7 +16,7 @@ async def test_une_boutique_ne_vend_qu_une_fois_acceptee(client: AsyncClient) ->
     # Le numéro de la boutique n'est donné qu'à qui a commandé.
     assert "telephone" not in page["elements"][0]["boutique"]
     assert (await appeler(client, "GET", "/categories"))[0] == {
-        "slug": "premiers-soins", "nom": "Premiers soins", "nombre": 1, "photo": ""
+        "slug": "premiers-soins", "nom": "Premiers soins", "nombre": 1, "photo": p["photo"]
     }  # fmt: skip
 
 

@@ -49,6 +49,7 @@ LIBELLES = {
     "annonce.corrigee": "Annonce corrigée",
     "annonce.refusee": "Annonce refusée",
     "annonce.retiree": "Annonce retirée",
+    "annonce.pourvue": "Annonce pourvue",
     "message.equipe": "Message écrit au nom de l'équipe",
     "message.retire": "Message retiré du canal",
     "message.garde": "Message signalé, gardé",

@@ -1,10 +1,12 @@
 """Raccourcis : une boutique ouverte, un produit, une commande."""
 
 import secrets
+from io import BytesIO
 from typing import Any
 from uuid import uuid4
 
 from httpx import AsyncClient
+from PIL import Image
 
 from .conftest import jeton
 
@@ -57,12 +59,28 @@ async def vendeur(client: AsyncClient, *, ouverte: bool = True, **fiche: Any) ->
     return Vendeur(compte, entetes, boutique)
 
 
-async def produit(client: AsyncClient, tenu_par: Vendeur, **autres: Any) -> dict[str, Any]:
+async def poser_photo(client: AsyncClient, tenu_par: Vendeur, produit_id: str) -> dict[str, Any]:
+    tampon = BytesIO()
+    Image.new("RGB", (8, 8), "white").save(tampon, "JPEG")
+    fichiers = {"fichier": ("photo.jpg", tampon.getvalue())}
+    vue: dict[str, Any] = await appeler(
+        client,
+        "POST",
+        f"/vendeur/produits/{produit_id}/photo",
+        entetes=tenu_par.entetes,
+        files=fichiers,
+    )
+    return vue
+
+
+async def produit(
+    client: AsyncClient, tenu_par: Vendeur, *, avec_photo: bool = True, **autres: Any
+) -> dict[str, Any]:
     corps = {"nom": "Pansements", "categorie": "premiers-soins", "prix": 1500, **autres}
     ajoute: dict[str, Any] = await appeler(
         client, "POST", f"/vendeur/boutiques/{tenu_par.id}/produits", corps, tenu_par.entetes, 201
     )
-    return ajoute
+    return await poser_photo(client, tenu_par, ajoute["id"]) if avec_photo else ajoute
 
 
 def commande(total: int, *lignes: tuple[dict[str, Any], int], **autres: Any) -> dict[str, Any]:

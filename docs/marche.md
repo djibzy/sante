@@ -21,6 +21,8 @@ l'un d'eux. Site : `marche.<domaine>`. Dans Telegram : la commande `/marche` du 
   réponse n'est pas arrivée. Elle ouvre aussi le suivi ; seule son empreinte est gardée.
 - **Aucun médicament**, même d'une pharmacie (D10). Des mots arrêtent les cas évidents ; l'équipe
   relit les derniers produits et retire le reste.
+- **Pas de vente sans photo** : un produit sans photo reste dans la liste du vendeur, invisible des
+  clients. Un tableau importé crée des produits sans photo : ils attendent la leur.
 - **Une boutique ne voit pas l'autre** : elle ne reçoit que sa part de la commande. Un mois après la
   fin, elle ne voit plus le nom, le numéro ni l'adresse du client.
 - **Données** : aucune donnée de santé. Coordonnées effacées 36 mois après la fin

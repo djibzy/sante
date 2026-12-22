@@ -57,6 +57,7 @@ class StatutAnnonce(StrEnum):
     PUBLIEE = "publiee"
     REFUSEE = "refusee"
     RETIREE = "retiree"
+    POURVUE = "pourvue"  # la personne est trouvée, ou la formation est complète
 
 
 class RoleMembre(StrEnum):
