@@ -165,7 +165,7 @@ def main() -> int:
         etape = "équipe du marché"
         page.goto(adresse("marche", "/equipe"), wait_until="networkidle")
         page.get_by_role("button", name="Relire le catalogue de Bibou").click()
-        expect(page.get_by_role("status")).to_contain_text("articles repris")
+        expect(page.locator(".alerte-succes")).to_contain_text("articles repris")
         expect(page.get_by_role("heading", name="Bibou")).to_be_visible()
 
         # 5. Se déconnecter de Bibou ferme la session partout.
