@@ -86,3 +86,11 @@ export async function lireFichierTexte(fichier: File): Promise<string> {
     return new TextDecoder('windows-1252').decode(octets)
   }
 }
+
+/** L'exercice d'un staff, prêt à partir, ou ce qui lui manque. Des questions toutes vides : aucun exercice. */
+export function exerciceStaff(saisies: QuestionSaisie[]): { questions: QuestionSaisie[], probleme: string } {
+  const questions = saisies.map(nettoyerQuestion)
+  if (questions.every(q => !q.enonce && !q.choix.length)) return { questions: [], probleme: '' }
+  const n = questions.findIndex(q => problemeQuestion(q))
+  return { questions, probleme: n < 0 ? '' : `Question ${n + 1} : ${problemeQuestion(questions[n]!)}` }
+}

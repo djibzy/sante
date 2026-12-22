@@ -1,20 +1,27 @@
 <script setup lang="ts">
-// Les quatre écrans d'une promotion, pour la gestion. La relectrice n'a que les séries.
+// Les écrans d'une promotion, pour la gestion. La relectrice n'a que les séries et les staffs.
 const props = defineProps<{ id: string }>()
 const { estGestionnaire } = useEquipe()
 const packs = usePacksConnus() // un pack n'a ni exposés, ni questions reçues
+const communautes = useCommunautesConnues() // les exposés y sont des staffs
 const base = `/equipe/promotions/${props.id}`
 const onglets = computed(() => [
-  { vers: base, nom: 'Séries et inscriptions' },
-  ...(packs.value.includes(props.id) ? [] : [{ vers: `${base}/exposes`, nom: 'Exposés' }, { vers: `${base}/propositions`, nom: 'Questions reçues' }]),
-  { vers: `${base}/progression`, nom: 'Progression' },
+  { vers: base, nom: estGestionnaire.value ? 'Séries et inscriptions' : 'Séries' },
+  ...(packs.value.includes(props.id) ? [] : [{ vers: `${base}/staffs`, nom: 'Staffs' }]),
+  ...(estGestionnaire.value
+    ? [
+        ...(packs.value.includes(props.id) || communautes.value.includes(props.id) ? [] : [{ vers: `${base}/exposes`, nom: 'Exposés' }]),
+        ...(packs.value.includes(props.id) ? [] : [{ vers: `${base}/propositions`, nom: 'Questions reçues' }]),
+        { vers: `${base}/progression`, nom: 'Progression' },
+      ]
+    : []),
 ])
 </script>
 
 <template>
   <div>
     <p><NuxtLink to="/equipe">Promotions et packs</NuxtLink></p>
-    <nav v-if="estGestionnaire" class="onglets" aria-label="Écrans de la promotion">
+    <nav class="onglets" aria-label="Écrans de la promotion">
       <NuxtLink v-for="o in onglets" :key="o.vers" :to="o.vers">{{ o.nom }}</NuxtLink>
     </nav>
   </div>

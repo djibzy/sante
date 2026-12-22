@@ -10,19 +10,24 @@ from sqlalchemy.orm import selectinload
 from formation import acces, passage
 from formation.models import (
     Abonnement,
+    Exposant,
     Expose,
     GenrePromotion,
     Inscription,
     JournalAudit,
     Orateur,
     Paiement,
+    Presence,
     Promotion,
     Proposition,
     Question,
+    ReponseStaff,
     Responsable,
     Revision,
     Serie,
+    Staff,
     StatutInscription,
+    StatutStaff,
     Tentative,
 )
 from formation.schemas import (
@@ -148,6 +153,8 @@ async def mes_donnees(
             {
                 **vue_inscription(i).model_dump(mode="json"),
                 "nom": i.nom,
+                "ecole": i.ecole,
+                "filiere": i.filiere,
                 "demandee_le": i.cree_le.isoformat(),
                 "notice_version": i.notice_version,
             }
@@ -193,6 +200,52 @@ async def mes_donnees(
                 .order_by(Expose.prevu_le)
             )
         ],
+        "staffs_proposes": [
+            {
+                "sujet": s.sujet,
+                "plan": s.plan,
+                "motivation": s.motivation,
+                "disponibilites": s.disponibilites,
+                "statut": s.statut,
+                "reponse_de_l_equipe": s.motif,
+                "prevu_le": s.prevu_le.isoformat() if s.prevu_le else None,
+                "questions": s.questions,
+            }
+            for s in await session.scalars(
+                select(Staff)
+                .join(Exposant, Exposant.staff_id == Staff.id)
+                .where(Exposant.inscription_id.in_([i.id for i in inscriptions]))
+                .order_by(Staff.cree_le)
+            )
+        ],
+        "staffs_suivis": [
+            {"sujet": sujet, "arrivee_le": arrivee.isoformat()}
+            for sujet, arrivee in (
+                await session.execute(
+                    select(Staff.sujet, Presence.arrivee_le)
+                    .join(Presence, Presence.staff_id == Staff.id)
+                    .where(Presence.inscription_id.in_([i.id for i in inscriptions]))
+                    .order_by(Presence.arrivee_le)
+                )
+            ).all()
+        ],
+        "reponses_aux_staffs": [
+            {
+                "sujet": staff.sujet,
+                "question": staff.questions[r.rang - 1]["enonce"],
+                "votre_reponse": staff.questions[r.rang - 1]["choix"][r.choix],
+                "correcte": r.correcte if staff.statut == StatutStaff.TERMINE else None,
+                "repondue_le": r.repondue_le.isoformat(),
+            }
+            for r, staff in (
+                await session.execute(
+                    select(ReponseStaff, Staff)
+                    .join(Staff, Staff.id == ReponseStaff.staff_id)
+                    .where(ReponseStaff.inscription_id.in_([i.id for i in inscriptions]))
+                    .order_by(ReponseStaff.repondue_le)
+                )
+            ).all()
+        ],
         "questions_proposees": [
             PropositionVue.model_validate(p).model_dump(mode="json")
             for p in await session.scalars(
@@ -221,9 +274,9 @@ async def mes_donnees(
 async def effacer(
     principal: Principal = Depends(principal_requis), session: AsyncSession = Depends(session_db)
 ) -> None:
-    """Inscriptions, tentatives, réponses et questions proposées ; l'étudiant sort de la liste
-    des orateurs, et le responsable d'école perd son accès. Un paiement reste, sans lien avec la
-    personne. Le journal garde qu'un effacement a eu lieu."""
+    """Inscriptions, tentatives, réponses, questions et staffs proposés ; l'étudiant sort de la
+    liste des orateurs, et le responsable d'école perd son accès. Un paiement reste, sans lien
+    avec la personne. Le journal garde qu'un effacement a eu lieu."""
     await session.execute(delete(Responsable).where(Responsable.compte_id == principal.id))
     await session.execute(delete(Inscription).where(Inscription.compte_id == principal.id))
     journaliser(session, JournalAudit, action="etudiant.efface", acteur_id=principal.id)

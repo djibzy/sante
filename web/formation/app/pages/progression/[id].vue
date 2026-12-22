@@ -12,6 +12,7 @@ const lignes = computed(() => p.value && [
   { nom: 'Exercices terminés', faits: p.value.exercices_faits, total: p.value.exercices_total },
   { nom: 'Quiz passés', faits: p.value.quiz_faits, total: p.value.quiz_total },
   { nom: 'Examens blancs passés', faits: p.value.examens_faits, total: p.value.examens_total },
+  ...(p.value.staffs_total ? [{ nom: 'Staffs suivis', faits: p.value.staffs_suivis, total: p.value.staffs_total }] : []),
 ])
 </script>
 
@@ -33,6 +34,7 @@ const lignes = computed(() => p.value && [
           <div><dt>Moyenne des quiz</dt><dd>{{ surVingt(p.moyenne_quiz) }}</dd></div>
           <div><dt>Moyenne des examens blancs</dt><dd>{{ surVingt(p.moyenne_examens) }}</dd></div>
           <div><dt>Moyenne des exposés</dt><dd>{{ surVingt(p.moyenne_exposes) }}</dd></div>
+          <div v-if="p.moyenne_staffs !== null"><dt>Exercices des staffs</dt><dd>{{ surVingt(p.moyenne_staffs) }}</dd></div>
           <div><dt>Exposés présentés</dt><dd>{{ p.exposes_faits }}</dd></div>
           <div><dt>Questions retenues</dt><dd>{{ p.questions_retenues }}</dd></div>
         </dl>

@@ -5,8 +5,8 @@ export interface Promotion {
   filiere: string
   annee: number
   classe: string
-  genre: 'classe' | 'pack'
-  titre: string // pour un pack
+  genre: 'classe' | 'pack' | 'communaute'
+  titre: string // vide pour une classe
 }
 
 /** Un pack en vente, visible sans compte. */
@@ -57,6 +57,8 @@ export interface InscriptionEquipe {
   matricule: string | null
   cree_le: string
   expire_le: string | null
+  ecole: string // dites par l'étudiant, pour les staffs ; vides ailleurs
+  filiere: string
 }
 
 export type Moyen = 'orange_money' | 'moov_money' | 'wave' | 'especes' | 'virement' | 'offert'
@@ -241,6 +243,9 @@ export interface Progression {
   exposes_faits: number
   moyenne_exposes: number | null
   questions_retenues: number
+  staffs_suivis: number
+  staffs_total: number
+  moyenne_staffs: number | null
 }
 
 export interface ProgressionEtudiant extends Progression {
@@ -255,4 +260,74 @@ export interface Membre {
   telephone: string
   role: 'formation:admin' | 'formation:relecteur'
   cree_le: string
+}
+
+export type GenreStaff = 'expose' | 'exercice'
+export type StatutStaff = 'propose' | 'a_corriger' | 'retenu' | 'refuse' | 'annule' | 'termine'
+export type EtapeStaff = 'attente' | 'annonce' | 'expose' | 'questions' | 'exercice' | 'correction' | 'arret' | 'finie'
+
+/** Au programme : ce que tout le groupe voit. */
+export interface Staff {
+  id: string
+  genre: GenreStaff
+  sujet: string
+  plan: string[]
+  motivation: string
+  prevu_le: string | null
+  support: string
+  statut: StatutStaff
+  etape: EtapeStaff
+  exposants: { nom: string, ecole: string, filiere: string, a_confirme: boolean }[]
+  serie_id: string | null
+}
+
+interface PreparationStaff {
+  disponibilites: string
+  motif: string
+  questions: QuestionSaisie[]
+  statut_questions: 'absentes' | 'a_relire' | 'a_corriger' | 'relues'
+  motif_questions: string
+  note: number | null
+  appreciation: string
+}
+
+export interface StaffExposant extends Staff, PreparationStaff {
+  est_auteur: boolean
+  j_ai_confirme: boolean
+}
+
+export interface MesStaffs {
+  promotion: Promotion
+  lien_telegram: string
+  telegram_relie: boolean
+  programme: Staff[]
+  les_miens: StaffExposant[]
+}
+
+export interface StaffEquipe extends Staff, PreparationStaff {
+  relue_par: string
+  fin_etape_le: string | null
+  rang: number
+  expose_id: string | null
+  presents: number
+  resultats: { pseudonyme: string, nom: string, bonnes: number }[]
+}
+
+export interface OuvertureStaffs {
+  promotion: Promotion
+  prochains: Staff[]
+}
+
+export interface GroupeTelegram {
+  id: string
+  titre: string
+  relie_le: string
+  promotion_id: string | null // vide : l'entrée de la communauté
+}
+
+export interface CommunauteEquipe {
+  telegram_regle: boolean
+  lien_invitation: string
+  promotions: PromotionEquipe[]
+  groupes: GroupeTelegram[]
 }

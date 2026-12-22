@@ -92,6 +92,7 @@ async def app() -> AsyncIterator[FastAPI]:
     await application.state.moteur.dispose()
     await _executer(
         "TRUNCATE abonnements, promotions, paiements, membres_equipe, rappels_envoyes, "
+        "groupes, codes_groupe, "
         "journal_audit, limites_debit RESTART IDENTITY CASCADE"
     )
 
@@ -121,16 +122,35 @@ class Bot:
         self.roles: list[tuple[str, bool]] = []  # rôle, retiré
         self.compte_id = str(uuid4())
         self.en_panne = False
+        self.boutons: list[dict[str, str]] = []  # sous les messages privés
+        self.groupe: list[dict[str, Any]] = []  # actions demandées dans les groupes
+        self.refus: set[str] = set()  # actions que Telegram refuse
+
+    def dits(self) -> list[str]:
+        """Les messages écrits dans les groupes."""
+        return [a["texte"] for a in self.groupe if a["action"] == "message"]
 
     def repondre(self, requete: httpx.Request) -> httpx.Response:
         assert requete.headers["X-Cle-Service"] == "cle"
         if self.en_panne:
             return httpx.Response(503)
+        if requete.url.path == "/interne/v1/telegram/bot":
+            return httpx.Response(200, json={"nom": "EssaiBot", "droits": "invite_users"})
+        if requete.method == "GET":
+            etat = {"titre": "Staffs", "administrateur": True, "manquants": [], "membres": 12}
+            return httpx.Response(200, json=etat)
         corps = json.loads(requete.content)
         assert corps["source"] == "formation"
         if requete.url.path == "/interne/v1/telegram/messages":
             self.recus += [(m["compte_id"], m["texte"]) for m in corps["messages"]]
+            self.boutons += [m["bouton"] for m in corps["messages"] if "bouton" in m]
             return httpx.Response(200, json={"relies": len(corps["messages"]), "non_relies": 0})
+        if requete.url.path.endswith("/actions"):
+            if corps["action"] in self.refus:
+                return httpx.Response(409, json={"detail": "not enough rights"})
+            self.groupe.append({**corps, "groupe": requete.url.path.split("/")[-2]})
+            bilan = {"message_id": len(self.groupe), "lien": "https://t.me/+Staffs123"}
+            return httpx.Response(200, json=bilan)
         assert requete.url.path == "/interne/v1/roles"
         if corps["telephone"] == "+22370000099":
             return httpx.Response(404, json={"detail": "Aucun compte à ce numéro"})

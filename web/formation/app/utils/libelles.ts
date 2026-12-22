@@ -1,10 +1,10 @@
-import type { Moyen, Promotion } from '~/types/formation'
+import type { EtapeStaff, Moyen, Promotion, StatutStaff } from '~/types/formation'
 
-const ANNEES = ['', '1re année', '2e année', '3e année']
+export const ANNEES = ['', '1re année', '2e année', '3e année']
 
-/** « Soins infirmiers, 1re année, groupe A » ; un pack porte son titre. */
+/** « Soins infirmiers, 1re année, groupe A » ; un pack et les staffs portent leur titre. */
 export function nomPromotion(p: Promotion): string {
-  if (p.genre === 'pack') return p.titre
+  if (p.genre !== 'classe') return p.titre
   return [p.filiere, ANNEES[p.annee], p.classe].filter(Boolean).join(', ')
 }
 
@@ -40,4 +40,13 @@ export function formaterCompte(secondes: number): string {
   const [h, m, s] = [Math.floor(secondes / 3600), Math.floor(secondes / 60) % 60, secondes % 60]
   const deux = (n: number) => String(n).padStart(2, '0')
   return h ? `${h}:${deux(m)}:${deux(s)}` : `${m}:${deux(s)}`
+}
+
+export const STATUTS_STAFF: Record<StatutStaff, string> = {
+  propose: 'En attente de réponse', a_corriger: 'À corriger', retenu: 'Retenu', refuse: 'Non retenu', annule: 'Annulé', termine: 'Terminé',
+}
+
+export const ETAPES_STAFF: Record<EtapeStaff, string> = {
+  attente: 'Pas encore commencé', annonce: 'Annoncé, on attend l\'heure', expose: 'Exposé en cours', questions: 'Questions du groupe',
+  exercice: 'Exercice', correction: 'Correction', arret: 'Arrêt demandé', finie: 'Terminé',
 }

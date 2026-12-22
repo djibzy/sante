@@ -32,7 +32,7 @@ from fastapi import FastAPI
 from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
-from comptes import codes, relais_sms
+from comptes import codes, groupes, relais_sms
 from comptes.config import ParametresComptes
 from comptes.models import JournalAudit, LiaisonTelegram, MessageTelegram, Utilisateur
 from socle.audit import journaliser
@@ -70,12 +70,16 @@ LIEN_INVALIDE = (
 )
 DELIE = "C'est fait : ce Telegram n'est plus relié à votre compte. Vos codes partiront par SMS."
 PAS_RELIE = "Ce Telegram n'est relié à aucun compte."
-PRIVE_SEULEMENT = "Je ne réponds qu'en conversation privée."
 BOUTIQUE = "La boutique Bibou s'ouvre ici, dans Telegram : produits, panier, commande."
 BOUTIQUE_ABSENTE = "La boutique n'est pas encore ouverte dans Telegram."
 ETUDIANTS = (
     "Étudiants en santé : exercices, quiz, exposés et classement de votre promotion.\n\n"
     "La première fois, créez votre compte, puis entrez le code donné par votre classe."
+)
+STAFFS = (
+    "Les staffs : chaque semaine, un étudiant présente un sujet, les autres posent leurs questions "
+    "et font l'exercice, puis on corrige ensemble. Toutes les écoles de santé sont les bienvenues."
+    "\n\nOuvrez l'espace, créez votre compte et choisissez votre année."
 )
 COMMANDE_ETUDIANTS = {"command": "etudiants", "description": "Ouvrir l'espace étudiants"}
 MARCHE = (
@@ -108,6 +112,13 @@ def bouton_etudiants(parametres: ParametresComptes) -> dict[str, Any]:
     return {
         "text": "Ouvrir l'espace étudiants",
         "web_app": {"url": parametres.telegram_mini_app_formation},
+    }
+
+
+def bouton_staffs(parametres: ParametresComptes) -> dict[str, Any]:
+    return {
+        "text": "Rejoindre les staffs",
+        "web_app": {"url": f"{parametres.telegram_mini_app_formation}?vers=staffs"},
     }
 
 
@@ -161,8 +172,17 @@ class Telegram:
             )
         return corps.get("result")
 
-    async def envoyer(self, chat_id: int, texte: str, bouton: dict[str, Any] | None = None) -> None:
+    async def envoyer(
+        self,
+        chat_id: int,
+        texte: str,
+        bouton: dict[str, Any] | None = None,
+        sujet: int | None = None,
+    ) -> None:
+        """`sujet` : dans un groupe à sujets, celui où écrire."""
         donnees: dict[str, Any] = {}
+        if sujet is not None:
+            donnees["message_thread_id"] = sujet
         if bouton is not None:
             donnees["reply_markup"] = {"inline_keyboard": [[bouton]]}
         await self.appeler(
@@ -318,7 +338,13 @@ async def traiter(
     parametres: ParametresComptes,
     mise_a_jour: dict[str, Any],
 ) -> None:
-    """Répond à un message reçu par le bot."""
+    """Répond à un message privé ; dans un groupe, le bot se tait (voir comptes.groupes)."""
+    if isinstance(demande := mise_a_jour.get("chat_join_request"), dict):
+        await groupes.entree_demandee(sessions, bot, parametres, demande)
+        return
+    if isinstance(appui := mise_a_jour.get("callback_query"), dict):
+        await groupes.bouton_appuye(sessions, bot, parametres, appui)
+        return
     message = mise_a_jour.get("message")
     if not isinstance(message, dict):
         return
@@ -327,14 +353,16 @@ async def traiter(
     if not isinstance(chat_id, int):
         return
     if chat.get("type") != "private":
-        await bot.envoyer(chat_id, PRIVE_SEULEMENT)
+        await groupes.message_recu(sessions, bot, parametres, message)
         return
     texte = str(message.get("text") or "").strip()
     commande, _, argument = texte.partition(" ")
     commande = commande.split("@", 1)[0].lower()  # « /start@YasalSanteBot » dans un groupe
     argument = argument.strip()
 
-    if commande == "/start" and argument:
+    if commande == "/start" and argument == "staffs" and parametres.telegram_mini_app_formation:
+        await bot.envoyer(chat_id, STAFFS, bouton_staffs(parametres))
+    elif commande == "/start" and argument:
         async with sessions() as session:
             utilisateur = await relier(
                 session, parametres, argument, chat_id, nom_affiche(message.get("from") or {})
@@ -392,7 +420,10 @@ async def ecouter(
     while continuer():
         try:
             mises_a_jour = await bot.appeler(
-                "getUpdates", offset=decalage, timeout=50, allowed_updates=["message"]
+                "getUpdates",
+                offset=decalage,
+                timeout=50,
+                allowed_updates=["message", "callback_query", "chat_join_request"],
             )
         except ErreurTelegram as exc:
             journal.warning("Lecture des messages impossible : %s", exc)
@@ -436,7 +467,7 @@ async def distribuer_un_lot(sessions: async_sessionmaker[AsyncSession], bot: Tel
                 message.abandonne_le = maintenant
                 continue
             try:
-                await bot.envoyer(chat_id, message.texte)
+                await bot.envoyer(chat_id, message.texte, message.bouton)
                 message.envoye_le = maintenant
             except ErreurTelegram as exc:
                 message.essais += 1

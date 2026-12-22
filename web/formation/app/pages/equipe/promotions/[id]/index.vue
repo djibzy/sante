@@ -16,6 +16,8 @@ const message = ref('')
 const envoi = ref(false)
 const lien = ref('')
 const packs = usePacksConnus()
+const communautes = useCommunautesConnues()
+const estCommunaute = computed(() => promotion.value?.genre === 'communaute')
 const estPack = computed(() => promotion.value?.genre === 'pack')
 // La série ouverte dans l'éditeur ; « nouvelle » : une page blanche.
 const editee = ref<SerieEquipe | 'nouvelle' | null>(null)
@@ -34,6 +36,7 @@ async function charger() {
   ])
   promotion.value = toutes.find(p => p.id === id) ?? null
   if (estPack.value && !packs.value.includes(id)) packs.value = [...packs.value, id]
+  if (estCommunaute.value && !communautes.value.includes(id)) communautes.value = [...communautes.value, id]
   autres.value = toutes.filter(p => p.id !== id)
   lien.value = promotion.value?.lien_telegram ?? ''
   series.value = desSeries
@@ -111,7 +114,8 @@ const ETATS = { brouillon: 'À relire', relue: 'Relue, à publier', publiee: 'Pu
           <GestionPack v-if="estPack && estGestionnaire" :key="promotion.id" :pack="promotion" :inscriptions="inscriptions" :envoi="envoi" @agir="agir" />
           <section v-else-if="estGestionnaire" class="carte bloc" aria-labelledby="titre-code">
             <h2 id="titre-code">Inscriptions {{ promotion.est_ouverte ? 'ouvertes' : 'fermées' }}</h2>
-            <p>Code à donner aux étudiants : <strong class="code">{{ promotion.code }}</strong></p>
+            <p v-if="estCommunaute">Les étudiants de toutes les écoles s'inscrivent sur <NuxtLink to="/staffs">la page des staffs</NuxtLink>.</p>
+            <p v-else>Code à donner aux étudiants : <strong class="code">{{ promotion.code }}</strong></p>
             <form class="lien" @submit.prevent="regler({ lien_telegram: lien })">
               <div class="champ">
                 <label for="lien">Lien du groupe Telegram</label>
@@ -126,10 +130,10 @@ const ETATS = { brouillon: 'À relire', relue: 'Relue, à publier', publiee: 'Pu
 
           <section v-if="attente.length && !estPack" class="carte bloc" aria-labelledby="titre-attente">
             <h2 id="titre-attente">Demandes à vérifier ({{ attente.length }})</h2>
-            <p class="aide">Comparez les noms avec la liste de la classe avant d'accepter.</p>
+            <p class="aide">{{ estCommunaute ? 'Acceptez les étudiants en santé de cette année. Au moindre doute, appelez avant.' : 'Comparez les noms avec la liste de la classe avant d\'accepter.' }}</p>
             <ul class="lignes">
               <li v-for="i in attente" :key="i.id">
-                <span><strong>{{ i.nom }}</strong><br><span class="aide">{{ i.pseudonyme }} · {{ formaterDateHeure(i.cree_le) }}</span></span>
+                <span><strong>{{ i.nom }}</strong><br><span class="aide"><template v-if="i.ecole">{{ i.ecole }}, {{ i.filiere }}<br></template>{{ i.pseudonyme }} · {{ formaterDateHeure(i.cree_le) }}</span></span>
                 <span class="boutons">
                   <button type="button" class="bouton" :disabled="envoi" :aria-label="`Accepter ${i.nom}`" @click="decider(i, 'acceptee')">Accepter</button>
                   <button type="button" class="bouton bouton-discret danger" :disabled="envoi" :aria-label="`Refuser ${i.nom}`" @click="decider(i, 'refusee')">Refuser</button>
@@ -202,7 +206,7 @@ const ETATS = { brouillon: 'À relire', relue: 'Relue, à publier', publiee: 'Pu
                 <thead><tr><th scope="col">Matricule</th><th scope="col">Nom</th><th scope="col">Pseudonyme</th><th scope="col">Accès</th></tr></thead>
                 <tbody>
                   <tr v-for="i in decidees" :key="i.id">
-                    <td class="matricule">{{ i.matricule ?? '–' }}</td><td>{{ i.nom }}</td><td>{{ i.pseudonyme }}</td>
+                    <td class="matricule">{{ i.matricule ?? '–' }}</td><td>{{ i.nom }}<template v-if="i.ecole"><br><span class="aide">{{ i.ecole }}, {{ i.filiere }}</span></template></td><td>{{ i.pseudonyme }}</td>
                     <td>
                       <button v-if="i.statut === 'acceptee'" type="button" class="bouton bouton-discret danger" :disabled="envoi" :aria-label="`Retirer l'accès de ${i.nom}`" @click="decider(i, 'refusee')">Retirer</button>
                       <button v-else type="button" class="bouton bouton-discret" :disabled="envoi" :aria-label="`Accepter ${i.nom}`" @click="decider(i, 'acceptee')">Accepter</button>

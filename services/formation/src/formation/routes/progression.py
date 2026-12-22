@@ -89,6 +89,9 @@ COLONNES = {
     "exposes_faits": "Exposés présentés",
     "moyenne_exposes": "Moyenne des exposés sur 20",
     "questions_retenues": "Questions retenues",
+    "staffs_suivis": "Staffs suivis",
+    "staffs_total": "Staffs tenus",
+    "moyenne_staffs": "Moyenne des exercices de staff sur 20",
 }
 
 

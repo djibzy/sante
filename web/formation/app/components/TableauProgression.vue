@@ -17,6 +17,7 @@ const nombre = (n: number | null) => (n === null ? '–' : String(n).replace('.'
             <th scope="col" class="nombre">Moyenne quiz</th><th scope="col" class="nombre">Examens blancs</th>
             <th scope="col" class="nombre">Moyenne examens</th><th scope="col" class="nombre">Exposés</th>
             <th scope="col" class="nombre">Moyenne exposés</th><th scope="col" class="nombre">Questions retenues</th>
+            <th scope="col" class="nombre">Staffs suivis</th><th scope="col" class="nombre">Moyenne staffs</th>
           </tr>
         </thead>
         <tbody>
@@ -30,6 +31,8 @@ const nombre = (n: number | null) => (n === null ? '–' : String(n).replace('.'
             <td class="nombre">{{ l.exposes_faits }}</td>
             <td class="nombre">{{ nombre(l.moyenne_exposes) }}</td>
             <td class="nombre">{{ l.questions_retenues }}</td>
+            <td class="nombre">{{ l.staffs_suivis }} / {{ l.staffs_total }}</td>
+            <td class="nombre">{{ nombre(l.moyenne_staffs) }}</td>
           </tr>
         </tbody>
       </table>

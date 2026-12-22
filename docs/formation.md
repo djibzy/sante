@@ -26,6 +26,37 @@ reviennent s'entraîner.
 - **Équipe** (`/equipe/membres`) : la gestion donne les deux rôles, par Comptes ; personne ne change
   les siens. Le premier rôle se donne en ligne de commande.
 
+## Staffs : la communauté dans Telegram
+
+Décision D70. Une séance de 35 minutes au plus, dans un groupe Telegram, conduite par le bot :
+exposé (5 min), questions (5), exercice (15 au plus, 3 par question), correction (10). Un groupe par
+année, ouvert à toutes les écoles ; une classe peut aussi avoir les siens.
+
+1. **Ouvrir** (`/equipe/communaute`) : la gestion ouvre l'année, crée le groupe Telegram et y ajoute
+   le bot avec le lien donné. La communauté existante se relie comme « entrée » : le bot y annonce,
+   rien de plus. Groupe à sujets : envoyer la commande dans le sujet où il doit écrire. Canal : y
+   publier le lien d'invitation montré à l'écran.
+2. **Entrer** : l'étudiant s'inscrit sur `/staffs` (année, école, filière), l'équipe l'accepte. Il
+   touche le lien du groupe ; le bot n'accepte que les inscrits acceptés dont Telegram est relié.
+3. **Proposer** un exposé (plan en trois points) ou un exercice. L'équipe retient à une date,
+   demande une correction ou refuse. L'étudiant écrit de 3 à 5 questions, à une seule bonne
+   réponse ; le professionnel de santé les valide. Sans relecture, la séance se fait sans exercice.
+4. **La veille** : annonce dans le groupe et à l'entrée. L'exposant confirme d'un bouton ; sans
+   réponse trois heures avant, l'équipe est prévenue. Sans confirmation, rien ne commence.
+5. **La séance** (`formation/conduite.py`, dans le service `formation-rappels`) : « Je suis là »
+   quinze minutes avant ; seul l'exposant écrit pendant l'exposé ; réponses privées, par boutons ;
+   correction puis groupe ouvert. L'équipe peut passer à la suite, prolonger ou arrêter
+   (`/equipe/promotions/<id>/staffs`). Plus de dix minutes de panne : la séance s'arrête, la parole
+   revient au groupe, l'équipe est prévenue.
+6. **Après** : chacun reçoit son résultat en privé ; l'exercice est à refaire dans l'espace ;
+   l'équipe note l'exposé, que seul l'exposant voit.
+
+Le nom, l'école et la filière d'un exposant sont annoncés dans le groupe et à l'entrée ; le formulaire le dit
+avant l'envoi. Jamais le cas d'un vrai patient : rappelé à l'entrée et dans l'exercice, et tenu par
+l'équipe et la relecture, car le bot ne lit pas ce qui s'écrit dans le groupe.
+
+Parcours rejouable, avec un Telegram imité : `web/formation/essais/staffs.py`.
+
 ## Pack examen et abonnement école
 
 Décision D56. Les prix proposés (5 000 et 2 000 FCFA) sont à tester ; tout se change à l'écran.
@@ -93,6 +124,9 @@ bot la commande `/etudiants`. Vide, le bot ne change pas. Voir [telegram.md](tel
 - [x] Supprimer son compte Yasal depuis Bibou ou Campagnes efface aussi les données de Formation.
 - [ ] La notice (`web/formation/app/pages/confidentialite.vue`) : la faire relire, et y ajouter le
   responsable du traitement, son contact et la durée de conservation.
+- [ ] Staffs : mettre cette version en ligne **avant** d'ajouter le bot à un groupe (l'ancienne y
+  répondrait à chaque message). Commencer par une année et quatre exposés, avec un vrai groupe :
+  seul un Telegram imité a été essayé.
 - [ ] Avant de vendre un pack : assez de questions relues, le numéro où payer, et les conditions de
   vente (remboursement, durée).
 - [ ] Une école, un professionnel de santé relecteur et les premières questions.

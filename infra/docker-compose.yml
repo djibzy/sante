@@ -103,6 +103,9 @@ services:
       COMPTES_TELEGRAM_MINI_APP_FORMATION: https://formation.${DOMAINE}/telegram
       # La commande /marche ouvre la boutique de la communauté.
       COMPTES_TELEGRAM_MINI_APP_MARCHE: https://marche.${DOMAINE}/telegram
+      # Les groupes des staffs : entrées et boutons appuyés sont transmis à Formation.
+      COMPTES_URL_FORMATION: http://formation:8000
+      COMPTES_CLE_SERVICES: ${CLE_SERVICES:-}
     depends_on:
       comptes: { condition: service_started }
 
