@@ -65,7 +65,7 @@ jobs:
     runs-on: ubuntu-24.04
     strategy:
       matrix:
-        app: [boutique, prestations, campagnes, formation, professionnels, marche]
+        app: [boutique, prestations, campagnes, formation, professionnels, marche, accueil]
     defaults:
       run:
         working-directory: web/${{ matrix.app }}
@@ -141,6 +141,7 @@ jobs:
             web/formation/package-lock.json
             web/professionnels/package-lock.json
             web/marche/package-lock.json
+            web/accueil/package-lock.json
       - name: Interfaces construites
         run: |
           (cd web/boutique && npm ci && npm run build)
@@ -149,6 +150,7 @@ jobs:
           (cd web/formation && npm ci && npm run build)
           (cd web/professionnels && npm ci && npm run build)
           (cd web/marche && npm ci && npm run build)
+          (cd web/accueil && npm ci && npm run build)
       - name: Bases, clés de signature, migrations, données de démonstration
         run: |
           PGPASSWORD=postgres psql -h localhost -U postgres -c "CREATE DATABASE comptes" \
@@ -181,6 +183,7 @@ jobs:
           (cd web/formation && PORT=3003 nohup node .output/server/index.mjs > ../../web-formation.log 2>&1 &)
           (cd web/professionnels && PORT=3004 nohup node .output/server/index.mjs > ../../web-professionnels.log 2>&1 &)
           (cd web/marche && PORT=3005 nohup node .output/server/index.mjs > ../../web-marche.log 2>&1 &)
+          (cd web/accueil && PORT=3006 nohup node .output/server/index.mjs > ../../web-accueil.log 2>&1 &)
           for _ in $(seq 60); do
             curl -sf localhost:8001/sante > /dev/null && curl -sf localhost:8002/sante > /dev/null \
               && curl -sf localhost:8003/sante > /dev/null && curl -sf localhost:8004/sante > /dev/null \
@@ -188,6 +191,7 @@ jobs:
               && curl -sf localhost:8005/sante > /dev/null && curl -sf localhost:3003/ > /dev/null \
               && curl -sf localhost:8006/sante > /dev/null && curl -sf localhost:3004/ > /dev/null \
               && curl -sf localhost:8007/sante > /dev/null && curl -sf localhost:3005/ > /dev/null \
+              && curl -sf localhost:3006/ > /dev/null \
               && curl -sf localhost:3002/ > /dev/null && break
             sleep 1
           done
@@ -231,12 +235,14 @@ jobs:
         run: uv run --with playwright==1.49.1 python web/professionnels/essais/parcours.py
       - name: Marché de bout en bout (boutique, produits, Bibou, commande, préparation)
         run: uv run --with playwright==1.49.1 python web/marche/essais/parcours.py
+      - name: Page d'accueil de Yasal Santé et ses liens vers chaque espace
+        run: uv run --with playwright==1.49.1 python web/accueil/essais/parcours.py
       - name: Journaux des services
         if: failure()
         run: >-
           tail -n 80 comptes.log boutique.log prestations.log campagnes.log web.log
           web-prestations.log web-campagnes.log formation.log web-formation.log
-          professionnels.log web-professionnels.log marche.log web-marche.log
+          professionnels.log web-professionnels.log marche.log web-marche.log web-accueil.log
 
   deploiement:
     name: Répétition du déploiement
@@ -268,7 +274,7 @@ jobs:
           sudo bash infra/installer.sh --equipe "70 00 00 10"
       - name: Noms des sites sur cette machine
         run: >-
-          echo "127.0.0.1 comptes.essai.localhost boutique.essai.localhost
+          echo "127.0.0.1 essai.localhost comptes.essai.localhost boutique.essai.localhost
           prestations.essai.localhost campagnes.essai.localhost formation.essai.localhost
           professionnels.essai.localhost marche.essai.localhost" | sudo tee -a /etc/hosts
       - uses: astral-sh/setup-uv@v6

@@ -72,3 +72,4 @@ ajoutant une nouvelle ligne qui la remplace, avec sa raison.
 - **Connexion** : numéro de téléphone (E.164, région par défaut ML) et mot de passe Argon2 ;
   verrouillage de 15 minutes après 5 échecs.
 - **Recherche du catalogue** : `unaccent` et `pg_trgm` dans PostgreSQL, sans moteur externe.
+| D63 | Un seul site pour le public : l'adresse principale du domaine ouvre la page d'accueil de Yasal Santé (`web/accueil/`), qui met Bibou et Campagnes en avant et mène aux autres espaces ; chaque espace garde son adresse, son service et sa base. Le marché et Professionnels y sont annoncés « Bientôt ». La page ne lit aucune API et ne recueille rien | Demandé par le fondateur (22 décembre 2026) : « un site, un bot Telegram ». Il a choisi la maquette du fil à linge. Une entrée commune ne demande pas de réécrire les produits. Le marché attend ses vendeurs, Professionnels l'avis du juriste : une adresse à remplir dans `AutresEspaces.vue` les ouvre. Réversible |

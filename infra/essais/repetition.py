@@ -42,8 +42,12 @@ if INTERNE:
 NUMERO_INCONNU = "équipe de Formation, numéro inconnu"
 
 
+ACCUEIL = "accueil"  # à l'adresse principale, sans nom devant
+
+
 def adresse(site: str, chemin: str = "/") -> str:
-    return f"https://{site}.{DOMAINE}{chemin}"
+    hote = DOMAINE if site == ACCUEIL else f"{site}.{DOMAINE}"
+    return f"https://{hote}{chemin}"
 
 
 def main() -> int:
@@ -69,7 +73,7 @@ def main() -> int:
         page = contexte.new_page()
 
         # 1. Les services répondent, chacun à son adresse.
-        for service in ("comptes", *SITES):
+        for service in ("comptes", ACCUEIL, *SITES):
             etape = f"état de {service}"
             reponse = page.request.get(adresse(service, "/sante"))
             if not reponse.ok:
@@ -90,7 +94,7 @@ def main() -> int:
                 erreurs.append(f"{etape} : /medias ne mène pas au service de {site}")
 
         # 2. Les pages d'entrée : en-têtes, bandeau d'essai, aucune erreur dans le navigateur.
-        for site in SITES:
+        for site in (ACCUEIL, *SITES):
             etape = f"accueil de {site}"
             reponse = page.goto(adresse(site), wait_until="networkidle")
             if reponse is None or not reponse.ok:
@@ -124,6 +128,12 @@ def main() -> int:
                 expect(bandeau).to_contain_text("Site d'essai")
             elif bandeau.count():
                 erreurs.append(f"{etape} : bandeau d'essai sur un site qui n'en est pas un")
+
+        # La page d'accueil mène aux espaces par leur vraie adresse.
+        etape = "liens de l'accueil"
+        page.goto(adresse(ACCUEIL), wait_until="networkidle")
+        page.get_by_role("link", name="Entrer dans la boutique").click()
+        page.wait_for_url(adresse("boutique"))
 
         # 3. Le catalogue de démonstration est chargé.
         etape = "catalogue de démonstration"

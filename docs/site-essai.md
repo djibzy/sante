@@ -135,8 +135,8 @@ site qui n'est pas marqué « site d'essai ».
 
 ## 7. Avec votre nom de domaine, puis l'ouverture
 
-Dès que le domaine est acheté, créez chez le vendeur six enregistrements de type A vers
-l'adresse de la machine. Pour continuer les essais sous votre nom : `comptes.essai`,
+Dès que le domaine est acheté, créez chez le vendeur huit enregistrements de type A vers
+l'adresse de la machine. Pour continuer les essais sous votre nom : `essai` (la page d'accueil), `comptes.essai`,
 `boutique.essai`, `prestations.essai`, `campagnes.essai`, `formation.essai`,
 `professionnels.essai` et `marche.essai`, puis
 
@@ -144,8 +144,8 @@ l'adresse de la machine. Pour continuer les essais sous votre nom : `comptes.ess
 sudo bash infra/installer.sh --domaine essai.votre-domaine.ml
 ```
 
-Le jour de l'ouverture, les six enregistrements sont `comptes`, `boutique`, `prestations`,
-`campagnes`, `formation`, `professionnels` et `marche`, et l'ordre compte :
+Le jour de l'ouverture, les huit enregistrements sont le nom du domaine lui-même (souvent noté `@` :
+la page d'accueil), `comptes`, `boutique`, `prestations`, `campagnes`, `formation`, `professionnels` et `marche`, et l'ordre compte :
 
 ```bash
 sudo bash infra/installer.sh --remise-a-zero                               # efface les données et les secrets d'essai
@@ -155,6 +155,10 @@ sudo bash infra/installer.sh --domaine votre-domaine.ml --production      # vrai
 Site déjà en ligne sous votre nom, installé avant Formation, Professionnels ou le marché : créez
 les enregistrements `formation`, `professionnels` et `marche` avant la mise à jour, sinon l'installation signale que ce site ne répond pas (les autres marchent).
 Leurs bases et leurs mots de passe se créent tout seuls.
+
+Site installé avant la page d'accueil : faites aussi mener l'adresse principale (`@`, ou `essai` pour un
+site d'essai) à la machine. Tant que ce n'est pas fait, la page d'accueil seule ne s'ouvre pas, et
+l'installation le signale sans s'arrêter.
 
 Changer d'adresse ferme les sessions ouvertes : chacun se reconnecte. Avant d'inviter le public, il
 reste à régler dans `infra/.env` ce que `infra/.env.example` décrit (compte SMS, coordonnées,
