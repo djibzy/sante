@@ -257,6 +257,16 @@ jobs:
           sudo bash infra/installer.sh
           [ "$avant" = "$(sudo sha256sum infra/.env)" ]
           [ "$(sudo stat -c '%a' infra/.env)" = "600" ]
+      - name: Un site ajouté au Caddyfile s'ouvre à la mise à jour
+        run: |
+          # Un nouveau fichier à la place de l'ancien, comme le fait « git pull ».
+          { cat infra/Caddyfile; printf '\nnouveau.{$DOMAINE} {\n\trespond "site ajouté"\n}\n'; } > infra/Caddyfile.essai
+          mv infra/Caddyfile.essai infra/Caddyfile
+          sudo bash infra/installer.sh
+          curl --silent --show-error --fail --insecure --retry 10 --retry-delay 2 --retry-all-errors \
+            --resolve nouveau.essai.localhost:443:127.0.0.1 https://nouveau.essai.localhost/ | grep -qx "site ajouté"
+          git checkout -- infra/Caddyfile
+          sudo bash infra/installer.sh
       - name: Compte créé sur le site, puis rôles de l'équipe
         run: |
           curl --silent --show-error --fail --insecure \

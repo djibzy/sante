@@ -468,10 +468,21 @@ done
 # « --build » : les services jumeaux (envoi, entretien) reprennent l'image qui vient d'être
 # construite ; sans lui, ils garderaient l'ancienne version après une mise à jour.
 dire "Démarrage (PostgreSQL et Caddy se téléchargent la première fois)"
+caddy_avant="$(compose ps --quiet caddy 2> /dev/null || true)"
 if ! compose up --detach --build --remove-orphans --quiet-pull > "$journal" 2>&1; then
   tail -n 40 "$journal"
   rm -f "$journal"
   arreter "le démarrage a échoué (voir ci-dessus). Souvent : un autre programme occupe déjà le port 80 ou 443 de la machine."
+fi
+# Compose ne voit pas qu'un fichier monté a changé, et « git pull » remplace le Caddyfile par un
+# nouveau fichier que le conteneur ouvert ne lit pas : sans ceci, un produit ajouté depuis
+# n'aurait ni site ni certificat. Les certificats sont dans un volume : ils restent.
+if [ -n "$caddy_avant" ] && [ "$caddy_avant" = "$(compose ps --quiet caddy)" ]; then
+  if ! compose up --detach --no-deps --force-recreate caddy > "$journal" 2>&1; then
+    tail -n 40 "$journal"
+    rm -f "$journal"
+    arreter "Caddy n'a pas redémarré (voir ci-dessus). Journaux : cd infra && docker compose logs --tail 50 caddy"
+  fi
 fi
 rm -f "$journal"
 
