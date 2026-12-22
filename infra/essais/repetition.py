@@ -39,6 +39,8 @@ if INTERNE:
     # le navigateur ne connaît pas, même toléré pour l'essai. Sur un serveur, il est public.
     IGNORES += ("SSL certificate error occurred when fetching the script",)
 
+NUMERO_INCONNU = "équipe de Formation, numéro inconnu"
+
 
 def adresse(site: str, chemin: str = "/") -> str:
     return f"https://{site}.{DOMAINE}{chemin}"
@@ -57,6 +59,8 @@ def main() -> int:
         etape = "ouverture"
 
         def noter(texte: str) -> None:
+            if etape == NUMERO_INCONNU and "404" in texte:
+                return  # le refus attendu : le navigateur l'écrit aussi dans la console
             if not any(i in texte for i in IGNORES):
                 erreurs.append(f"{etape} : {texte[:300]}")
 
@@ -152,6 +156,7 @@ def main() -> int:
         # Formation joint Comptes par le réseau interne : le numéro inconnu est dit par lui.
         page.goto(adresse("formation", "/equipe/membres"), wait_until="networkidle")
         page.get_by_label("Son numéro de téléphone").fill("79 99 99 99")
+        etape = NUMERO_INCONNU
         page.get_by_role("button", name="Donner ce rôle").click()
         expect(page.get_by_role("alert")).to_contain_text("ucun compte")
 
