@@ -46,18 +46,21 @@ logging.getLogger("httpx").setLevel(logging.WARNING)
 
 COMMANDES = [
     {"command": "start", "description": "Commencer"},
+    {"command": "menu", "description": "Tous les outils de Yasal Santé"},
     {"command": "boutique", "description": "Ouvrir la boutique Bibou"},
     {"command": "aide", "description": "Ce que je sais faire"},
     {"command": "delier", "description": "Ne plus relier ce Telegram à mon compte"},
 ]
 
 ACCUEIL = (
-    "Bonjour ! Je suis le bot de Yasal Santé.\n\n"
+    "Bonjour ! Je suis le bot de Yasal Santé. Choisissez ci-dessous ce que vous cherchez.\n\n"
     "Pour recevoir ici vos codes de connexion (mot de passe oublié) et, si vous êtes bénévole, "
     "vos rappels : sur le site, ouvrez « Mon compte », puis appuyez sur « Relier Telegram »."
 )
+MENU = "Tous les outils de Yasal Santé. Choisissez ce que vous cherchez."
 AIDE = (
     "Ce que je fais :\n"
+    "• je vous ouvre tous les outils de Yasal Santé : /menu ;\n"
     "• je vous envoie vos codes de connexion quand vous avez oublié votre mot de passe ;\n"
     "• je vous rappelle vos missions et vous transmets les annonces de votre équipe.\n\n"
     "Pour relier votre compte : « Mon compte » sur le site, puis « Relier Telegram ».\n"
@@ -79,16 +82,15 @@ ETUDIANTS = (
 )
 COMMANDE_ETUDIANTS = {"command": "etudiants", "description": "Ouvrir l'espace étudiants"}
 MARCHE = (
-    "La boutique de la communauté : les pharmacies et boutiques santé du quartier, et Bibou. "
+    "Le marché Yasal : les pharmacies et boutiques santé du quartier, et Bibou. "
     "Comparez les prix, commandez, payez à la réception.\n\n"
     "Vous avez une boutique ? Ouvrez-y votre espace vendeur."
 )
-COMMANDE_MARCHE = {"command": "marche", "description": "Ouvrir la boutique de la communauté"}
+COMMANDE_MARCHE = {"command": "marche", "description": "Ouvrir le marché"}
 
 
 def commandes(parametres: ParametresComptes) -> list[dict[str, str]]:
-    """Le menu du bot ; la boutique de la communauté et l'espace étudiants n'y paraissent qu'une
-    fois réglés."""
+    """Le menu du bot ; le marché et l'espace étudiants n'y paraissent qu'une fois réglés."""
     en_plus = []
     if parametres.telegram_mini_app_marche:
         en_plus.append(COMMANDE_MARCHE)
@@ -97,9 +99,27 @@ def commandes(parametres: ParametresComptes) -> list[dict[str, str]]:
     return [COMMANDES[0], *en_plus, *COMMANDES[1:]]
 
 
+def boutons_menu(parametres: ParametresComptes) -> list[dict[str, Any]]:
+    """Un bouton par outil réglé, dit par ce que la personne vient faire. Les mini-apps s'ouvrent
+    dans Telegram, les autres sites dans le navigateur."""
+    mini_apps = (
+        ("👕 Tenues et broderie (Bibou)", parametres.telegram_mini_app),
+        ("🛒 Acheter au marché", parametres.telegram_mini_app_marche),
+        ("🎓 Réviser (étudiants)", parametres.telegram_mini_app_formation),
+    )
+    sites = (
+        ("📣 Campagnes et bénévoles", parametres.telegram_site_campagnes),
+        ("🩺 Espace des professionnels", parametres.telegram_site_professionnels),
+        ("🏥 Linge et studio, pour les structures", parametres.telegram_site_prestations),
+    )
+    return [{"text": texte, "web_app": {"url": url}} for texte, url in mini_apps if url] + [
+        {"text": texte, "url": url} for texte, url in sites if url
+    ]
+
+
 def bouton_marche(parametres: ParametresComptes) -> dict[str, Any]:
     return {
-        "text": "Ouvrir la boutique de la communauté",
+        "text": "Ouvrir le marché",
         "web_app": {"url": parametres.telegram_mini_app_marche},
     }
 
@@ -161,10 +181,11 @@ class Telegram:
             )
         return corps.get("result")
 
-    async def envoyer(self, chat_id: int, texte: str, bouton: dict[str, Any] | None = None) -> None:
+    async def envoyer(self, chat_id: int, texte: str, *boutons: dict[str, Any]) -> None:
+        """Un message, et sous lui un bouton par ligne."""
         donnees: dict[str, Any] = {}
-        if bouton is not None:
-            donnees["reply_markup"] = {"inline_keyboard": [[bouton]]}
+        if boutons:
+            donnees["reply_markup"] = {"inline_keyboard": [[bouton] for bouton in boutons]}
         await self.appeler(
             "sendMessage",
             chat_id=chat_id,
@@ -341,18 +362,18 @@ async def traiter(
             )
         await bot.envoyer(chat_id, texte_relie(utilisateur.nom) if utilisateur else LIEN_INVALIDE)
     elif commande == "/start":
-        await bot.envoyer(chat_id, ACCUEIL, bouton_boutique(parametres))
-        if parametres.telegram_mini_app_marche:
-            await bot.envoyer(chat_id, MARCHE, bouton_marche(parametres))
-        if parametres.telegram_mini_app_formation:
-            await bot.envoyer(chat_id, ETUDIANTS, bouton_etudiants(parametres))
+        await bot.envoyer(chat_id, ACCUEIL, *boutons_menu(parametres))
+    elif commande == "/menu":
+        await bot.envoyer(chat_id, MENU, *boutons_menu(parametres))
     elif commande == "/marche" and parametres.telegram_mini_app_marche:
         await bot.envoyer(chat_id, MARCHE, bouton_marche(parametres))
     elif commande == "/etudiants" and parametres.telegram_mini_app_formation:
         await bot.envoyer(chat_id, ETUDIANTS, bouton_etudiants(parametres))
     elif commande == "/boutique":
-        bouton = bouton_boutique(parametres)
-        await bot.envoyer(chat_id, BOUTIQUE if bouton else BOUTIQUE_ABSENTE, bouton)
+        if bouton := bouton_boutique(parametres):
+            await bot.envoyer(chat_id, BOUTIQUE, bouton)
+        else:
+            await bot.envoyer(chat_id, BOUTIQUE_ABSENTE)
     elif commande == "/delier":
         async with sessions() as session:
             delie = await delier_conversation(session, chat_id)

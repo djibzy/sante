@@ -38,6 +38,13 @@ const groupes = (id: string) => GROUPES
   .map(g => ({ titre: g.titre, series: (series.value[id] ?? []).filter(s => g.etats.includes(s.etat)) }))
   .filter(g => g.series.length)
 
+// Le grand bouton : reprendre l'exercice commencé, sinon la révision du jour.
+function suite(id: string): { nom: string, lien: string, serie: boolean } {
+  const s = (series.value[id] ?? []).find(x => x.etat === 'commencee')
+  if (!s) return { nom: 'Continuer ma révision', lien: `/revision/${id}`, serie: false }
+  return { nom: `Reprendre « ${s.titre} »`, lien: `/${s.type === 'examen' ? 'examens' : 'series'}/${s.id}`, serie: true }
+}
+
 function precision(s: SerieEtudiant): string {
   const questions = `${s.nombre_questions} question${s.nombre_questions > 1 ? 's' : ''}`
   if (s.etat === 'a_venir') return `${questions} · ouvre le ${formaterDateHeure(s.ouvre_le)}`
@@ -82,7 +89,8 @@ function precision(s: SerieEtudiant): string {
           <template v-if="i.promotion.genre === 'pack'">
             <CommentPayer :inscription="i" />
             <div v-if="i.acces === 'ouvert'" class="boutons">
-              <NuxtLink :to="`/revision/${i.promotion.id}`" class="bouton">Réviser</NuxtLink>
+              <NuxtLink :to="suite(i.promotion.id).lien" class="bouton bouton-large">{{ suite(i.promotion.id).nom }}</NuxtLink>
+              <NuxtLink v-if="suite(i.promotion.id).serie" :to="`/revision/${i.promotion.id}`" class="bouton bouton-secondaire">Réviser</NuxtLink>
               <NuxtLink :to="`/progression/${i.promotion.id}`" class="bouton bouton-secondaire">Ma progression</NuxtLink>
             </div>
           </template>
@@ -98,13 +106,16 @@ function precision(s: SerieEtudiant): string {
           <template v-else>
             <p><strong>{{ i.pseudonyme }}</strong> · matricule <strong class="matricule">{{ i.matricule }}</strong></p>
             <div class="boutons">
-              <NuxtLink :to="`/revision/${i.promotion.id}`" class="bouton">Réviser</NuxtLink>
-              <NuxtLink :to="`/classement/${i.promotion.id}`" class="bouton bouton-secondaire">Classement</NuxtLink>
-              <NuxtLink :to="`/progression/${i.promotion.id}`" class="bouton bouton-secondaire">Ma progression</NuxtLink>
-              <NuxtLink :to="`/exposes/${i.promotion.id}`" class="bouton bouton-secondaire">Exposés</NuxtLink>
-              <NuxtLink :to="`/proposer/${i.promotion.id}`" class="bouton bouton-secondaire">Proposer une question</NuxtLink>
-              <a v-if="i.lien_telegram" :href="i.lien_telegram" target="_blank" rel="noopener" class="bouton bouton-secondaire">Groupe Telegram</a>
+              <NuxtLink :to="suite(i.promotion.id).lien" class="bouton bouton-large">{{ suite(i.promotion.id).nom }}</NuxtLink>
             </div>
+            <nav class="raccourcis" :aria-label="`Ma promotion ${nomPromotion(i.promotion)}`">
+              <NuxtLink v-if="suite(i.promotion.id).serie" :to="`/revision/${i.promotion.id}`">Réviser</NuxtLink>
+              <NuxtLink :to="`/classement/${i.promotion.id}`">Classement</NuxtLink>
+              <NuxtLink :to="`/progression/${i.promotion.id}`">Ma progression</NuxtLink>
+              <NuxtLink :to="`/exposes/${i.promotion.id}`">Exposés</NuxtLink>
+              <NuxtLink :to="`/proposer/${i.promotion.id}`">Proposer une question</NuxtLink>
+              <a v-if="i.lien_telegram" :href="i.lien_telegram" target="_blank" rel="noopener">Groupe Telegram</a>
+            </nav>
           </template>
         </header>
         <template v-if="montree(i)">
@@ -140,6 +151,8 @@ function precision(s: SerieEtudiant): string {
 .promotion header p { margin: 0 0 10px; }
 .promotion header h2 { margin-bottom: 2px; }
 .matricule { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.raccourcis { display: flex; flex-wrap: wrap; gap: 0 18px; margin-top: 8px; }
+.raccourcis a { min-height: 44px; display: inline-flex; align-items: center; font-weight: 650; }
 h3 { margin: 20px 0 8px; }
 .series { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
 .series li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; padding: 14px 16px; }

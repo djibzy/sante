@@ -103,6 +103,10 @@ services:
       COMPTES_TELEGRAM_MINI_APP_FORMATION: https://formation.${DOMAINE}/telegram
       # La commande /marche ouvre la boutique de la communauté.
       COMPTES_TELEGRAM_MINI_APP_MARCHE: https://marche.${DOMAINE}/telegram
+      # Le menu du bot (/start, /menu) : un bouton par outil.
+      COMPTES_TELEGRAM_SITE_CAMPAGNES: https://campagnes.${DOMAINE}
+      COMPTES_TELEGRAM_SITE_PROFESSIONNELS: https://professionnels.${DOMAINE}
+      COMPTES_TELEGRAM_SITE_PRESTATIONS: https://prestations.${DOMAINE}
     depends_on:
       comptes: { condition: service_started }
 

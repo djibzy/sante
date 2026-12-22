@@ -46,13 +46,6 @@ async function valider() {
           <input id="mot-de-passe" v-model="formulaire.mot_de_passe" type="password" autocomplete="new-password" required minlength="8">
           <span class="aide">8 caractères au moins.</span>
         </div>
-        <div class="champ">
-          <label for="langue">Langue</label>
-          <select id="langue" v-model="formulaire.langue">
-            <option value="fr">Français</option>
-            <option value="bm">Bambara</option>
-          </select>
-        </div>
         <label class="accord">
           <input v-model="formulaire.accepte_conditions" type="checkbox" required>
           <span>

@@ -535,7 +535,7 @@ def examen_et_revision(controle: Controle, page: Page) -> None:
     controle.etape = "revision"
     aller(page, "/espace")
     page.locator("section.promotion").filter(has_text="Pack examen").get_by_role(
-        "link", name="Réviser"
+        "link", name="Continuer ma révision"
     ).click()
     # La question ratée à l'examen vient d'abord.
     expect(page.locator("legend")).to_have_text(enonce)

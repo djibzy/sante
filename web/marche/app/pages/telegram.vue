@@ -2,7 +2,7 @@
 // Entrée de la mini-app Telegram (commande /marche du bot). Un compte relié au bot s'ouvre tout
 // seul ; sinon la personne achète sans compte, ou se connecte une fois, et ce Telegram est alors
 // relié à son compte. Un compte de l'équipe se connecte toujours avec son mot de passe.
-useSeoMeta({ title: 'La boutique dans Telegram', robots: 'noindex' })
+useSeoMeta({ title: 'Le marché dans Telegram', robots: 'noindex' })
 const route = useRoute()
 const initData = useInitData()
 const { utilisateur, attendre, connexionTelegram, lierTelegram } = useSession()
@@ -38,14 +38,14 @@ onMounted(async () => {
 <template>
   <section class="page-compte">
     <div class="carte">
-      <h1>La boutique dans Telegram</h1>
+      <h1>Le marché dans Telegram</h1>
       <div v-if="erreur" class="alerte alerte-erreur" role="alert">{{ erreur }}</div>
       <div v-if="message" class="alerte alerte-succes" role="status">{{ message }}</div>
 
-      <p v-if="etat === 'chargement'" class="aide" role="status">Ouverture de la boutique…</p>
+      <p v-if="etat === 'chargement'" class="aide" role="status">Ouverture du marché…</p>
       <template v-else-if="etat === 'hors-telegram'">
         <p>Cette page s'ouvre depuis le bot Telegram de Yasal Santé, avec la commande /marche.</p>
-        <NuxtLink to="/" class="bouton bouton-large">Aller à la boutique</NuxtLink>
+        <NuxtLink to="/" class="bouton bouton-large">Aller au marché</NuxtLink>
       </template>
       <template v-else-if="etat === 'choix'">
         <p>Bienvenue ! Vous pouvez commander tout de suite, sans compte.</p>

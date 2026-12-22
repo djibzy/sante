@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { Boutique, Categorie, PageProduits } from '~/types/marche'
 
-useHead({ titleTemplate: null, title: 'Yasal Santé boutique : les boutiques santé du quartier' })
+useHead({ titleTemplate: null, title: 'Le marché Yasal : les boutiques santé du quartier' })
 const [{ data: categories }, { data: produits, error }, { data: boutiques }] = await Promise.all([
   useMarcheFetch<Categorie[]>('/api/v1/categories'),
   useMarcheFetch<PageProduits>('/api/v1/produits', { query: { par_page: 12 } }),
