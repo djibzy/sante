@@ -108,6 +108,10 @@ jobs:
       FORMATION_URL_COMPTES: http://localhost:8001
       PROFESSIONNELS_CLE_SERVICES: cle-des-parcours-de-l-integration-continue
       PROFESSIONNELS_URL_COMPTES: http://localhost:8001
+      # Bot d'essai, sans valeur : il signe les données de la mini-app ; aucun appel à Telegram.
+      COMPTES_TELEGRAM_JETON: 123456:jeton-d-essai-sans-valeur
+      COMPTES_TELEGRAM_BOT: EssaiBot
+      COMPTES_TELEGRAM_API: http://localhost:9
       PRESTATIONS_URL_PUBLIQUE: http://localhost:3001
       BOUTIQUE_PAIEMENT_MOBILE: simulation
       NUXT_PUBLIC_WHATSAPP: "22376000000"
@@ -197,6 +201,8 @@ jobs:
         run: uvx --from playwright==1.49.1 playwright install --with-deps chromium
       - name: Balayage des pages et gestes essentiels
         run: uv run --with playwright==1.49.1 python web/boutique/essais/balayage.py
+      - name: Bibou ouverte depuis Telegram (compte relié reconnu)
+        run: uv run --with playwright==1.49.1 python web/boutique/essais/telegram.py
       - name: Entretien du linge de bout en bout
         run: uv run --with playwright==1.49.1 python web/prestations/essais/parcours.py
       - name: Campagne de bout en bout, sous chaque rôle
