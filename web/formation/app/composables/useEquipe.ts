@@ -13,3 +13,4 @@ export function useEquipe() {
 
 /** Les packs déjà ouverts dans l'onglet : leurs écrans ont moins d'onglets qu'une classe. */
 export const usePacksConnus = () => useState<string[]>('formation-packs', () => [])
+export const useCommunautesConnues = () => useState<string[]>('formation-communautes', () => [])

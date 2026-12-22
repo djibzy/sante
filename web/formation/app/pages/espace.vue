@@ -71,6 +71,7 @@ function precision(s: SerieEtudiant): string {
         <p>Demandez le code à l'équipe ou à votre responsable de classe.</p>
         <div class="boutons">
           <NuxtLink to="/rejoindre" class="bouton">Entrer le code</NuxtLink>
+          <NuxtLink to="/staffs" class="bouton bouton-secondaire">Rejoindre les staffs</NuxtLink>
           <NuxtLink to="/packs" class="bouton bouton-secondaire">Préparer mon examen seul</NuxtLink>
         </div>
       </div>
@@ -90,7 +91,7 @@ function precision(s: SerieEtudiant): string {
             Votre demande est envoyée. L'équipe la vérifie ; les exercices s'ouvriront ici ensuite.
           </p>
           <p v-else-if="i.statut === 'refusee'" class="alerte alerte-info" role="status">
-            Votre demande n'a pas été acceptée. Si c'est une erreur, parlez-en à votre responsable de classe.
+            Votre demande n'a pas été acceptée. Si c'est une erreur, parlez-en à l'équipe ou à votre responsable de classe.
           </p>
           <p v-else-if="i.acces === 'en_pause'" class="alerte alerte-info" role="status">
             L'abonnement de votre école est terminé. Vos résultats sont gardés : vous les retrouverez quand elle le renouvellera.
@@ -98,10 +99,14 @@ function precision(s: SerieEtudiant): string {
           <template v-else>
             <p><strong>{{ i.pseudonyme }}</strong> · matricule <strong class="matricule">{{ i.matricule }}</strong></p>
             <div class="boutons">
-              <NuxtLink :to="`/revision/${i.promotion.id}`" class="bouton">Réviser</NuxtLink>
+              <NuxtLink v-if="i.promotion.genre === 'communaute'" :to="`/staffs/${i.promotion.id}`" class="bouton">Voir les staffs</NuxtLink>
+              <NuxtLink :to="`/revision/${i.promotion.id}`" class="bouton" :class="{ 'bouton-secondaire': i.promotion.genre === 'communaute' }">Réviser</NuxtLink>
               <NuxtLink :to="`/classement/${i.promotion.id}`" class="bouton bouton-secondaire">Classement</NuxtLink>
               <NuxtLink :to="`/progression/${i.promotion.id}`" class="bouton bouton-secondaire">Ma progression</NuxtLink>
-              <NuxtLink :to="`/exposes/${i.promotion.id}`" class="bouton bouton-secondaire">Exposés</NuxtLink>
+              <template v-if="i.promotion.genre === 'classe'">
+                <NuxtLink :to="`/exposes/${i.promotion.id}`" class="bouton bouton-secondaire">Exposés</NuxtLink>
+                <NuxtLink :to="`/staffs/${i.promotion.id}`" class="bouton bouton-secondaire">Staffs</NuxtLink>
+              </template>
               <NuxtLink :to="`/proposer/${i.promotion.id}`" class="bouton bouton-secondaire">Proposer une question</NuxtLink>
               <a v-if="i.lien_telegram" :href="i.lien_telegram" target="_blank" rel="noopener" class="bouton bouton-secondaire">Groupe Telegram</a>
             </div>
@@ -130,7 +135,7 @@ function precision(s: SerieEtudiant): string {
           </template>
         </template>
       </section>
-      <p v-if="inscriptions?.length"><NuxtLink to="/rejoindre">Rejoindre une autre promotion</NuxtLink> · <NuxtLink to="/packs">Préparer mon examen</NuxtLink></p>
+      <p v-if="inscriptions?.length"><NuxtLink to="/rejoindre">Rejoindre une autre promotion</NuxtLink> · <NuxtLink to="/staffs">Les staffs</NuxtLink> · <NuxtLink to="/packs">Préparer mon examen</NuxtLink></p>
     </AccesCompte>
   </section>
 </template>

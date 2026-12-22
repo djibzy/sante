@@ -16,6 +16,10 @@ const { utilisateur } = useSession()
         <NuxtLink to="/connexion" class="bouton bouton-secondaire">J'ai déjà un compte</NuxtLink>
       </template>
     </div>
+    <NuxtLink to="/staffs" class="carte bloc staffs">
+      <strong>Les staffs, ouverts à toutes les écoles</strong>
+      <span>Chaque semaine, un étudiant présente un sujet, puis on fait l'exercice et on corrige ensemble, dans Telegram.</span>
+    </NuxtLink>
     <p><NuxtLink to="/packs">Seul, sans votre école ? Voir les packs pour préparer l'examen</NuxtLink></p>
     <h2>Comment ça marche</h2>
     <ol class="etapes">
@@ -29,5 +33,7 @@ const { utilisateur } = useSession()
 
 <style scoped>
 .accroche { font-size: 1.15rem; max-width: 34em; }
+.staffs { display: grid; gap: 4px; margin-top: 20px; border-left: 5px solid var(--or-du-mali); color: inherit; text-decoration: none; }
+.staffs strong { font-family: var(--police-titres); font-size: 1.15rem; }
 .etapes { padding-left: 1.3em; display: grid; gap: 10px; }
 </style>

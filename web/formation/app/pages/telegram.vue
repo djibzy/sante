@@ -9,7 +9,9 @@ const { utilisateur, attendre, connexionTelegram, lierTelegram } = useSession()
 const etat = ref<'chargement' | 'hors-telegram' | 'choix' | 'connexion-requise' | 'pret'>('chargement')
 const erreur = ref('')
 const message = ref('')
-const retour = encodeURIComponent('/telegram?relier=1')
+// Le bouton « Rejoindre les staffs » du bot ajoute « vers=staffs ».
+const suite = route.query.vers === 'staffs' ? '/staffs' : '/espace'
+const retour = encodeURIComponent(`/telegram?relier=1${suite === '/staffs' ? '&vers=staffs' : ''}`)
 
 const codeErreur = (e: unknown) => (e as { data?: { detail?: { code?: string } } })?.data?.detail?.code
 
@@ -32,7 +34,7 @@ onMounted(async () => {
     if (code !== 'non_relie' && code !== 'connexion_requise') erreur.value = messageErreur(e)
     etat.value = utilisateur.value ? 'pret' : code === 'connexion_requise' ? 'connexion-requise' : 'choix'
   }
-  if (etat.value === 'pret' && !message.value && !erreur.value) await navigateTo('/espace', { replace: true })
+  if (etat.value === 'pret' && !message.value && !erreur.value) await navigateTo(suite, { replace: true })
 })
 </script>
 
@@ -55,9 +57,9 @@ onMounted(async () => {
       </template>
       <template v-else-if="etat === 'connexion-requise'">
         <p>Votre compte se connecte avec son mot de passe.</p>
-        <NuxtLink :to="`/connexion?retour=${encodeURIComponent('/espace')}`" class="bouton bouton-large">Me connecter</NuxtLink>
+        <NuxtLink :to="`/connexion?retour=${encodeURIComponent(suite)}`" class="bouton bouton-large">Me connecter</NuxtLink>
       </template>
-      <NuxtLink v-else to="/espace" class="bouton bouton-large">Aller à mon espace</NuxtLink>
+      <NuxtLink v-else :to="suite" class="bouton bouton-large">{{ suite === '/staffs' ? 'Aller aux staffs' : 'Aller à mon espace' }}</NuxtLink>
     </div>
   </section>
 </template>
