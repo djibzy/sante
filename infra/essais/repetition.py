@@ -28,7 +28,15 @@ DOMAINE = os.environ.get("REPETITION_DOMAINE", "essai.localhost")
 TELEPHONE = os.environ.get("REPETITION_TELEPHONE", "70 00 00 10")
 MOT_DE_PASSE = os.environ.get("REPETITION_MOT_DE_PASSE", "campagnes-equipe-2026")
 ESSAI = os.environ.get("REPETITION_SITE_ESSAI", "true") == "true"
-SITES = ("boutique", "prestations", "campagnes", "formation", "professionnels", "marche")
+SITES = (
+    "boutique",
+    "prestations",
+    "campagnes",
+    "formation",
+    "professionnels",
+    "marche",
+    "annuaire",
+)
 # Les sites qui s'ouvrent aussi dans Telegram (mini-app).
 MINI_APPS = ("boutique", "formation", "marche")
 INTERNE = DOMAINE.endswith("localhost")  # Caddy signe lui-même : certificats inconnus du navigateur
@@ -180,6 +188,13 @@ def main() -> int:
         page.get_by_role("button", name="Relire le catalogue de Bibou").click()
         expect(page.locator(".alerte-succes")).to_contain_text("articles repris")
         expect(page.get_by_role("heading", name="Bibou")).to_be_visible()
+
+        # Aucune fiche d'essai : le public lit que l'annuaire se remplit, l'équipe que tout va.
+        etape = "équipe de l'annuaire"
+        page.goto(adresse("annuaire"), wait_until="networkidle")
+        expect(page.get_by_role("heading", name="L'annuaire se remplit")).to_be_visible()
+        page.goto(adresse("annuaire", "/equipe"), wait_until="networkidle")
+        expect(page.get_by_text("Tout est à jour")).to_be_visible()
 
         # 5. Se déconnecter de Bibou ferme la session partout.
         etape = "déconnexion partagée"

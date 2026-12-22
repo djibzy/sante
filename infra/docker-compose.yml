@@ -27,6 +27,7 @@ services:
       FORMATION_DB_MOT_DE_PASSE: ${FORMATION_DB_MOT_DE_PASSE:?relancer infra/installer.sh, qui le tire au hasard}
       PROFESSIONNELS_DB_MOT_DE_PASSE: ${PROFESSIONNELS_DB_MOT_DE_PASSE:?relancer infra/installer.sh, qui le tire au hasard}
       MARCHE_DB_MOT_DE_PASSE: ${MARCHE_DB_MOT_DE_PASSE:?relancer infra/installer.sh, qui le tire au hasard}
+      ANNUAIRE_DB_MOT_DE_PASSE: ${ANNUAIRE_DB_MOT_DE_PASSE:?relancer infra/installer.sh, qui le tire au hasard}
     volumes:
       - donnees-postgres:/var/lib/postgresql/data
       - ./postgres-init.sh:/docker-entrypoint-initdb.d/init.sh:ro
@@ -49,7 +50,7 @@ services:
       # Chiffre au repos la clé du second code ; écrite une fois par infra/installer.sh.
       COMPTES_SECOND_FACTEUR_CLE: ${COMPTES_SECOND_FACTEUR_CLE:?relancer infra/installer.sh, qui la tire au hasard}
       COMPTES_COOKIE_DOMAINE: .${DOMAINE}
-      COMPTES_CORS_ORIGINES: '["https://boutique.${DOMAINE}", "https://prestations.${DOMAINE}", "https://campagnes.${DOMAINE}", "https://formation.${DOMAINE}", "https://professionnels.${DOMAINE}", "https://marche.${DOMAINE}"]'
+      COMPTES_CORS_ORIGINES: '["https://boutique.${DOMAINE}", "https://prestations.${DOMAINE}", "https://campagnes.${DOMAINE}", "https://formation.${DOMAINE}", "https://professionnels.${DOMAINE}", "https://marche.${DOMAINE}", "https://annuaire.${DOMAINE}"]'
       # Codes « mot de passe oublié » : même compte SMS que la boutique.
       COMPTES_SMS_FOURNISSEUR: ${SMS_FOURNISSEUR:-journal}
       COMPTES_SMS_EXPEDITEUR: ${SMS_EXPEDITEUR:-}
@@ -382,6 +383,27 @@ services:
     depends_on:
       professionnels: { condition: service_started }
 
+  # L'annuaire des centres de santé, vérifiés un par un par l'équipe.
+  annuaire:
+    build:
+      context: ..
+      dockerfile: infra/python.Dockerfile
+      args: { SERVICE: annuaire }
+    restart: unless-stopped
+    logging: *journaux
+    environment:
+      ANNUAIRE_ENVIRONNEMENT: production
+      ANNUAIRE_DATABASE_URL: postgresql+asyncpg://annuaire:${ANNUAIRE_DB_MOT_DE_PASSE}@postgres:5432/annuaire
+      ANNUAIRE_JWT_CLE_PUBLIQUE: ${BOUTIQUE_JWT_CLE_PUBLIQUE:?}
+      ANNUAIRE_CORS_ORIGINES: '["https://annuaire.${DOMAINE}"]'
+      # « true » : l'équipe de l'annuaire se connecte avec le second code.
+      ANNUAIRE_SECOND_FACTEUR_EXIGE: ${ANNUAIRE_SECOND_FACTEUR_EXIGE:-false}
+      # Rôles de l'équipe : donnés à travers le service Comptes.
+      ANNUAIRE_URL_COMPTES: http://comptes:8000
+      ANNUAIRE_CLE_SERVICES: ${CLE_SERVICES:-}
+    depends_on:
+      postgres: { condition: service_healthy }
+
   # Le marché : la boutique de la communauté, plusieurs vendeurs dont Bibou.
   marche:
     build:
@@ -535,6 +557,23 @@ services:
       NUXT_PUBLIC_DOMAINE: ${DOMAINE}
     depends_on: [marche]
 
+  web-annuaire:
+    build:
+      context: ../web
+      dockerfile: ../infra/web.Dockerfile
+      args: { APP: annuaire }
+    restart: unless-stopped
+    logging: *journaux
+    environment:
+      NUXT_API_ANNUAIRE_INTERNE: http://annuaire:8000
+      NUXT_PUBLIC_API_ANNUAIRE: https://annuaire.${DOMAINE}
+      NUXT_PUBLIC_API_COMPTES: https://comptes.${DOMAINE}
+      NUXT_PUBLIC_SITE_ACCUEIL: https://${DOMAINE}
+      NUXT_PUBLIC_SITE_BOUTIQUE: https://boutique.${DOMAINE}
+      NUXT_PUBLIC_WHATSAPP: ${WHATSAPP:-}
+      NUXT_PUBLIC_SITE_ESSAI: ${SITE_ESSAI:-}
+    depends_on: [annuaire]
+
   # La page d'accueil de Yasal Santé, à l'adresse principale du domaine.
   web-accueil:
     build:
@@ -566,7 +605,7 @@ services:
       PGHOST: postgres
       PGUSER: postgres
       PGPASSWORD: ${POSTGRES_PASSWORD:?}
-      BASES: comptes boutique prestations campagnes formation professionnels marche
+      BASES: comptes boutique prestations campagnes formation professionnels marche annuaire
       JOURS_CONSERVES: 14
       # Copie chiffrée hors du serveur (vide : sauvegardes seulement sur le serveur).
       COPIE_DISTANTE: ${SAUVEGARDE_COPIE_DISTANTE:-}
@@ -601,7 +640,7 @@ services:
     logging: *journaux
     command: ["python", "-m", "socle.surveillance"]
     environment:
-      SURVEILLANCE_ADRESSES: https://comptes.${DOMAINE}/sante,https://boutique.${DOMAINE}/sante,https://prestations.${DOMAINE}/sante,https://campagnes.${DOMAINE}/sante,https://formation.${DOMAINE}/sante,https://professionnels.${DOMAINE}/sante,https://marche.${DOMAINE}/sante
+      SURVEILLANCE_ADRESSES: https://comptes.${DOMAINE}/sante,https://boutique.${DOMAINE}/sante,https://prestations.${DOMAINE}/sante,https://campagnes.${DOMAINE}/sante,https://formation.${DOMAINE}/sante,https://professionnels.${DOMAINE}/sante,https://marche.${DOMAINE}/sante,https://annuaire.${DOMAINE}/sante
       # Numéros E.164 à prévenir, séparés par des virgules. Pas de « :? » ici : Compose lit tout le
       # fichier, même pour un service qu'on ne lance pas, et refuserait de démarrer les autres.
       # Vide, la surveillance s'arrête d'elle-même en le disant.
@@ -626,7 +665,7 @@ services:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
       - caddy-donnees:/data
       - caddy-config:/config
-    depends_on: [comptes, boutique, web-boutique, prestations, web-prestations, campagnes, web-campagnes, formation, web-formation, professionnels, web-professionnels, marche, web-marche, web-accueil]
+    depends_on: [comptes, boutique, web-boutique, prestations, web-prestations, campagnes, web-campagnes, formation, web-formation, professionnels, web-professionnels, marche, web-marche, annuaire, web-annuaire, web-accueil]
 
 volumes:
   sauvegardes:

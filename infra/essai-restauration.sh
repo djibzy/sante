@@ -30,6 +30,7 @@ for base in $BASES; do
       formation) echo "   promotions : $(compter promotions "$essai"), inscriptions : $(compter inscriptions "$essai"), séries : $(compter series "$essai")" ;;
       professionnels) echo "   professionnels : $(compter profils "$essai"), annonces : $(compter annonces "$essai"), messages : $(compter messages "$essai")" ;;
       marche) echo "   boutiques : $(compter boutiques "$essai"), produits : $(compter produits "$essai"), commandes : $(compter commandes "$essai")" ;;
+      annuaire) echo "   centres : $(compter centres "$essai"), erreurs signalées : $(compter signalements "$essai")" ;;
     esac
   else
     echo "ÉCHEC ${base} : la restauration de $(basename "$dernier") a échoué" >&2

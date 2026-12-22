@@ -118,6 +118,22 @@ marche.{$DOMAINE} {
 	}
 }
 
+annuaire.{$DOMAINE} {
+	import securite
+	# La position du centre, quand l'équipe la prend sur place avec son téléphone.
+	header Permissions-Policy "camera=(), microphone=(), geolocation=(self)"
+	handle /sante {
+		reverse_proxy annuaire:8000
+	}
+
+	handle /api/* {
+		reverse_proxy annuaire:8000
+	}
+	handle {
+		reverse_proxy web-annuaire:3000
+	}
+}
+
 formation.{$DOMAINE} {
 	import securite-sans-x-frame
 	handle /sante {
