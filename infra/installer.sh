@@ -40,7 +40,7 @@ cd "$ici"
 
 PRODUITS="comptes boutique prestations campagnes formation professionnels marche"
 # Une image par ligne de construction ; les services jumeaux (envoi, entretien) la réutilisent.
-IMAGES="comptes boutique prestations campagnes formation professionnels marche web-boutique web-prestations web-campagnes web-formation web-professionnels web-marche sauvegarde"
+IMAGES="comptes boutique prestations campagnes formation professionnels marche web-boutique web-prestations web-campagnes web-formation web-professionnels web-marche web-accueil sauvegarde"
 ROLES_EQUIPE="boutique:admin prestations:admin campagnes:proprietaire formation:admin professionnels:admin marche:admin"
 
 domaine="" email="" telephone="" action="installer" demo="" marque="" memoire_d_appoint="oui" telegram=""
@@ -151,6 +151,13 @@ verifier() {
       note "✗ https://$produit.$domaine ne répond pas en HTTPS"
     fi
   done
+  # La page d'accueil est à l'adresse principale. Elle ne bloque pas la mise à jour d'un serveur
+  # installé avant elle, dont le domaine peut encore mener ailleurs.
+  if interroger "$domaine" /sante; then
+    note "✓ https://$domaine (accueil)"
+  else
+    note "! https://$domaine (accueil) ne répond pas encore : le nom $domaine doit mener à cette machine."
+  fi
   for produit in boutique prestations campagnes formation professionnels marche; do
     interroger "$produit.$domaine" / || manque="$manque page-$produit"
   done
@@ -504,6 +511,7 @@ if [ -n "$demo" ]; then
 fi
 
 dire "C'est en ligne"
+note "Accueil Yasal Santé   https://$domaine"
 note "Bibou (boutique)      https://boutique.$domaine"
 note "Prestations (linge)   https://prestations.$domaine"
 note "Campagnes             https://campagnes.$domaine"

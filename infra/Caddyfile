@@ -28,6 +28,12 @@
 	header X-Frame-Options DENY
 }
 
+# L'adresse principale : la page d'accueil de Yasal Santé, qui mène à chaque espace.
+{$DOMAINE} {
+	import securite
+	reverse_proxy web-accueil:3000
+}
+
 comptes.{$DOMAINE} {
 	import securite
 	# Routes entre services (écrire par le bot Telegram) : jamais depuis l'extérieur.

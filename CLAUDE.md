@@ -32,7 +32,8 @@ campagnes, puis orientation médicale) sur un socle commun. Références :
   `web/campagnes/` celle de Campagnes (port 3002 ; son `package-lock.json` reprend celui de
   `web/prestations/` : installer avec `npm ci`), `web/formation/` celle de Formation (port 3003,
   même `package-lock.json`), `web/professionnels/` celle des professionnels (port 3004, de même),
-  `web/marche/` celle du marché (port 3005, de même)
+  `web/marche/` celle du marché (port 3005, de même),
+  `web/accueil/` la page d'accueil de Yasal Santé, à l'adresse principale du domaine (port 3006, de même)
 - `infra/` : Docker Compose, Caddy, `installer.sh` (installe, met à jour ou vérifie tout d'une
   commande ; site d'essai sans nom de domaine : `docs/site-essai.md` ; second code exigé et
   accès SSH par clé avec retour arrière automatique : `docs/securiser-serveur.md`,
