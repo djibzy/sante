@@ -1,0 +1,114 @@
+<script setup lang="ts">
+import type { Inscription, SerieEtudiant } from '~/types/formation'
+
+// Le tableau de bord de l'étudiant : pour chaque promotion, son matricule, le groupe Telegram,
+// puis ce qu'il y a à faire, ce qui vient et ce qui est passé.
+useSeoMeta({ title: 'Mon espace', robots: 'noindex' })
+const { appeler } = useApiFormation()
+const inscriptions = ref<Inscription[] | null>(null)
+const series = ref<Record<string, SerieEtudiant[]>>({})
+const erreur = ref('')
+
+async function charger() {
+  try {
+    const liste = await appeler<Inscription[]>('/api/v1/inscriptions')
+    const actives = liste.filter(i => i.statut === 'acceptee')
+    const recues = await Promise.all(actives.map(i => appeler<SerieEtudiant[]>(`/api/v1/promotions/${i.promotion.id}/series`)))
+    series.value = Object.fromEntries(actives.map((i, n) => [i.promotion.id, recues[n]!]))
+    inscriptions.value = liste
+  } catch (e) {
+    erreur.value = messageErreur(e)
+  }
+}
+
+const GROUPES = [
+  { titre: 'À faire', etats: ['ouverte', 'commencee'] },
+  { titre: 'Bientôt', etats: ['a_venir'] },
+  { titre: 'Terminé', etats: ['terminee', 'fermee'] },
+]
+const groupes = (id: string) => GROUPES
+  .map(g => ({ titre: g.titre, series: (series.value[id] ?? []).filter(s => g.etats.includes(s.etat)) }))
+  .filter(g => g.series.length)
+
+function precision(s: SerieEtudiant): string {
+  const questions = `${s.nombre_questions} question${s.nombre_questions > 1 ? 's' : ''}`
+  if (s.etat === 'a_venir') return `${questions} · ouvre le ${formaterDateHeure(s.ouvre_le)}`
+  if (s.etat === 'fermee') return 'Fermé, vous n\'y avez pas participé'
+  if (s.etat === 'terminee' && s.score === null) return `Envoyé · correction le ${formaterDateHeure(s.ferme_le!)}`
+  if (s.etat === 'terminee') return `Votre note : ${s.score} sur ${s.nombre_questions}`
+  const temps = s.secondes_par_question ? ` · ${s.secondes_par_question} s par question` : ''
+  return `${questions}${temps}${s.ferme_le ? ` · ferme le ${formaterDateHeure(s.ferme_le)}` : ''}`
+}
+</script>
+
+<template>
+  <section class="conteneur etroit">
+    <AccesCompte @pret="charger">
+      <h1>Mon espace</h1>
+      <div v-if="erreur" class="alerte alerte-erreur" role="alert">
+        {{ erreur }} <button type="button" class="bouton bouton-discret" @click="erreur = ''; charger()">Réessayer</button>
+      </div>
+      <p v-else-if="!inscriptions" class="aide" role="status">Chargement…</p>
+      <div v-else-if="!inscriptions.length" class="carte bloc">
+        <h2>Entrez dans votre promotion</h2>
+        <p>Demandez le code à l'équipe ou à votre responsable de classe.</p>
+        <NuxtLink to="/rejoindre" class="bouton">Entrer le code</NuxtLink>
+      </div>
+
+      <section v-for="i in inscriptions ?? []" :key="i.id" class="promotion">
+        <header class="carte bloc">
+          <h2>{{ nomPromotion(i.promotion) }}</h2>
+          <p class="aide">{{ i.promotion.ecole }}</p>
+          <p v-if="i.statut === 'en_attente'" class="alerte alerte-info" role="status">
+            Votre demande est envoyée. L'équipe la vérifie ; les exercices s'ouvriront ici ensuite.
+          </p>
+          <p v-else-if="i.statut === 'refusee'" class="alerte alerte-info" role="status">
+            Votre demande n'a pas été acceptée. Si c'est une erreur, parlez-en à votre responsable de classe.
+          </p>
+          <template v-else>
+            <p><strong>{{ i.pseudonyme }}</strong> · matricule <strong class="matricule">{{ i.matricule }}</strong></p>
+            <div class="boutons">
+              <NuxtLink :to="`/classement/${i.promotion.id}`" class="bouton bouton-secondaire">Classement</NuxtLink>
+              <NuxtLink :to="`/progression/${i.promotion.id}`" class="bouton bouton-secondaire">Ma progression</NuxtLink>
+              <NuxtLink :to="`/exposes/${i.promotion.id}`" class="bouton bouton-secondaire">Exposés</NuxtLink>
+              <NuxtLink :to="`/proposer/${i.promotion.id}`" class="bouton bouton-secondaire">Proposer une question</NuxtLink>
+              <a v-if="i.lien_telegram" :href="i.lien_telegram" target="_blank" rel="noopener" class="bouton bouton-secondaire">Groupe Telegram</a>
+            </div>
+          </template>
+        </header>
+        <template v-if="i.statut === 'acceptee'">
+          <p v-if="!groupes(i.promotion.id).length" class="aide">Aucun exercice pour le moment. Revenez bientôt.</p>
+          <template v-for="g in groupes(i.promotion.id)" :key="g.titre">
+            <h3>{{ g.titre }}</h3>
+            <ul class="series">
+              <li v-for="s in g.series" :key="s.id" class="carte" :class="{ mensuelle: s.est_mensuelle }">
+                <div>
+                  <span class="aide">{{ nomSerie(s) }}</span>
+                  <strong>{{ s.titre }}</strong>
+                  <span class="aide">{{ precision(s) }}</span>
+                </div>
+                <NuxtLink v-if="s.etat === 'ouverte' || s.etat === 'commencee'" :to="`/series/${s.id}`" class="bouton">
+                  {{ s.etat === 'commencee' ? 'Reprendre' : 'Commencer' }}
+                </NuxtLink>
+                <NuxtLink v-else-if="s.score !== null" :to="`/resultat/${s.id}`" class="bouton bouton-secondaire">Correction</NuxtLink>
+              </li>
+            </ul>
+          </template>
+        </template>
+      </section>
+      <p v-if="inscriptions?.length"><NuxtLink to="/rejoindre">Rejoindre une autre promotion</NuxtLink></p>
+    </AccesCompte>
+  </section>
+</template>
+
+<style scoped>
+.promotion { margin-bottom: 32px; }
+.promotion header p { margin: 0 0 10px; }
+.promotion header h2 { margin-bottom: 2px; }
+.matricule { white-space: nowrap; font-variant-numeric: tabular-nums; }
+h3 { margin: 20px 0 8px; }
+.series { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.series li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; padding: 14px 16px; }
+.series li > div { display: grid; flex: 1 1 220px; }
+.mensuelle { border-left: 5px solid var(--or-du-mali); }
+</style>

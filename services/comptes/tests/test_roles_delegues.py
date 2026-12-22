@@ -80,3 +80,13 @@ async def test_jamais_un_role_d_ailleurs(app: FastAPI, client: AsyncClient) -> N
         assert (await changer(client, role)).status_code == 403
     assert (await changer(client, "boutique:admin", source="campagnes")).status_code == 403
     assert (await changer(client, "boutique:admin", telephone="12")).status_code == 422
+
+
+async def test_formation_ne_donne_que_ses_roles(app: FastAPI, client: AsyncClient) -> None:
+    app.state.parametres.cle_services = SecretStr(CLE)
+    await inscrire(client)
+    donne = await changer(client, "formation:relecteur", source="formation")
+    assert donne.json()["roles"] == ["formation:relecteur"]
+    for role in ("admin", "boutique:admin"):
+        assert (await changer(client, role, source="formation")).status_code == 403
+    assert (await changer(client, "formation:admin")).status_code == 403  # depuis la boutique

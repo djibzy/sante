@@ -1,16 +1,16 @@
 """Répétition du déploiement : ce que seul l'assemblage complet peut montrer.
 
 Après `infra/installer.sh`, les services tournent derrière Caddy comme sur le serveur : une
-adresse par produit, en HTTPS, un seul compte pour les trois sites. Ce contrôle ouvre un
+adresse par produit, en HTTPS, un seul compte pour tous les sites. Ce contrôle ouvre un
 navigateur et vérifie ce que les essais de chaque service ne voient pas :
 
 - chaque site répond en HTTPS par son nom, avec ses en-têtes de sécurité, et le HTTP y mène ;
 - aucune page d'entrée ne déclenche d'erreur (la politique de sécurité du contenu laisse passer
   les appels vers les autres sous-domaines, et rien d'autre) ;
 - le bandeau « site d'essai » est là, et les moteurs de recherche sont priés de passer ;
-- une seule connexion vaut pour les trois sites (cookie de session partagé entre sous-domaines),
+- une seule connexion vaut pour tous les sites (cookie de session partagé entre sous-domaines),
   les rôles donnés par `--equipe` ouvrent les écrans d'équipe de chaque produit, et se
-  déconnecter d'un site ferme la session des trois ;
+  déconnecter d'un site ferme la session de tous ;
 - le catalogue de démonstration de Bibou est chargé.
 
     REPETITION_DOMAINE=essai.localhost python infra/essais/repetition.py
@@ -28,7 +28,9 @@ DOMAINE = os.environ.get("REPETITION_DOMAINE", "essai.localhost")
 TELEPHONE = os.environ.get("REPETITION_TELEPHONE", "70 00 00 10")
 MOT_DE_PASSE = os.environ.get("REPETITION_MOT_DE_PASSE", "campagnes-equipe-2026")
 ESSAI = os.environ.get("REPETITION_SITE_ESSAI", "true") == "true"
-SITES = ("boutique", "prestations", "campagnes")
+SITES = ("boutique", "prestations", "campagnes", "formation")
+# Les sites qui s'ouvrent aussi dans Telegram (mini-app).
+MINI_APPS = ("boutique", "formation")
 INTERNE = DOMAINE.endswith("localhost")  # Caddy signe lui-même : certificats inconnus du navigateur
 # 401 : session absente avant la connexion. NUXT_E5002 : manifeste interrompu par la navigation.
 IGNORES: tuple[str, ...] = ("401", "NUXT_E5002")
@@ -36,6 +38,8 @@ if INTERNE:
     # Le travail hors ligne de Bibou (service worker) ne s'installe jamais sous un certificat que
     # le navigateur ne connaît pas, même toléré pour l'essai. Sur un serveur, il est public.
     IGNORES += ("SSL certificate error occurred when fetching the script",)
+
+NUMERO_INCONNU = "équipe de Formation, numéro inconnu"
 
 
 def adresse(site: str, chemin: str = "/") -> str:
@@ -55,6 +59,8 @@ def main() -> int:
         etape = "ouverture"
 
         def noter(texte: str) -> None:
+            if etape == NUMERO_INCONNU and "404" in texte:
+                return  # le refus attendu : le navigateur l'écrit aussi dans la console
             if not any(i in texte for i in IGNORES):
                 erreurs.append(f"{etape} : {texte[:300]}")
 
@@ -97,18 +103,18 @@ def main() -> int:
                 if nom not in entetes:
                     erreurs.append(f"{etape} : en-tête {nom} absent")
             # Qui peut afficher la page dans un cadre : personne, sauf Telegram sur le web pour
-            # Bibou (mini-app de vente) ; la politique de contenu le dit, X-Frame-Options aussi
+            # Bibou et Formation (mini-apps) ; la politique de contenu le dit, X-Frame-Options aussi
             # pour les autres sites.
             cadres = (
                 "frame-ancestors https://web.telegram.org"
-                if site == "boutique"
+                if site in MINI_APPS
                 else ("frame-ancestors 'none'")
             )
             if cadres not in entetes.get("content-security-policy", ""):
                 erreurs.append(f"{etape} : la politique de contenu ne dit pas « {cadres} »")
-            if site != "boutique" and entetes.get("x-frame-options") != "DENY":
+            if site not in MINI_APPS and entetes.get("x-frame-options") != "DENY":
                 erreurs.append(f"{etape} : en-tête x-frame-options absent")
-            if site == "boutique" and "x-frame-options" in entetes:
+            if site in MINI_APPS and "x-frame-options" in entetes:
                 erreurs.append(f"{etape} : x-frame-options empêcherait la mini-app Telegram")
             if f"https://comptes.{DOMAINE}" not in entetes.get("content-security-policy", ""):
                 erreurs.append(f"{etape} : la politique de contenu ne cite pas le service Comptes")
@@ -144,6 +150,15 @@ def main() -> int:
         etape = "équipe de Prestations"
         page.goto(adresse("prestations", "/equipe"), wait_until="networkidle")
         expect(page.get_by_role("heading", name="Bonjour")).to_be_visible()
+        etape = "équipe de Formation"
+        page.goto(adresse("formation", "/equipe"), wait_until="networkidle")
+        expect(page.get_by_role("heading", name="Promotions")).to_be_visible()
+        # Formation joint Comptes par le réseau interne : le numéro inconnu est dit par lui.
+        page.goto(adresse("formation", "/equipe/membres"), wait_until="networkidle")
+        page.get_by_label("Son numéro de téléphone").fill("79 99 99 99")
+        etape = NUMERO_INCONNU
+        page.get_by_role("button", name="Donner ce rôle").click()
+        expect(page.get_by_role("alert")).to_contain_text("ucun compte")
 
         # 5. Se déconnecter de Bibou ferme la session partout.
         etape = "déconnexion partagée"
@@ -163,8 +178,8 @@ def main() -> int:
         print(f"✗ {erreur}")
     if not erreurs:
         print(
-            f"Répétition du déploiement ({DOMAINE}) : quatre services en HTTPS, trois sites sans "
-            "erreur, une session pour les trois, écrans d'équipe ouverts, déconnexion partagée."
+            f"Répétition du déploiement ({DOMAINE}) : cinq services en HTTPS, quatre sites "
+            "sans erreur, une session pour tous, écrans d'équipe ouverts, déconnexion partagée."
         )
     return 1 if erreurs else 0
 

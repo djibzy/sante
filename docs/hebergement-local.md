@@ -29,8 +29,8 @@ sur `boutique.votre-domaine.ml`, le tunnel amène la demande à votre ordinateur
    (mots de passe et clé tirés au hasard, tout construit et lancé). La vérification finale du
    HTTPS se fait sur l'ordinateur : derrière un tunnel, elle peut échouer tant que le tunnel
    n'est pas en place.
-2. Installer le tunnel et lui indiquer les quatre adresses (`comptes.`, `boutique.`,
-   `prestations.`, `campagnes.`). Suivre la documentation du fournisseur du tunnel : ses écrans
+2. Installer le tunnel et lui indiquer les cinq adresses (`comptes.`, `boutique.`,
+   `prestations.`, `campagnes.`, `formation.`). Suivre la documentation du fournisseur du tunnel : ses écrans
    changent. Point d'attention : Caddy renvoie toute demande HTTP (port 80) vers le HTTPS
    (port 443). Un tunnel qui parle en HTTP au port 80 ferait donc tourner la page en boucle : le
    faire parler au port 443, avec le nom du site.

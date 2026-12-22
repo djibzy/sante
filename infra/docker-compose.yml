@@ -24,6 +24,7 @@ services:
       BOUTIQUE_DB_MOT_DE_PASSE: ${BOUTIQUE_DB_MOT_DE_PASSE:?}
       PRESTATIONS_DB_MOT_DE_PASSE: ${PRESTATIONS_DB_MOT_DE_PASSE:?}
       CAMPAGNES_DB_MOT_DE_PASSE: ${CAMPAGNES_DB_MOT_DE_PASSE:?}
+      FORMATION_DB_MOT_DE_PASSE: ${FORMATION_DB_MOT_DE_PASSE:?relancer infra/installer.sh, qui le tire au hasard}
     volumes:
       - donnees-postgres:/var/lib/postgresql/data
       - ./postgres-init.sh:/docker-entrypoint-initdb.d/init.sh:ro
@@ -46,7 +47,7 @@ services:
       # Chiffre au repos la clé du second code ; écrite une fois par infra/installer.sh.
       COMPTES_SECOND_FACTEUR_CLE: ${COMPTES_SECOND_FACTEUR_CLE:?relancer infra/installer.sh, qui la tire au hasard}
       COMPTES_COOKIE_DOMAINE: .${DOMAINE}
-      COMPTES_CORS_ORIGINES: '["https://boutique.${DOMAINE}", "https://prestations.${DOMAINE}", "https://campagnes.${DOMAINE}"]'
+      COMPTES_CORS_ORIGINES: '["https://boutique.${DOMAINE}", "https://prestations.${DOMAINE}", "https://campagnes.${DOMAINE}", "https://formation.${DOMAINE}"]'
       # Codes « mot de passe oublié » : même compte SMS que la boutique.
       COMPTES_SMS_FOURNISSEUR: ${SMS_FOURNISSEUR:-journal}
       COMPTES_SMS_EXPEDITEUR: ${SMS_EXPEDITEUR:-}
@@ -59,6 +60,8 @@ services:
       COMPTES_TELEGRAM_BOT: ${TELEGRAM_BOT:-}
       # Le bouton « Boutique » du bot ouvre la mini-app de vente de Bibou.
       COMPTES_TELEGRAM_MINI_APP: https://boutique.${DOMAINE}/telegram
+      # La commande /etudiants ouvre l'espace étudiants.
+      COMPTES_TELEGRAM_MINI_APP_FORMATION: https://formation.${DOMAINE}/telegram
       # Clé que les autres services présentent pour écrire par le bot (route /interne, fermée
       # par Caddy depuis l'extérieur). Tirée au hasard par infra/installer.sh.
       COMPTES_CLE_SERVICES: ${CLE_SERVICES:-}
@@ -92,6 +95,8 @@ services:
       COMPTES_ORANGE_CLIENT_SECRET: ${ORANGE_CLIENT_SECRET:-}
       # Le bouton « Boutique » du bot ouvre la mini-app de vente de Bibou.
       COMPTES_TELEGRAM_MINI_APP: https://boutique.${DOMAINE}/telegram
+      # La commande /etudiants ouvre l'espace étudiants.
+      COMPTES_TELEGRAM_MINI_APP_FORMATION: https://formation.${DOMAINE}/telegram
     depends_on:
       comptes: { condition: service_started }
 
@@ -289,6 +294,42 @@ services:
     depends_on:
       campagnes: { condition: service_started }
 
+  # Formation : promotions d'étudiants, exercices et quiz relus par un professionnel de santé.
+  formation:
+    build:
+      context: ..
+      dockerfile: infra/python.Dockerfile
+      args: { SERVICE: formation }
+    restart: unless-stopped
+    logging: *journaux
+    environment: &formation
+      FORMATION_ENVIRONNEMENT: production
+      FORMATION_DATABASE_URL: postgresql+asyncpg://formation:${FORMATION_DB_MOT_DE_PASSE}@postgres:5432/formation
+      FORMATION_JWT_CLE_PUBLIQUE: ${BOUTIQUE_JWT_CLE_PUBLIQUE:?}
+      # Bibou et Campagnes appellent Formation quand une personne y supprime son compte commun.
+      FORMATION_CORS_ORIGINES: '["https://formation.${DOMAINE}", "https://boutique.${DOMAINE}", "https://campagnes.${DOMAINE}"]'
+      # « true » : la gestion et les relecteurs se connectent avec le second code.
+      FORMATION_SECOND_FACTEUR_EXIGE: ${FORMATION_SECOND_FACTEUR_EXIGE:-false}
+      # Annonces par Telegram et rôles de l'équipe : par le service Comptes.
+      FORMATION_URL_COMPTES: http://comptes:8000
+      FORMATION_CLE_SERVICES: ${CLE_SERVICES:-}
+      FORMATION_URL_PUBLIQUE: https://formation.${DOMAINE}
+    depends_on:
+      postgres: { condition: service_healthy }
+
+  # Rappels aux étudiants reliés au bot : ouverture, fermeture proche, correction, exposé.
+  formation-rappels:
+    build:
+      context: ..
+      dockerfile: infra/python.Dockerfile
+      args: { SERVICE: formation }
+    restart: unless-stopped
+    logging: *journaux
+    command: ["python", "-m", "formation.rappels"]
+    environment: *formation
+    depends_on:
+      formation: { condition: service_started }
+
   web-boutique:
     build:
       context: ../web
@@ -301,6 +342,7 @@ services:
       NUXT_PUBLIC_API_BOUTIQUE: https://boutique.${DOMAINE}
       NUXT_PUBLIC_API_COMPTES: https://comptes.${DOMAINE}
       NUXT_PUBLIC_API_CAMPAGNES: https://campagnes.${DOMAINE}
+      NUXT_PUBLIC_API_FORMATION: https://formation.${DOMAINE}
       NUXT_PUBLIC_WHATSAPP: ${WHATSAPP:-}
       NUXT_PUBLIC_ADRESSE: ${ADRESSE_BOUTIQUE:-}
       NUXT_PUBLIC_HORAIRES: ${HORAIRES_BOUTIQUE:-}
@@ -337,10 +379,25 @@ services:
       NUXT_PUBLIC_API_CAMPAGNES: https://campagnes.${DOMAINE}
       NUXT_PUBLIC_API_COMPTES: https://comptes.${DOMAINE}
       NUXT_PUBLIC_API_BOUTIQUE: https://boutique.${DOMAINE}
+      NUXT_PUBLIC_API_FORMATION: https://formation.${DOMAINE}
       NUXT_PUBLIC_SITE_BOUTIQUE: https://boutique.${DOMAINE}
       NUXT_PUBLIC_TEXTES_JURIDIQUES_VALIDES: ${TEXTES_JURIDIQUES_VALIDES:-}
       NUXT_PUBLIC_SITE_ESSAI: ${SITE_ESSAI:-}
     depends_on: [campagnes]
+
+  web-formation:
+    build:
+      context: ../web
+      dockerfile: ../infra/web.Dockerfile
+      args: { APP: formation }
+    restart: unless-stopped
+    logging: *journaux
+    environment:
+      NUXT_PUBLIC_API_FORMATION: https://formation.${DOMAINE}
+      NUXT_PUBLIC_API_COMPTES: https://comptes.${DOMAINE}
+      NUXT_PUBLIC_SITE_BOUTIQUE: https://boutique.${DOMAINE}
+      NUXT_PUBLIC_SITE_ESSAI: ${SITE_ESSAI:-}
+    depends_on: [formation]
 
   # Sauvegarde de chaque base, chaque nuit, gardée 14 jours dans le volume « sauvegardes ».
   # À recopier régulièrement hors du serveur (voir docs/securite.md).
@@ -354,7 +411,7 @@ services:
       PGHOST: postgres
       PGUSER: postgres
       PGPASSWORD: ${POSTGRES_PASSWORD:?}
-      BASES: comptes boutique prestations campagnes
+      BASES: comptes boutique prestations campagnes formation
       JOURS_CONSERVES: 14
       # Copie chiffrée hors du serveur (vide : sauvegardes seulement sur le serveur).
       COPIE_DISTANTE: ${SAUVEGARDE_COPIE_DISTANTE:-}
@@ -389,7 +446,7 @@ services:
     logging: *journaux
     command: ["python", "-m", "socle.surveillance"]
     environment:
-      SURVEILLANCE_ADRESSES: https://comptes.${DOMAINE}/sante,https://boutique.${DOMAINE}/sante,https://prestations.${DOMAINE}/sante,https://campagnes.${DOMAINE}/sante
+      SURVEILLANCE_ADRESSES: https://comptes.${DOMAINE}/sante,https://boutique.${DOMAINE}/sante,https://prestations.${DOMAINE}/sante,https://campagnes.${DOMAINE}/sante,https://formation.${DOMAINE}/sante
       # Numéros E.164 à prévenir, séparés par des virgules. Pas de « :? » ici : Compose lit tout le
       # fichier, même pour un service qu'on ne lance pas, et refuserait de démarrer les autres.
       # Vide, la surveillance s'arrête d'elle-même en le disant.
@@ -414,7 +471,7 @@ services:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
       - caddy-donnees:/data
       - caddy-config:/config
-    depends_on: [comptes, boutique, web-boutique, prestations, web-prestations, campagnes, web-campagnes]
+    depends_on: [comptes, boutique, web-boutique, prestations, web-prestations, campagnes, web-campagnes, formation, web-formation]
 
 volumes:
   sauvegardes:

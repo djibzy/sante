@@ -22,6 +22,7 @@ jobs:
       BOUTIQUE_TEST_DATABASE_URL: postgresql+asyncpg://postgres:postgres@localhost:5432/boutique_test
       PRESTATIONS_TEST_DATABASE_URL: postgresql+asyncpg://postgres:postgres@localhost:5432/prestations_test
       CAMPAGNES_TEST_DATABASE_URL: postgresql+asyncpg://postgres:postgres@localhost:5432/campagnes_test
+      FORMATION_TEST_DATABASE_URL: postgresql+asyncpg://postgres:postgres@localhost:5432/formation_test
     steps:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v6
@@ -33,12 +34,13 @@ jobs:
       - name: Types
         run: >-
           uv run mypy socle/src services/comptes/src services/boutique/src
-          services/prestations/src services/campagnes/src
+          services/prestations/src services/campagnes/src services/formation/src
       - name: Bases de test
         run: >-
           PGPASSWORD=postgres psql -h localhost -U postgres
           -c "CREATE DATABASE comptes_test" -c "CREATE DATABASE boutique_test"
           -c "CREATE DATABASE prestations_test" -c "CREATE DATABASE campagnes_test"
+          -c "CREATE DATABASE formation_test"
       - name: Tests du service Comptes
         run: uv run pytest services/comptes
       - name: Tests du service Boutique
@@ -47,13 +49,15 @@ jobs:
         run: uv run pytest services/prestations
       - name: Tests du service Campagnes
         run: uv run pytest services/campagnes
+      - name: Tests du service Formation
+        run: uv run pytest services/formation
 
   web:
     name: Interface ${{ matrix.app }}
     runs-on: ubuntu-24.04
     strategy:
       matrix:
-        app: [boutique, prestations, campagnes]
+        app: [boutique, prestations, campagnes, formation]
     defaults:
       run:
         working-directory: web/${{ matrix.app }}
@@ -85,11 +89,17 @@ jobs:
       BOUTIQUE_DATABASE_URL: postgresql+asyncpg://postgres:postgres@localhost:5432/boutique
       PRESTATIONS_DATABASE_URL: postgresql+asyncpg://postgres:postgres@localhost:5432/prestations
       CAMPAGNES_DATABASE_URL: postgresql+asyncpg://postgres:postgres@localhost:5432/campagnes
+      FORMATION_DATABASE_URL: postgresql+asyncpg://postgres:postgres@localhost:5432/formation
       COMPTES_COOKIE_SECURISE: "false"
-      COMPTES_CORS_ORIGINES: '["http://localhost:3000", "http://localhost:3001", "http://localhost:3002"]'
+      COMPTES_CORS_ORIGINES: '["http://localhost:3000", "http://localhost:3001", "http://localhost:3002", "http://localhost:3003"]'
       BOUTIQUE_CORS_ORIGINES: '["http://localhost:3000"]'
       PRESTATIONS_CORS_ORIGINES: '["http://localhost:3001"]'
       CAMPAGNES_CORS_ORIGINES: '["http://localhost:3002"]'
+      FORMATION_CORS_ORIGINES: '["http://localhost:3003"]'
+      # Formation donne les rôles de son équipe à travers Comptes. Clé d'essai, sans valeur.
+      COMPTES_CLE_SERVICES: cle-des-parcours-de-l-integration-continue
+      FORMATION_CLE_SERVICES: cle-des-parcours-de-l-integration-continue
+      FORMATION_URL_COMPTES: http://localhost:8001
       PRESTATIONS_URL_PUBLIQUE: http://localhost:3001
       BOUTIQUE_PAIEMENT_MOBILE: simulation
       NUXT_PUBLIC_WHATSAPP: "22376000000"
@@ -107,21 +117,24 @@ jobs:
             web/boutique/package-lock.json
             web/prestations/package-lock.json
             web/campagnes/package-lock.json
+            web/formation/package-lock.json
       - name: Interfaces construites
         run: |
           (cd web/boutique && npm ci && npm run build)
           (cd web/prestations && npm ci && npm run build)
           (cd web/campagnes && npm ci && npm run build)
+          (cd web/formation && npm ci && npm run build)
       - name: Bases, clés de signature, migrations, données de démonstration
         run: |
           PGPASSWORD=postgres psql -h localhost -U postgres -c "CREATE DATABASE comptes" \
             -c "CREATE DATABASE boutique" -c "CREATE DATABASE prestations" \
-            -c "CREATE DATABASE campagnes"
+            -c "CREATE DATABASE campagnes" -c "CREATE DATABASE formation"
           uv run python essais/cles_ci.py >> "$GITHUB_ENV"
           (cd services/comptes && uv run alembic upgrade head)
           (cd services/boutique && uv run alembic upgrade head)
           (cd services/prestations && uv run alembic upgrade head)
           (cd services/campagnes && uv run alembic upgrade head)
+          (cd services/formation && uv run alembic upgrade head)
           uv run python -m boutique.donnees_demo
           uv run python -m prestations.donnees_demo
       - name: Services et interfaces lancés
@@ -130,13 +143,16 @@ jobs:
           nohup uv run uvicorn boutique.main:creer_app --factory --port 8002 > boutique.log 2>&1 &
           nohup uv run uvicorn prestations.main:creer_app --factory --port 8003 > prestations.log 2>&1 &
           nohup uv run uvicorn campagnes.main:creer_app --factory --port 8004 > campagnes.log 2>&1 &
+          nohup uv run uvicorn formation.main:creer_app --factory --port 8005 > formation.log 2>&1 &
           (cd web/boutique && nohup node .output/server/index.mjs > ../../web.log 2>&1 &)
           (cd web/prestations && PORT=3001 nohup node .output/server/index.mjs > ../../web-prestations.log 2>&1 &)
           (cd web/campagnes && PORT=3002 nohup node .output/server/index.mjs > ../../web-campagnes.log 2>&1 &)
+          (cd web/formation && PORT=3003 nohup node .output/server/index.mjs > ../../web-formation.log 2>&1 &)
           for _ in $(seq 60); do
             curl -sf localhost:8001/sante > /dev/null && curl -sf localhost:8002/sante > /dev/null \
               && curl -sf localhost:8003/sante > /dev/null && curl -sf localhost:8004/sante > /dev/null \
               && curl -sf localhost:3000/ > /dev/null && curl -sf localhost:3001/ > /dev/null \
+              && curl -sf localhost:8005/sante > /dev/null && curl -sf localhost:3003/ > /dev/null \
               && curl -sf localhost:3002/ > /dev/null && break
             sleep 1
           done
@@ -150,10 +166,14 @@ jobs:
           inscrire "70 00 00 03" "Gestion Prestations" "prestations-equipe-2026"
           inscrire "70 00 00 04" "Agent Terrain" "prestations-equipe-2026"
           inscrire "70 00 00 10" "Fatoumata Propriétaire" "campagnes-equipe-2026"
+          inscrire "70 00 00 20" "Gestion Formation" "formation-equipe-2026"
+          inscrire "70 00 00 21" "Relectrice Formation" "formation-equipe-2026"
           uv run python -m comptes.outils attribuer-role --telephone "70 00 00 01" --role boutique:admin
           uv run python -m comptes.outils attribuer-role --telephone "70 00 00 03" --role prestations:admin
           uv run python -m comptes.outils attribuer-role --telephone "70 00 00 04" --role prestations:terrain
           uv run python -m comptes.outils attribuer-role --telephone "70 00 00 10" --role campagnes:proprietaire
+          uv run python -m comptes.outils attribuer-role --telephone "70 00 00 20" --role formation:admin
+          uv run python -m comptes.outils attribuer-role --telephone "70 00 00 21" --role formation:relecteur
       - name: Navigateur
         run: uvx --from playwright==1.49.1 playwright install --with-deps chromium
       - name: Balayage des pages et gestes essentiels
@@ -162,11 +182,13 @@ jobs:
         run: uv run --with playwright==1.49.1 python web/prestations/essais/parcours.py
       - name: Campagne de bout en bout, sous chaque rôle
         run: uv run --with playwright==1.49.1 python web/campagnes/essais/parcours.py
+      - name: Formation de bout en bout (promotion, relecture, exercice, quiz, classement)
+        run: uv run --with playwright==1.49.1 python web/formation/essais/parcours.py
       - name: Journaux des services
         if: failure()
         run: >-
           tail -n 80 comptes.log boutique.log prestations.log campagnes.log web.log
-          web-prestations.log web-campagnes.log
+          web-prestations.log web-campagnes.log formation.log web-formation.log
 
   deploiement:
     name: Répétition du déploiement
@@ -199,7 +221,7 @@ jobs:
       - name: Noms des sites sur cette machine
         run: >-
           echo "127.0.0.1 comptes.essai.localhost boutique.essai.localhost
-          prestations.essai.localhost campagnes.essai.localhost" | sudo tee -a /etc/hosts
+          prestations.essai.localhost campagnes.essai.localhost formation.essai.localhost" | sudo tee -a /etc/hosts
       - uses: astral-sh/setup-uv@v6
       - uses: actions/setup-node@v4
         with:
@@ -210,7 +232,7 @@ jobs:
         run: |
           (cd web/campagnes && npm ci --ignore-scripts)
           uvx --from playwright==1.49.1 playwright install --with-deps chromium
-      - name: Trois sites derrière Caddy, une session pour les trois
+      - name: Les sites derrière Caddy, une session pour tous
         run: uv run --no-project --with playwright==1.49.1 python infra/essais/repetition.py
       - name: Campagne de bout en bout sur l'installation complète
         env:
@@ -226,10 +248,10 @@ jobs:
         run: |
           sudo bash infra/installer.sh --code-de-secours "70 00 00 10" | grep "Code de secours" > /dev/null
           sudo bash infra/installer.sh --etat
-      - name: Second code exigé de l'équipe des trois produits, puis retiré
+      - name: Second code exigé de l'équipe de chaque produit, puis retiré
         run: |
           sudo bash infra/installer.sh --exiger-second-code
-          for produit in CAMPAGNES BOUTIQUE PRESTATIONS; do
+          for produit in CAMPAGNES BOUTIQUE PRESTATIONS FORMATION; do
             sudo grep -qx "${produit}_SECOND_FACTEUR_EXIGE=true" infra/.env
           done
           appel() { curl --silent --insecure --resolve "$1.essai.localhost:443:127.0.0.1" "${@:2}"; }
@@ -250,10 +272,19 @@ jobs:
           attendre campagnes /api/v1/campagnes second_facteur_exige
           attendre boutique /api/v1/admin/commandes second_facteur_exige
           attendre prestations /api/v1/admin/demandes second_facteur_exige
+          attendre formation /api/v1/equipe/promotions second_facteur_exige
           # « Mon compte » reste ouvert pour l'activer : personne n'est enfermé dehors.
           attendre campagnes /api/v1/moi '"second_facteur_manquant":true'
           sudo bash infra/installer.sh --ne-plus-exiger-second-code
           attendre campagnes /api/v1/moi '"second_facteur_manquant":false'
+      - name: Un serveur installé avant Formation reçoit sa base à la mise à jour
+        run: |
+          base() { sudo docker compose --project-directory infra exec -T postgres psql -U postgres -tAc "$1"; }
+          sudo docker compose --project-directory infra stop formation formation-rappels sauvegarde
+          base "DROP DATABASE formation WITH (FORCE)"; base "DROP ROLE formation"
+          sudo sed -i '/^FORMATION_DB_MOT_DE_PASSE=/d' infra/.env
+          sudo bash infra/installer.sh
+          [ "$(base "SELECT count(*) FROM pg_database WHERE datname = 'formation'")" = 1 ]
       - name: Remise à zéro du site d'essai, puis nouveau départ
         run: |
           secret() { sudo grep -A1 "^$1=" infra/.env; }  # -A1 : la clé est sur plusieurs lignes
@@ -310,4 +341,7 @@ jobs:
         run: npm audit --omit=dev --audit-level=high
       - name: Interface de Campagnes
         working-directory: web/campagnes
+        run: npm audit --omit=dev --audit-level=high
+      - name: Interface de Formation
+        working-directory: web/formation
         run: npm audit --omit=dev --audit-level=high
