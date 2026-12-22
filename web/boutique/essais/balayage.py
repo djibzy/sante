@@ -215,6 +215,34 @@ def main() -> int:
         ).to_be_visible()
         bureau.context.close()
 
+        # Le nom écrit à l'accueil se brode sur la tenue, puis suit le client jusqu'à la fiche.
+        courante["chemin"] = "nom brodé à l'accueil"
+        brodeur = navigateur.new_context(viewport={"width": 390, "height": 844}).new_page()
+        brodeur.goto(f"{ADRESSE}/", wait_until="networkidle")
+        atelier = brodeur.get_by_role("region", name="Écrivez votre nom, nous le brodons")
+        expect(atelier.get_by_role("img", name="Aminata Traoré, Sage-femme")).to_be_visible()
+        atelier.get_by_label("Votre nom").fill("Moussa Keïta")
+        atelier.get_by_label("Votre fonction").fill("infirmier")
+        atelier.get_by_role("button", name="Tunique").click()
+        atelier.get_by_role("button", name="Bordeaux").click()
+        expect(
+            atelier.get_by_role("img", name="Tunique brodée : Moussa Keïta, infirmier")
+        ).to_be_visible()
+        erreurs.extend(f"nom brodé : accessibilité, {d}" for d in accessibilite(brodeur))
+        atelier.get_by_role("link", name="Choisir ma taille").click()
+        brodeur.wait_for_url(re.compile(r"/produits/[^?]+\?couleur=Bordeaux$"))
+        texte = brodeur.get_by_label("Texte à broder (facultatif)")
+        expect(texte).to_have_value("Moussa Keïta, infirmier")
+        # Gardé si la page est rechargée ; sans rien écrire, l'exemple n'est jamais repris.
+        brodeur.reload(wait_until="networkidle")
+        expect(texte).to_have_value("Moussa Keïta, infirmier")
+        brodeur.evaluate("sessionStorage.clear()")
+        brodeur.goto(f"{ADRESSE}/", wait_until="networkidle")
+        brodeur.get_by_role("link", name="Choisir ma taille").click()
+        brodeur.wait_for_url(re.compile(r"/produits/"))
+        expect(brodeur.get_by_label("Texte à broder (facultatif)")).to_have_value("")
+        brodeur.context.close()
+
         courante["chemin"] = "suggestions de recherche"
         page.goto(f"{ADRESSE}/", wait_until="networkidle")
         champ = page.get_by_role("combobox", name="Rechercher un produit").first

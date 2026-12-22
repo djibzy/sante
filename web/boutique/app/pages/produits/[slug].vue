@@ -157,7 +157,15 @@ function retenirTaille(rayon: string, choisie: string) {
   } catch { /* navigation privée : rien de grave */ }
 }
 const { retenir: retenirVu } = useVusRecemment()
+// Le nom écrit à l'accueil arrive déjà dans le texte à broder ; le client peut le changer ou l'effacer.
+const { texte: nomBrode, restaurer: restaurerNom } = useNomBrode()
+const nomRepris = ref(false)
 onMounted(() => {
+  restaurerNom()
+  if (produit.value!.personnalisable && !personnalisation.value && nomBrode.value) {
+    personnalisation.value = nomBrode.value
+    nomRepris.value = true
+  }
   retenirVu(produit.value!.slug)
   try {
     const garde = JSON.parse(localStorage.getItem(CLE_EN_TETE) ?? 'null') as Partial<EnTete> | null
@@ -459,6 +467,7 @@ useHead(() => {
           <div v-if="produit.personnalisable" class="champ">
             <label for="personnalisation">Texte à broder (facultatif)</label>
             <input id="personnalisation" v-model="personnalisation" maxlength="60" placeholder="Aminata Traoré, sage-femme">
+            <span v-if="nomRepris && personnalisation === nomBrode" class="aide">Repris de l'accueil. Effacez-le si vous ne voulez pas de broderie.</span>
             <span class="aide">Nom et fonction, affichés sur la tenue dessinée. Nous vérifions l'orthographe avec vous avant de broder. <NuxtLink to="/broderie">En savoir plus</NuxtLink></span>
           </div>
           <ChoixLogo v-if="produit.personnalisable" v-model="logo" :dessin="dessinVisible" />
