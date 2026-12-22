@@ -64,7 +64,7 @@ async function envoyer() {
       <input id="avec" v-model="fiche.avec" maxlength="60" placeholder="YS-26-0012">
       <span class="aide">Leur matricule, deux au plus. Ils doivent être dans ce groupe.{{ s && s.exposants.length > 1 ? ' Laissez vide pour garder les mêmes.' : '' }}</span>
     </div>
-    <p class="alerte alerte-info">Si votre sujet est retenu, votre nom, votre école et votre filière seront annoncés dans le groupe Telegram.</p>
+    <p class="alerte alerte-info">Si votre sujet est retenu, votre nom, votre école et votre filière seront annoncés dans le groupe et dans la communauté Telegram.</p>
     <div v-if="erreur" class="alerte alerte-erreur" role="alert">{{ erreur }}</div>
     <div class="boutons">
       <button type="submit" class="bouton" :disabled="envoi">Envoyer à l'équipe</button>

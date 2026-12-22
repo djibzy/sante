@@ -51,7 +51,7 @@ année, ouvert à toutes les écoles ; une classe peut aussi avoir les siens.
 6. **Après** : chacun reçoit son résultat en privé ; l'exercice est à refaire dans l'espace ;
    l'équipe note l'exposé, que seul l'exposant voit.
 
-Le nom, l'école et la filière d'un exposant sont annoncés dans le groupe ; le formulaire le dit
+Le nom, l'école et la filière d'un exposant sont annoncés dans le groupe et à l'entrée ; le formulaire le dit
 avant l'envoi. Jamais le cas d'un vrai patient : rappelé à l'entrée et dans l'exercice, et tenu par
 l'équipe et la relecture, car le bot ne lit pas ce qui s'écrit dans le groupe.
 
