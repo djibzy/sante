@@ -17,12 +17,14 @@ des campagnes de sensibilisation (bénévoles, missions, partenaires, bilan). Ma
 | `services/formation/` | Formation : promotions d'étudiants, exercices et quiz relus, classement | 8005 |
 | `services/professionnels/` | Professionnels de santé : diplômes vérifiés, canal privé, emplois, formations continues | 8006 |
 | `services/marche/` | Le marché : boutique de la communauté, plusieurs vendeurs dont Bibou | 8007 |
+| `services/annuaire/` | Annuaire des centres de santé, vérifiés un par un par l'équipe | 8008 |
 | `web/boutique/` | Interface de Bibou (Nuxt), avec la charte commune de `web/charte/` | 3000 |
 | `web/prestations/` | Offre aux structures et espace de l'équipe des prestations (Nuxt) | 3001 |
 | `web/campagnes/` | Campagnes : espaces de la coordination, du bénévole et du partenaire (Nuxt) | 3002 |
 | `web/formation/` | Formation : espace de l'étudiant et de l'équipe (Nuxt) | 3003 |
 | `web/professionnels/` | Professionnels : espace du professionnel et de l'équipe (Nuxt) | 3004 |
 | `web/marche/` | Le marché : achats, espace vendeur, équipe (Nuxt), aussi dans Telegram | 3005 |
+| `web/annuaire/` | L'annuaire : recherche publique, fiches, vérification par l'équipe (Nuxt) | 3007 |
 | `web/accueil/` | Page d'accueil de Yasal Santé (Nuxt), à l'adresse principale : mène à chaque espace | 3006 |
 | `infra/` | Mise en production : Docker Compose, Caddy, PostgreSQL | |
 
@@ -33,12 +35,13 @@ Documents de référence : [dossier de projet](https://claude.ai/artifact/1RG4A9
 [mode d'emploi du pilote](docs/campagnes-guide.md), [reprise de l'outil existant](docs/campagnes-reprise.md),
 [vision](docs/campagnes.md). Formation : [pilote étudiants](docs/formation.md). Professionnels :
 [diplômes, canal et annonces](docs/professionnels.md). Le marché :
-[boutique de la communauté](docs/marche.md).
+[boutique de la communauté](docs/marche.md). L'annuaire :
+[centres de santé vérifiés](docs/annuaire.md).
 
 ## Lancer en local
 
 Prérequis : [uv](https://docs.astral.sh/uv/), PostgreSQL 16 (utilisateur `postgres` sans mot de
-passe sur localhost, bases `comptes`, `boutique`, `prestations`, `campagnes`, `formation`, `professionnels` et `marche`), Node.js 22.
+passe sur localhost, bases `comptes`, `boutique`, `prestations`, `campagnes`, `formation`, `professionnels`, `marche` et `annuaire`), Node.js 22.
 
 ```bash
 uv sync
@@ -50,6 +53,7 @@ uv run python -m comptes.outils generer-cles        # copier les lignes dans un 
 (cd services/formation && uv run alembic upgrade head)
 (cd services/professionnels && uv run alembic upgrade head)
 (cd services/marche && uv run alembic upgrade head)
+(cd services/annuaire && uv run alembic upgrade head)
 uv run python -m boutique.donnees_demo               # catalogue de démonstration
 uv run python -m prestations.donnees_demo            # partenaires et contrats fictifs
 
@@ -60,12 +64,14 @@ uv run uvicorn campagnes.main:creer_app --factory --port 8004
 uv run uvicorn formation.main:creer_app --factory --port 8005
 uv run uvicorn professionnels.main:creer_app --factory --port 8006
 uv run uvicorn marche.main:creer_app --factory --port 8007
+uv run uvicorn annuaire.main:creer_app --factory --port 8008
 cd web/boutique && npm install && npm run dev        # http://localhost:3000
 cd web/prestations && npm install && npm run dev     # http://localhost:3001
 cd web/campagnes && npm ci && npm run dev            # http://localhost:3002
 cd web/formation && npm ci && npm run dev            # http://localhost:3003
 cd web/professionnels && npm ci && npm run dev        # http://localhost:3004
 cd web/marche && npm ci && npm run dev               # http://localhost:3005
+cd web/annuaire && npm ci && npm run dev             # http://localhost:3007
 cd web/accueil && npm ci && npm run dev              # http://localhost:3006
 ```
 
@@ -90,7 +96,7 @@ http://localhost:8006/docs et http://localhost:8007/docs.
 uv run ruff check . && uv run ruff format --check .
 uv run mypy socle/src services/comptes/src services/boutique/src services/prestations/src \
   services/campagnes/src services/formation/src services/professionnels/src \
-  services/marche/src
+  services/marche/src services/annuaire/src
 uv run pytest services/comptes
 uv run pytest services/boutique
 uv run pytest services/prestations
@@ -98,10 +104,11 @@ uv run pytest services/campagnes
 uv run pytest services/formation
 uv run pytest services/professionnels
 uv run pytest services/marche
+uv run pytest services/annuaire
 ```
 
 Les tests utilisent les bases `comptes_test`, `boutique_test`, `prestations_test`, `campagnes_test`,
-`formation_test`, `professionnels_test` et `marche_test`. L'intégration continue (GitHub Actions) lance tout cela à chaque envoi, parcourt
+`formation_test`, `professionnels_test`, `marche_test` et `annuaire_test`. L'intégration continue (GitHub Actions) lance tout cela à chaque envoi, parcourt
 les interfaces dans un vrai navigateur (`web/*/essais/`), puis construit les images Docker.
 
 ## Mettre en ligne : site d'essai, puis production

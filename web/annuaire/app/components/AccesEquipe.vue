@@ -1,0 +1,32 @@
+<script setup lang="ts">
+// Enveloppe des écrans de l'équipe : attend la session, puis affiche le contenu ou l'invitation à
+// se connecter. « gestion » : écran réservé à la gestion.
+const props = defineProps<{ gestion?: boolean }>()
+const emit = defineEmits<{ pret: [] }>()
+const route = useRoute()
+const { utilisateur, attendre } = useSession()
+const { autorise, estGestionnaire } = useEquipe()
+const secondCodeExige = useSecondCodeExige()
+const verifie = ref(false)
+const permis = computed(() => !!utilisateur.value && (props.gestion ? estGestionnaire.value : autorise.value))
+
+onMounted(async () => {
+  await attendre()
+  verifie.value = true
+  if (permis.value) emit('pret')
+})
+</script>
+
+<template>
+  <p v-if="!verifie" class="aide" role="status">Chargement…</p>
+  <CharteSecondCodeExige v-else-if="permis && secondCodeExige" />
+  <slot v-else-if="permis" />
+  <div v-else class="carte bloc">
+    <h1>Espace de l'équipe</h1>
+    <p v-if="utilisateur">Ce compte n'a pas accès à cet écran.</p>
+    <template v-else>
+      <p>Connectez-vous pour continuer.</p>
+      <NuxtLink :to="{ path: '/connexion', query: { retour: route.fullPath } }" class="bouton">Se connecter</NuxtLink>
+    </template>
+  </div>
+</template>

@@ -1,0 +1,84 @@
+"""Listes fermées de l'annuaire : types de centre, communes, services.
+
+Les mots du public sont à côté de chaque service : « dentiste » ou « accouchement » trouvent les
+bons centres.
+"""
+
+import unicodedata
+from typing import NamedTuple
+
+TYPES = {
+    "cscom": "CSCom",
+    "csref": "CSRéf",
+    "hopital": "Hôpital",
+    "clinique": "Clinique",
+    "cabinet": "Cabinet",
+    "pharmacie": "Pharmacie",
+}
+
+# Le découpage que les gens emploient. La loi n° 2023-005 du 13 mars 2023 l'a remplacé par sept
+# arrondissements ; la fiche garde donc aussi le quartier, qui ne change pas.
+COMMUNES = {
+    "commune-1": "Commune I",
+    "commune-2": "Commune II",
+    "commune-3": "Commune III",
+    "commune-4": "Commune IV",
+    "commune-5": "Commune V",
+    "commune-6": "Commune VI",
+}
+
+
+class Service(NamedTuple):
+    nom: str
+    mots: str  # sans accents ni majuscules
+
+
+SERVICES = {
+    "urgences": Service("Urgences", "urgence urgences"),
+    "consultation": Service(
+        "Consultation", "consultation medecin docteur generaliste infirmier soins"
+    ),
+    "maternite": Service(
+        "Maternité", "maternite accouchement grossesse enceinte sage-femme cpn gynecologue"
+    ),
+    "vaccination": Service("Vaccination", "vaccination vaccin vaccins"),
+    "enfants": Service("Enfants", "enfant enfants bebe pediatre pediatrie"),
+    "dents": Service("Dents", "dent dents dentiste dentaire"),
+    "yeux": Service("Yeux", "yeux oeil ophtalmologue ophtalmologie lunettes"),
+    "analyses": Service("Analyses", "analyse analyses laboratoire labo"),
+    "imagerie": Service("Radio, écho", "radio radiographie echo echographie scanner imagerie"),
+    "medicaments": Service("Médicaments", "medicament medicaments pharmacie"),
+}
+
+# Ce qu'une personne peut signaler : une liste fermée, sans texte libre. Personne n'écrit ainsi
+# son nom ni une information de santé.
+MOTIFS_SIGNALEMENT = {
+    "telephone": "Le téléphone ne marche pas",
+    "horaires": "Les horaires sont faux",
+    "services": "Un service n'est pas proposé",
+    "lieu": "Le lieu est faux",
+    "ferme": "Le centre est fermé définitivement",
+}
+
+
+def simplifier(texte: str) -> str:
+    """Sans accents ni majuscules : « Œil » devient « oeil »."""
+    texte = texte.lower().replace("œ", "oe").replace("’", "'")
+    return "".join(c for c in unicodedata.normalize("NFD", texte) if not unicodedata.combining(c))
+
+
+def services_du_mot(mot: str) -> list[str]:
+    """Les services qu'un mot désigne ; son début suffit, à partir de quatre lettres."""
+    return [
+        code
+        for code, service in SERVICES.items()
+        if any(m == mot or (len(mot) >= 4 and m.startswith(mot)) for m in service.mots.split())
+    ]
+
+
+def types_du_mot(mot: str) -> list[str]:
+    return [
+        code
+        for code, nom in TYPES.items()
+        if simplifier(nom) == mot or (len(mot) >= 4 and simplifier(nom).startswith(mot))
+    ]

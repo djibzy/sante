@@ -17,6 +17,7 @@ for nom, valeur in (
     ("FORMATION_JWT_CLE_PUBLIQUE", pem_public(cle.public_key())),
     ("PROFESSIONNELS_JWT_CLE_PUBLIQUE", pem_public(cle.public_key())),
     ("MARCHE_JWT_CLE_PUBLIQUE", pem_public(cle.public_key())),
+    ("ANNUAIRE_JWT_CLE_PUBLIQUE", pem_public(cle.public_key())),
     # Chiffre au repos la clé du second code (comptes.coffre).
     ("COMPTES_SECOND_FACTEUR_CLE", secrets.token_hex(32)),
     # Chiffre les photos de diplômes (professionnels.coffre).

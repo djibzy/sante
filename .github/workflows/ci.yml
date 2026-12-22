@@ -25,6 +25,7 @@ jobs:
       FORMATION_TEST_DATABASE_URL: postgresql+asyncpg://postgres:postgres@localhost:5432/formation_test
       PROFESSIONNELS_TEST_DATABASE_URL: postgresql+asyncpg://postgres:postgres@localhost:5432/professionnels_test
       MARCHE_TEST_DATABASE_URL: postgresql+asyncpg://postgres:postgres@localhost:5432/marche_test
+      ANNUAIRE_TEST_DATABASE_URL: postgresql+asyncpg://postgres:postgres@localhost:5432/annuaire_test
     steps:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v6
@@ -37,14 +38,14 @@ jobs:
         run: >-
           uv run mypy socle/src services/comptes/src services/boutique/src
           services/prestations/src services/campagnes/src services/formation/src
-          services/professionnels/src services/marche/src
+          services/professionnels/src services/marche/src services/annuaire/src
       - name: Bases de test
         run: >-
           PGPASSWORD=postgres psql -h localhost -U postgres
           -c "CREATE DATABASE comptes_test" -c "CREATE DATABASE boutique_test"
           -c "CREATE DATABASE prestations_test" -c "CREATE DATABASE campagnes_test"
           -c "CREATE DATABASE formation_test" -c "CREATE DATABASE professionnels_test"
-          -c "CREATE DATABASE marche_test"
+          -c "CREATE DATABASE marche_test" -c "CREATE DATABASE annuaire_test"
       - name: Tests du service Comptes
         run: uv run pytest services/comptes
       - name: Tests du service Boutique
@@ -59,13 +60,15 @@ jobs:
         run: uv run pytest services/professionnels
       - name: Tests du service Marché
         run: uv run pytest services/marche
+      - name: Tests du service Annuaire
+        run: uv run pytest services/annuaire
 
   web:
     name: Interface ${{ matrix.app }}
     runs-on: ubuntu-24.04
     strategy:
       matrix:
-        app: [boutique, prestations, campagnes, formation, professionnels, marche, accueil]
+        app: [boutique, prestations, campagnes, formation, professionnels, marche, accueil, annuaire]
     defaults:
       run:
         working-directory: web/${{ matrix.app }}
@@ -100,23 +103,27 @@ jobs:
       FORMATION_DATABASE_URL: postgresql+asyncpg://postgres:postgres@localhost:5432/formation
       PROFESSIONNELS_DATABASE_URL: postgresql+asyncpg://postgres:postgres@localhost:5432/professionnels
       MARCHE_DATABASE_URL: postgresql+asyncpg://postgres:postgres@localhost:5432/marche
+      ANNUAIRE_DATABASE_URL: postgresql+asyncpg://postgres:postgres@localhost:5432/annuaire
       COMPTES_COOKIE_SECURISE: "false"
-      COMPTES_CORS_ORIGINES: '["http://localhost:3000", "http://localhost:3001", "http://localhost:3002", "http://localhost:3003", "http://localhost:3004", "http://localhost:3005"]'
+      COMPTES_CORS_ORIGINES: '["http://localhost:3000", "http://localhost:3001", "http://localhost:3002", "http://localhost:3003", "http://localhost:3004", "http://localhost:3005", "http://localhost:3007"]'
       BOUTIQUE_CORS_ORIGINES: '["http://localhost:3000"]'
       PRESTATIONS_CORS_ORIGINES: '["http://localhost:3001"]'
       CAMPAGNES_CORS_ORIGINES: '["http://localhost:3002"]'
       FORMATION_CORS_ORIGINES: '["http://localhost:3003"]'
       PROFESSIONNELS_CORS_ORIGINES: '["http://localhost:3004"]'
       MARCHE_CORS_ORIGINES: '["http://localhost:3005"]'
+      ANNUAIRE_CORS_ORIGINES: '["http://localhost:3007"]'
       # Le marché relit le catalogue de démonstration de Bibou.
       MARCHE_URL_BIBOU: http://localhost:8002
       MARCHE_URL_PUBLIQUE_BIBOU: http://localhost:8002
-      # Formation et Professionnels donnent les rôles de leur équipe à travers Comptes. Clé d'essai, sans valeur.
+      # Formation, Professionnels et l'annuaire donnent les rôles de leur équipe à travers Comptes. Clé d'essai, sans valeur.
       COMPTES_CLE_SERVICES: cle-des-parcours-de-l-integration-continue
       FORMATION_CLE_SERVICES: cle-des-parcours-de-l-integration-continue
       FORMATION_URL_COMPTES: http://localhost:8001
       PROFESSIONNELS_CLE_SERVICES: cle-des-parcours-de-l-integration-continue
       PROFESSIONNELS_URL_COMPTES: http://localhost:8001
+      ANNUAIRE_CLE_SERVICES: cle-des-parcours-de-l-integration-continue
+      ANNUAIRE_URL_COMPTES: http://localhost:8001
       # Bot d'essai, sans valeur : il signe les données de la mini-app ; aucun appel à Telegram.
       COMPTES_TELEGRAM_JETON: 123456:jeton-d-essai-sans-valeur
       COMPTES_TELEGRAM_BOT: EssaiBot
@@ -142,6 +149,7 @@ jobs:
             web/professionnels/package-lock.json
             web/marche/package-lock.json
             web/accueil/package-lock.json
+            web/annuaire/package-lock.json
       - name: Interfaces construites
         run: |
           (cd web/boutique && npm ci && npm run build)
@@ -151,13 +159,14 @@ jobs:
           (cd web/professionnels && npm ci && npm run build)
           (cd web/marche && npm ci && npm run build)
           (cd web/accueil && npm ci && npm run build)
+          (cd web/annuaire && npm ci && npm run build)
       - name: Bases, clés de signature, migrations, données de démonstration
         run: |
           PGPASSWORD=postgres psql -h localhost -U postgres -c "CREATE DATABASE comptes" \
             -c "CREATE DATABASE boutique" -c "CREATE DATABASE prestations" \
             -c "CREATE DATABASE campagnes" -c "CREATE DATABASE formation" \
             -c "CREATE DATABASE professionnels" \
-            -c "CREATE DATABASE marche"
+            -c "CREATE DATABASE marche" -c "CREATE DATABASE annuaire"
           uv run python essais/cles_ci.py >> "$GITHUB_ENV"
           (cd services/comptes && uv run alembic upgrade head)
           (cd services/boutique && uv run alembic upgrade head)
@@ -166,6 +175,7 @@ jobs:
           (cd services/formation && uv run alembic upgrade head)
           (cd services/professionnels && uv run alembic upgrade head)
           (cd services/marche && uv run alembic upgrade head)
+          (cd services/annuaire && uv run alembic upgrade head)
           uv run python -m boutique.donnees_demo
           uv run python -m prestations.donnees_demo
       - name: Services et interfaces lancés
@@ -177,6 +187,7 @@ jobs:
           nohup uv run uvicorn formation.main:creer_app --factory --port 8005 > formation.log 2>&1 &
           nohup uv run uvicorn professionnels.main:creer_app --factory --port 8006 > professionnels.log 2>&1 &
           nohup uv run uvicorn marche.main:creer_app --factory --port 8007 > marche.log 2>&1 &
+          nohup uv run uvicorn annuaire.main:creer_app --factory --port 8008 > annuaire.log 2>&1 &
           (cd web/boutique && nohup node .output/server/index.mjs > ../../web.log 2>&1 &)
           (cd web/prestations && PORT=3001 nohup node .output/server/index.mjs > ../../web-prestations.log 2>&1 &)
           (cd web/campagnes && PORT=3002 nohup node .output/server/index.mjs > ../../web-campagnes.log 2>&1 &)
@@ -184,6 +195,7 @@ jobs:
           (cd web/professionnels && PORT=3004 nohup node .output/server/index.mjs > ../../web-professionnels.log 2>&1 &)
           (cd web/marche && PORT=3005 nohup node .output/server/index.mjs > ../../web-marche.log 2>&1 &)
           (cd web/accueil && PORT=3006 nohup node .output/server/index.mjs > ../../web-accueil.log 2>&1 &)
+          (cd web/annuaire && PORT=3007 nohup node .output/server/index.mjs > ../../web-annuaire.log 2>&1 &)
           for _ in $(seq 60); do
             curl -sf localhost:8001/sante > /dev/null && curl -sf localhost:8002/sante > /dev/null \
               && curl -sf localhost:8003/sante > /dev/null && curl -sf localhost:8004/sante > /dev/null \
@@ -192,6 +204,7 @@ jobs:
               && curl -sf localhost:8006/sante > /dev/null && curl -sf localhost:3004/ > /dev/null \
               && curl -sf localhost:8007/sante > /dev/null && curl -sf localhost:3005/ > /dev/null \
               && curl -sf localhost:3006/ > /dev/null \
+              && curl -sf localhost:8008/sante > /dev/null && curl -sf localhost:3007/ > /dev/null \
               && curl -sf localhost:3002/ > /dev/null && break
             sleep 1
           done
@@ -210,6 +223,9 @@ jobs:
           inscrire "70 00 00 40" "Gestion Professionnels" "professionnels-equipe-2026"
           inscrire "70 00 00 41" "Modératrice Professionnels" "professionnels-equipe-2026"
           inscrire "70 00 00 30" "Équipe Marché" "marche-equipe-2026"
+          inscrire "70 00 00 50" "Gestion Annuaire" "annuaire-equipe-2026"
+          inscrire "70 00 00 51" "Vérificatrice Annuaire" "annuaire-equipe-2026"
+          uv run python -m comptes.outils attribuer-role --telephone "70 00 00 50" --role annuaire:admin
           uv run python -m comptes.outils attribuer-role --telephone "70 00 00 30" --role marche:admin
           uv run python -m comptes.outils attribuer-role --telephone "70 00 00 01" --role boutique:admin
           uv run python -m comptes.outils attribuer-role --telephone "70 00 00 03" --role prestations:admin
@@ -237,12 +253,15 @@ jobs:
         run: uv run --with playwright==1.49.1 python web/marche/essais/parcours.py
       - name: Page d'accueil de Yasal Santé et ses liens vers chaque espace
         run: uv run --with playwright==1.49.1 python web/accueil/essais/parcours.py
+      - name: Annuaire de bout en bout (ajout, vérification, recherche, erreur signalée)
+        run: uv run --with playwright==1.49.1 python web/annuaire/essais/parcours.py
       - name: Journaux des services
         if: failure()
         run: >-
           tail -n 80 comptes.log boutique.log prestations.log campagnes.log web.log
           web-prestations.log web-campagnes.log formation.log web-formation.log
           professionnels.log web-professionnels.log marche.log web-marche.log web-accueil.log
+          annuaire.log web-annuaire.log
 
   deploiement:
     name: Répétition du déploiement
@@ -276,7 +295,7 @@ jobs:
         run: >-
           echo "127.0.0.1 essai.localhost comptes.essai.localhost boutique.essai.localhost
           prestations.essai.localhost campagnes.essai.localhost formation.essai.localhost
-          professionnels.essai.localhost marche.essai.localhost" | sudo tee -a /etc/hosts
+          professionnels.essai.localhost marche.essai.localhost annuaire.essai.localhost" | sudo tee -a /etc/hosts
       - uses: astral-sh/setup-uv@v6
       - uses: actions/setup-node@v4
         with:
@@ -306,7 +325,7 @@ jobs:
       - name: Second code exigé de l'équipe de chaque produit, puis retiré
         run: |
           sudo bash infra/installer.sh --exiger-second-code
-          for produit in CAMPAGNES BOUTIQUE PRESTATIONS FORMATION PROFESSIONNELS MARCHE; do
+          for produit in CAMPAGNES BOUTIQUE PRESTATIONS FORMATION PROFESSIONNELS MARCHE ANNUAIRE; do
             sudo grep -qx "${produit}_SECOND_FACTEUR_EXIGE=true" infra/.env
           done
           appel() { curl --silent --insecure --resolve "$1.essai.localhost:443:127.0.0.1" "${@:2}"; }
@@ -330,6 +349,7 @@ jobs:
           attendre formation /api/v1/equipe/promotions second_facteur_exige
           attendre professionnels /api/v1/equipe/reglages second_facteur_exige
           attendre marche /api/v1/equipe/boutiques second_facteur_exige
+          attendre annuaire /api/v1/equipe/bilan second_facteur_exige
           # « Mon compte » reste ouvert pour l'activer : personne n'est enfermé dehors.
           attendre campagnes /api/v1/moi '"second_facteur_manquant":true'
           sudo bash infra/installer.sh --ne-plus-exiger-second-code
@@ -413,4 +433,7 @@ jobs:
         run: npm audit --omit=dev --audit-level=high
       - name: Interface de l'accueil
         working-directory: web/accueil
+        run: npm audit --omit=dev --audit-level=high
+      - name: Interface de l'annuaire
+        working-directory: web/annuaire
         run: npm audit --omit=dev --audit-level=high

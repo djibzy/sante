@@ -1,0 +1,89 @@
+/*
+ * Écrans de l'annuaire. Le vert et le rouge viennent de la charte commune (Yasal Santé), posés
+ * sur la base chaude du thème « Signature Bamako » (docs/marque.md), comme les prestations.
+ */
+@font-face {
+  /* Fraunces 600, latin seulement (35 Ko, licence SIL OFL : /polices/Fraunces-OFL.txt).
+     Servie par ce site : aucune ressource externe. */
+  font-family: 'Fraunces';
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+  src: url('/polices/fraunces-600-latin.woff2') format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+2000-206F, U+20AC, U+2122, U+2212;
+}
+
+:root {
+  --coton: #faf7f1;
+  --sable: #efe7da;
+  --banco: #1d1a17;
+  --argile: #574d44;      /* 6,7:1 sur le sable */
+  --or-du-mali: #c98a1b;
+  --or-clair: #e8b95a;    /* or lisible sur banco (8,6:1) */
+  --fond: var(--coton);
+  --fond-doux: #f4eee4;
+  --surface: #ffffff;
+  --texte: var(--banco);
+  --texte-doux: var(--argile);
+  --bordure: #e3dacb;
+  --ombre: 0 1px 2px rgba(29, 26, 23, 0.05), 0 8px 24px rgba(29, 26, 23, 0.06);
+  --rayon: 18px;
+  --police-titres: 'Fraunces', Georgia, 'Times New Roman', serif;
+  --orange: #f89800;
+  --vert-nuit: #0e5633;
+  --duree: 220ms;
+  /* Chevrons et points du bogolan, en or du Mali. */
+  --motif-bogolan: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='28' height='14'%3E%3Cpath d='M2 11 9 3l7 8' fill='none' stroke='%23c98a1b' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3Ccircle cx='22' cy='7' r='2' fill='%23c98a1b'/%3E%3C/svg%3E");
+}
+
+/* Titres et grands chiffres en Fraunces ; le texte reste dans les polices du système. */
+h1, h2, h3, .chiffre { font-family: var(--police-titres); font-weight: 600; letter-spacing: -0.01em; }
+
+/* Le geste se sent : un bouton s'enfonce un instant sous le doigt. */
+.bouton { transition: background-color var(--duree), transform var(--duree); }
+.bouton:active { transform: scale(0.97); }
+
+/* Le motif du fil : une ligne de points (sous l'en-tête), en or du Mali par défaut. */
+.fil-couture {
+  height: 2px;
+  background: repeating-linear-gradient(90deg, var(--fil, var(--or-du-mali)) 0 7px, transparent 7px 13px);
+  border-radius: 2px;
+}
+.entete-page { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 12px; }
+.entete-page h1 { margin: 0; font-size: 1.6rem; }
+
+.grille-champs { display: grid; gap: 0 12px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr)); margin-top: 12px; }
+.boutons { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+
+/* Une pastille d'état ne se coupe jamais en deux lignes. */
+.pastille { white-space: nowrap; flex-shrink: 0; }
+
+/* Une information n'a pas la couleur d'une erreur : le rouge de la marque reste à l'accent. */
+.alerte-info { background: var(--primaire-clair); color: var(--primaire-fonce); }
+
+.etroit { max-width: 720px; }
+.page-compte { max-width: 460px; padding-top: 16px; }
+.page-compte .carte { padding: 24px; }
+.page-compte .bas { margin: 14px 0 0; text-align: center; }
+.bloc { padding: 20px; margin-bottom: 16px; }
+.bloc > h2:first-child { margin-top: 0; }
+.case { display: flex; gap: 10px; align-items: flex-start; margin: 4px 0 16px; }
+.case input { width: 22px; height: 22px; flex-shrink: 0; margin: 1px 0 0; accent-color: var(--primaire); }
+.danger { color: var(--danger); }
+
+/* Onglets : écrans de l'équipe, emplois ou formations. */
+.onglets { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 18px; }
+.onglets a, .onglets button { padding: 8px 14px; border: 1.5px solid var(--bordure); border-radius: 999px; background: var(--surface); color: var(--texte); font: inherit; font-weight: 650; text-decoration: none; cursor: pointer; }
+.onglets a.router-link-exact-active, .onglets [aria-pressed='true'] { border-color: var(--primaire); background: var(--primaire-clair); color: var(--primaire-fonce); }
+
+.liste-simple { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+
+/* L'enseigne : une couleur par type de centre, la même dans la liste et sur la fiche. */
+.type-cscom { --enseigne: #177a4a; }
+.type-csref { --enseigne: #0e5633; }
+.type-hopital { --enseigne: #1b4f8f; }
+.type-clinique { --enseigne: #9e1428; }
+.type-cabinet { --enseigne: #7a4b12; }
+.type-pharmacie { --enseigne: #0b6b6b; }
+.ecran { padding-block: 24px 48px; }
+.ecran h1 { font-size: 1.8rem; font-weight: 600; }
