@@ -147,7 +147,7 @@ async def test_accueil_aide_et_groupes(app: FastAPI, bot: FauxBot) -> None:
         app.state.parametres,
         message("/start", chat_id=-100, type_="group"),
     )
-    assert bot.dernier() == telegram.PRIVE_SEULEMENT
+    assert bot.dernier() == telegram.PAS_RELIE  # rien de plus : muet dans un groupe
 
 
 async def test_code_oublie_par_telegram(

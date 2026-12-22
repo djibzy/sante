@@ -72,6 +72,9 @@ class ParametresComptes(ParametresService, ParametresSms):
     # Clé partagée avec les autres services (Campagnes…) pour écrire aux comptes reliés par le
     # bot (route /interne, fermée par Caddy depuis l'extérieur). Vide : la route refuse tout.
     cle_services: SecretStr = SecretStr("")
+    # Formation reçoit ce qui se passe dans les groupes qu'elle tient (comptes.groupes) : entrées
+    # et boutons appuyés. Vide : le bot reste muet dans tous les groupes.
+    url_formation: str = ""
 
     # Relais SMS des rappels (voir comptes.relais_sms) : un service qui écrit par le bot peut
     # joindre un texte court ; les comptes non reliés à Telegram le reçoivent par SMS. Éteint par

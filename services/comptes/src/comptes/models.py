@@ -1,4 +1,5 @@
 from datetime import datetime
+from typing import Any
 from uuid import UUID
 
 from sqlalchemy import (
@@ -16,6 +17,7 @@ from sqlalchemy import (
     func,
     text,
 )
+from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
 from socle.audit import JournalAuditMixin
@@ -218,10 +220,29 @@ class MessageTelegram(IdMixin, Base):
     )
     source: Mapped[str] = mapped_column(String(30), nullable=False)
     texte: Mapped[str] = mapped_column(String(4000), nullable=False)
+    bouton: Mapped[dict[str, Any] | None] = mapped_column(
+        JSONB(none_as_null=True)
+    )  # tel que Telegram l'attend
     essais: Mapped[int] = mapped_column(nullable=False, default=0, server_default="0")
     envoye_le: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     abandonne_le: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     cree_le: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), nullable=False
+    )
+
+
+class GroupeTelegram(IdMixin, Base):
+    """Un groupe qu'un produit fait tenir par le bot (comptes.groupes). Ni ses membres ni ses
+    messages ne sont gardés ici."""
+
+    __tablename__ = "groupes_telegram"
+
+    chat_id: Mapped[int] = mapped_column(BigInteger, unique=True, nullable=False)
+    titre: Mapped[str] = mapped_column(String(160), nullable=False)
+    source: Mapped[str] = mapped_column(String(30), nullable=False)
+    # Les réglages du groupe, gardés le temps où le bot y ferme la parole.
+    permissions: Mapped[dict[str, Any] | None] = mapped_column(JSONB(none_as_null=True))
+    relie_le: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), nullable=False
     )
 

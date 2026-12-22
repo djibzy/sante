@@ -11,15 +11,26 @@ en a le droit ; Comptes journalise qui l'a demandé.
 
 import hmac
 from datetime import UTC, datetime, timedelta
+from typing import Any
 from uuid import UUID
 
+import httpx
 from fastapi import APIRouter, Depends, Header, HTTPException, Request, status
 from pydantic import BaseModel, Field
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from comptes.models import JournalAudit, LiaisonTelegram, MessageSms, MessageTelegram, Utilisateur
+from comptes import groupes
+from comptes.models import (
+    GroupeTelegram,
+    JournalAudit,
+    LiaisonTelegram,
+    MessageSms,
+    MessageTelegram,
+    Utilisateur,
+)
 from comptes.routes.auth import _parametres
+from comptes.telegram import ErreurTelegram, client_pour
 from socle.audit import journaliser
 from socle.db import session_db
 from socle.telephones import NumeroInvalide, normaliser_telephone
@@ -36,6 +47,7 @@ def service_reconnu(request: Request, x_cle_service: str = Header(default="")) -
 class MessagePourCompte(BaseModel):
     compte_id: UUID
     texte: str = Field(min_length=1, max_length=4000)
+    bouton: groupes.Bouton | None = None
 
 
 class EnvoiTelegram(BaseModel):
@@ -82,7 +94,12 @@ async def ecrire(
         if message.compte_id in relies:
             session.add(
                 MessageTelegram(
-                    utilisateur_id=message.compte_id, source=envoi.source, texte=message.texte
+                    utilisateur_id=message.compte_id,
+                    source=envoi.source,
+                    texte=message.texte,
+                    bouton=message.bouton.pour_telegram(envoi.source, p.telegram_bot)
+                    if message.bouton
+                    else None,
                 )
             )
             nombre += 1
@@ -121,6 +138,72 @@ async def _relayer_par_sms(
         session.add(MessageSms(utilisateur_id=compte, source=envoi.source, texte=envoi.texte_sms))
         nombre += 1
     return nombre
+
+
+class BotVu(BaseModel):
+    """Vide si le bot n'est pas réglé. `ajout` se complète avec un code de liaison."""
+
+    nom: str
+    droits: str
+
+
+@routeur.get("/telegram/bot", summary="Le nom du bot", dependencies=[Depends(service_reconnu)])
+async def le_bot(request: Request) -> BotVu:
+    p = _parametres(request)
+    return BotVu(nom=p.telegram_bot if p.telegram_actif else "", droits=groupes.DROITS)
+
+
+async def _dans_le_groupe(
+    request: Request, session: AsyncSession, groupe_id: UUID, source: str, faire: Any
+) -> Any:
+    """Le groupe de ce service, et le bot. 409 : Telegram refuse (droit manquant, bot sorti du
+    groupe) ; la phrase de Telegram ne contient jamais le jeton."""
+    p = _parametres(request)
+    groupe = await session.get(GroupeTelegram, groupe_id)
+    if groupe is None or groupe.source != source or not p.telegram_actif:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Groupe introuvable")
+    try:
+        if (bot := getattr(request.app.state, "telegram", None)) is not None:
+            return await faire(bot, groupe)
+        async with httpx.AsyncClient(timeout=20) as client:
+            return await faire(client_pour(p, client), groupe)
+    except ErreurTelegram as exc:
+        raise HTTPException(status.HTTP_409_CONFLICT, str(exc)) from exc
+
+
+@routeur.get(
+    "/telegram/groupes/{groupe_id}",
+    summary="Ce que le bot peut faire dans ce groupe",
+    dependencies=[Depends(service_reconnu)],
+)
+async def lire_groupe(
+    groupe_id: UUID, source: str, request: Request, session: AsyncSession = Depends(session_db)
+) -> groupes.EtatGroupe:
+    async def faire(bot: Any, groupe: GroupeTelegram) -> groupes.EtatGroupe:
+        return await groupes.etat(bot, _parametres(request), groupe)
+
+    resultat: groupes.EtatGroupe = await _dans_le_groupe(request, session, groupe_id, source, faire)
+    return resultat
+
+
+@routeur.post(
+    "/telegram/groupes/{groupe_id}/actions",
+    summary="Écrire dans un groupe, ouvrir ou fermer la parole, faire sortir",
+    dependencies=[Depends(service_reconnu)],
+)
+async def agir_dans_groupe(
+    groupe_id: UUID,
+    demande: groupes.ActionGroupe,
+    request: Request,
+    session: AsyncSession = Depends(session_db),
+) -> groupes.BilanAction:
+    async def faire(bot: Any, groupe: GroupeTelegram) -> groupes.BilanAction:
+        return await groupes.agir(session, bot, _parametres(request).telegram_bot, groupe, demande)
+
+    resultat: groupes.BilanAction = await _dans_le_groupe(
+        request, session, groupe_id, demande.source, faire
+    )
+    return resultat
 
 
 # Rôles qu'un service peut donner depuis son propre espace d'équipe.

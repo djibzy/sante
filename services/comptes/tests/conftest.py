@@ -51,7 +51,8 @@ async def app() -> AsyncIterator[FastAPI]:
     async with application.state.moteur.begin() as connexion:
         await connexion.execute(
             text(
-                "TRUNCATE utilisateurs, organisations, journal_audit, limites_debit "
+                "TRUNCATE utilisateurs, organisations, journal_audit, limites_debit, "
+                "groupes_telegram "
                 "RESTART IDENTITY CASCADE"
             )
         )
