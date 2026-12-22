@@ -4,7 +4,7 @@ from uuid import uuid4
 from fastapi import FastAPI
 from httpx import AsyncClient
 
-from marche import taches
+from marche import bibou, taches
 
 from .aides import EQUIPE, FICHE, appeler, commande
 from .conftest import jeton
@@ -102,3 +102,37 @@ async def test_un_article_retire_de_bibou_sort_d_ici(
     del voisins.fiches[0]
     await taches.passer(app.state.sessions, app.state.parametres, None)
     assert await disponibles() == ["Pantalon"]
+
+
+async def test_ce_qui_se_vend_ici_est_dit_au_stock_de_bibou(
+    app: FastAPI, client: AsyncClient, voisins
+) -> None:
+    tunique = fiche("tunique", variantes=[{"id": "m", "libelle": "Taille M", "prix": 9500}])
+    voisins.fiches = [tunique]
+    await appeler(client, "POST", "/equipe/bibou", None, EQUIPE)
+    boutique = (await appeler(client, "GET", "/equipe/boutiques", None, EQUIPE))[0]
+    chemin = f"/vendeur/boutiques/{boutique['id']}"
+    reglee = {**FICHE, "nom": "Bibou", "type": "materiel", "frais_livraison": 1000}
+    await appeler(client, "PUT", chemin, reglee, EQUIPE)
+    ouverture = {"statut": "ouverte", "est_verifiee": True}
+    await appeler(client, "POST", f"/equipe/boutiques/{boutique['id']}/decision", ouverture, EQUIPE)
+    article = (await appeler(client, "GET", "/produits"))["elements"][0]
+    ligne = {"produit_id": article["id"], "quantite": 2, "choix": "m"}
+    corps = {**commande(20000), "lignes": [ligne]}
+    reference = (await appeler(client, "POST", "/commandes", corps, None, 201))["reference"]
+
+    async def dire() -> int:
+        return await bibou.dire_les_ventes(app.state.sessions, app.state.parametres)
+
+    voisins.en_panne = True
+    assert await dire() == 0  # Bibou ne répond pas : la vente attend
+    voisins.en_panne = False
+    assert await dire() == 1 and await dire() == 0  # dite une fois
+    vendu = {"produit_id": tunique["id"], "variante_id": "m", "quantite": 2}
+    assert voisins.ventes == [(reference, [vendu])]
+
+    part = (await appeler(client, "GET", f"{chemin}/commandes", None, EQUIPE))[0]
+    annulation = {"statut": "annulee", "motif": "Client injoignable"}
+    await appeler(client, "POST", f"/vendeur/commandes/{part['id']}/statut", annulation, EQUIPE)
+    assert await dire() == 1
+    assert voisins.ventes[-1] == (reference, [])

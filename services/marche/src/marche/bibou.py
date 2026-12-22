@@ -3,23 +3,36 @@
 Entrent ici les articles que l'on peut acheter tels quels : prix affiché, vente en ligne permise,
 ni en-tête à saisir, ni acompte (brodés et imprimés à la demande restent sur Bibou). Un article
 sorti de la vente là-bas sort d'ici ; une panne de Bibou ne change rien ici.
+
+Dans l'autre sens, ce qui se vend ou s'annule ici est dit à son stock, avec la clé des services.
 """
 
 import asyncio
+import logging
 from typing import Any
 from uuid import UUID
 
 import httpx
 from sqlalchemy import select
-from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from marche.config import ParametresMarche
-from marche.models import Boutique, Produit, SourceBoutique, StatutBoutique
+from marche.models import (
+    Boutique,
+    Commande,
+    Ligne,
+    Produit,
+    SourceBoutique,
+    SousCommande,
+    StatutBoutique,
+    StatutCommande,
+)
 from marche.schemas import BilanBibou
 
 RAYONS = {"materiel-medical": "materiel-pro", "kits": "premiers-soins"}
 UNIVERS = {"tenues": "tenues", "papeterie": "papeterie"}
 A_LA_FOIS = 5
+journal = logging.getLogger("marche.bibou")
 
 
 class BibouInjoignable(Exception):
@@ -141,3 +154,60 @@ async def synchroniser(
         if reference not in vus:
             produit.est_disponible = False
     return BilanBibou(en_vente=len(vus), ecartes=len(fiches) - len(vus))
+
+
+async def dire_les_ventes(
+    sessions: async_sessionmaker[AsyncSession], parametres: ParametresMarche
+) -> int:
+    """Dit à Bibou ce que chaque commande tient de son stock (rien, une fois annulée), et renvoie
+    combien il en a noté. Une panne ne perd rien : la commande attend le passage suivant, et
+    redire la même chose ne sort pas l'article deux fois."""
+    cle = parametres.cle_services.get_secret_value()
+    if not (parametres.url_bibou and cle):
+        return 0
+    dites = 0
+    async with (
+        sessions() as session,
+        httpx.AsyncClient(
+            base_url=parametres.url_bibou.rstrip("/"), timeout=10, headers={"X-Cle-Service": cle}
+        ) as client,
+    ):
+        attente = await session.scalars(
+            select(SousCommande.id).where(SousCommande.stock_a_dire).order_by(SousCommande.id)
+        )
+        for identifiant in attente.all():
+            part = await session.get(
+                SousCommande, identifiant, with_for_update=True, populate_existing=True
+            )
+            if part is None or not part.stock_a_dire:
+                await session.rollback()
+                continue
+            reference = await session.scalar(
+                select(Commande.reference).where(Commande.id == part.commande_id)
+            )
+            articles = []
+            if part.statut != StatutCommande.ANNULEE:
+                lignes = await session.execute(
+                    select(Produit.reference_source, Ligne.cle_choix, Ligne.quantite)
+                    .join(Produit, Produit.id == Ligne.produit_id)
+                    .where(Ligne.sous_commande_id == part.id)
+                )
+                articles = [
+                    {"produit_id": p, "variante_id": choix or None, "quantite": n}
+                    for p, choix, n in lignes
+                ]
+            try:
+                reponse = await client.put(
+                    f"/interne/v1/ventes-marche/{reference}", json={"articles": articles}
+                )
+                reponse.raise_for_status()
+            except httpx.HTTPError as exc:
+                journal.warning("Stock de Bibou pas à jour (%s) : nouvel essai", type(exc).__name__)
+                await session.rollback()
+                if isinstance(exc, httpx.HTTPStatusError) and exc.response.status_code == 422:
+                    continue  # celle-ci seule est refusée ; les autres passent
+                break
+            part.stock_a_dire = False
+            await session.commit()
+            dites += 1
+    return dites

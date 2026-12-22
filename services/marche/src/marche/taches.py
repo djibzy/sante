@@ -1,5 +1,5 @@
-"""Ce qui tourne à côté du service : le catalogue de Bibou, relu régulièrement, et l'entretien
-quotidien des données (marche.donnees).
+"""Ce qui tourne à côté du service : chaque minute, les ventes dites au stock de Bibou ;
+régulièrement, son catalogue relu ; chaque jour, l'entretien des données (marche.donnees).
 
     python -m marche.taches
 """
@@ -46,14 +46,18 @@ async def principal() -> None:
     parametres = ParametresMarche()
     sessions = fabrique_sessions(creer_moteur(parametres.database_url))
     fait_le: date | None = None
+    minutes = 0  # avant la prochaine relecture du catalogue
     while True:
-        attente = parametres.bibou_minutes * 60
         try:
-            fait_le = await passer(sessions, parametres, fait_le)
+            # Les ventes d'abord : le catalogue relu juste après en tient compte.
+            await bibou.dire_les_ventes(sessions, parametres)
+            if minutes <= 0:
+                fait_le = await passer(sessions, parametres, fait_le)
+                minutes = parametres.bibou_minutes
         except Exception:  # noqa: BLE001 - base pas encore prête : nouvel essai bientôt
             journal.exception("Passage interrompu")
-            attente = 60
-        await asyncio.sleep(attente)
+        minutes -= 1
+        await asyncio.sleep(60)
 
 
 if __name__ == "__main__":
