@@ -86,6 +86,7 @@ onMounted(async () => {
 </template>
 
 <style scoped>
-.carte { display: grid; gap: 12px; }
+.formulaire { max-width: 460px; padding-top: 32px; }
+.carte { display: grid; gap: 12px; padding: 24px; }
 .carte p { margin: 0; }
 </style>

@@ -28,12 +28,16 @@ class FauxBot:
 
     def __init__(self) -> None:
         self.messages: list[tuple[int, str]] = []
+        self.boutons: list[dict[str, Any]] = []
         self.panne = False
 
-    async def envoyer(self, chat_id: int, texte: str, bouton: Any = None) -> None:
+    async def envoyer(
+        self, chat_id: int, texte: str, *boutons: dict[str, Any] | None, sujet: int | None = None
+    ) -> None:
         if self.panne:
             raise telegram.ErreurTelegram("sendMessage", "403 Forbidden", bloque=True)
         self.messages.append((chat_id, texte))
+        self.boutons = [b for b in boutons if b is not None]
 
     def dernier(self) -> str:
         return self.messages[-1][1]
@@ -499,7 +503,8 @@ async def test_espace_etudiants_dans_le_bot(app: FastAPI, bot: FauxBot) -> None:
     parametres.telegram_mini_app_formation = "https://formation.exemple.ml/telegram"
     assert telegram.commandes(parametres)[1]["command"] == "etudiants"
     assert await recu(app, bot, "/etudiants") == telegram.ETUDIANTS
-    assert await recu(app, bot, "/start") == telegram.ETUDIANTS
+    assert await recu(app, bot, "/start") == telegram.ACCUEIL
+    assert bot.boutons == telegram.boutons_menu(parametres)
     assert telegram.bouton_etudiants(parametres)["web_app"]["url"].endswith("/telegram")
 
 
@@ -512,5 +517,49 @@ async def test_boutique_de_la_communaute_dans_le_bot(app: FastAPI, bot: FauxBot)
     parametres.telegram_mini_app_marche = "https://marche.exemple.ml/telegram"
     assert telegram.commandes(parametres)[1]["command"] == "marche"
     assert await recu(app, bot, "/marche") == telegram.MARCHE
-    assert await recu(app, bot, "/start") == telegram.MARCHE
+    assert await recu(app, bot, "/start") == telegram.ACCUEIL
+    assert bot.boutons == telegram.boutons_menu(parametres)
     assert telegram.bouton_marche(parametres)["web_app"]["url"].endswith("/telegram")
+
+
+async def test_menu_un_bouton_par_outil(app: FastAPI, bot: FauxBot) -> None:
+    parametres = app.state.parametres
+    # Rien de réglé : le message part sans bouton.
+    assert await recu(app, bot, "/menu") == telegram.MENU
+    assert bot.boutons == []
+
+    parametres.telegram_mini_app = "https://boutique.exemple.ml/telegram"
+    parametres.telegram_mini_app_marche = "https://marche.exemple.ml/telegram"
+    parametres.telegram_mini_app_formation = "https://formation.exemple.ml/telegram"
+    parametres.telegram_site_campagnes = "https://campagnes.exemple.ml"
+    parametres.telegram_site_professionnels = "https://professionnels.exemple.ml"
+    parametres.telegram_site_prestations = "https://prestations.exemple.ml"
+    assert await recu(app, bot, "/start") == telegram.ACCUEIL
+    assert [b["web_app"]["url"] for b in bot.boutons[:3]] == [
+        "https://boutique.exemple.ml/telegram",
+        "https://marche.exemple.ml/telegram",
+        "https://formation.exemple.ml/telegram",
+    ]
+    assert [b["url"] for b in bot.boutons[3:]] == [
+        "https://campagnes.exemple.ml",
+        "https://professionnels.exemple.ml",
+        "https://prestations.exemple.ml",
+    ]
+
+
+async def test_un_bouton_par_ligne() -> None:
+    recus: list[dict[str, Any]] = []
+
+    def repondre(requete: httpx.Request) -> httpx.Response:
+        recus.append(json.loads(requete.content))
+        return httpx.Response(200, json={"ok": True, "result": {}})
+
+    async with httpx.AsyncClient(transport=httpx.MockTransport(repondre)) as http:
+        client_bot = telegram.Telegram(JETON, http, "https://api.telegram.org")
+        await client_bot.envoyer(CHAT, "sans bouton")
+        await client_bot.envoyer(CHAT, "deux", {"text": "a"}, {"text": "b"})
+        await client_bot.envoyer(CHAT, "en file, sans bouton", None, sujet=4)
+    assert "reply_markup" not in recus[0]
+    assert recus[1]["reply_markup"] == {"inline_keyboard": [[{"text": "a"}], [{"text": "b"}]]}
+    assert "reply_markup" not in recus[2]
+    assert recus[2]["message_thread_id"] == 4

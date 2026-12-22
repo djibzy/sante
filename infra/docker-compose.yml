@@ -106,6 +106,10 @@ services:
       # Les groupes des staffs : entrées et boutons appuyés sont transmis à Formation.
       COMPTES_URL_FORMATION: http://formation:8000
       COMPTES_CLE_SERVICES: ${CLE_SERVICES:-}
+      # Le menu du bot (/start, /menu) : un bouton par outil.
+      COMPTES_TELEGRAM_SITE_CAMPAGNES: https://campagnes.${DOMAINE}
+      COMPTES_TELEGRAM_SITE_PROFESSIONNELS: https://professionnels.${DOMAINE}
+      COMPTES_TELEGRAM_SITE_PRESTATIONS: https://prestations.${DOMAINE}
     depends_on:
       comptes: { condition: service_started }
 

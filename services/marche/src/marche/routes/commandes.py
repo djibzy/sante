@@ -65,7 +65,7 @@ async def commander(
             f"Nouvelle commande {enregistree.reference} pour {part.boutique.nom}. "
             f"À préparer : {p.url_publique}/vendeur"
         )
-        sms = f"Yasal Sante boutique : nouvelle commande a preparer. {p.url_publique}/vendeur"
+        sms = f"Le marche Yasal : nouvelle commande a preparer. {p.url_publique}/vendeur"
         taches.add_task(ecrire, p, part.boutique.proprietaire_id, texte, sms)
     return vue_commande(enregistree)
 

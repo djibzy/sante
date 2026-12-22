@@ -35,8 +35,8 @@ async function sortir() {
         </NuxtLink>
         <nav class="liens" aria-label="Navigation principale">
           <template v-if="coordonne">
-            <NuxtLink to="/campagnes">Campagnes</NuxtLink>
-            <NuxtLink to="/annuaire">Bénévoles</NuxtLink>
+            <NuxtLink to="/campagnes" class="dans-la-barre">Campagnes</NuxtLink>
+            <NuxtLink to="/annuaire" class="dans-la-barre">Bénévoles</NuxtLink>
             <NuxtLink to="/journees">Journées mondiales</NuxtLink>
             <NuxtLink v-if="moi?.gere_les_acces" to="/acces">Accès</NuxtLink>
             <NuxtLink v-if="moi?.role === 'proprietaire'" to="/journal">Journal</NuxtLink>
@@ -44,14 +44,14 @@ async function sortir() {
           </template>
           <template v-else-if="moi?.role === 'benevole'">
             <!-- Un bénévole n'a qu'un écran : le reste est en lien au bas de « Aujourd'hui ». -->
-            <NuxtLink to="/benevole/aujourdhui">Aujourd'hui</NuxtLink>
+            <NuxtLink to="/benevole/aujourdhui" class="dans-la-barre">Aujourd'hui</NuxtLink>
           </template>
-          <NuxtLink v-else-if="moi?.role === 'partenaire'" to="/partenaire">Espace partenaire</NuxtLink>
+          <NuxtLink v-else-if="moi?.role === 'partenaire'" to="/partenaire" class="dans-la-barre">Espace partenaire</NuxtLink>
           <NuxtLink v-else-if="utilisateur" to="/demande">Ma demande</NuxtLink>
-          <NuxtLink v-if="moi?.role" to="/messages" class="lien-messages">
+          <NuxtLink v-if="moi?.role" to="/messages" class="lien-messages dans-la-barre">
             Messages<span v-if="nonLus" class="pastille-messages" :aria-label="`${nonLus} à lire`">{{ nonLus > 99 ? '99+' : nonLus }}</span>
           </NuxtLink>
-          <NuxtLink v-if="utilisateur" to="/compte">Mon compte</NuxtLink>
+          <NuxtLink v-if="utilisateur" to="/compte" :class="{ 'dans-la-barre': moi?.role }">Mon compte</NuxtLink>
           <template v-if="utilisateur">
             <button v-if="!confirmeSortie" type="button" class="sortie" @click="confirmeSortie = true">Se déconnecter</button>
             <span v-else class="confirmer-sortie" role="alert">
@@ -74,6 +74,7 @@ async function sortir() {
         <NuxtLink to="/confidentialite">Ce que l'outil garde sur vous</NuxtLink>.
       </p>
     </ChartePied>
+    <BarreOnglets />
   </div>
 </template>
 
@@ -102,6 +103,10 @@ main { flex: 1; padding: 24px 0 8px; }
 .pastille-messages { min-width: 20px; height: 20px; padding: 0 6px; border-radius: 10px; background: var(--accent); color: #fff; font-size: 0.75rem; font-weight: 700; line-height: 20px; text-align: center; }
 /* Sur un téléphone, l'en-tête et ses liens tiennent sur plusieurs lignes : il défile avec la
    page au lieu d'en occuper le haut en permanence. */
-@media (max-width: 719px) { .entete { position: static; } }
+@media (max-width: 719px) {
+  .entete { position: static; }
+  /* Déjà dans la barre du bas (BarreOnglets). */
+  .liens .dans-la-barre { display: none; }
+}
 @media print { .entete, .pied { display: none; } }
 </style>

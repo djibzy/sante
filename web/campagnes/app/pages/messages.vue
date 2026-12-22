@@ -398,10 +398,10 @@ onBeforeUnmount(() => {
                 </p>
               </div>
               <div v-if="fil" class="actions-fil">
-                <button type="button" class="bouton-discret" :aria-pressed="fil.conversation.muet" @click="regler({ muet: !fil.conversation.muet })">
+                <button type="button" class="bouton bouton-discret petit" :aria-pressed="fil.conversation.muet" @click="regler({ muet: !fil.conversation.muet })">
                   {{ fil.conversation.muet ? '🔕 Alertes coupées' : '🔔 Alertes' }}
                 </button>
-                <button v-if="fil.peut_regler" type="button" class="bouton-discret" @click="regler({ ecriture: fil.conversation.ecriture === 'tous' ? 'coordination' : 'tous' })">
+                <button v-if="fil.peut_regler" type="button" class="bouton bouton-discret petit" @click="regler({ ecriture: fil.conversation.ecriture === 'tous' ? 'coordination' : 'tous' })">
                   {{ fil.conversation.ecriture === 'tous' ? 'Réserver à la coordination' : 'Ouvrir à tous' }}
                 </button>
               </div>
@@ -418,7 +418,7 @@ onBeforeUnmount(() => {
               <p v-if="!fil && !erreurFil" class="aide">Chargement…</p>
               <template v-if="fil">
                 <div v-if="fil.plus_anciens" class="plus-anciens">
-                  <button type="button" class="bouton-discret" :disabled="chargementAnciens" @click="plusAnciens">Messages plus anciens</button>
+                  <button type="button" class="bouton bouton-discret petit" :disabled="chargementAnciens" @click="plusAnciens">Messages plus anciens</button>
                 </div>
                 <p v-if="!fil.messages.length" class="aide vide">Aucun message ici pour l'instant. Écrivez le premier.</p>
                 <template v-for="(m, i) in fil.messages" :key="m.id">
@@ -458,7 +458,7 @@ onBeforeUnmount(() => {
             <form v-if="fil?.peut_ecrire" class="redaction" @submit.prevent="envoyer">
               <div v-if="reponse" class="en-reponse">
                 <span>Réponse à <strong>{{ reponse.auteur }}</strong> : {{ reponse.texte.slice(0, 80) }}{{ reponse.texte.length > 80 ? '…' : '' }}</span>
-                <button type="button" class="bouton-discret" aria-label="Annuler la réponse" @click="reponse = null">✕</button>
+                <button type="button" class="bouton bouton-discret petit" aria-label="Annuler la réponse" @click="reponse = null">✕</button>
               </div>
               <div class="ligne-saisie">
                 <label class="visuellement-cache" for="saisie">Votre message</label>
@@ -528,7 +528,7 @@ onBeforeUnmount(() => {
   height: calc(100vh - 150px); min-height: 520px;
   background: var(--surface); border: 1px solid var(--bordure); border-radius: var(--rayon); box-shadow: var(--ombre); overflow: hidden;
 }
-.colonne-fils { display: flex; flex-direction: column; border-right: 1px solid var(--bordure); min-height: 0; background: var(--fond-doux); }
+.colonne-fils { display: flex; flex-direction: column; min-width: 0; border-right: 1px solid var(--bordure); min-height: 0; background: var(--fond-doux); }
 .tete-fils { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 14px 14px 6px; }
 .tete-fils h1 { font-size: 1.35rem; margin: 0; }
 .petit { padding: 6px 12px; font-size: 0.9rem; }
@@ -620,14 +620,14 @@ onBeforeUnmount(() => {
 .ferme { margin: 10px 14px; }
 
 .voile { position: fixed; inset: 0; z-index: 50; background: rgba(21, 36, 29, 0.45); display: grid; place-items: center; padding: 16px; }
-.boite { width: min(480px, 100%); max-height: 85vh; overflow-y: auto; }
+.boite { width: min(480px, 100%); padding: 20px; max-height: 85vh; overflow-y: auto; }
 .boite h2 { margin-top: 0; font-size: 1.2rem; }
 .contacts { list-style: none; margin: 8px 0; padding: 0; }
 .boutons { display: flex; gap: 8px; justify-content: flex-end; margin-top: 10px; }
 
 /* Téléphone : une colonne à la fois, la liste ou le fil ouvert. */
 @media (max-width: 759px) {
-  .messagerie { grid-template-columns: 1fr; height: calc(100vh - 110px); border-radius: 0; margin-inline: -16px; border-inline: 0; }
+  .messagerie { grid-template-columns: minmax(0, 1fr); height: calc(100vh - 190px); border-radius: 0; margin-inline: -16px; border-inline: 0; }
   .colonne-fils { border-right: 0; }
   .colonne-fil { display: none; }
   .fil-ouvert .colonne-fils { display: none; }
