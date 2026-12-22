@@ -21,8 +21,8 @@ from pathlib import Path
 from playwright.sync_api import Browser, Page, expect, sync_playwright
 
 ADRESSE = os.environ.get("PROFESSIONNELS_ADRESSE", "http://localhost:3004")
-GESTION = os.environ.get("PROFESSIONNELS_GESTION_TELEPHONE", "70 00 00 30")
-MODERATRICE = os.environ.get("PROFESSIONNELS_MODERATRICE_TELEPHONE", "70 00 00 31")
+GESTION = os.environ.get("PROFESSIONNELS_GESTION_TELEPHONE", "70 00 00 40")
+MODERATRICE = os.environ.get("PROFESSIONNELS_MODERATRICE_TELEPHONE", "70 00 00 41")
 MOT_DE_PASSE = os.environ.get("PROFESSIONNELS_MOT_DE_PASSE", "professionnels-equipe-2026")
 CAPTURES = os.environ.get("PROFESSIONNELS_CAPTURES")  # dossier où garder une image de chaque écran
 AXE = (Path(__file__).resolve().parents[1] / "node_modules" / "axe-core" / "axe.min.js").read_text()
@@ -131,7 +131,7 @@ def parcours(controle: Controle) -> None:
     gestion = controle.page(1100)
     se_connecter(gestion, GESTION, "/equipe/reglages")
     gestion.get_by_label("Responsable des données").fill("Yasal Santé (essai)")
-    gestion.get_by_label("Son contact").fill("70 00 00 30")
+    gestion.get_by_label("Son contact").fill("70 00 00 40")
     gestion.get_by_label("Lien d'invitation").fill("https://t.me/+EssaiProfessionnels")
     if not gestion.get_by_label("Recevoir des diplômes").is_checked():
         gestion.get_by_label("Recevoir des diplômes").check()

@@ -137,23 +137,23 @@ site qui n'est pas marqué « site d'essai ».
 
 Dès que le domaine est acheté, créez chez le vendeur six enregistrements de type A vers
 l'adresse de la machine. Pour continuer les essais sous votre nom : `comptes.essai`,
-`boutique.essai`, `prestations.essai`, `campagnes.essai`, `formation.essai`
-et `professionnels.essai`, puis
+`boutique.essai`, `prestations.essai`, `campagnes.essai`, `formation.essai`,
+`professionnels.essai` et `marche.essai`, puis
 
 ```bash
 sudo bash infra/installer.sh --domaine essai.votre-domaine.ml
 ```
 
 Le jour de l'ouverture, les six enregistrements sont `comptes`, `boutique`, `prestations`,
-`campagnes`, `formation` et `professionnels`, et l'ordre compte :
+`campagnes`, `formation`, `professionnels` et `marche`, et l'ordre compte :
 
 ```bash
 sudo bash infra/installer.sh --remise-a-zero                               # efface les données et les secrets d'essai
 sudo bash infra/installer.sh --domaine votre-domaine.ml --production      # vrai site, sans bandeau
 ```
 
-Site déjà en ligne sous votre nom, installé avant Formation ou Professionnels : créez les
-enregistrements `formation` et `professionnels` avant la mise à jour, sinon l'installation signale que ce site ne répond pas (les autres marchent).
+Site déjà en ligne sous votre nom, installé avant Formation, Professionnels ou le marché : créez
+les enregistrements `formation`, `professionnels` et `marche` avant la mise à jour, sinon l'installation signale que ce site ne répond pas (les autres marchent).
 Leurs bases et leurs mots de passe se créent tout seuls.
 
 Changer d'adresse ferme les sessions ouvertes : chacun se reconnecte. Avant d'inviter le public, il

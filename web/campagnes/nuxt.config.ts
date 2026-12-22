@@ -23,6 +23,8 @@ export default defineNuxtConfig({
       apiFormation: '',
       // Celle des Professionnels, de même : la fiche, les photos du diplôme et les messages.
       apiProfessionnels: '',
+      // Celle du marché (boutique de la communauté) : ses commandes et sa boutique de vendeur.
+      apiMarche: '',
       // La boutique Bibou porte les conditions du compte commun.
       siteBoutique: 'http://localhost:3000',
       // « true » une fois la notice et la page de confidentialité validées par un juriste.

@@ -26,6 +26,7 @@ services:
       CAMPAGNES_DB_MOT_DE_PASSE: ${CAMPAGNES_DB_MOT_DE_PASSE:?}
       FORMATION_DB_MOT_DE_PASSE: ${FORMATION_DB_MOT_DE_PASSE:?relancer infra/installer.sh, qui le tire au hasard}
       PROFESSIONNELS_DB_MOT_DE_PASSE: ${PROFESSIONNELS_DB_MOT_DE_PASSE:?relancer infra/installer.sh, qui le tire au hasard}
+      MARCHE_DB_MOT_DE_PASSE: ${MARCHE_DB_MOT_DE_PASSE:?relancer infra/installer.sh, qui le tire au hasard}
     volumes:
       - donnees-postgres:/var/lib/postgresql/data
       - ./postgres-init.sh:/docker-entrypoint-initdb.d/init.sh:ro
@@ -48,7 +49,7 @@ services:
       # Chiffre au repos la clé du second code ; écrite une fois par infra/installer.sh.
       COMPTES_SECOND_FACTEUR_CLE: ${COMPTES_SECOND_FACTEUR_CLE:?relancer infra/installer.sh, qui la tire au hasard}
       COMPTES_COOKIE_DOMAINE: .${DOMAINE}
-      COMPTES_CORS_ORIGINES: '["https://boutique.${DOMAINE}", "https://prestations.${DOMAINE}", "https://campagnes.${DOMAINE}", "https://formation.${DOMAINE}", "https://professionnels.${DOMAINE}"]'
+      COMPTES_CORS_ORIGINES: '["https://boutique.${DOMAINE}", "https://prestations.${DOMAINE}", "https://campagnes.${DOMAINE}", "https://formation.${DOMAINE}", "https://professionnels.${DOMAINE}", "https://marche.${DOMAINE}"]'
       # Codes « mot de passe oublié » : même compte SMS que la boutique.
       COMPTES_SMS_FOURNISSEUR: ${SMS_FOURNISSEUR:-journal}
       COMPTES_SMS_EXPEDITEUR: ${SMS_EXPEDITEUR:-}
@@ -63,6 +64,8 @@ services:
       COMPTES_TELEGRAM_MINI_APP: https://boutique.${DOMAINE}/telegram
       # La commande /etudiants ouvre l'espace étudiants.
       COMPTES_TELEGRAM_MINI_APP_FORMATION: https://formation.${DOMAINE}/telegram
+      # La commande /marche ouvre la boutique de la communauté.
+      COMPTES_TELEGRAM_MINI_APP_MARCHE: https://marche.${DOMAINE}/telegram
       # Clé que les autres services présentent pour écrire par le bot (route /interne, fermée
       # par Caddy depuis l'extérieur). Tirée au hasard par infra/installer.sh.
       COMPTES_CLE_SERVICES: ${CLE_SERVICES:-}
@@ -98,6 +101,8 @@ services:
       COMPTES_TELEGRAM_MINI_APP: https://boutique.${DOMAINE}/telegram
       # La commande /etudiants ouvre l'espace étudiants.
       COMPTES_TELEGRAM_MINI_APP_FORMATION: https://formation.${DOMAINE}/telegram
+      # La commande /marche ouvre la boutique de la communauté.
+      COMPTES_TELEGRAM_MINI_APP_MARCHE: https://marche.${DOMAINE}/telegram
     depends_on:
       comptes: { condition: service_started }
 
@@ -370,6 +375,50 @@ services:
     depends_on:
       professionnels: { condition: service_started }
 
+  # Le marché : la boutique de la communauté, plusieurs vendeurs dont Bibou.
+  marche:
+    build:
+      context: ..
+      dockerfile: infra/python.Dockerfile
+      args: { SERVICE: marche }
+    restart: unless-stopped
+    logging: *journaux
+    environment: &marche
+      MARCHE_ENVIRONNEMENT: production
+      MARCHE_DATABASE_URL: postgresql+asyncpg://marche:${MARCHE_DB_MOT_DE_PASSE}@postgres:5432/marche
+      MARCHE_JWT_CLE_PUBLIQUE: ${BOUTIQUE_JWT_CLE_PUBLIQUE:?}
+      # Bibou et Campagnes appellent le marché quand une personne y supprime son compte commun.
+      MARCHE_CORS_ORIGINES: '["https://marche.${DOMAINE}", "https://boutique.${DOMAINE}", "https://campagnes.${DOMAINE}"]'
+      # « true » : l'équipe du marché se connecte avec le second code.
+      MARCHE_SECOND_FACTEUR_EXIGE: ${MARCHE_SECOND_FACTEUR_EXIGE:-false}
+      MARCHE_URL_PUBLIQUE: https://marche.${DOMAINE}
+      # Nouvelle commande, commande prête : messages par le bot, tenu par le service Comptes.
+      MARCHE_URL_COMPTES: http://comptes:8000
+      MARCHE_CLE_SERVICES: ${CLE_SERVICES:-}
+      # Bibou, vendeur du marché : son catalogue est relu dans son API publique.
+      MARCHE_URL_BIBOU: http://boutique:8000
+      MARCHE_URL_PUBLIQUE_BIBOU: https://boutique.${DOMAINE}
+      # Dans le volume des photos, à côté de celles de Bibou : la même sauvegarde les couvre.
+      MARCHE_DOSSIER_MEDIAS: /medias/marche
+    volumes:
+      - medias:/medias
+    depends_on:
+      postgres: { condition: service_healthy }
+
+  # Relit le catalogue de Bibou toutes les 30 minutes, et efface chaque jour les coordonnées des
+  # commandes trop anciennes.
+  marche-taches:
+    build:
+      context: ..
+      dockerfile: infra/python.Dockerfile
+      args: { SERVICE: marche }
+    restart: unless-stopped
+    logging: *journaux
+    command: ["python", "-m", "marche.taches"]
+    environment: *marche
+    depends_on:
+      marche: { condition: service_started }
+
   web-boutique:
     build:
       context: ../web
@@ -384,6 +433,7 @@ services:
       NUXT_PUBLIC_API_CAMPAGNES: https://campagnes.${DOMAINE}
       NUXT_PUBLIC_API_FORMATION: https://formation.${DOMAINE}
       NUXT_PUBLIC_API_PROFESSIONNELS: https://professionnels.${DOMAINE}
+      NUXT_PUBLIC_API_MARCHE: https://marche.${DOMAINE}
       NUXT_PUBLIC_WHATSAPP: ${WHATSAPP:-}
       NUXT_PUBLIC_ADRESSE: ${ADRESSE_BOUTIQUE:-}
       NUXT_PUBLIC_HORAIRES: ${HORAIRES_BOUTIQUE:-}
@@ -422,6 +472,7 @@ services:
       NUXT_PUBLIC_API_BOUTIQUE: https://boutique.${DOMAINE}
       NUXT_PUBLIC_API_FORMATION: https://formation.${DOMAINE}
       NUXT_PUBLIC_API_PROFESSIONNELS: https://professionnels.${DOMAINE}
+      NUXT_PUBLIC_API_MARCHE: https://marche.${DOMAINE}
       NUXT_PUBLIC_SITE_BOUTIQUE: https://boutique.${DOMAINE}
       NUXT_PUBLIC_TEXTES_JURIDIQUES_VALIDES: ${TEXTES_JURIDIQUES_VALIDES:-}
       NUXT_PUBLIC_SITE_ESSAI: ${SITE_ESSAI:-}
@@ -455,6 +506,21 @@ services:
       NUXT_PUBLIC_SITE_ESSAI: ${SITE_ESSAI:-}
     depends_on: [professionnels]
 
+  web-marche:
+    build:
+      context: ../web
+      dockerfile: ../infra/web.Dockerfile
+      args: { APP: marche }
+    restart: unless-stopped
+    logging: *journaux
+    environment:
+      NUXT_API_MARCHE_INTERNE: http://marche:8000
+      NUXT_PUBLIC_API_MARCHE: https://marche.${DOMAINE}
+      NUXT_PUBLIC_API_COMPTES: https://comptes.${DOMAINE}
+      NUXT_PUBLIC_SITE_BOUTIQUE: https://boutique.${DOMAINE}
+      NUXT_PUBLIC_SITE_ESSAI: ${SITE_ESSAI:-}
+    depends_on: [marche]
+
   # Sauvegarde de chaque base, chaque nuit, gardée 14 jours dans le volume « sauvegardes ».
   # À recopier régulièrement hors du serveur (voir docs/securite.md).
   sauvegarde:
@@ -467,7 +533,7 @@ services:
       PGHOST: postgres
       PGUSER: postgres
       PGPASSWORD: ${POSTGRES_PASSWORD:?}
-      BASES: comptes boutique prestations campagnes formation professionnels
+      BASES: comptes boutique prestations campagnes formation professionnels marche
       JOURS_CONSERVES: 14
       # Copie chiffrée hors du serveur (vide : sauvegardes seulement sur le serveur).
       COPIE_DISTANTE: ${SAUVEGARDE_COPIE_DISTANTE:-}
@@ -502,7 +568,7 @@ services:
     logging: *journaux
     command: ["python", "-m", "socle.surveillance"]
     environment:
-      SURVEILLANCE_ADRESSES: https://comptes.${DOMAINE}/sante,https://boutique.${DOMAINE}/sante,https://prestations.${DOMAINE}/sante,https://campagnes.${DOMAINE}/sante,https://formation.${DOMAINE}/sante,https://professionnels.${DOMAINE}/sante
+      SURVEILLANCE_ADRESSES: https://comptes.${DOMAINE}/sante,https://boutique.${DOMAINE}/sante,https://prestations.${DOMAINE}/sante,https://campagnes.${DOMAINE}/sante,https://formation.${DOMAINE}/sante,https://professionnels.${DOMAINE}/sante,https://marche.${DOMAINE}/sante
       # Numéros E.164 à prévenir, séparés par des virgules. Pas de « :? » ici : Compose lit tout le
       # fichier, même pour un service qu'on ne lance pas, et refuserait de démarrer les autres.
       # Vide, la surveillance s'arrête d'elle-même en le disant.
@@ -527,7 +593,7 @@ services:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
       - caddy-donnees:/data
       - caddy-config:/config
-    depends_on: [comptes, boutique, web-boutique, prestations, web-prestations, campagnes, web-campagnes, formation, web-formation, professionnels, web-professionnels]
+    depends_on: [comptes, boutique, web-boutique, prestations, web-prestations, campagnes, web-campagnes, formation, web-formation, professionnels, web-professionnels, marche, web-marche]
 
 volumes:
   sauvegardes:

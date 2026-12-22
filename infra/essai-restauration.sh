@@ -29,6 +29,7 @@ for base in $BASES; do
       campagnes) echo "   campagnes : $(compter campagnes "$essai"), fiches : $(compter profils "$essai"), accès : $(compter membres "$essai"), missions : $(compter affectations "$essai"), relevés : $(compter releves_digitaux "$essai")" ;;
       formation) echo "   promotions : $(compter promotions "$essai"), inscriptions : $(compter inscriptions "$essai"), séries : $(compter series "$essai")" ;;
       professionnels) echo "   professionnels : $(compter profils "$essai"), annonces : $(compter annonces "$essai"), messages : $(compter messages "$essai")" ;;
+      marche) echo "   boutiques : $(compter boutiques "$essai"), produits : $(compter produits "$essai"), commandes : $(compter commandes "$essai")" ;;
     esac
   else
     echo "ÉCHEC ${base} : la restauration de $(basename "$dernier") a échoué" >&2

@@ -78,13 +78,30 @@ ETUDIANTS = (
     "La première fois, créez votre compte, puis entrez le code donné par votre classe."
 )
 COMMANDE_ETUDIANTS = {"command": "etudiants", "description": "Ouvrir l'espace étudiants"}
+MARCHE = (
+    "La boutique de la communauté : les pharmacies et boutiques santé du quartier, et Bibou. "
+    "Comparez les prix, commandez, payez à la réception.\n\n"
+    "Vous avez une boutique ? Ouvrez-y votre espace vendeur."
+)
+COMMANDE_MARCHE = {"command": "marche", "description": "Ouvrir la boutique de la communauté"}
 
 
 def commandes(parametres: ParametresComptes) -> list[dict[str, str]]:
-    """Le menu du bot ; l'espace étudiants n'y paraît qu'une fois réglé."""
-    if not parametres.telegram_mini_app_formation:
-        return COMMANDES
-    return [COMMANDES[0], COMMANDE_ETUDIANTS, *COMMANDES[1:]]
+    """Le menu du bot ; la boutique de la communauté et l'espace étudiants n'y paraissent qu'une
+    fois réglés."""
+    en_plus = []
+    if parametres.telegram_mini_app_marche:
+        en_plus.append(COMMANDE_MARCHE)
+    if parametres.telegram_mini_app_formation:
+        en_plus.append(COMMANDE_ETUDIANTS)
+    return [COMMANDES[0], *en_plus, *COMMANDES[1:]]
+
+
+def bouton_marche(parametres: ParametresComptes) -> dict[str, Any]:
+    return {
+        "text": "Ouvrir la boutique de la communauté",
+        "web_app": {"url": parametres.telegram_mini_app_marche},
+    }
 
 
 def bouton_etudiants(parametres: ParametresComptes) -> dict[str, Any]:
@@ -325,8 +342,12 @@ async def traiter(
         await bot.envoyer(chat_id, texte_relie(utilisateur.nom) if utilisateur else LIEN_INVALIDE)
     elif commande == "/start":
         await bot.envoyer(chat_id, ACCUEIL, bouton_boutique(parametres))
+        if parametres.telegram_mini_app_marche:
+            await bot.envoyer(chat_id, MARCHE, bouton_marche(parametres))
         if parametres.telegram_mini_app_formation:
             await bot.envoyer(chat_id, ETUDIANTS, bouton_etudiants(parametres))
+    elif commande == "/marche" and parametres.telegram_mini_app_marche:
+        await bot.envoyer(chat_id, MARCHE, bouton_marche(parametres))
     elif commande == "/etudiants" and parametres.telegram_mini_app_formation:
         await bot.envoyer(chat_id, ETUDIANTS, bouton_etudiants(parametres))
     elif commande == "/boutique":

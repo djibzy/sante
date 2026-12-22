@@ -12,6 +12,9 @@ const formation = apiFormation ? useApi(String(apiFormation)) : null
 // Professionnels de santé : fiche, photos du diplôme et messages.
 const apiProfessionnels = useRuntimeConfig().public.apiProfessionnels
 const professionnels = apiProfessionnels ? useApi(String(apiProfessionnels)) : null
+// Le marché (boutique de la communauté) : une commande ou une vente en cours l'empêche.
+const apiMarche = useRuntimeConfig().public.apiMarche
+const marche = apiMarche ? useApi(String(apiMarche)) : null
 const chargement = ref(true)
 const formulaire = reactive({ actuel: '', nouveau: '', confirmation: '' })
 const erreur = ref('')
@@ -76,6 +79,13 @@ async function supprimer() {
         return
       }
     }
+    if (marche) {
+      const etat = await marche.appeler<{ possible: boolean, motif: string }>('/api/v1/moi/oubli')
+      if (!etat.possible) {
+        suppression.erreur = `Boutique de la communauté : ${etat.motif}`
+        return
+      }
+    }
     // Le compte commun se supprime en dernier : s'il l'était d'abord et qu'un produit n'était
     // pas joint ensuite, ses données y resteraient sans que la personne puisse se reconnecter.
     await verifierAvantSuppression(suppression.motDePasse)
@@ -83,6 +93,7 @@ async function supprimer() {
     if (campagnes) await campagnes.appeler('/api/v1/moi/oubli', { method: 'POST' })
     if (formation) await formation.appeler('/api/v1/moi/donnees', { method: 'DELETE' })
     if (professionnels) await professionnels.appeler('/api/v1/moi/donnees', { method: 'DELETE' })
+    if (marche) await marche.appeler('/api/v1/moi/oubli', { method: 'POST' })
     await supprimerCompte(suppression.motDePasse)
     fermer()
     await navigateTo({ path: '/', query: { compte: 'supprime' } })

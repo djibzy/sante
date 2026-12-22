@@ -4,7 +4,7 @@
 	email {$EMAIL_ADMIN}
 }
 
-# Bibou et Formation s'ouvrent aussi dans Telegram sur le web, dans un cadre (mini-apps) : leurs
+# Bibou, Formation et le marché s'ouvrent aussi dans Telegram sur le web, dans un cadre (mini-apps) : leurs
 # pages disent elles-mêmes quel site peut les encadrer (CSP frame-ancestors, réglage cadresParents de
 # l'interface) ; les autres réponses gardent la politique par défaut ci-dessous (« 'none' »).
 (securite-sans-x-frame) {
@@ -88,6 +88,27 @@ campagnes.{$DOMAINE} {
 	}
 	handle {
 		reverse_proxy web-campagnes:3000
+	}
+}
+
+marche.{$DOMAINE} {
+	import securite-sans-x-frame
+	# La position, si la personne la demande : la distance se calcule sur son téléphone.
+	header Permissions-Policy "camera=(), microphone=(), geolocation=(self)"
+	handle /sante {
+		reverse_proxy marche:8000
+	}
+
+	handle /api/* {
+		reverse_proxy marche:8000
+	}
+	# Photos des produits et des boutiques, réencodées par le service.
+	handle /medias/* {
+		header Cache-Control "public, max-age=2592000, immutable"
+		reverse_proxy marche:8000
+	}
+	handle {
+		reverse_proxy web-marche:3000
 	}
 }
 

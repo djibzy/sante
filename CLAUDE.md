@@ -25,11 +25,14 @@ campagnes, puis orientation médicale) sur un socle commun. Références :
   d'écoles ; `docs/formation.md` ; port 8005)
 - `services/professionnels/` : professionnels de santé (diplôme vérifié par un modérateur, canal privé,
   emplois, formations continues ; photos chiffrées ; `docs/professionnels.md` ; port 8006)
+- `services/marche/` : boutique de la communauté, plusieurs vendeurs dont Bibou (`docs/marche.md` ;
+  port 8007)
 - `web/` : interfaces Nuxt ; `web/charte/` est la couche commune (styles, session, client des
   API, CSP), `web/boutique/` l'application Bibou, `web/prestations/` celle des prestations,
   `web/campagnes/` celle de Campagnes (port 3002 ; son `package-lock.json` reprend celui de
   `web/prestations/` : installer avec `npm ci`), `web/formation/` celle de Formation (port 3003,
-  même `package-lock.json`), `web/professionnels/` celle des professionnels (port 3004, de même)
+  même `package-lock.json`), `web/professionnels/` celle des professionnels (port 3004, de même),
+  `web/marche/` celle du marché (port 3005, de même)
 - `infra/` : Docker Compose, Caddy, `installer.sh` (installe, met à jour ou vérifie tout d'une
   commande ; site d'essai sans nom de domaine : `docs/site-essai.md` ; second code exigé et
   accès SSH par clé avec retour arrière automatique : `docs/securiser-serveur.md`,
@@ -46,20 +49,23 @@ La boutique s'appelle **Bibou**, « par Yasal Santé » (marque mère). Couleurs
 uv sync                                   # installe tout l'espace de travail
 uv run ruff check . && uv run ruff format --check .
 uv run mypy socle/src services/comptes/src services/boutique/src services/prestations/src \
-  services/campagnes/src services/formation/src services/professionnels/src
+  services/campagnes/src services/formation/src services/professionnels/src \
+  services/marche/src
 uv run pytest services/comptes            # un service à la fois
 uv run pytest services/boutique
 uv run pytest services/prestations
 uv run pytest services/campagnes
 uv run pytest services/formation
 uv run pytest services/professionnels
+uv run pytest services/marche
 cd services/<service> && uv run alembic revision --autogenerate -m "..."   # puis relire
 ```
 
 Les tests utilisent une vraie base PostgreSQL 16 (`comptes_test`, `boutique_test`,
-`prestations_test`, `campagnes_test`, `formation_test`, `professionnels_test` sur localhost, utilisateur `postgres`) ; les URL se changent
+`prestations_test`, `campagnes_test`, `formation_test`, `professionnels_test`, `marche_test` sur localhost, utilisateur `postgres`) ; les URL se changent
 avec `COMPTES_TEST_DATABASE_URL`, `BOUTIQUE_TEST_DATABASE_URL`, `PRESTATIONS_TEST_DATABASE_URL`,
-`CAMPAGNES_TEST_DATABASE_URL`, `FORMATION_TEST_DATABASE_URL` et `PROFESSIONNELS_TEST_DATABASE_URL`.
+`CAMPAGNES_TEST_DATABASE_URL`, `FORMATION_TEST_DATABASE_URL`, `PROFESSIONNELS_TEST_DATABASE_URL`
+et `MARCHE_TEST_DATABASE_URL`.
 
 ## Règles
 
