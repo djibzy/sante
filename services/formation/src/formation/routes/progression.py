@@ -29,7 +29,7 @@ async def la_mienne(
     return (await suivi.progressions(session, promotion_id, [moi], passage.maintenant()))[moi]
 
 
-async def _de_la_promotion(session: AsyncSession, promotion_id: UUID) -> list[ProgressionEtudiant]:
+async def de_la_promotion(session: AsyncSession, promotion_id: UUID) -> list[ProgressionEtudiant]:
     await acces.promotion(session, promotion_id)
     inscriptions = {
         i.id: i
@@ -62,7 +62,7 @@ async def lister(
     _: Principal = Depends(GESTION),
     session: AsyncSession = Depends(session_db),
 ) -> list[ProgressionEtudiant]:
-    return await _de_la_promotion(session, promotion_id)
+    return await de_la_promotion(session, promotion_id)
 
 
 def _cellule(valeur: object) -> object:
@@ -83,6 +83,9 @@ COLONNES = {
     "quiz_faits": "Quiz passés",
     "quiz_total": "Quiz proposés",
     "moyenne_quiz": "Moyenne des quiz sur 20",
+    "examens_faits": "Examens blancs passés",
+    "examens_total": "Examens blancs proposés",
+    "moyenne_examens": "Moyenne des examens blancs sur 20",
     "exposes_faits": "Exposés présentés",
     "moyenne_exposes": "Moyenne des exposés sur 20",
     "questions_retenues": "Questions retenues",
@@ -96,7 +99,13 @@ async def exporter(
     principal: Principal = Depends(GESTION),
     session: AsyncSession = Depends(session_db),
 ) -> Response:
-    lignes = await _de_la_promotion(session, promotion_id)
+    return await en_tableau(session, promotion_id, request, principal)
+
+
+async def en_tableau(
+    session: AsyncSession, promotion_id: UUID, request: Request, principal: Principal
+) -> Response:
+    lignes = await de_la_promotion(session, promotion_id)
     sortie = io.StringIO()
     redacteur = csv.writer(sortie, delimiter=";")
     redacteur.writerow(COLONNES.values())

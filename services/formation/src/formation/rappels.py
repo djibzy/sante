@@ -3,7 +3,8 @@
 - une série publiée à l'avance vient d'ouvrir ;
 - un quiz ferme bientôt : à qui ne l'a pas terminé ;
 - un quiz vient de fermer : la correction et le classement sont ouverts, à qui l'a passé ;
-- un exposé a lieu dans les 24 heures : à toute la promotion.
+- un exposé a lieu dans les 24 heures : à toute la promotion ;
+- l'accès à un pack se termine dans les sept jours : à qui l'a payé.
 
 Le quiz s'ouvre et se ferme à l'heure sans ce programme : seuls les messages en dépendent.
 
@@ -18,6 +19,7 @@ from uuid import UUID
 from sqlalchemy import select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
+from sqlalchemy.orm import selectinload
 
 from formation import acces, passage
 from formation.config import ParametresFormation
@@ -39,12 +41,20 @@ journal = logging.getLogger("formation.rappels")
 # Un programme arrêté plus longtemps que cela n'envoie pas de vieux rappels en repartant.
 RETARD_MAX = timedelta(hours=2)
 VEILLE = timedelta(days=1)
+FIN_ACCES = timedelta(days=7)
+
+
+NOMS = {
+    TypeSerie.EXERCICE.value: "Exercice",
+    TypeSerie.QUIZ.value: "Quiz",
+    TypeSerie.EXAMEN.value: "Examen blanc",
+}
 
 
 def nom_genre(serie: Serie) -> str:
     if serie.est_mensuelle:
         return "Grand exercice du mois"
-    return "Quiz" if serie.type == TypeSerie.QUIZ else "Exercice"
+    return NOMS[serie.type]
 
 
 async def _comptes_par_passage(
@@ -59,7 +69,7 @@ async def _comptes_par_passage(
         await session.scalars(
             select(Inscription.compte_id).where(
                 Inscription.promotion_id == serie.promotion_id,
-                Inscription.statut == StatutInscription.ACCEPTEE,
+                acces.est_ouvert(passage.maintenant()),
                 trouvee if ont_participe else ~trouvee,
             )
         )
@@ -85,7 +95,7 @@ async def _a_envoyer(
         ):
             comptes = await acces.comptes_acceptes(session, serie.promotion_id)
             messages.append((f"ouverture:{serie.id}", comptes, f"C'est ouvert. {nom}."))
-        if serie.type != TypeSerie.QUIZ or serie.ferme_le is None:
+        if serie.type == TypeSerie.EXERCICE or serie.ferme_le is None:
             continue
         # Un quiz court (une heure) n'est rappelé qu'à mi-parcours, pas dès son ouverture.
         limite = serie.ferme_le - min(avance, (serie.ferme_le - serie.ouvre_le) / 2)
@@ -95,7 +105,10 @@ async def _a_envoyer(
             messages.append((f"fermeture:{serie.id}", comptes, f"Ferme le {quand}. {nom}."))
         elif instant >= serie.ferme_le:
             comptes = await _comptes_par_passage(session, serie, ont_participe=True)
-            texte = f"La correction et le classement sont ouverts. {nom}."
+            quoi = (
+                "et le classement sont ouverts" if serie.type == TypeSerie.QUIZ else "est ouverte"
+            )
+            texte = f"La correction {quoi}. {nom}."
             messages.append((f"resultats:{serie.id}", comptes, texte))
     exposes = await session.scalars(
         select(Expose).where(Expose.prevu_le > instant, Expose.prevu_le <= instant + VEILLE)
@@ -107,6 +120,21 @@ async def _a_envoyer(
         # L'heure est dans la clé : un exposé déplacé est rappelé à sa nouvelle date.
         cle = f"expose:{expose.id}:{expose.prevu_le:%Y%m%d%H%M}"
         messages.append((cle, comptes, texte))
+    fins = await session.scalars(
+        select(Inscription)
+        .options(selectinload(Inscription.promotion))
+        .where(
+            Inscription.statut == StatutInscription.ACCEPTEE,
+            Inscription.expire_le > instant,
+            Inscription.expire_le <= instant + FIN_ACCES,
+        )
+    )
+    for inscription in fins.all():
+        fin = inscription.expire_le
+        texte = f"Votre accès à « {inscription.promotion.titre} » se termine le {fin:%d/%m}."
+        # La date est dans la clé : un accès prolongé est rappelé à sa nouvelle fin.
+        cle = f"acces:{inscription.id}:{fin:%Y%m%d}"
+        messages.append((cle, [inscription.compte_id], texte))
     return messages
 
 

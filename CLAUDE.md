@@ -21,7 +21,8 @@ campagnes, puis orientation médicale) sur un socle commun. Références :
   journal ; port 8004 ; essai de charge rejouable dans
   `essais/charge/`)
 - `services/formation/` : pilote étudiants (promotions, inscriptions, exercices et quiz relus par un
-  professionnel de santé, classement ; `docs/formation.md` ; port 8005)
+  professionnel de santé, classement, examens blancs, révision, packs payants, abonnements
+  d'écoles ; `docs/formation.md` ; port 8005)
 - `services/professionnels/` : professionnels de santé (diplôme vérifié par un modérateur, canal privé,
   emplois, formations continues ; photos chiffrées ; `docs/professionnels.md` ; port 8006)
 - `web/` : interfaces Nuxt ; `web/charte/` est la couche commune (styles, session, client des
