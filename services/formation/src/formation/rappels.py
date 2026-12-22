@@ -8,11 +8,15 @@
 
 Le quiz s'ouvre et se ferme à l'heure sans ce programme : seuls les messages en dépendent.
 
+Ce programme conduit aussi les staffs dans les groupes Telegram (formation.conduite), à un rythme
+plus serré.
+
     python -m formation.rappels
 """
 
 import asyncio
 import logging
+from collections.abc import Awaitable, Callable
 from datetime import datetime, timedelta
 from uuid import UUID
 
@@ -21,14 +25,16 @@ from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from sqlalchemy.orm import selectinload
 
-from formation import acces, passage
+from formation import acces, conduite, passage
 from formation.config import ParametresFormation
 from formation.messager import ecrire
 from formation.models import (
     Expose,
+    Groupe,
     Inscription,
     RappelEnvoye,
     Serie,
+    Staff,
     StatutInscription,
     StatutSerie,
     Tentative,
@@ -110,8 +116,17 @@ async def _a_envoyer(
             )
             texte = f"La correction {quoi}. {nom}."
             messages.append((f"resultats:{serie.id}", comptes, texte))
+    # Un staff dont le groupe Telegram est relié s'annonce dans ce groupe (formation.conduite).
+    staff_annonce = (
+        select(Staff.id)
+        .join(Groupe, Groupe.promotion_id == Staff.promotion_id)
+        .where(Staff.expose_id == Expose.id)
+        .exists()
+    )
     exposes = await session.scalars(
-        select(Expose).where(Expose.prevu_le > instant, Expose.prevu_le <= instant + VEILLE)
+        select(Expose).where(
+            Expose.prevu_le > instant, Expose.prevu_le <= instant + VEILLE, ~staff_annonce
+        )
     )
     for expose in exposes.all():
         lieu = f", {expose.lieu}" if expose.lieu else ""
@@ -171,13 +186,21 @@ async def principal() -> None:
         await asyncio.Event().wait()
         return
     sessions = fabrique_sessions(creer_moteur(parametres.database_url))
+    await asyncio.gather(
+        _sans_fin("Rappels envoyés", lambda: passer(sessions, parametres), 60),
+        # Trois secondes : une étape de staff commence à l'heure, pas une minute après.
+        _sans_fin("Pas de staff", lambda: conduite.passer(sessions, parametres), 3),
+    )
+
+
+async def _sans_fin(nom: str, passer_une_fois: Callable[[], Awaitable[int]], pause: float) -> None:
     while True:
         try:
-            if nombre := await passer(sessions, parametres):
-                journal.info("Rappels envoyés : %s", nombre)
+            if nombre := await passer_une_fois():
+                journal.info("%s : %s", nom, nombre)
         except Exception:  # noqa: BLE001 - Comptes ou la base injoignable : nouvel essai
-            journal.exception("Rappels non envoyés")
-        await asyncio.sleep(60)
+            journal.exception("%s : échec", nom)
+        await asyncio.sleep(pause)
 
 
 if __name__ == "__main__":

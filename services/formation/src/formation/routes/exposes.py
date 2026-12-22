@@ -9,8 +9,9 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
 from formation import acces, passage
-from formation.models import Expose, Inscription, JournalAudit, Orateur, StatutInscription
-from formation.routes import GESTION, adresse_ip
+from formation.messager import annoncer
+from formation.models import Expose, Inscription, JournalAudit, Orateur, Staff, StatutInscription
+from formation.routes import GESTION, adresse_ip, parametres
 from formation.schemas import ExposeVue, NoteExpose, OrateurVue, SaisieExpose
 from socle.audit import journaliser
 from socle.db import session_db
@@ -89,6 +90,13 @@ async def _remplir(session: AsyncSession, expose: Expose, saisie: SaisieExpose) 
     expose.orateurs = [*gardes, *(Orateur(inscription_id=i) for i in demandes - deja)]
 
 
+async def _hors_staff(session: AsyncSession, expose: Expose) -> None:
+    if await session.scalar(select(Staff.id).where(Staff.expose_id == expose.id)) is not None:
+        raise HTTPException(
+            status.HTTP_409_CONFLICT, "Cet exposé est un staff : il se règle dans « Staffs »"
+        )
+
+
 def _tracer(
     session: AsyncSession, request: Request, principal: Principal, action: str, expose: Expose
 ) -> None:
@@ -154,6 +162,7 @@ async def modifier(
     session: AsyncSession = Depends(session_db),
 ) -> ExposeVue:
     expose = await _expose(session, expose_id)
+    await _hors_staff(session, expose)
     await _remplir(session, expose, saisie)
     _tracer(session, request, principal, "expose.modifie", expose)
     await session.commit()
@@ -174,6 +183,13 @@ async def noter(
     expose.note, expose.appreciation = saisie.note, saisie.appreciation
     _tracer(session, request, principal, "expose.note", expose)
     await session.commit()
+    reglages = parametres(request)
+    await annoncer(
+        reglages,
+        [o.inscription.compte_id for o in expose.orateurs],
+        f"Votre exposé « {expose.titre} » a reçu son appréciation. Vous seul la voyez, dans votre "
+        f"espace : {reglages.url_publique}",
+    )
     return _vue(expose, gestion=True)
 
 
@@ -189,6 +205,7 @@ async def annuler(
     session: AsyncSession = Depends(session_db),
 ) -> None:
     expose = await _expose(session, expose_id)
+    await _hors_staff(session, expose)
     if expose.note is not None:
         raise HTTPException(status.HTTP_409_CONFLICT, "Un exposé noté ne se supprime plus")
     _tracer(session, request, principal, "expose.annule", expose)

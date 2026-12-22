@@ -10,11 +10,15 @@ from formation import acces, passage
 from formation.models import (
     Expose,
     Orateur,
+    Presence,
     Proposition,
     Question,
+    ReponseStaff,
     Serie,
+    Staff,
     StatutProposition,
     StatutSerie,
+    StatutStaff,
     Tentative,
     TypeSerie,
 )
@@ -116,6 +120,41 @@ async def progressions(
             )
         ).all()
     }
+    tenus = {
+        i: len(questions)
+        for i, questions in (
+            await session.execute(
+                select(Staff.id, Staff.questions).where(
+                    Staff.promotion_id == promotion_id, Staff.statut == StatutStaff.TERMINE
+                )
+            )
+        ).all()
+    }
+    suivis = {
+        i: n
+        for i, n in (
+            await session.execute(
+                select(Presence.inscription_id, func.count())
+                .where(Presence.inscription_id.in_(inscriptions), Presence.staff_id.in_(tenus))
+                .group_by(Presence.inscription_id)
+            )
+        ).all()
+    }
+    # Points obtenus et possibles, sur les exercices de staff où l'étudiant a répondu.
+    copies: dict[UUID, list[int]] = {i: [0, 0] for i in inscriptions}
+    for i, staff_id, bonnes in (
+        await session.execute(
+            select(
+                ReponseStaff.inscription_id,
+                ReponseStaff.staff_id,
+                func.count().filter(ReponseStaff.correcte),
+            )
+            .where(ReponseStaff.inscription_id.in_(inscriptions), ReponseStaff.staff_id.in_(tenus))
+            .group_by(ReponseStaff.inscription_id, ReponseStaff.staff_id)
+        )
+    ).all():
+        copies[i][0] += bonnes
+        copies[i][1] += tenus[staff_id]
     genres = [genre for genre, _ in series.values()]
     resultat = {}
     for i in inscriptions:
@@ -132,5 +171,8 @@ async def progressions(
             exposes_faits=presentes,
             moyenne_exposes=round(float(moyenne), 1) if moyenne is not None else None,
             questions_retenues=retenues.get(i, 0),
+            staffs_suivis=suivis.get(i, 0),
+            staffs_total=len(tenus),
+            moyenne_staffs=_sur_vingt(*copies[i]),
         )
     return resultat

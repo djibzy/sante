@@ -1,14 +1,16 @@
 """L'équipe : promotions et inscriptions."""
 
+import logging
 from uuid import UUID
 
+import httpx
 from fastapi import APIRouter, Depends, HTTPException, Request, status
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
-from formation import abonnements, acces
-from formation.messager import annoncer
+from formation import abonnements, acces, staffs
+from formation.messager import Refus, annoncer, dans_le_groupe
 from formation.models import (
     GenrePromotion,
     Inscription,
@@ -29,6 +31,7 @@ from socle.db import session_db
 from socle.security import Principal
 
 routeur = APIRouter(prefix="/api/v1/equipe", tags=["équipe"])
+journal = logging.getLogger("formation.equipe")
 
 
 @routeur.get("/promotions", summary="Toutes les promotions")
@@ -145,6 +148,10 @@ async def decider(
     acceptee = (
         decision.statut == StatutInscription.ACCEPTEE and inscription.statut != decision.statut
     )
+    sortie = (
+        decision.statut == StatutInscription.REFUSEE
+        and inscription.statut == StatutInscription.ACCEPTEE
+    )
     inscription.statut = decision.statut
     journaliser(
         session,
@@ -157,8 +164,17 @@ async def decider(
         adresse_ip=adresse_ip(request),
     )
     await session.commit()
+    reglages = parametres(request)
     if acceptee:
-        reglages = parametres(request)
         texte = f"Votre inscription est acceptée : votre espace est ouvert. {reglages.url_publique}"
+        if inscription.promotion.lien_telegram:
+            texte += f"\n\nLe groupe Telegram : {inscription.promotion.lien_telegram}"
         await annoncer(reglages, [inscription.compte_id], texte.strip())
+    groupe = await staffs.groupe_de(session, inscription.promotion_id) if sortie else None
+    if groupe is not None:
+        try:
+            compte = str(inscription.compte_id)
+            await dans_le_groupe(reglages, groupe.id, "exclure", compte_id=compte)
+        except (httpx.HTTPError, Refus) as exc:  # l'accès est fermé ; il reste à sortir à la main
+            journal.warning("Sortie du groupe non faite : %s", type(exc).__name__)
     return InscriptionEquipe.model_validate(inscription)

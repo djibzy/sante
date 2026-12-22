@@ -2,20 +2,22 @@
 par `QuestionEquipe`."""
 
 from datetime import date, datetime
-from typing import Annotated, Self
+from typing import Annotated, Literal, Self
 from uuid import UUID
 
 from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, StringConstraints, model_validator
 
 from formation.models import (
+    GenreStaff,
     MoyenPaiement,
     RoleMembre,
     StatutInscription,
     StatutProposition,
+    StatutStaff,
     TypeSerie,
 )
 
-NOTICE_VERSION = "2026-12-2"
+NOTICE_VERSION = "2026-12-3"
 
 
 def _texte(minimum: int, maximum: int) -> StringConstraints:
@@ -140,6 +142,8 @@ class InscriptionEquipe(Vue):
     matricule: str | None
     cree_le: datetime
     expire_le: datetime | None
+    ecole: str
+    filiere: str
 
 
 class DecisionInscription(BaseModel):
@@ -492,6 +496,9 @@ class Progression(BaseModel):
     exposes_faits: int
     moyenne_exposes: float | None  # sur 20
     questions_retenues: int
+    staffs_suivis: int = 0
+    staffs_total: int = 0
+    moyenne_staffs: float | None = None  # sur 20, exercices des staffs suivis
 
 
 class ProgressionEtudiant(Progression):
@@ -511,3 +518,228 @@ class MembreVue(Vue):
     telephone: str
     role: str
     cree_le: datetime
+
+
+# --- Staffs ---------------------------------------------------------------------------------
+
+Support = Annotated[
+    str, StringConstraints(strip_whitespace=True, max_length=500, pattern=r"^(https://\S+)?$")
+]
+
+
+class QuestionStaff(QuestionSaisie):
+    """Une question posée dans le groupe : on y répond d'un bouton, donc une seule bonne réponse."""
+
+    choix: list[Choix] = Field(min_length=2, max_length=5)
+    bonnes: list[int] = Field(min_length=1, max_length=1)
+
+
+QuestionsStaff = Annotated[list[QuestionStaff], Field(max_length=5)]
+
+
+class SaisieCandidature(BaseModel):
+    genre: GenreStaff = GenreStaff.EXPOSE
+    sujet: Annotated[str, _texte(5, 160)]
+    plan: list[Annotated[str, _texte(3, 200)]] = Field(default=[], max_length=3)
+    motivation: Annotated[str, _texte(0, 600)] = ""
+    disponibilites: Annotated[str, _texte(3, 300)]
+    avec: list[Annotated[str, _texte(5, 20)]] = Field(default=[], max_length=2)  # matricules
+    questions: QuestionsStaff = []
+
+    @model_validator(mode="after")
+    def _complete(self) -> Self:
+        if self.genre == GenreStaff.EXPOSE:
+            if len(self.plan) != 3:
+                raise ValueError("Donnez les trois points de votre plan")
+        else:
+            self.plan = []
+            if len(self.motivation) < 10:
+                raise ValueError("Dites pourquoi vous proposez cet exercice")
+            if len(self.questions) < 3:
+                raise ValueError("Un exercice a de 3 à 5 questions")
+        return self
+
+
+class SaisiePreparation(BaseModel):
+    support: Support = ""
+    questions: QuestionsStaff
+
+    @model_validator(mode="after")
+    def _complete(self) -> Self:
+        if self.questions and len(self.questions) < 3:
+            raise ValueError("Un exercice a de 3 à 5 questions")
+        return self
+
+
+class DecisionStaff(BaseModel):
+    statut: StatutStaff
+    motif: Annotated[str, _texte(0, 500)] = ""
+    prevu_le: AwareDatetime | None = None
+
+    @model_validator(mode="after")
+    def _coherente(self) -> Self:
+        if self.statut == StatutStaff.RETENU:
+            if self.prevu_le is None:
+                raise ValueError("Choisissez la date et l'heure du staff")
+        elif self.statut in (StatutStaff.A_CORRIGER, StatutStaff.REFUSE):
+            if len(self.motif) < 3:
+                raise ValueError("Expliquez votre décision à l'étudiant")
+        else:
+            raise ValueError("Retenez, demandez une correction ou refusez")
+        return self
+
+
+class DateStaff(BaseModel):
+    prevu_le: AwareDatetime
+
+
+class AnnulationStaff(BaseModel):
+    motif: Annotated[str, _texte(3, 500)]
+
+
+class RelectureStaff(BaseModel):
+    valide: bool
+    motif: Annotated[str, _texte(0, 500)] = ""
+
+    @model_validator(mode="after")
+    def _expliquee(self) -> Self:
+        if not self.valide and len(self.motif) < 3:
+            raise ValueError("Dites ce qu'il faut corriger")
+        return self
+
+
+class GesteStaff(BaseModel):
+    geste: Literal["suivant", "prolonger", "arreter"]
+
+
+class ExposantVue(BaseModel):
+    nom: str
+    ecole: str
+    filiere: str
+    a_confirme: bool
+
+
+class StaffVue(BaseModel):
+    """Au programme : ce que tout le groupe voit."""
+
+    id: UUID
+    genre: str
+    sujet: str
+    plan: list[str]
+    motivation: str
+    prevu_le: datetime | None
+    support: str
+    statut: str
+    etape: str
+    exposants: list[ExposantVue]
+    serie_id: UUID | None  # l'exercice à refaire, après la séance
+
+
+class StaffExposant(StaffVue):
+    """Pour qui le présente : la préparation et, après, l'avis reçu."""
+
+    est_auteur: bool
+    disponibilites: str
+    motif: str
+    questions: list[QuestionStaff]
+    statut_questions: str
+    motif_questions: str
+    j_ai_confirme: bool
+    note: int | None
+    appreciation: str
+
+
+class MesStaffs(BaseModel):
+    promotion: PromotionVue
+    lien_telegram: str
+    telegram_relie: bool  # le groupe est tenu par le bot
+    programme: list[StaffVue]
+    les_miens: list[StaffExposant]
+
+
+class ResultatStaff(BaseModel):
+    pseudonyme: str
+    nom: str
+    bonnes: int
+
+
+class StaffEquipe(StaffVue):
+    disponibilites: str
+    motif: str
+    questions: list[QuestionStaff]
+    statut_questions: str
+    motif_questions: str
+    relue_par: str
+    fin_etape_le: datetime | None
+    rang: int
+    expose_id: UUID | None
+    note: int | None
+    appreciation: str
+    presents: int
+    resultats: list[ResultatStaff]
+
+
+class NouveauGroupeStaffs(BaseModel):
+    annee: int = Field(ge=1, le=3)
+
+
+class GroupeVue(Vue):
+    id: UUID
+    titre: str
+    relie_le: datetime
+    promotion_id: UUID | None
+
+
+class EtatGroupeVue(BaseModel):
+    joignable: bool
+    administrateur: bool = False
+    manquants: list[str] = []
+    membres: int | None = None
+
+
+class CommunauteEquipe(BaseModel):
+    telegram_regle: bool
+    promotions: list[PromotionEquipe]
+    groupes: list[GroupeVue]
+
+
+class DemandeLiaisonGroupe(BaseModel):
+    promotion_id: UUID | None = None  # vide : l'entrée de la communauté
+
+
+class LiaisonGroupe(BaseModel):
+    lien: str
+    commande: str
+    minutes: int
+
+
+class OuvertureStaffs(BaseModel):
+    """Un groupe de staffs ouvert à tous, visible sans compte."""
+
+    promotion: PromotionVue
+    prochains: list[StaffVue]
+
+
+class DemandeStaffs(BaseModel):
+    ecole: Annotated[str, _texte(2, 160)]
+    filiere: Annotated[str, _texte(2, 120)]
+    pseudonyme: Annotated[str, _texte(2, 40)]
+    accepte_notice: bool
+
+
+class EvenementTelegram(BaseModel):
+    """Ce que Comptes transmet d'un groupe (voir comptes.groupes)."""
+
+    type: Literal["relier", "entree", "bouton"]
+    groupe_id: UUID | None = None
+    compte_id: UUID | None = None
+    titre: Annotated[str, _texte(0, 160)] = ""
+    code: Annotated[str, _texte(0, 64)] = ""
+    donnee: Annotated[str, _texte(0, 60)] = ""
+
+
+class ReponseTelegram(BaseModel):
+    accepter: bool = False
+    texte: str = ""
+    texte_groupe: str = ""
+    alerte: bool = False
