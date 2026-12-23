@@ -183,7 +183,7 @@ const choisirPhotos = (evenement: Event) => {
 
         <div class="carte valider">
           <p v-if="nombre('erreur')">Les articles à corriger seront laissés de côté. Corrigez-les dans Excel, puis importez le fichier de nouveau : les autres ne seront pas créés en double.</p>
-          <p v-if="manquantes.length">{{ pluriel(manquantes.length, 'photo') }} {{ manquantes.length > 1 ? 'ne sont pas jointes' : "n'est pas jointe" }} . Vous pourrez l'ajouter plus tard en important de nouveau ce fichier.</p>
+          <p v-if="manquantes.length">{{ manquantes.length > 1 ? `${manquantes.length} photos ne sont pas jointes` : "1 photo n'est pas jointe" }}. Pour compléter plus tard, importez de nouveau ce fichier.</p>
           <button type="button" class="bouton" :disabled="!prets || !!travail" @click="enregistrer">
             {{ prets ? `Enregistrer ${pluriel(prets, 'article')}` : 'Rien à enregistrer' }}
           </button>
