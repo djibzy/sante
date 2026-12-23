@@ -1,4 +1,5 @@
 import type { EnTete } from '~/types/catalogue'
+import type { CouleurFil, Ecriture } from '~/utils/broderie'
 
 /**
  * Panier gardé sur l'appareil (localStorage) : il survit aux coupures de réseau et aux
@@ -9,6 +10,10 @@ export interface LignePanier {
   variante_id: string | null
   quantite: number
   personnalisation: string | null
+  fil?: CouleurFil | null // couleur du fil ; vide : l'atelier choisit
+  ecriture?: Ecriture | null
+  couleur?: string | null // couleur de l'article, pour le montrer au panier
+  couleur_hex?: string | null
   logo?: string | null // jeton du logo envoyé (l'image reste sur le serveur, privée)
   emplacement_logo?: string | null
   logo_vignette?: string | null // petite image du logo, pour le panier de cet appareil
@@ -30,6 +35,7 @@ export interface ChoixLivraison {
 const CLE_PANIER = 'bibou-panier'
 const CLE_SUIVIS = 'bibou-suivis'
 const CLE_CODE = 'bibou-code-promo'
+const CLE_CARTE = 'bibou-carte-cadeau'
 const QUANTITE_MAX = 500
 
 /** « Commander à nouveau » : ce qui vient d'être repris d'une commande, et ce qui ne l'a pas été. */
@@ -69,6 +75,8 @@ export function usePanier() {
   const suivis = useState<SuiviLocal[]>('suivis', () => [])
   // Code de réduction saisi au panier ; le serveur le vérifie au chiffrage puis à la commande.
   const codePromo = useState<string>('code-promo', () => '')
+  // Carte cadeau à utiliser sur cette commande ; son montant ne vit que sur le serveur.
+  const carteCadeau = useState<string>('carte-cadeau', () => '')
   const nombre = computed(() => lignes.value.reduce((total, l) => total + l.quantite, 0))
   const reprise = useState<Reprise | null>('panier-reprise', () => null)
 
@@ -76,6 +84,12 @@ export function usePanier() {
     lignes.value = lire<LignePanier[]>(CLE_PANIER, [])
     suivis.value = lire<SuiviLocal[]>(CLE_SUIVIS, [])
     codePromo.value = lire<string>(CLE_CODE, '')
+    carteCadeau.value = lire<string>(CLE_CARTE, '')
+  }
+
+  function choisirCarte(code: string) {
+    carteCadeau.value = code.trim().toUpperCase().slice(0, 30)
+    ecrire(CLE_CARTE, carteCadeau.value)
   }
 
   function choisirCode(code: string) {
@@ -92,6 +106,8 @@ export function usePanier() {
       l.produit_id === ligne.produit_id
       && l.variante_id === ligne.variante_id
       && (l.personnalisation ?? '') === (ligne.personnalisation ?? '')
+      && (l.fil ?? null) === (ligne.fil ?? null)
+      && (l.ecriture ?? null) === (ligne.ecriture ?? null)
       && (l.logo ?? '') === (ligne.logo ?? '')
       && (l.emplacement_logo ?? '') === (ligne.emplacement_logo ?? '')
       && JSON.stringify(l.en_tete ?? null) === JSON.stringify(ligne.en_tete ?? null)
@@ -113,6 +129,7 @@ export function usePanier() {
     lignes.value = []
     enregistrer()
     choisirCode('') // le code accompagnait ce panier-là
+    choisirCarte('')
     useCadeau().oublier() // le cadeau aussi
   }
 
@@ -127,6 +144,8 @@ export function usePanier() {
     variante_id: l.variante_id,
     quantite: l.quantite,
     personnalisation: l.personnalisation,
+    fil: l.personnalisation ? l.fil ?? null : null,
+    ecriture: l.personnalisation ? l.ecriture ?? null : null,
     logo: l.logo ?? null,
     emplacement_logo: l.logo ? l.emplacement_logo ?? null : null,
     en_tete: l.en_tete ?? null,
@@ -134,7 +153,7 @@ export function usePanier() {
   })))
 
   return {
-    lignes, livraison, suivis, nombre, demande, codePromo, reprise,
-    restaurer, ajouter, changerQuantite, vider, retenirSuivi, choisirCode,
+    lignes, livraison, suivis, nombre, demande, codePromo, carteCadeau, reprise,
+    restaurer, ajouter, changerQuantite, vider, retenirSuivi, choisirCode, choisirCarte,
   }
 }

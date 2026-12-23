@@ -45,6 +45,7 @@ async function preparer() {
       return {
         produit_id: f.id, variante_id: variante?.id ?? null, quantite: 1,
         personnalisation: f.personnalisable ? imprimable(nom.value).trim() || null : null,
+        couleur: variante?.couleur ?? null, couleur_hex: variante?.couleur_hex ?? null,
         slug: f.slug, nom: f.nom, variante: variante?.libelle ?? null, rayon_slug: f.rayon_slug,
         prix_indicatif: variante?.prix ?? f.prix_public,
       }
@@ -73,7 +74,7 @@ async function preparer() {
         <div v-if="ouvert" class="reglages">
           <div v-if="aNommer" class="champ">
             <label :for="`nom-${coffret.cle}`">Le nom à broder ou à graver (facultatif)</label>
-            <input :id="`nom-${coffret.cle}`" ref="champ" v-model="nom" maxlength="30" autocomplete="off" placeholder="Awa Sidibé">
+            <input :id="`nom-${coffret.cle}`" ref="champ" v-model="nom" :maxlength="SIGNES_PAR_LIGNE" autocomplete="off" placeholder="Awa Sidibé">
           </div>
           <div v-for="p in aColorer" :key="p.slug" class="champ">
             <label :for="`couleur-${coffret.cle}-${p.slug}`">{{ p.nom }}</label>
