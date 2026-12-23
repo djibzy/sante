@@ -62,12 +62,17 @@ useSeoMeta({ title: 'Politique de confidentialité', description: 'Les données 
       <li>SMS envoyés : effacés après 3 ans.</li>
       <li>Messages et images échangés avec la boutique sur une commande ou un devis : effacés 3 ans après la fin du dossier (sauf les propositions acceptées, gardées avec la commande). N'y écrivez aucune information de santé.</li>
       <li>Avis refusés : effacés 30 jours après la décision.</li>
+      <li>Photo jointe à une demande de tenue : effacée 30 jours après notre réponse, et au plus tard six mois après l'envoi.</li>
       <li>Codes reçus par SMS : effacés le lendemain ; sessions de connexion fermées : après 30 jours.</li>
       <li>Adresses IP du journal de sécurité : effacées après un an.</li>
       <li>Compte : jusqu'à ce que vous le supprimiez.</li>
     </ul>
 
     <h2>Sur votre téléphone</h2>
+    <p>
+      Les photos que vous prenez pour habiller le mannequin ou retrouver une tenue sont lues sur
+      votre téléphone et n'en sortent pas, sauf si vous cochez leur envoi en demandant une tenue.
+    </p>
     <p>
       Un seul cookie, réservé à votre connexion (illisible par les pages du site). Le panier, les
       favoris, les liens de suivi et le catalogue enregistré pour le mode hors ligne restent dans

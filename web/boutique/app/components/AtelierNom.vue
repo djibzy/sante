@@ -40,6 +40,12 @@ const lien = computed(() => choisie.value
   ? { path: `/produits/${choisie.value.slug}`, query: { couleur: choisie.value.nom } }
   : '/tenues-medicales')
 
+// La blouse se porte ouverte, sur un haut assorti aux couleurs de Bibou.
+const habits = computed(() => {
+  const piece = { forme: forme.value, hex: choisie.value?.hex ?? '#ffffff' }
+  return forme.value === 'blouse' ? { dessus: piece, haut: { forme: 'tunique', hex: '#1f3fa8' } } : { haut: piece }
+})
+
 const { ecrit, restaurer, retenir } = useNomBrode()
 // Tant que rien n'est écrit, un exemple montre la broderie ; il n'est jamais repris dans la commande.
 const vide = computed(() => !ecrit.value.nom.trim() && !ecrit.value.fonction.trim())
@@ -91,13 +97,20 @@ onMounted(() => {
         <NuxtLink to="/tenues-medicales" class="bouton bouton-ligne">Voir toutes les tenues</NuxtLink>
       </div>
     </div>
-    <div class="vue"><TenueEnGrand :forme="forme" :hex="choisie?.hex ?? '#ffffff'" :nom="nom" :fonction="fonction" /></div>
+    <div class="vue">
+      <Mannequin
+        v-bind="habits" :nom="[nom, fonction].filter(Boolean).join(', ')" cadrage="broderie"
+        :libelle="`${forme === 'tunique' ? 'Tunique' : 'Blouse'} brodée : ${[nom, fonction].filter(Boolean).join(', ')}`"
+      />
+      <ChoixGenre class="genre" />
+    </div>
   </section>
 </template>
 
 <style scoped>
 .atelier { display: grid; background: var(--primaire); color: #fff; }
-.vue { order: -1; height: clamp(280px, 80vw, 380px); overflow: hidden; background: var(--accent); }
+.vue { position: relative; order: -1; height: clamp(320px, 92vw, 440px); overflow: hidden; background: var(--accent); }
+.vue .genre { position: absolute; z-index: 2; left: 12px; bottom: 12px; color: var(--texte); }
 .reglages { padding: 26px 16px 34px; }
 h1 { margin: 0; font-size: clamp(2rem, 4.2vw, 3.3rem); line-height: 1.06; text-wrap: balance; }
 .intro { margin: 14px 0 22px; font-size: 1.08rem; }
@@ -122,8 +135,8 @@ h1 { margin: 0; font-size: clamp(2rem, 4.2vw, 3.3rem); line-height: 1.06; text-w
 @media (max-width: 520px) { .appels .bouton { flex: 1 0 100%; } }
 @media (min-width: 820px) {
   .atelier { grid-template-columns: minmax(0, 1fr) minmax(0, 1.08fr); min-height: min(640px, 48vw); }
-  .vue { order: 0; height: auto; position: relative; }
-  .vue > svg { position: absolute; inset: 0; }
+  .vue { order: 0; height: auto; }
+  .vue > .mannequin { position: absolute; inset: 0; }
   .reglages { align-self: center; padding: 44px 44px 48px max(16px, calc((100vw - 1088px) / 2)); }
 }
 </style>

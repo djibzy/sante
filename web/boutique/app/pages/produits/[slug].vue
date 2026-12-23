@@ -79,6 +79,28 @@ watch(photo, () => { photoAbsente.value = false })
 watch(couleur, (nom) => { photo.value = photoPour(nom) })
 const forme = computed(() => formeArticle(produit.value!.rayon_slug, produit.value!.slug))
 // Essayer l'article avec d'autres pièces, dans la couleur choisie.
+// L'article porté par le mannequin photographié, dans la couleur choisie : c'est là que le nom et
+// le logo se posent, sur la poitrine. Sans photo de l'article, c'est la première image ; avec des
+// photos, une vignette de plus, choisie d'office dès qu'un logo ou un nom est à montrer.
+const porte = computed(() => {
+  const portees = teinte.value ? piecesDeLArticle(forme.value) : null
+  if (!portees) return null
+  return Object.fromEntries(Object.entries(portees).map(([cle, f]) => [cle, { forme: f, hex: teinte.value!, couleur: couleur.value }]))
+})
+const enPied = ref(false)
+// Un article pour femme ou pour homme se voit sur le bon mannequin ; mixte, au choix du visiteur.
+const modele = computed(() => {
+  const genre = produit.value?.genre
+  return genre === 'femme' || genre === 'homme' ? genre : undefined
+})
+const cadrage = computed(() => {
+  if (enPied.value) return 'pied'
+  // Une tenue complète se voit en pied, sauf quand on regarde sa broderie.
+  const seul = cadrageDeLArticle(forme.value)
+  return seul === 'pied' && (logo.value || personnalisation.value.trim()) ? 'buste' : seul
+})
+const SUR_MANNEQUIN = -1
+const surMannequin = computed(() => !!porte.value && (!produit.value?.images[photo.value] || photoAbsente.value))
 const composer = computed(() => {
   const piece = forme.value ? PIECE_DE_FORME[forme.value] : undefined
   if (!piece) return null
@@ -179,19 +201,23 @@ onMounted(() => {
   }
 })
 
-// Aperçu du texte à broder sur la tenue dessinée (pas sur une photo : on ne sait pas où tombe la
-// poitrine). Fil blanc sur une couleur foncée, bleu Bibou sur une couleur claire.
-const apercuBroderie = computed(() => {
-  const texte = personnalisation.value.trim()
-  if (!texte || !produit.value?.personnalisable || !forme.value || !teinte.value) return null
-  if (produit.value.images[photo.value] && !photoAbsente.value) return null
-  if (logo.value?.emplacement === 'dos') return null // aperçu du dos : le nom est devant
-  return { texte, couleur: estClaire(teinte.value) ? 'var(--primaire)' : '#ffffff' }
+// Un logo choisi ou un nom écrit se regarde sur le mannequin, même si l'article a des photos : sur
+// une photo quelconque, on ne sait pas où tombe la poitrine.
+watch([logo, personnalisation], ([nouveauLogo, texte], [ancienLogo, ancien]) => {
+  if (porte.value && ((nouveauLogo && nouveauLogo !== ancienLogo) || (texte.trim() && texte !== ancien && texte !== nomBrode.value))) {
+    photo.value = SUR_MANNEQUIN
+    enPied.value = false
+  }
+})
+const libellePorte = computed(() => {
+  const p = produit.value!
+  const brode = [personnalisation.value.trim() && `brodé « ${personnalisation.value.trim()} »`, logo.value && `avec votre logo (${libelleEmplacement(logo.value.emplacement)})`].filter(Boolean)
+  return [`${p.nom}, ${couleur.value}, sur mannequin`, ...brode].join(', ')
 })
 const dessinVisible = computed(() => !!forme.value && !!teinte.value && (!produit.value?.images[photo.value] || photoAbsente.value))
-// Le logo du client, posé sur la tenue dessinée à l'emplacement choisi.
+// Article dessiné, sans mannequin (T-shirt) : le logo du client se pose sur le dessin.
 const apercuLogo = computed(() => {
-  if (!logo.value || !produit.value?.personnalisable || !dessinVisible.value) return null
+  if (!logo.value || !produit.value?.personnalisable || !dessinVisible.value || surMannequin.value) return null
   return { adresse: logo.value.apercu, emplacement: logo.value.emplacement }
 })
 
@@ -363,6 +389,14 @@ useHead(() => {
           <img :src="adresse(produit.images[photo]!.url)" :alt="produit.images[photo]!.texte_alternatif" @error="photoAbsente = true">
           <span class="loupe" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5" /><path d="M15.5 15.5L21 21M10.5 7.5v6M7.5 10.5h6" /></svg></span>
         </button>
+        <template v-else-if="porte">
+          <Mannequin
+            v-bind="porte" :genre="modele" :cadrage="cadrage" :libelle="libellePorte" :nom="produit.personnalisable ? personnalisation : null"
+            :logo="produit.personnalisable ? logo?.apercu : null" :emplacement="logo?.emplacement"
+          />
+          <ChoixGenre v-if="!modele" class="genre" />
+          <button v-if="logo?.emplacement !== 'dos'" type="button" class="recadrer" :aria-pressed="enPied" @click="enPied = !enPied">{{ enPied ? 'De près' : 'En pied' }}</button>
+        </template>
         <IllustrationArticle
           v-else-if="forme && teinte" :forme="forme" :hex="teinte" :couleur="couleur"
           :brode="produit.personnalisable" fond :libelle="`${produit.nom}, ${couleur}`"
@@ -373,19 +407,18 @@ useHead(() => {
           <span v-if="produit.est_nouveau" class="badge">Nouveau</span>
           <span v-if="remise" class="badge badge-promo">−{{ remise }} %</span>
         </span>
-        <span v-if="apercuBroderie" class="apercu-broderie" :style="{ color: apercuBroderie.couleur }" aria-hidden="true">{{ apercuBroderie.texte }}</span>
         <template v-if="apercuLogo">
           <img :src="apercuLogo.adresse" alt="" class="apercu-logo" :class="`logo-${apercuLogo.emplacement}`" aria-hidden="true">
-          <span v-if="apercuLogo.emplacement === 'dos'" class="vue-de-dos">Aperçu du dos</span>
         </template>
         <BoutonFavori :slug="produit.slug" :nom="produit.nom" class="bouton-favori" />
-        <div v-if="produit.images.length > 1" class="vignettes">
+        <div v-if="produit.images.length > 1 || (produit.images.length && porte)" class="vignettes">
           <button
             v-for="(image, i) in produit.images" :key="image.url" type="button" :class="{ actif: i === photo }"
             :aria-label="`Photo ${i + 1} : ${image.texte_alternatif}`" @click="photo = i"
           >
             <img :src="adresse(image.url)" alt="" width="48" height="60" loading="lazy">
           </button>
+          <button v-if="porte" type="button" class="vignette-mannequin" :class="{ actif: surMannequin }" @click="photo = SUR_MANNEQUIN">Porté</button>
         </div>
       </div>
 
@@ -468,7 +501,7 @@ useHead(() => {
             <label for="personnalisation">Texte à broder (facultatif)</label>
             <input id="personnalisation" v-model="personnalisation" maxlength="60" placeholder="Aminata Traoré, sage-femme">
             <span v-if="nomRepris && personnalisation === nomBrode" class="aide">Repris de l'accueil. Effacez-le si vous ne voulez pas de broderie.</span>
-            <span class="aide">Nom et fonction, affichés sur la tenue dessinée. Nous vérifions l'orthographe avec vous avant de broder. <NuxtLink to="/broderie">En savoir plus</NuxtLink></span>
+            <span class="aide">Nom et fonction, affichés sur le mannequin. Nous vérifions l'orthographe avec vous avant de broder. <NuxtLink to="/broderie">En savoir plus</NuxtLink></span>
           </div>
           <ChoixLogo v-if="produit.personnalisable" v-model="logo" :dessin="dessinVisible" />
 
@@ -669,19 +702,18 @@ useHead(() => {
 .metiers { display: flex; flex-wrap: wrap; gap: 6px; }
 .metiers a { text-decoration: none; }
 .suggestions { margin-top: 40px; }
-.apercu-broderie {
-  position: absolute; left: 57%; top: 33%; max-width: 30%; font-family: Georgia, 'Times New Roman', serif; font-style: italic;
-  font-size: clamp(0.62rem, 2.6vw, 0.95rem); line-height: 1.15; overflow-wrap: anywhere; pointer-events: none;
+/* Logo du client sur un article dessiné sans mannequin (repère : le dessin fait 100 × 125). */
+.visuel .apercu-logo { position: absolute; height: auto; object-fit: contain; pointer-events: none; }
+.visuel .logo-poitrine { left: 56%; top: 34%; width: 9%; }
+.visuel .logo-manche { left: 77%; top: 27%; width: 6%; transform: rotate(-20deg); }
+.visuel .logo-dos { left: 38%; top: 34%; width: 24%; }
+.visuel .genre { position: absolute; bottom: 12px; right: 12px; }
+.recadrer {
+  position: absolute; bottom: 64px; right: 12px; min-height: 36px; padding: 0 14px; border: 0; border-radius: 999px;
+  background: var(--surface); color: var(--texte); font: inherit; font-size: 0.85rem; font-weight: 650; cursor: pointer;
+  box-shadow: 0 1px 6px rgba(23, 21, 58, 0.16);
 }
-/* Logo du client sur la tenue dessinée (repère : le dessin fait 100 × 125). */
-.visuel .apercu-logo { position: absolute; width: 14%; height: auto; object-fit: contain; pointer-events: none; }
-.visuel .logo-poitrine { left: 58%; top: 38%; width: 11%; }
-.visuel .logo-manche { left: 71.5%; top: 37%; width: 8%; transform: rotate(-10deg); }
-.visuel .logo-dos { left: 35%; top: 30%; width: 30%; }
-.vue-de-dos {
-  position: absolute; top: 14px; left: 50%; transform: translateX(-50%); padding: 4px 12px; border-radius: 999px;
-  background: var(--surface); color: var(--texte); font-size: 0.85rem; font-weight: 700; box-shadow: 0 2px 8px rgba(23, 21, 58, 0.12);
-}
+.vignettes .vignette-mannequin { width: 52px; height: 64px; font: inherit; font-size: 0.78rem; font-weight: 700; color: var(--texte); }
 .espace-barre, .barre-achat { display: none; }
 @media (max-width: 900px) {
   .espace-barre { display: block; height: calc(76px + env(safe-area-inset-bottom)); }

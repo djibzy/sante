@@ -15,6 +15,7 @@ import struct
 import sys
 import time
 import zlib
+from collections.abc import Callable
 from contextlib import suppress
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
@@ -68,7 +69,9 @@ PUBLIQUES = [
     "/a-vos-couleurs",
     "/a-vos-couleurs?p=1f4fa8,e07b1f&mur=9001&nom=Clinique%20du%20Fleuve",
     "/commande-equipe?produit=blouse-medicale-brodee",
+    "/collection",
     "/collection/Wax",
+    "/ma-photo",
     "/univers/equipement",
 ]
 EQUIPE = [
@@ -99,31 +102,55 @@ AXE = (Path(__file__).resolve().parents[1] / "node_modules" / "axe-core" / "axe.
 REGLES = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]
 
 
-def logo_png(cote: int = 64) -> bytes:
-    """Petit logo d'essai (carré vert sur fond transparent), sans bibliothèque d'images."""
+def png(largeur: int, hauteur: int, pixel: Callable[[int, int], tuple[int, ...]]) -> bytes:
+    """Image PNG d'essai (rouge, vert, bleu, opacité), sans bibliothèque d'images."""
 
     def bloc(nature: bytes, donnees: bytes) -> bytes:
         corps = nature + donnees
         return struct.pack(">I", len(donnees)) + corps + struct.pack(">I", zlib.crc32(corps))
 
-    marge = cote // 4
     lignes = b"".join(
-        b"\x00"
-        + b"".join(
-            bytes((0, 122, 94, 255))
-            if marge <= x < cote - marge and marge <= y < cote - marge
-            else bytes(4)
-            for x in range(cote)
-        )
-        for y in range(cote)
+        b"\x00" + b"".join(bytes(pixel(x, y)) for x in range(largeur)) for y in range(hauteur)
     )
-    entete = struct.pack(">IIBBBBB", cote, cote, 8, 6, 0, 0, 0)
+    entete = struct.pack(">IIBBBBB", largeur, hauteur, 8, 6, 0, 0, 0)
     return (
         b"\x89PNG\r\n\x1a\n"
         + bloc(b"IHDR", entete)
         + bloc(b"IDAT", zlib.compress(lignes))
         + bloc(b"IEND", b"")
     )
+
+
+def logo_png(cote: int = 64) -> bytes:
+    """Petit logo d'essai : carré vert sur fond transparent."""
+    dedans = range(cote // 4, cote - cote // 4)
+    return png(
+        cote, cote, lambda x, y: (0, 122, 94, 255) if x in dedans and y in dedans else (0,) * 4
+    )
+
+
+def personne_png() -> bytes:
+    """Silhouette d'essai devant un mur clair : tunique turquoise, pantalon et chaussures."""
+    mur, tete, haut, bas, pieds = (
+        (225, 222, 216),
+        (90, 58, 40),
+        (31, 166, 160),
+        (29, 42, 84),
+        (20, 20, 24),
+    )
+
+    def couleur(x: int, y: int) -> tuple[int, int, int]:
+        if 10 <= y < 40 and 52 <= x < 68:
+            return tete
+        if 40 <= y < 120 and 38 <= x < 82:
+            return haut
+        if 120 <= y < 215 and (40 <= x < 58 or 62 <= x < 80):
+            return bas
+        if 215 <= y < 230 and (38 <= x < 58 or 62 <= x < 82):
+            return pieds
+        return mur
+
+    return png(120, 240, lambda x, y: (*couleur(x, y), 255))
 
 
 def accessibilite(page: Page) -> list[str]:
@@ -277,16 +304,29 @@ def main() -> int:
         achat.get_by_role("button", name="Ajouter", exact=True).click()
         expect(achat).to_contain_text("Choisissez votre taille.")
         page.get_by_label("Texte à broder (facultatif)").fill("Awa Sidibé, infirmière")
-        expect(page.locator(".apercu-broderie")).to_have_text("Awa Sidibé, infirmière")
-        # Impression à la demande : le logo envoyé se pose sur la tenue dessinée.
+        # Le nom, puis le logo envoyé, se posent sur la poitrine du mannequin photographié.
+        porte = page.locator(".mannequin").first
+        expect(porte.locator(".nom")).to_contain_text("Awa Sidibé")
         page.locator(".choix-logo input[type=file]").set_input_files(
             {"name": "logo.png", "mimeType": "image/png", "buffer": logo_png()}
         )
-        expect(page.locator(".apercu-logo.logo-poitrine")).to_be_visible()
+        expect(porte.locator("img.logo")).to_be_visible()
+        logo, corps = (porte.locator(c).bounding_box() for c in ("img.logo", ".corps"))
+        assert logo and corps
+        x = (logo["x"] + logo["width"] / 2 - corps["x"]) / corps["width"]
+        y = (logo["y"] + logo["height"] / 2 - corps["y"]) / corps["height"]
+        if not (0.55 < x < 0.66 and 0.22 < y < 0.29):
+            erreurs.append(f"fiche avec logo : hors de la poitrine ({x:.2f}, {y:.2f})")
         page.locator(".choix-logo").get_by_text("Dos", exact=True).click()
-        expect(page.locator(".apercu-logo.logo-dos")).to_be_visible()
-        expect(page.get_by_text("Aperçu du dos")).to_be_visible()
-        expect(page.locator(".apercu-broderie")).to_have_count(0)
+        expect(porte.locator("img").first).to_have_attribute(
+            "src", "/mannequin/femme-dos/base.webp"
+        )
+        expect(porte.locator(".nom")).to_have_count(0)
+        # Femme ou homme : le choix est gardé d'une page à l'autre.
+        page.locator(".choix-genre").first.get_by_text("Homme", exact=True).click()
+        expect(porte.locator("img").first).to_have_attribute(
+            "src", "/mannequin/homme-dos/base.webp"
+        )
         erreurs.extend(f"fiche avec logo : accessibilité, {d}" for d in accessibilite(page))
 
         # Gestes essentiels : taille conseillée, ajout au panier, filtre par couleur.
@@ -339,6 +379,54 @@ def main() -> int:
         erreurs.extend(
             f"/a-vos-couleurs (exemple) : accessibilité, {d}" for d in accessibilite(page)
         )
+
+        # Une tenue vue en photo : les pièces de la boutique et leur prix, sans envoyer la photo.
+        courante["chemin"] = "/ma-photo (photo)"
+        page.goto(f"{ADRESSE}/ma-photo", wait_until="networkidle")
+        envois: list[str] = []
+        page.on("request", lambda r: envois.append(r.url) if r.method == "POST" else None)
+        personne = {"name": "tenue.png", "mimeType": "image/png", "buffer": personne_png()}
+        page.locator(".depart input[type=file]").set_input_files(personne)
+        resultat = page.locator(".resultat")
+        expect(resultat).to_contain_text("Tunique stretch femme")
+        expect(resultat).to_contain_text("Turquoise, même couleur")
+        expect(resultat).to_contain_text(re.compile(r"Total en boutique : [\d\s]+FCFA"))
+        repere = page.get_by_role("button", name=re.compile("^Repère Haut"))
+        repere.press("ArrowDown")
+        if envois:
+            erreurs.append(f"/ma-photo : envoi sans accord ({envois})")
+        if page.evaluate("document.documentElement.scrollWidth") > 391:
+            erreurs.append("/ma-photo : le résultat déborde de l'écran du téléphone")
+        erreurs.extend(f"/ma-photo (photo) : accessibilité, {d}" for d in accessibilite(page))
+        # La demande, avec la photo : l'équipe la retrouve dans la gestion.
+        nom_tenue = f"Fanta Essai {int(time.time())}"
+        page.get_by_label("Nom", exact=True).fill(nom_tenue)
+        page.get_by_label("Téléphone (pour vous répondre)").fill("76 00 00 08")
+        page.get_by_label("Envoyer aussi ma photo").check()
+        page.get_by_role("button", name="Demander cette tenue").click()
+        expect(page.get_by_role("status")).to_contain_text("Demande bien reçue")
+
+        # Habiller le mannequin avec la photo d'un vêtement.
+        courante["chemin"] = "/composer (ma photo)"
+        page.goto(f"{ADRESSE}/composer", wait_until="networkidle")
+        vetement = png(
+            90, 90, lambda x, y: (31, 166, 160, 255) if 15 < x < 75 > y > 15 else (255,) * 4
+        )
+        page.get_by_label("Ma photo : Haut").set_input_files(
+            {"name": "tunique.png", "mimeType": "image/png", "buffer": vetement}
+        )
+        expect(page.locator(".mannequin .haut")).to_have_attribute(
+            "style", re.compile("data:image/png")
+        )
+        erreurs.extend(f"/composer (ma photo) : accessibilité, {d}" for d in accessibilite(page))
+        page.get_by_role("button", name=re.compile("Tunique stretch femme.*Prendre")).press("Enter")
+        page.wait_for_url(re.compile("haut=tunique-stretch"))
+
+        # Filtre par métier : visible en haut des listes, sans rien ouvrir.
+        courante["chemin"] = "/tenues-medicales (métier)"
+        page.goto(f"{ADRESSE}/tenues-medicales", wait_until="networkidle")
+        page.get_by_text(re.compile("^Sages-femmes")).first.click()
+        page.wait_for_url(re.compile("metier=sage-femme"))
 
         # Nous contacter : un message laissé sur le site, retrouvé ensuite dans la gestion.
         courante["chemin"] = "/contact (message)"
@@ -396,6 +484,9 @@ def main() -> int:
         page.goto(f"{ADRESSE}/gestion/contact", wait_until="networkidle")
         message = page.locator(".un-message", has_text=nom_contact)
         expect(message).to_contain_text("Ma commande")
+        demande = page.locator(".un-message", has_text=nom_tenue)
+        demande.get_by_role("button", name="Voir la photo").click()
+        expect(demande.get_by_role("img", name=re.compile("^Tenue demandée"))).to_be_visible()
         message.get_by_role("button", name="Marquer traité").click()
         expect(message).to_have_count(0)
 

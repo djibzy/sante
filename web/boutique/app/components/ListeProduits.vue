@@ -18,6 +18,7 @@ const page = computed(() => Number(route.query.page) || 1)
 const { data, status } = await useBoutiqueFetch<PageProduits>('/api/v1/produits', {
   query: computed(() => ({ ...props.cadre, ...choisis.value, tri: tri.value, page: page.value, par_page: 24 })),
 })
+const id = useId()
 const filtresOuverts = ref(false)
 
 function choisir(filtre: string, valeur: string | null) {
@@ -34,18 +35,33 @@ const groupes = computed(() => {
   const f = data.value?.facettes
   if (!f) return []
   return [
-    { cle: 'metier', titre: 'Métier', valeurs: f.metiers },
     { cle: 'genre', titre: 'Pour', valeurs: f.genres },
     { cle: 'couleur', titre: 'Couleur', valeurs: f.couleurs },
     { cle: 'taille', titre: 'Taille', valeurs: f.tailles },
     { cle: 'collection', titre: 'Collection', valeurs: f.collections },
   ].filter(g => !(g.cle in props.cadre) && g.valeurs.length > 1)
 })
+// Le métier est le premier tri d'un soignant : toujours visible en haut de la liste, sur
+// téléphone aussi, sans ouvrir les filtres.
+const metiers = computed(() => ('metier' in props.cadre ? [] : data.value?.facettes.metiers ?? []))
+const montrerMetiers = computed(() => metiers.value.length > 1 || 'metier' in choisis.value)
 const nombreChoisis = computed(() => Object.keys(choisis.value).length)
 </script>
 
 <template>
   <div class="liste">
+    <div v-if="montrerMetiers" class="metiers-visibles">
+      <span :id="`${id}-metiers`" class="titre-metiers">Votre métier</span>
+      <div class="puces" role="group" :aria-labelledby="`${id}-metiers`">
+        <button type="button" class="puce" :aria-pressed="!choisis.metier" @click="choisir('metier', null)">Tous</button>
+        <button
+          v-for="m in metiers" :key="m.valeur" type="button" class="puce" :aria-pressed="choisis.metier === m.valeur"
+          @click="choisir('metier', m.valeur)"
+        >
+          {{ m.libelle }} <small>{{ m.nombre }}</small>
+        </button>
+      </div>
+    </div>
     <div class="barre-outils">
       <button type="button" class="bouton bouton-secondaire ouvrir-filtres" :aria-expanded="filtresOuverts" @click="filtresOuverts = !filtresOuverts">
         Filtres<span v-if="nombreChoisis"> ({{ nombreChoisis }})</span>
@@ -87,6 +103,18 @@ const nombreChoisis = computed(() => Object.keys(choisis.value).length)
 </template>
 
 <style scoped>
+.metiers-visibles { margin-bottom: 14px; }
+.titre-metiers { display: block; margin-bottom: 6px; font-weight: 750; }
+.puces { position: relative; display: flex; gap: 8px; overflow-x: auto; padding: 3px 3px 8px; margin: 0 -3px; scrollbar-width: thin; }
+.puce {
+  flex: none; min-height: 42px; padding: 0 14px; border: 1.5px solid var(--bordure); border-radius: 999px;
+  background: var(--surface); color: var(--texte); font: inherit; font-size: 0.92rem; font-weight: 600; cursor: pointer;
+}
+.puce small { color: var(--texte-doux); font-weight: 500; }
+.puce[aria-pressed='true'] { background: var(--primaire); border-color: var(--primaire); color: #fff; }
+.puce[aria-pressed='true'] small { color: inherit; }
+.puce:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+@media (min-width: 960px) { .puces { flex-wrap: wrap; overflow: visible; } }
 .barre-outils { display: flex; align-items: center; gap: 12px; margin-bottom: 16px; }
 .barre-outils .aide { flex: 1; }
 .tri select { min-height: 42px; padding: 0 10px; border: 1.5px solid var(--bordure); border-radius: 10px; font: inherit; background: var(--surface); }

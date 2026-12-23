@@ -14,6 +14,8 @@
 - Avis refusés : effacés 30 jours après la décision (ils peuvent contenir ce qu'on a refusé
   de publier, une information médicale par exemple).
 - Tentatives de paiement en ligne jamais abouties : effacées après 90 jours.
+- Photos jointes aux demandes de tenue (on y voit souvent une personne) : effacées 30 jours après
+  le traitement de la demande, et au plus tard 6 mois après leur envoi ; la demande reste.
 - Adresses IP du journal d'audit : effacées après un an ; l'action reste tracée.
 """
 
@@ -25,7 +27,7 @@ from uuid import UUID
 from sqlalchemy import ColumnElement, CursorResult, and_, delete, exists, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
-from boutique import logos
+from boutique import logos, photos_demandes
 from boutique.commandes.cycle import Statut
 from boutique.messagerie import images
 from boutique.messagerie.etats import EtatProposition
@@ -33,6 +35,7 @@ from boutique.models import (
     Avis,
     AvisEquipe,
     Commande,
+    DemandeContact,
     EvenementCommande,
     Facture,
     JournalAudit,
@@ -67,6 +70,7 @@ class Bilan:
     avis: int = 0
     tentatives: int = 0
     adresses_ip: int = 0
+    photos_demandes: int = 0
     logos: int = 0  # logos orphelins effacés du disque
 
 
@@ -237,6 +241,8 @@ async def entretenir(
                 .values(adresse_ip=None)
             )
         )
+        photos_finies = await _retirer_photos_demandes(session, maintenant)
+        bilan.photos_demandes = len(photos_finies)
         if any(asdict(bilan).values()):
             journaliser(
                 session,
@@ -248,10 +254,30 @@ async def entretenir(
         await session.commit()
         supprimer_images(dossier_medias, fichiers)
         if dossier_medias is not None:
+            photos_demandes.supprimer(dossier_medias, photos_finies)
             bilan.logos = logos.supprimer_orphelins(
                 dossier_medias, await _logos_repris(session), maintenant.timestamp()
             )
     return bilan
+
+
+async def _retirer_photos_demandes(session: AsyncSession, maintenant: datetime) -> list[str]:
+    """Détache les photos dont la demande n'a plus besoin ; renvoie les fichiers à effacer."""
+    demandes = list(
+        await session.scalars(
+            select(DemandeContact).where(
+                DemandeContact.photo.is_not(None),
+                or_(
+                    DemandeContact.traitee_le < maintenant - timedelta(days=30),
+                    DemandeContact.cree_le < maintenant - timedelta(days=182),
+                ),
+            )
+        )
+    )
+    fichiers = [d.photo for d in demandes if d.photo]
+    for demande in demandes:
+        demande.photo = None
+    return fichiers
 
 
 async def _logos_repris(session: AsyncSession) -> set[str]:

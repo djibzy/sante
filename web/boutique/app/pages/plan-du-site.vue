@@ -12,6 +12,7 @@ const GROUPES = [
       { nom: 'Kits et matériel', vers: '/univers/equipement' }, { nom: 'Papeterie', vers: '/univers/papeterie' },
       { nom: 'Nouveautés', vers: '/nouveautes' }, { nom: 'Promotions', vers: '/promotions' },
       { nom: 'Explorer par couleur', vers: '/explorer' }, { nom: 'Composer une tenue', vers: '/composer' },
+      { nom: 'Trouver une tenue en photo', vers: '/ma-photo' }, { nom: 'Collection', vers: '/collection' },
     ],
   },
   {

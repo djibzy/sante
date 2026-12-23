@@ -29,6 +29,7 @@ useSeoMeta({ title: () => infos.value?.titre ?? '' })
       </NuxtLink>
     </div>
     <ListeProduits :key="slug" :cadre="cadre" />
+    <LienGuideTailles v-if="slug === 'tenues'" />
   </section>
 </template>
 

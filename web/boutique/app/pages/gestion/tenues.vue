@@ -124,7 +124,7 @@ watch(verifie, () => { if (autorise.value) void charger() })
 .liste { list-style: none; margin: 16px 0 0; padding: 0; display: grid; gap: 12px; }
 .tenue { display: grid; grid-template-columns: 110px minmax(0, 1fr); gap: 16px; padding: 14px; }
 .tenue.masquee .visuel { opacity: 0.5; }
-.visuel { height: 220px; border-radius: 10px; background: var(--fond-doux); padding: 6px 0; }
+.visuel { height: 220px; border-radius: 10px; overflow: hidden; }
 .infos { display: grid; gap: 6px; align-content: start; }
 .infos h2 { margin: 0; font-size: 1.1rem; }
 .infos p { margin: 0; }

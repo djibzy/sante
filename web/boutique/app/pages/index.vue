@@ -72,7 +72,7 @@ const AUTRES = [
       <ul class="metiers">
         <li v-for="m in metiersActifs" :key="m.slug">
           <NuxtLink :to="`/metiers/${m.slug}`" class="metier">
-            <span class="tuile"><IllustrationArticle :forme="m.dessin.forme" :hex="m.dessin.hex" fond /></span>
+            <span class="tuile"><VisuelArticle :forme="m.dessin.forme" :hex="m.dessin.hex" fond /></span>
             <strong>{{ m.nom }}</strong>
           </NuxtLink>
         </li>
@@ -106,7 +106,9 @@ const AUTRES = [
     <section class="structures">
       <div class="conteneur structures-contenu">
         <div class="equipe-structure" aria-hidden="true">
-          <IllustrationArticle v-for="n in 3" :key="n" forme="tunique" hex="#2e8b6e" brode />
+          <span v-for="(nom, i) in ['Awa Sidibé, infirmière', 'Moussa Koné, médecin', 'Mariam Diallo, sage-femme']" :key="nom">
+            <Mannequin :haut="{ forme: 'tunique', hex: '#2e8b6e' }" :genre="i === 1 ? 'homme' : 'femme'" :nom="nom" cadrage="buste" />
+          </span>
         </div>
         <div>
           <h2>Toute l'équipe dans la même tenue, chacun à son nom</h2>
@@ -187,7 +189,8 @@ const AUTRES = [
 .structures-contenu { display: grid; gap: 28px; align-items: center; }
 @media (min-width: 820px) { .structures-contenu { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 64px; } }
 .structures h2 { margin: 0 0 14px; font-size: clamp(1.7rem, 3.2vw, 2.5rem); line-height: 1.1; text-wrap: balance; }
-.equipe-structure { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4%; }
+.equipe-structure { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.equipe-structure span { aspect-ratio: 3 / 5; border-radius: 12px; overflow: hidden; }
 
 .promesses { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 250px), 1fr)); gap: 24px; }
 .promesses p { margin: 0; padding-top: 14px; border-top: 2px dashed var(--accent); color: var(--texte-doux); }

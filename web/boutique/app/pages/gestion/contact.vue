@@ -10,6 +10,7 @@ interface Demande {
   libelle_objet: string
   reference: string | null
   message: string
+  a_photo: boolean
   cree_le: string
   traitee_le: string | null
 }
@@ -45,6 +46,23 @@ async function traiter(demande: Demande) {
   }
 }
 
+// La photo d'une tenue demandée est privée : lue avec la session, à la demande, jamais par une
+// adresse publique. Chaque ouverture est journalisée.
+const photos = reactive<Record<string, string>>({})
+async function voirPhoto(demande: Demande) {
+  envoi.value = demande.id
+  try {
+    const image = await appeler<Blob>(`/api/v1/admin/contact/${demande.id}/photo`, { responseType: 'blob' })
+    photos[demande.id] = URL.createObjectURL(image)
+    erreur.value = ''
+  } catch (e) {
+    erreur.value = messageErreur(e)
+  } finally {
+    envoi.value = null
+  }
+}
+onBeforeUnmount(() => Object.values(photos).forEach(URL.revokeObjectURL))
+
 const whatsapp = (d: Demande) => `https://wa.me/${d.telephone.replace('+', '')}?text=${encodeURIComponent(`Bonjour ${d.nom.split(' ')[0]}, c'est Bibou. Nous avons bien reçu votre message.`)}`
 
 watch([verifie, toutes], charger)
@@ -55,7 +73,7 @@ watch([verifie, toutes], charger)
     <AccesEquipe>
       <h1>Messages du site</h1>
       <p class="aide consigne">
-        Les messages laissés sur la page « Nous contacter ». Rappelez ou répondez sur WhatsApp, puis
+        Les messages laissés sur la page « Nous contacter » et les tenues demandées avec une photo. Rappelez ou répondez sur WhatsApp, puis
         marquez le message traité.
       </p>
       <nav class="onglets" aria-label="Filtrer les messages">
@@ -75,6 +93,8 @@ watch([verifie, toutes], charger)
             <span class="aide">{{ formaterDateHeure(d.cree_le) }}</span>
           </div>
           <p class="texte">{{ d.message }}</p>
+          <img v-if="photos[d.id]" :src="photos[d.id]" :alt="`Tenue demandée par ${d.nom}`" class="photo-demande">
+          <button v-else-if="d.a_photo" type="button" class="bouton bouton-secondaire voir-photo" :disabled="envoi === d.id" @click="voirPhoto(d)">Voir la photo</button>
           <div class="actions">
             <a :href="`tel:${d.telephone}`" class="bouton bouton-secondaire">Appeler le {{ formaterTelephone(d.telephone) }}</a>
             <a :href="whatsapp(d)" target="_blank" rel="noopener" class="bouton bouton-secondaire">WhatsApp</a>
@@ -98,5 +118,7 @@ watch([verifie, toutes], charger)
 .entete-message { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; }
 .pastille { padding: 2px 10px; border-radius: 999px; background: var(--fond-doux); font-size: 0.9rem; }
 .texte { margin: 0; white-space: pre-line; }
+.photo-demande { max-width: 100%; max-height: 520px; justify-self: start; border-radius: 12px; }
+.voir-photo { justify-self: start; }
 .actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 </style>
