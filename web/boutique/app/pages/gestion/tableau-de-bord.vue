@@ -349,5 +349,5 @@ watch([verifie, () => route.query], charger, { deep: true })
 .entonnoir .piste span { display: block; height: 100%; min-width: 2px; border-radius: inherit; background: var(--graphique); }
 .tableau { border-collapse: collapse; width: 100%; font-size: 0.95rem; }
 .tableau th, .tableau td { padding: 6px 8px 6px 0; text-align: left; border-bottom: 1px solid var(--bordure); }
-.tableau td:last-child { text-align: right; white-space: nowrap; }
+.tableau td:last-child, .defilement th:not(:first-child), .defilement td:not(:first-child) { text-align: right; white-space: nowrap; }
 </style>

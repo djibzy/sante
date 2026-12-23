@@ -21,7 +21,15 @@ const formulaire = ref<HTMLElement | null>(null)
 // Les régions du guide : tout est prérempli sauf les frais, que seule la boutique connaît.
 const VILLES = ['Kayes', 'Ségou', 'Sikasso', 'Mopti']
 const villes = computed(() => VILLES.filter(v => !zones.value.some(z => z.nom.toLowerCase().includes(v.toLowerCase()))))
-const adresse = (nom: string) => nom.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 80)
+const adresse = (nom: string) => nom.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 70)
+
+// Une zone renommée garde son premier nom court : une nouvelle du même nom en prend un autre.
+function adresseLibre(nom: string): string {
+  const base = adresse(nom)
+  let essai = base
+  for (let n = 2; zones.value.some(z => z.slug === essai); n++) essai = `${base}-${n}`
+  return essai
+}
 
 async function charger() {
   try {
@@ -73,7 +81,7 @@ async function enregistrer() {
     ? await executer(() => appeler(`${BASE}/${zone.id}`, { method: 'PATCH', body: corps }), `${corps.nom} : corrigé.`)
     : await executer(() => appeler(BASE, {
       method: 'POST',
-      body: { ...corps, slug: adresse(corps.nom), position: Math.max(0, ...zones.value.map(z => z.position)) + 1 },
+      body: { ...corps, slug: adresseLibre(corps.nom), position: Math.max(0, ...zones.value.map(z => z.position)) + 1 },
     }), `${corps.nom} : proposé au panier.`)
   if (ok) abandonner()
 }

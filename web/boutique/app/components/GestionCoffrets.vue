@@ -132,7 +132,7 @@ const retirer = (e: CoffretEcrit) => executer(() => appeler(`${BASE}/${e.id}`, {
 .quoi .extrait { color: var(--texte-doux); font-size: 0.92rem; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .gestes { display: flex; flex-wrap: wrap; gap: 6px; }
 .cachee .quoi strong { color: var(--texte-doux); }
-.edition { padding: 16px; display: grid; gap: 12px; margin: 16px 0; max-width: 760px; }
+.edition { padding: 16px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; margin: 16px 0; max-width: 760px; }
 .edition h2 { margin: 0; font-size: 1.1rem; }
 .edition .champ { margin: 0; }
 .articles { display: grid; gap: 8px; }

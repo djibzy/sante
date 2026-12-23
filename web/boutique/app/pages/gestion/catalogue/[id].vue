@@ -352,11 +352,12 @@ const gain = computed(() => {
 </template>
 
 <style scoped>
-.edition { padding-top: 20px; display: grid; gap: 16px; }
+/* Colonne qui se réduit avec l'écran : sinon le champ le plus large la pousse hors du téléphone. */
+.edition { padding-top: 20px; display: grid; gap: 16px; grid-template-columns: minmax(0, 1fr); }
 .retour { justify-self: start; }
 .titre { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 12px; }
 .titre h1 { margin: 0; }
-.bloc { padding: 20px; display: grid; gap: 6px; }
+.bloc { padding: 20px; display: grid; gap: 6px; grid-template-columns: minmax(0, 1fr); }
 .bloc h2 { margin: 0 0 8px; font-size: 1.2rem; }
 .bloc h3 { margin: 12px 0 4px; font-size: 1rem; }
 .grille { display: grid; gap: 0 16px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr)); }
@@ -366,6 +367,8 @@ const gain = computed(() => {
 .bloc > .bouton, .ajout-palier { justify-self: start; }
 .variantes { width: 100%; border-collapse: collapse; margin-bottom: 12px; }
 .variantes th, .variantes td { padding: 8px; text-align: left; border-bottom: 1px solid var(--bordure); }
+/* Sur téléphone, le tableau défile dans sa carte ; ses champs le rendent atteignable au clavier. */
+@media (max-width: 640px) { .variantes { display: block; overflow-x: auto; } }
 .variantes thead th { font-size: 0.85rem; color: var(--texte-doux); }
 .variantes input { width: 130px; min-height: 38px; padding: 0 8px; border: 1.5px solid var(--bordure); border-radius: 8px; font: inherit; }
 .variantes tr.inactive td { color: var(--texte-doux); text-decoration: line-through; }

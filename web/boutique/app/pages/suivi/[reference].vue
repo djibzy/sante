@@ -5,7 +5,8 @@ import { classeStatut } from '~/types/commandes'
 const route = useRoute()
 const reference = String(route.params.reference).toUpperCase()
 const cle = ref(typeof route.query.cle === 'string' ? route.query.cle : '')
-const nouvelle = route.query.nouvelle === '1'
+// Le même lien, gardé, sert encore après une annulation : plus de « Merci ».
+const nouvelle = computed(() => route.query.nouvelle === '1' && commande.value?.statut !== 'annulee')
 const retourPaiement = route.query.paiement === 'retour'
 useSeoMeta({ title: `Suivi ${reference}`, robots: 'noindex' })
 
@@ -144,9 +145,9 @@ onMounted(charger)
         <h1 v-if="commande.est_devis">Demande de devis {{ commande.reference }} envoyée</h1>
         <h1 v-else>Merci, commande {{ commande.reference }} enregistrée</h1>
         <p v-if="commande.est_devis">Nous préparons votre devis et vous appelons au {{ formaterTelephone(commande.telephone) }}.</p>
-        <p v-else-if="commande.acompte">
+        <p v-else-if="commande.acompte_restant">
           Nous vous appelons au {{ formaterTelephone(commande.telephone) }} pour la confirmer. Ensuite, un acompte de
-          {{ formaterFcfa(commande.acompte) }} (non remboursable) lance la fabrication de vos articles faits à la demande.
+          {{ formaterFcfa(commande.acompte_restant) }} (non remboursable) lance la fabrication de vos articles faits à la demande.
         </p>
         <p v-else-if="commande.cadeau && commande.mode_livraison === 'livraison'">
           Nous vous appelons au {{ formaterTelephone(commande.telephone) }} pour la confirmer. Vous réglez ensuite, puis le cadeau

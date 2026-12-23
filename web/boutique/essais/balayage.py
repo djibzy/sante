@@ -79,6 +79,11 @@ EQUIPE = [
     "/gestion/tableau-de-bord",
     "/gestion",
     "/gestion/livraisons",
+    "/gestion/zones",
+    "/gestion/cartes-cadeaux",
+    "/gestion/contenus",
+    "/gestion/contenus?partie=coffrets",
+    "/gestion/contenus?partie=voix",
     "/gestion/stock",
     "/gestion/catalogue",
     "/gestion/avis",
@@ -259,16 +264,19 @@ def main() -> int:
         erreurs.extend(f"nom brodé : accessibilité, {d}" for d in accessibilite(brodeur))
         atelier.get_by_role("link", name="Choisir ma taille").click()
         brodeur.wait_for_url(re.compile(r"/produits/[^?]+\?couleur=Bordeaux$"))
-        texte = brodeur.get_by_label("Texte à broder (facultatif)")
-        expect(texte).to_have_value("Moussa Keïta, infirmier")
+        texte = brodeur.get_by_label("Nom à broder")
+        fonction = brodeur.get_by_label("Fonction, sur la ligne du dessous")
+        expect(texte).to_have_value("Moussa Keïta")
+        expect(fonction).to_have_value("infirmier")
         # Gardé si la page est rechargée ; sans rien écrire, l'exemple n'est jamais repris.
         brodeur.reload(wait_until="networkidle")
-        expect(texte).to_have_value("Moussa Keïta, infirmier")
+        expect(texte).to_have_value("Moussa Keïta")
+        expect(fonction).to_have_value("infirmier")
         brodeur.evaluate("sessionStorage.clear()")
         brodeur.goto(f"{ADRESSE}/", wait_until="networkidle")
         brodeur.get_by_role("link", name="Choisir ma taille").click()
         brodeur.wait_for_url(re.compile(r"/produits/"))
-        expect(brodeur.get_by_label("Texte à broder (facultatif)")).to_have_value("")
+        expect(brodeur.get_by_label("Nom à broder")).to_have_value("")
         brodeur.context.close()
 
         # Un coffret offert : deux articles au panier, nom et carte gardés jusqu'à la commande,
@@ -316,6 +324,10 @@ def main() -> int:
         offrant.wait_for_url(re.compile(r"/suivi/"))
         expect(offrant.get_by_role("heading", name="Votre cadeau pour Awa Sidibé")).to_be_visible()
         erreurs.extend(f"/suivi (cadeau) : accessibilité, {d}" for d in accessibilite(offrant))
+        for largeur in (1280, 390):
+            offrant.set_viewport_size({"width": largeur, "height": 844})
+            if offrant.evaluate("document.documentElement.scrollWidth") > largeur + 1:
+                erreurs.append(f"/suivi (cadeau) : la page déborde d'un écran de {largeur} px")
         cadeau = offrant.url.split("/suivi/")[1].split("?")[0]
         # Envoyé : le prochain achat n'est plus un cadeau.
         assert offrant.evaluate("localStorage.getItem('bibou-cadeau') ?? '\"actif\":false'").count(
@@ -356,7 +368,8 @@ def main() -> int:
         achat = page.get_by_role("region", name="Achat rapide")
         achat.get_by_role("button", name="Ajouter", exact=True).click()
         expect(achat).to_contain_text("Choisissez votre taille.")
-        page.get_by_label("Texte à broder (facultatif)").fill("Awa Sidibé, infirmière")
+        page.get_by_label("Nom à broder").fill("Awa Sidibé")
+        page.get_by_label("Fonction, sur la ligne du dessous").fill("infirmière")
         # Le nom, puis le logo envoyé, se posent sur la poitrine du mannequin photographié.
         porte = page.locator(".mannequin").first
         expect(porte.locator(".nom")).to_contain_text("Awa Sidibé")
