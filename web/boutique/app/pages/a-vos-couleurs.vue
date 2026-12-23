@@ -345,7 +345,7 @@ watch([palette, nom, murChoisi], () => { copie.value = false }, { deep: true })
 .peintures small { font-weight: 400; color: var(--texte-doux); }
 .tenues { display: grid; gap: 14px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr)); }
 .tenue { display: grid; gap: 6px; align-content: start; padding: 12px; border: 1px solid var(--bordure); border-radius: 12px; }
-.silhouette { height: 270px; background: var(--fond-doux, #f6f5fb); border-radius: 10px; padding: 8px; }
+.silhouette { height: 270px; background: var(--fond-doux, #f6f5fb); border-radius: 10px; overflow: hidden; }
 .tenue h3 { margin: 4px 0 0; font-size: 1.05rem; }
 .tenue .aide { margin: 0; }
 .pieces { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; font-size: 0.92rem; }

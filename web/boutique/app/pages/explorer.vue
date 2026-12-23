@@ -183,9 +183,9 @@ const proximite = (distance: number) => (distance < 6 ? 'Même couleur' : distan
           <span class="visuel">
             <span v-if="t.distance !== null" class="proximite">{{ proximite(t.distance) }}</span>
             <img v-if="t.image" :src="adresse(t.image.url)" alt="" loading="lazy">
-            <IllustrationArticle
+            <VisuelArticle
               v-else-if="formeArticle(t.rayon_slug, t.produit_slug)"
-              :forme="formeArticle(t.rayon_slug, t.produit_slug)!" :hex="t.hex" :couleur="t.couleur" fond
+              :forme="formeArticle(t.rayon_slug, t.produit_slug)!" :hex="t.hex" :couleur="t.couleur" :genre="t.genre" fond
             />
             <ChartePictogramme v-else :type="t.rayon_slug" :taille="72" :teinte="t.hex" />
           </span>

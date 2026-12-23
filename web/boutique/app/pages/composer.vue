@@ -2,6 +2,8 @@
 import type { Couleur, PageProduits, ProduitDetail, ProduitResume } from '~/types/catalogue'
 import type { TenueGestion, TenueProposee } from '~/types/tenues'
 import type { PieceHabillee } from '~/utils/formes'
+import type { PhotoDeVetement } from '~/utils/photos'
+import type { ClePiece, Rubrique } from '~/utils/rubriques'
 
 // Cabine d'essayage : chaque pièce et sa couleur habillent le mannequin, puis toute la tenue
 // part au panier. La tenue est dans l'adresse : elle se partage par WhatsApp.
@@ -10,15 +12,7 @@ useSeoMeta({
   description: 'Essayez les couleurs : tunique, pantalon, blouse, chaussures et calot sur un mannequin, puis ajoutez toute la tenue au panier.',
 })
 
-type Cle = 'haut' | 'bas' | 'dessus' | 'chaussures' | 'calot'
-interface Rubrique { cle: Cle, titre: string, formes: string[], facultatif: boolean }
-const RUBRIQUES: Rubrique[] = [
-  { cle: 'haut', titre: 'Haut', formes: ['tunique', 'polo', 'tshirt'], facultatif: true },
-  { cle: 'bas', titre: 'Pantalon', formes: ['pantalon', 'pantalon-cargo'], facultatif: true },
-  { cle: 'dessus', titre: 'Blouse ou gilet par-dessus', formes: ['blouse', 'gilet'], facultatif: true },
-  { cle: 'chaussures', titre: 'Chaussures', formes: ['basket', 'sabot'], facultatif: true },
-  { cle: 'calot', titre: 'Calot', formes: ['calot'], facultatif: true },
-]
+type Cle = ClePiece
 const BLANC = '#f1f0f6' // article sans couleur indiquée
 
 const route = useRoute()
@@ -32,9 +26,44 @@ const produits = computed(() => (page.value?.elements ?? []).filter(p => p.venda
 const { data: idees } = await useBoutiqueFetch<TenueProposee[]>('/api/v1/tenues-proposees')
 function partirDe(idee: TenueProposee) {
   ajoute.value = false
+  for (const cle of Object.keys(mesPhotos) as Cle[]) delete mesPhotos[cle]
   for (const cle of Object.keys(tailles) as Cle[]) tailles[cle] = ''
   void router.replace({ query: habiller(idee.pieces).requete })
 }
+// « Ma photo » : le client photographie son vêtement, il habille le mannequin. Tout se fait sur
+// l'appareil ; la photo ne part que s'il demande la pièce et coche l'envoi.
+const mesPhotos = reactive<Partial<Record<Cle, PhotoDeVetement & { forme: string, fichier: Blob }>>>({})
+const lecture = ref<Cle | null>(null)
+const erreurPhoto = reactive<Partial<Record<Cle, string>>>({})
+async function prendrePhoto(r: Rubrique, evenement: Event) {
+  const champ = evenement.target as HTMLInputElement
+  const fichier = champ.files?.[0]
+  champ.value = '' // la même photo peut être reprise
+  if (!fichier) return
+  delete erreurPhoto[r.cle]
+  lecture.value = r.cle
+  try {
+    const actuelle = choisis.value[r.cle]?.produit
+    const vetement = await preparerVetement(fichier)
+    mesPhotos[r.cle] = { ...vetement, fichier, forme: mesPhotos[r.cle]?.forme ?? (actuelle ? forme(actuelle) : null) ?? r.formes[0]! }
+    mettreAJour({ [r.cle]: undefined, [`${r.cle}_couleur`]: undefined })
+  } catch (e) {
+    erreurPhoto[r.cle] = e instanceof Error ? e.message : 'Cette photo ne peut pas être lue.'
+  } finally {
+    lecture.value = null
+  }
+}
+const proches = computed(() => Object.fromEntries(RUBRIQUES.map((r) => {
+  const p = mesPhotos[r.cle]
+  return [r.cle, p ? articlesProches(produits.value, [p.forme], p.hex) : []]
+})) as Record<Cle, ReturnType<typeof articlesProches>>)
+function prendreEnBoutique(cle: Cle, slug: string, couleur: string) {
+  tailles[cle] = ''
+  delete mesPhotos[cle]
+  mettreAJour({ [cle]: slug, [`${cle}_couleur`]: couleur })
+}
+const photosADemander = computed(() => RUBRIQUES.flatMap(r => (mesPhotos[r.cle] ? [mesPhotos[r.cle]!.fichier] : [])))
+const propositionDemande = computed(() => `Je voudrais : ${RUBRIQUES.flatMap(r => (mesPhotos[r.cle] ? [NOMS_FORMES[mesPhotos[r.cle]!.forme]!.toLowerCase()] : [])).join(', ')}, comme sur ma photo.`)
 const forme = (p: ProduitResume) => formeArticle(p.rayon_slug, p.slug)
 const articles = (r: Rubrique) => produits.value.filter(p => r.formes.includes(forme(p) ?? ''))
 
@@ -65,17 +94,20 @@ function requeteActuelle(): Record<string, string> {
 function mettreAJour(changements: Record<string, string | undefined>) {
   ajoute.value = false
   const requete: Record<string, string | undefined> = { ...requeteActuelle(), ...changements }
+  delete requete.vide
   if (!Object.values(requete).some(Boolean)) requete.vide = '1' // tout retiré : rester sans défaut
-  else delete requete.vide
   void router.replace({ query: requete })
 }
 function choisirProduit(cle: Cle, slug?: string) {
   tailles[cle] = ''
+  delete mesPhotos[cle]
   mettreAJour({ [cle]: slug, [`${cle}_couleur`]: undefined })
 }
 
 // Le mannequin, la description pour les lecteurs d'écran, le total.
 function piece(cle: Cle): PieceHabillee | null {
+  const mienne = mesPhotos[cle]
+  if (mienne) return { forme: mienne.forme, hex: mienne.hex, photo: mienne.adresse }
   const choisi = choisis.value[cle]
   const f = choisi ? forme(choisi.produit) : null
   if (!choisi || !f) return null
@@ -85,7 +117,8 @@ const habits = computed(() => Object.fromEntries(RUBRIQUES.map(r => [r.cle, piec
 const resume = computed(() => RUBRIQUES.map(r => choisis.value[r.cle])
   .filter((c): c is NonNullable<typeof c> => !!c)
   .map(c => (c.couleur ? `${c.produit.nom} (${c.couleur.nom})` : c.produit.nom)))
-const description = computed(() => (resume.value.length ? `Mannequin vêtu de : ${resume.value.join(', ')}` : 'Mannequin sans vêtement choisi'))
+const habille = computed(() => [...resume.value, ...RUBRIQUES.flatMap(r => (mesPhotos[r.cle] ? [`${NOMS_FORMES[mesPhotos[r.cle]!.forme]!.toLowerCase()} de votre photo`] : []))])
+const description = computed(() => (habille.value.length ? `Mannequin vêtu de : ${habille.value.join(', ')}` : 'Mannequin sans vêtement choisi'))
 const total = computed(() => RUBRIQUES.reduce((somme, r) => somme + (choisis.value[r.cle]?.produit.prix_public ?? 0), 0))
 
 // Couleurs assorties au haut choisi : ton sur ton, ou neutres (blanc, gris, bleu marine).
@@ -196,7 +229,7 @@ const partage = computed(() => {
   <section class="conteneur composer">
     <header class="intro">
       <h1>Composer ma tenue</h1>
-      <p>Choisissez chaque pièce et sa couleur : le mannequin s'habille au fur et à mesure. Puis ajoutez toute la tenue au panier.</p>
+      <p>Choisissez chaque pièce et sa couleur : le mannequin s'habille au fur et à mesure. Vous pouvez aussi l'habiller avec vos propres photos. Puis ajoutez toute la tenue au panier.</p>
     </header>
 
     <div v-if="idees?.length" class="idees" role="group" aria-label="Idées de tenues">
@@ -211,7 +244,9 @@ const partage = computed(() => {
 
     <div class="colonnes">
       <div class="apercu carte">
-        <Mannequin v-bind="habits" :libelle="description" />
+        <ChoixGenre class="genre" />
+        <Mannequin v-bind="habits" :libelle="description" :nom="brodable ? broderie : null" />
+        <p v-if="photosADemander.length" class="aide discret">Vos photos restent sur votre appareil.</p>
         <p class="total">
           <span>{{ resume.length }} pièce{{ resume.length > 1 ? 's' : '' }}</span>
           <strong>{{ formaterFcfa(total) }}</strong>
@@ -222,10 +257,20 @@ const partage = computed(() => {
         <fieldset v-for="r in RUBRIQUES" :key="r.cle" class="rubrique carte">
           <legend>{{ r.titre }}</legend>
           <div class="articles">
-            <label class="article" :class="{ actif: !choisis[r.cle] }">
-              <input type="radio" :name="r.cle" :checked="!choisis[r.cle]" class="visuellement-cache" @change="choisirProduit(r.cle)">
+            <label class="article" :class="{ actif: !choisis[r.cle] && !mesPhotos[r.cle] }">
+              <input type="radio" :name="r.cle" :checked="!choisis[r.cle] && !mesPhotos[r.cle]" class="visuellement-cache" @change="choisirProduit(r.cle)">
               <span class="vignette aucun" aria-hidden="true">—</span>
               <span class="nom">Sans</span>
+            </label>
+            <label class="article" :class="{ actif: mesPhotos[r.cle] }">
+              <input type="file" accept="image/*" class="visuellement-cache" :aria-label="`Ma photo : ${r.titre}`" @change="prendrePhoto(r, $event)">
+              <span class="vignette ma-photo" aria-hidden="true">
+                <img v-if="mesPhotos[r.cle]" :src="mesPhotos[r.cle]!.adresse" alt="">
+                <svg v-else width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M4 8h3l2-3h6l2 3h3v11H4z" /><circle cx="12" cy="13" r="3.5" />
+                </svg>
+              </span>
+              <span class="nom">{{ lecture === r.cle ? 'Lecture…' : mesPhotos[r.cle] ? 'Changer ma photo' : 'Ma photo' }}</span>
             </label>
             <label
               v-for="p in articles(r)" :key="p.slug" class="article"
@@ -241,6 +286,28 @@ const partage = computed(() => {
               <span class="nom">{{ p.nom }}</span>
               <span class="prix">{{ p.prix_public ? formaterFcfa(p.prix_public) : '' }}</span>
             </label>
+          </div>
+
+          <p v-if="erreurPhoto[r.cle]" class="alerte alerte-erreur" role="alert">{{ erreurPhoto[r.cle] }}</p>
+          <div v-if="mesPhotos[r.cle]" class="de-ma-photo">
+            <div v-if="r.formes.length > 1" class="couleurs" role="radiogroup" :aria-label="`Sur ma photo : ${r.titre}`">
+              <span class="etiquette">C'est</span>
+              <label v-for="f in r.formes" :key="f" class="couleur" :class="{ actif: mesPhotos[r.cle]!.forme === f }">
+                <input v-model="mesPhotos[r.cle]!.forme" type="radio" :name="`${r.cle}-forme`" :value="f" class="visuellement-cache">
+                {{ NOMS_FORMES[f] }}
+              </label>
+            </div>
+            <template v-if="proches[r.cle].length">
+              <p class="aide">En boutique, dans cette couleur ou presque :</p>
+              <button v-for="a in proches[r.cle]" :key="a.produit.slug" type="button" class="proche" @click="prendreEnBoutique(r.cle, a.produit.slug, a.couleur.nom)">
+                <span class="point" :style="{ background: a.couleur.hex }" aria-hidden="true" />
+                <span class="proche-nom">{{ a.produit.nom }} <small>{{ a.couleur.nom }}</small></span>
+                <strong v-if="a.produit.prix_public">{{ formaterFcfa(a.produit.prix_public) }}</strong>
+                <span class="prendre">Prendre</span>
+              </button>
+            </template>
+            <p v-else class="aide">Pas en boutique dans cette couleur. Demandez cette pièce en bas de la page.</p>
+            <p v-if="!mesPhotos[r.cle]!.detouree" class="aide">Pour un meilleur rendu, photographiez le vêtement seul, bien à plat, sur un fond uni.</p>
           </div>
 
           <template v-if="choisis[r.cle]">
@@ -287,6 +354,8 @@ const partage = computed(() => {
           <a v-if="partage" :href="partage" target="_blank" rel="noopener" class="bouton bouton-secondaire bouton-large">Envoyer ma tenue sur WhatsApp</a>
         </div>
 
+        <DemandeTenue v-if="photosADemander.length" :photos="photosADemander" :proposition="propositionDemande" />
+
         <!-- Réservé à l'équipe : la session n'est connue que dans le navigateur. -->
         <ClientOnly>
           <form v-if="equipe && resume.length >= 2" class="proposer carte" @submit.prevent="proposer">
@@ -323,18 +392,20 @@ const partage = computed(() => {
 .intro h1 { margin: 0 0 4px; }
 .intro p { margin: 0 0 16px; color: var(--texte-doux); max-width: 640px; }
 .colonnes { display: grid; gap: 16px; }
-.apercu {
-  position: sticky; top: 72px; z-index: 5; display: grid; grid-template-columns: 1fr auto; align-items: end; gap: 8px;
-  height: 230px; padding: 10px 14px; background: linear-gradient(var(--fond-doux), var(--surface));
+.apercu { position: sticky; top: 72px; z-index: 5; overflow: hidden; height: 33vh; min-height: 230px; max-height: 420px; }
+.apercu .mannequin { height: 100%; }
+.apercu .genre { position: absolute; z-index: 2; left: 10px; top: 10px; }
+/* Au téléphone, les deux choix l'un sous l'autre : à côté du visage, pas dessus. */
+@media (max-width: 899px) { .apercu .genre { flex-direction: column; border-radius: 22px; } }
+.apercu .discret { position: absolute; z-index: 2; left: 10px; bottom: 10px; max-width: 34%; margin: 0; padding: 4px 8px; border-radius: 8px; background: var(--surface); }
+.total {
+  position: absolute; z-index: 2; right: 10px; bottom: 10px; margin: 0; padding: 6px 12px; display: grid; justify-items: end; gap: 0;
+  border-radius: 12px; background: var(--surface); box-shadow: 0 1px 6px rgba(23, 21, 58, 0.16); font-size: 0.85rem; color: var(--texte-doux);
 }
-.apercu .mannequin { height: 210px; }
-.total { margin: 0; display: grid; justify-items: end; gap: 2px; font-size: 0.9rem; color: var(--texte-doux); }
-.total strong { font-size: 1.2rem; color: var(--texte); }
+.total strong { font-size: 1.15rem; color: var(--texte); }
 @media (min-width: 900px) {
-  .colonnes { grid-template-columns: 360px minmax(0, 1fr); align-items: start; }
-  .apercu { top: 150px; height: auto; grid-template-columns: 1fr; padding: 20px; }
-  .apercu .mannequin { height: 520px; }
-  .total { justify-items: center; }
+  .colonnes { grid-template-columns: minmax(340px, 420px) minmax(0, 1fr); align-items: start; }
+  .apercu { top: 150px; height: calc(100vh - 170px); min-height: 480px; max-height: 820px; }
 }
 .rubriques { display: grid; gap: 12px; min-width: 0; }
 .rubrique { margin: 0; padding: 14px; border: 1px solid var(--bordure); display: grid; gap: 10px; min-width: 0; }
@@ -350,6 +421,19 @@ const partage = computed(() => {
 .vignette.aucun { color: var(--texte-doux); font-size: 1.4rem; }
 .article .nom { font-weight: 650; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .article .prix { color: var(--texte-doux); }
+.ma-photo { border: 1.5px dashed var(--primaire); color: var(--primaire); }
+.ma-photo img { width: 100%; height: 100%; object-fit: contain; }
+.de-ma-photo { display: grid; gap: 8px; }
+.de-ma-photo p { margin: 0; }
+.proche {
+  display: flex; align-items: center; gap: 10px; width: 100%; min-height: 46px; padding: 6px 12px; border: 1.5px solid var(--bordure); border-radius: 12px;
+  background: var(--surface); color: var(--texte); font: inherit; font-size: 0.92rem; text-align: left; cursor: pointer;
+}
+.proche:hover { border-color: var(--primaire); }
+.proche .point { flex: none; }
+.proche-nom { flex: 1; min-width: 0; }
+.proche small { color: var(--texte-doux); }
+.prendre { color: var(--primaire); font-weight: 700; }
 .couleurs, .tailles { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
 .couleur, .taille {
   display: inline-flex; align-items: center; gap: 6px; min-height: 40px; padding: 0 12px; border: 1.5px solid var(--bordure);

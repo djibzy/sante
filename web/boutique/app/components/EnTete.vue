@@ -38,8 +38,8 @@ const IDEES: Lien[] = [
   { nom: 'Nouveautés', lien: '/nouveautes' },
   { nom: 'Par couleur', lien: '/explorer' },
   { nom: 'Composer ma tenue', lien: '/composer' },
-  { nom: 'La collection wax', lien: '/collection/Wax' },
-  { nom: 'Guide des tailles', lien: '/guide-des-tailles' },
+  { nom: 'Trouver une tenue en photo', lien: '/ma-photo' },
+  { nom: 'Collection', lien: '/collection' },
 ]
 
 // Un seul sous-menu ouvert à la fois : « tenues », « materiel », « structures » ou « espace ».
@@ -200,6 +200,9 @@ onBeforeUnmount(() => window.removeEventListener('keydown', fermer))
       <summary>Kits et matériel</summary>
       <NuxtLink v-for="r in materiel" :key="r.slug" :to="`/rayons/${r.slug}`">{{ r.nom }}</NuxtLink>
     </details>
+    <NuxtLink to="/collection" class="lien-tiroir">Collection</NuxtLink>
+    <NuxtLink to="/composer" class="lien-tiroir">Composer ma tenue</NuxtLink>
+    <NuxtLink to="/ma-photo" class="lien-tiroir">Trouver une tenue en photo</NuxtLink>
     <NuxtLink to="/univers/papeterie" class="lien-tiroir">Papeterie</NuxtLink>
     <NuxtLink to="/broderie" class="lien-tiroir">Broderie</NuxtLink>
     <NuxtLink to="/promotions" class="lien-tiroir">Promotions</NuxtLink>
@@ -217,7 +220,6 @@ onBeforeUnmount(() => window.removeEventListener('keydown', fermer))
     <NuxtLink to="/contact" class="lien-tiroir">Nous contacter</NuxtLink>
     <NuxtLink to="/conseils" class="lien-tiroir">Conseils</NuxtLink>
     <NuxtLink to="/notre-histoire" class="lien-tiroir">Notre histoire</NuxtLink>
-    <NuxtLink to="/guide-des-tailles" class="lien-tiroir">Guide des tailles</NuxtLink>
     <NuxtLink to="/mon-compte" class="lien-tiroir">Mon compte</NuxtLink>
     <NuxtLink v-if="espaceEquipe" :to="espaceEquipe.lien" class="lien-tiroir">Espace de l'équipe : {{ espaceEquipe.nom.toLowerCase() }}</NuxtLink>
   </aside>

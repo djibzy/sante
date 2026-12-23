@@ -1,73 +1,121 @@
 <script setup lang="ts">
 import type { PieceHabillee } from '~/utils/formes'
+import type { Emplacement } from '~/utils/logos'
+import type { Cadrage, Genre } from '~/utils/mannequin'
 
-// Mannequin de face habillé des pièces choisies (« Composer ma tenue »), chacune dans sa
-// couleur : pantalon, haut, blouse ou gilet par-dessus, chaussures, calot.
+// Mannequin photographié, femme ou homme, habillé des pièces choisies, chacune teintée dans sa
+// couleur (« Composer ma tenue », fiches, idées de tenues). Le logo et le nom se posent sur la
+// poitrine, la manche ou le dos du vêtement du dessus. Une pièce peut aussi porter la photo
+// d'un vêtement du client : elle est étendue dans la forme du vêtement, plis compris.
 const props = defineProps<{
   haut?: PieceHabillee | null
   dessus?: PieceHabillee | null
   bas?: PieceHabillee | null
   chaussures?: PieceHabillee | null
   calot?: PieceHabillee | null
-  libelle: string
-  logo?: string | null // logo de la structure, brodé sur la poitrine (côté cœur)
+  libelle?: string // sans lui, l'image est décorative
+  genre?: Genre // sans lui : le choix gardé par le visiteur
+  logo?: string | null
+  emplacement?: Emplacement
+  nom?: string | null
+  cadrage?: Cadrage // ce que la photo montre
 }>()
+const { genre: choisi } = useGenre()
+const sexe = computed(() => props.genre ?? choisi.value)
+// De dos, le pantalon choisi n'est pas photographié : on s'approche du haut.
+const deDos = computed(() => !!props.logo && props.emplacement === 'dos' && !!porteur.value)
+const dossier = computed(() => `/mannequin/${sexe.value}${deDos.value ? '-dos' : ''}`)
 
-// Place de chaque forme (cadre 100 × 125) sur le corps (cadre 200 × 400) : épaules, taille.
-const POSES: Record<string, string> = {
-  tunique: 'translate(21.7 51.1) scale(1.565)',
-  polo: 'translate(21.7 52.7) scale(1.565)',
-  tshirt: 'translate(21.7 52.7) scale(1.565)',
-  blouse: 'translate(25 55.5) scale(1.5)',
-  gilet: 'translate(25 55.5) scale(1.5)',
-  pantalon: 'translate(25 181) scale(1.5)',
-  'pantalon-cargo': 'translate(25 181) scale(1.5)',
-  calot: 'translate(64.7 -13.9) scale(.706)',
-}
-const CORPS = '#dcd9ea'
-const TRAIT = '#b3aecb'
-const pose = (piece?: PieceHabillee | null) => (piece && POSES[piece.forme] ? piece : null)
-const souliers = computed(() => {
-  const hex = props.chaussures?.hex
-  if (!hex) return null
+type Cle = 'bas' | 'chaussures' | 'haut' | 'dessus' | 'calot'
+const forme = (p: PieceHabillee) => (p.forme === 'tshirt' ? 'polo' : p.forme)
+const pieces = computed(() => (['bas', 'chaussures', 'haut', 'dessus', 'calot'] as Cle[]).flatMap((cle) => {
+  const piece = props[cle]
+  if (!piece || !estPhotographiee(forme(piece))) return []
+  // De dos, seul le vêtement du dessus se voit.
+  if (deDos.value && (cle !== porteur.value?.cle)) return []
+  const { fond, motif } = tissu(piece.hex, piece.couleur)
+  const image = `url("${dossier.value}/${forme(piece)}.webp")`
+  const photo = !deDos.value && piece.photo ? { url: `url("${piece.photo}")`, ...placeDeLaPhoto(forme(piece)) } : null
+  return [{
+    cle,
+    forme: forme(piece),
+    style: {
+      backgroundColor: fond,
+      backgroundImage: photo ? `${image}, ${photo.url}` : motif ? `${image}, ${motif}` : image,
+      backgroundSize: photo ? `100% 100%, ${photo.taille}` : motif ? '100% 100%, 5.5% auto' : '100% 100%',
+      ...(photo && { backgroundPosition: `0 0, ${photo.position}`, backgroundRepeat: 'no-repeat', backgroundBlendMode: 'multiply, normal' }),
+      maskImage: image,
+      WebkitMaskImage: image,
+    },
+  }]
+}))
+// Le vêtement qui porte la broderie : celui du dessus.
+const porteur = computed(() => {
+  if (props.dessus && estPhotographiee(props.dessus.forme)) return { cle: 'dessus' as Cle, forme: forme(props.dessus), hex: props.dessus.hex }
+  if (props.haut && estPhotographiee(forme(props.haut))) return { cle: 'haut' as Cle, forme: forme(props.haut), hex: props.haut.hex }
+  return null
+})
+// Le vêtement du dessus d'abord : ce qui réapparaît autour de lui passe sous les autres.
+const fonds = computed(() => [...pieces.value].reverse())
+const place = (r: ReturnType<typeof repereLogo>) => (r
+  ? { left: `${r.x}%`, top: `${r.y}%`, width: `${r.largeur}%`, height: `${r.hauteur}%`, transform: `translate(-50%, -50%) rotate(${r.angle ?? 0}deg)` }
+  : null)
+const styleLogo = computed(() => (props.logo && porteur.value ? place(repereLogo(porteur.value.forme, props.emplacement ?? 'poitrine')) : null))
+const broderie = computed(() => {
+  const texte = props.nom?.trim()
+  if (!texte || !porteur.value || deDos.value) return null
+  const repere = repereNom(porteur.value.forme, !!props.logo && (props.emplacement ?? 'poitrine') === 'poitrine')
+  if (!repere) return null
+  // Deux lignes au plus : le nom, puis ce qui suit la virgule (la fonction). Un nom long rapetisse.
+  const virgule = texte.indexOf(',')
+  const lignes = virgule > 0 ? [texte.slice(0, virgule).trim(), texte.slice(virgule + 1).trim()].filter(Boolean) : [texte]
+  const longueur = Math.max(...lignes.map((l, i) => l.length * (i ? 0.82 : 1)))
   return {
-    hex,
-    contour: estClaire(hex) ? '#a19fbc' : melanger(hex, '#0b0a1f', 0.45),
-    semelle: luminance(hex) < 0.2 ? '#f1f0f7' : '#cfcde0',
+    lignes,
+    x: repere.x,
+    y: repere.y,
+    taille: Math.min(1.75, repere.largeur / (0.52 * Math.max(longueur, 1))),
+    fil: estClaire(porteur.value.hex) ? '#1b1a4a' : '#ffffff',
   }
 })
 </script>
 
 <template>
-  <svg viewBox="0 0 200 400" class="mannequin" role="img" :aria-label="libelle">
-    <g :fill="CORPS" :stroke="TRAIT" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round">
-      <!-- Bras et jambes derrière les vêtements, puis le buste. -->
-      <path d="M70 92Q58 150 54 226M130 92Q142 150 146 226" fill="none" :stroke="CORPS" stroke-width="13" />
-      <circle cx="54" cy="230" r="7" />
-      <circle cx="146" cy="230" r="7" />
-      <path d="M80 196L76 352M120 196L124 352" fill="none" :stroke="CORPS" stroke-width="22" />
-      <path d="M66 86Q100 76 134 86L130 202Q100 210 70 202Z" />
-      <path d="M92 58h16v22h-16Z" />
-      <circle cx="100" cy="42" r="21" />
-      <ellipse v-if="!souliers" cx="76" cy="362" rx="13" ry="7" />
-      <ellipse v-if="!souliers" cx="124" cy="362" rx="13" ry="7" />
-    </g>
-    <TraceVetement v-if="pose(bas)" v-bind="bas!" :transform="POSES[bas!.forme]" />
-    <TraceVetement v-if="pose(haut)" v-bind="haut!" :transform="POSES[haut!.forme]" />
-    <TraceVetement v-if="pose(dessus)" v-bind="dessus!" :transform="POSES[dessus!.forme]" ouvert />
-    <g v-if="souliers" :fill="souliers.hex" :stroke="souliers.contour" stroke-width="1.2" stroke-linejoin="round">
-      <path d="M62 356Q62 349 70 349L86 349Q93 349 93 357L94 370Q94 375 88 375L66 375Q60 375 61 369Z" />
-      <path d="M138 356Q138 349 130 349L114 349Q107 349 107 357L106 370Q106 375 112 375L134 375Q140 375 139 369Z" />
-      <path d="M61 370h33v3q0 3-3 3h-27q-3 0-3-3ZM106 370h33v3q0 3-3 3h-27q-3 0-3-3Z" :fill="souliers.semelle" />
-    </g>
-    <TraceVetement v-if="pose(calot)" v-bind="calot!" :transform="POSES[calot!.forme]" />
-    <image
-      v-if="logo && (pose(dessus) || pose(haut))" :href="logo" x="110" y="96" width="19" height="19"
-      preserveAspectRatio="xMidYMid meet"
-    />
-  </svg>
+  <div class="mannequin" :class="[`cadrage-${deDos ? 'buste' : cadrage ?? 'pied'}`, `mur-${sexe}`]" :role="libelle ? 'img' : undefined" :aria-label="libelle" :aria-hidden="libelle ? undefined : 'true'">
+    <div class="corps" :class="{ superpose: !!dessus }">
+      <img :key="dossier" :src="`${dossier}/base.webp`" alt="" width="600" height="1200">
+      <span v-for="p in fonds" :key="`${p.cle}-fond`" class="fond" :style="{ backgroundImage: `url('${dossier}/${p.forme}-fond.webp')` }" />
+      <span v-for="p in pieces" :key="p.cle" class="vetement" :class="p.cle" :style="p.style" />
+      <img v-if="styleLogo" :src="logo!" alt="" class="logo" :style="styleLogo">
+      <svg v-if="broderie" class="nom" viewBox="0 0 100 200" aria-hidden="true">
+        <text
+          v-for="(l, i) in broderie.lignes" :key="i" :x="broderie.x" :y="broderie.y * 2 + 0.6 + i * broderie.taille * 1.15"
+          text-anchor="middle" :font-size="broderie.taille * (i ? 0.82 : 1)" :fill="broderie.fil"
+        >{{ l }}</text>
+      </svg>
+    </div>
+  </div>
 </template>
 
 <style scoped>
-.mannequin { display: block; width: 100%; height: 100%; }
+/* Le corps garde ses proportions (1 × 2) ; le cadre autour choisit ce qu'on en voit. */
+.mannequin { position: relative; width: 100%; height: 100%; overflow: hidden; border-radius: inherit; container-type: size; }
+.corps { position: absolute; left: 50%; top: 50%; width: min(100cqw, 50cqh); aspect-ratio: 1 / 2; transform: translate(-50%, -50%); }
+.corps > * { position: absolute; }
+.corps > img:first-child { inset: 0; width: 100%; height: 100%; object-fit: fill; border-radius: inherit; }
+.fond, .vetement { inset: 0; background-size: 100% 100%; background-repeat: no-repeat; }
+.vetement { background-blend-mode: multiply; background-repeat: no-repeat, repeat; mask-size: 100% 100%; -webkit-mask-size: 100% 100%; }
+/* Sous une blouse ou un gilet ouvert, on ne voit du haut que le milieu, et ce qui dépasse en bas. */
+.superpose .haut { clip-path: polygon(43.5% 0, 56.5% 0, 58% 19.5%, 63% 25%, 63% 45%, 100% 45%, 100% 100%, 0 100%, 0 45%, 37% 45%, 37% 25%, 42% 19.5%); }
+.corps > .logo { object-fit: contain; }
+.nom { inset: 0; width: 100%; height: 100%; overflow: visible; font-family: Georgia, 'Times New Roman', serif; font-style: italic; }
+/* Le mur et le sol de la photo se prolongent quand le cadre est plus large qu'elle. */
+.mur-femme { background: linear-gradient(#cecac7, #cfcbc8 25%, #cecac6 50%, #ccc8c5 67%, #cac6c3 79%, #e0dcd9); }
+.mur-homme { background: linear-gradient(#cfc7bd, #ded5cd 25%, #e0d6ce 50%, #d8cfc7 67%, #dbd2c9 79%, #e3dbd4); }
+/* Plans rapprochés : la largeur du cadre est remplie, centrée sur la partie du corps. */
+.cadrage-buste .corps { width: max(165cqw, 82cqh); top: 0; transform: translate(-50%, -9%); }
+.cadrage-broderie .corps { width: max(190cqw, 95cqh); top: 0; transform: translate(-54%, -7%); }
+.cadrage-jambes .corps { width: max(120cqw, 82cqh); top: 100%; transform: translate(-50%, -99%); }
+.cadrage-pieds .corps { width: max(230cqw, 180cqh); top: 100%; transform: translate(-50%, -99%); }
+.cadrage-tete .corps { width: max(270cqw, 230cqh); top: 0; transform: translate(-50%, 0); }
 </style>

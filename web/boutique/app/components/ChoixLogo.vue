@@ -105,8 +105,7 @@ onBeforeUnmount(() => {
       </label>
     </div>
     <p v-if="modelValue && !dessin" class="aide">
-      L'aperçu se voit sur la tenue dessinée ; sur une photo, nous vous montrons le rendu avant de
-      lancer la fabrication.
+      Nous vous montrons le rendu sur l'article avant de lancer la fabrication.
     </p>
   </fieldset>
 </template>

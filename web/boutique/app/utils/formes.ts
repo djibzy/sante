@@ -9,6 +9,7 @@ export interface PieceHabillee {
   hex: string
   couleur?: string | null
   brode?: boolean
+  photo?: string | null // vêtement photographié par le client, posé dans la forme (data:)
 }
 
 export interface Trace {

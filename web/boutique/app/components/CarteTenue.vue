@@ -32,11 +32,9 @@ const description = computed(() => `${props.tenue.nom} : ${props.tenue.pieces.ma
 .carte-tenue { flex: none; width: 210px; }
 .lien { display: grid; gap: 8px; color: var(--texte); text-decoration: none; }
 .visuel {
-  display: block; height: 250px; padding: 10px 0; border-radius: 14px;
-  background: linear-gradient(var(--fond-doux), var(--surface)); box-shadow: inset 0 0 0 1px rgba(23, 21, 58, 0.06);
-  transition: box-shadow 0.15s;
+  display: block; height: 330px; border-radius: 14px; overflow: hidden; transition: box-shadow 0.15s;
 }
-.lien:hover .visuel, .lien:focus-visible .visuel { box-shadow: inset 0 0 0 2px var(--primaire); }
+.lien:hover .visuel, .lien:focus-visible .visuel { box-shadow: 0 0 0 2px var(--primaire); }
 .lien:focus-visible { outline: none; }
 .texte { display: grid; gap: 3px; font-size: 0.88rem; line-height: 1.35; }
 .nom { font-size: 1rem; }

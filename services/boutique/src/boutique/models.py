@@ -828,7 +828,7 @@ class DemandeContact(IdMixin, Base):
     __tablename__ = "demandes_contact"
     __table_args__ = (
         CheckConstraint(
-            "objet IN ('question', 'commande', 'structure', 'partenariat', 'autre')",
+            "objet IN ('question', 'commande', 'structure', 'partenariat', 'tenue', 'autre')",
             name="objet_valide",
         ),
         Index(
@@ -841,6 +841,9 @@ class DemandeContact(IdMixin, Base):
     objet: Mapped[str] = mapped_column(String(20), nullable=False)
     reference: Mapped[str | None] = mapped_column(String(20))  # commande concernée, si donnée
     message: Mapped[str] = mapped_column(Text, nullable=False)
+    # Photo de la tenue souhaitée (nom du fichier, voir boutique.photos_demandes) : privée, lue
+    # par l'équipe seule, effacée peu après le traitement.
+    photo: Mapped[str | None] = mapped_column(String(80))
     cree_le: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, default=_maintenant
     )

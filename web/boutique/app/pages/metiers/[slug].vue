@@ -20,5 +20,6 @@ useSeoMeta({ title: titre })
       description="Blouses, tuniques, pantalons et accessoires choisis pour ce métier, brodés à votre nom."
     />
     <ListeProduits :key="slug" :cadre="cadre" />
+    <LienGuideTailles />
   </section>
 </template>

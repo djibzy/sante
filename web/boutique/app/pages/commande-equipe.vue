@@ -120,9 +120,9 @@ function choisirProduit(nouveau: string) {
       <div class="articles">
         <button v-for="p in choix" :key="p.slug" type="button" class="article" @click="choisirProduit(p.slug)">
           <span class="vignette">
-            <IllustrationArticle
+            <VisuelArticle
               v-if="formeArticle(p.rayon_slug, p.slug) && p.couleurs[0]?.hex"
-              :forme="formeArticle(p.rayon_slug, p.slug)!" :hex="p.couleurs[0]!.hex!" :couleur="p.couleurs[0]!.nom" fond brode
+              :forme="formeArticle(p.rayon_slug, p.slug)!" :hex="p.couleurs[0]!.hex!" :couleur="p.couleurs[0]!.nom" :genre="p.genre" fond brode
             />
             <ChartePictogramme v-else :type="p.rayon_slug" :taille="64" />
           </span>
@@ -135,7 +135,7 @@ function choisirProduit(nouveau: string) {
     <div v-else class="colonnes">
       <div class="carte bloc article-choisi">
         <span class="vignette grande">
-          <IllustrationArticle v-if="forme && teinte" :forme="forme" :hex="teinte" :couleur="couleur" fond brode :libelle="`${produit.nom}, ${couleur}`" />
+          <VisuelArticle v-if="forme && teinte" :forme="forme" :hex="teinte" :couleur="couleur" :genre="produit.genre" fond brode :libelle="`${produit.nom}, ${couleur}`" />
           <ChartePictogramme v-else :type="produit.rayon_slug" :taille="96" :teinte="teinte" />
         </span>
         <div>

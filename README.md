@@ -218,6 +218,8 @@ boutique depuis 3 puis 7 jours (`BOUTIQUE_RELANCES_RETRAIT_JOURS`).
 - [x] Recherche par la couleur d'une photo (calculée sur le téléphone, la photo n'est pas envoyée) ou d'une couleur choisie
 - [x] Idées de tenues composées par l'équipe (« la tenue du bloc »…), sur la page Explorer et dans le composeur, gérées dans « Tenues proposées »
 - [x] « Composer ma tenue » : haut, pantalon, blouse, chaussures et calot sur un mannequin, couleurs assorties, toute la tenue au panier, partage par WhatsApp
+- [x] Mannequin photographié, femme ou homme, de face et de dos : l'article se voit porté, le nom et le logo se posent sur la poitrine, la manche ou le dos (`web/boutique/outils/mannequin.py` découpe les vêtements)
+- [x] « Trouver une tenue en photo » (`/ma-photo`) : pièces de la boutique de même forme et de même couleur, avec leur prix ; sinon la tenue se demande. La photo est lue sur l'appareil et ne part qu'avec l'accord du client
 - [x] Exports CSV pour le comptable (factures, encaissements, commandes), depuis le tableau de bord
 - [x] Codes promo : saisis au panier (motif affiché s'ils ne s'appliquent pas), vérifiés de nouveau à la commande, gérés par l'équipe (utilisations, remises accordées)
 - [x] Correction des articles d'une commande par l'équipe avant la fabrication (taille, quantité, ajout, retrait) : prix d'origine gardé, tarif professionnel repris, total, acompte et code promo recalculés, trop-perçu signalé

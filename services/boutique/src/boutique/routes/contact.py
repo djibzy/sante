@@ -3,17 +3,34 @@ le retrouve dans la gestion, rappelle ou répond sur WhatsApp, puis le marque tr
 
 Le formulaire demande de n'écrire aucune information de santé ; le journal ne garde que l'objet,
 jamais le message. Débit limité : un formulaire public ne doit pas remplir la base.
+
+« Je voudrais cette tenue » : la même demande, avec la photo d'une tenue absente de la boutique.
+La photo est privée : seule l'équipe la lit, et chaque ouverture est journalisée.
 """
 
 from datetime import UTC, datetime
-from typing import Literal
+from pathlib import Path
+from typing import Annotated, Literal
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, HTTPException, Query, status
+from fastapi import (
+    APIRouter,
+    Depends,
+    File,
+    Form,
+    HTTPException,
+    Query,
+    Request,
+    UploadFile,
+    status,
+)
+from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from boutique import photos, photos_demandes
+from boutique.config import ParametresBoutique
 from boutique.equipe.autorisations import Autorisation, exiger
 from boutique.models import DemandeContact, JournalAudit
 from socle.audit import journaliser
@@ -23,12 +40,13 @@ from socle.security import Principal
 from socle.telephones import NumeroInvalide, normaliser_telephone
 
 routeur = APIRouter(prefix="/api/v1", tags=["contact"])
-Objet = Literal["question", "commande", "structure", "partenariat", "autre"]
+Objet = Literal["question", "commande", "structure", "partenariat", "tenue", "autre"]
 LIBELLES_OBJETS: dict[str, str] = {
     "question": "Une question sur un article",
     "commande": "Ma commande",
     "structure": "Équiper une structure de santé",
     "partenariat": "Partenariat",
+    "tenue": "Une tenue vue en photo",
     "autre": "Autre chose",
 }
 lire_demandes = exiger(Autorisation.CLIENTS, Autorisation.COMMANDES_VOIR)
@@ -55,6 +73,7 @@ class DemandeVue(BaseModel):
     libelle_objet: str
     reference: str | None
     message: str
+    a_photo: bool
     cree_le: datetime
     traitee_le: datetime | None
 
@@ -73,6 +92,7 @@ def _vue(d: DemandeContact) -> DemandeVue:
         libelle_objet=LIBELLES_OBJETS.get(d.objet, d.objet),
         reference=d.reference,
         message=d.message,
+        a_photo=d.photo is not None,
         cree_le=d.cree_le,
         traitee_le=d.traitee_le,
     )
@@ -87,20 +107,80 @@ def _vue(d: DemandeContact) -> DemandeVue:
 async def contacter(
     donnees: NouvelleDemande, session: AsyncSession = Depends(session_db)
 ) -> DemandeRecue:
+    demande = DemandeContact(
+        nom=" ".join(donnees.nom.split()),
+        telephone=_numero(donnees.telephone),
+        objet=donnees.objet,
+        reference=(donnees.reference or "").strip().upper() or None,
+        message=donnees.message.strip(),
+    )
+    await _enregistrer(session, demande)
+    return DemandeRecue()
+
+
+@routeur.post(
+    "/contact/tenue",
+    status_code=status.HTTP_201_CREATED,
+    summary="Demander une tenue vue en photo, absente de la boutique",
+    dependencies=[Depends(LimiteDebit("contact-tenue", nombre=8, secondes=3600))],
+)
+async def demander_une_tenue(
+    request: Request,
+    nom: Annotated[str, Form(min_length=2, max_length=120)],
+    telephone: Annotated[str, Form(min_length=6, max_length=30)],
+    message: Annotated[str, Form(min_length=5, max_length=1000)],
+    fichier: Annotated[UploadFile | None, File(description="Photo de la tenue")] = None,
+    session: AsyncSession = Depends(session_db),
+) -> DemandeRecue:
+    numero = _numero(telephone)
+    dossier = _dossier(request)
+    photo = await _recevoir_photo(request, fichier) if fichier else None
+    demande = DemandeContact(
+        nom=" ".join(nom.split()),
+        telephone=numero,
+        objet="tenue",
+        message=message.strip(),
+        photo=photo,
+    )
     try:
-        numero = normaliser_telephone(donnees.telephone.strip())
+        await _enregistrer(session, demande)
+    except Exception:
+        # Jamais de photo sans demande : personne ne penserait à l'effacer.
+        photos_demandes.supprimer(dossier, [photo] if photo else [])
+        raise
+    return DemandeRecue()
+
+
+def _dossier(request: Request) -> Path:
+    parametres: ParametresBoutique = request.app.state.parametres
+    return Path(parametres.dossier_medias)
+
+
+async def _recevoir_photo(request: Request, fichier: UploadFile) -> str:
+    parametres: ParametresBoutique = request.app.state.parametres
+    contenu = await fichier.read(parametres.taille_max_photo + 1)
+    if len(contenu) > parametres.taille_max_photo:
+        raise HTTPException(
+            status.HTTP_413_CONTENT_TOO_LARGE,
+            f"Photo trop lourde : {parametres.taille_max_photo // (1024 * 1024)} Mo au plus",
+        )
+    try:
+        return photos_demandes.enregistrer(contenu, _dossier(request))
+    except photos.PhotoRefusee as exc:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(exc)) from exc
+
+
+def _numero(telephone: str) -> str:
+    try:
+        return normaliser_telephone(telephone.strip())
     except NumeroInvalide as exc:
         raise HTTPException(
             status.HTTP_422_UNPROCESSABLE_CONTENT,
             "Numéro de téléphone invalide : écrivez-le comme « 76 00 00 00 »",
         ) from exc
-    demande = DemandeContact(
-        nom=" ".join(donnees.nom.split()),
-        telephone=numero,
-        objet=donnees.objet,
-        reference=(donnees.reference or "").strip().upper() or None,
-        message=donnees.message.strip(),
-    )
+
+
+async def _enregistrer(session: AsyncSession, demande: DemandeContact) -> None:
     session.add(demande)
     await session.flush()
     journaliser(
@@ -110,10 +190,9 @@ async def contacter(
         acteur_id=None,
         objet_type="demande_contact",
         objet_id=demande.id,
-        details={"objet": donnees.objet},
+        details={"objet": demande.objet, "photo": demande.photo is not None},
     )
     await session.commit()
-    return DemandeRecue()
 
 
 @routeur.get("/admin/contact", summary="Messages laissés sur la page « Nous contacter »")
@@ -156,3 +235,35 @@ async def marquer_traitee(
         )
         await session.commit()
     return _vue(demande)
+
+
+@routeur.get(
+    "/admin/contact/{demande_id}/photo",
+    summary="Photo jointe à une demande de tenue",
+    response_class=FileResponse,
+)
+async def photo_de_la_demande(
+    demande_id: UUID,
+    request: Request,
+    principal: Principal = Depends(lire_demandes),
+    session: AsyncSession = Depends(session_db),
+) -> FileResponse:
+    demande = await session.get(DemandeContact, demande_id)
+    fichier = photos_demandes.chemin(_dossier(request), demande.photo if demande else None)
+    if demande is None or fichier is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Pas de photo pour cette demande")
+    journaliser(
+        session,
+        JournalAudit,
+        action="contact.photo_ouverte",
+        acteur_id=principal.id,
+        objet_type="demande_contact",
+        objet_id=demande.id,
+        details={},
+    )
+    await session.commit()
+    return FileResponse(
+        fichier,
+        media_type="image/webp",
+        headers={"Cache-Control": "private, no-store", "X-Robots-Tag": "noindex"},
+    )

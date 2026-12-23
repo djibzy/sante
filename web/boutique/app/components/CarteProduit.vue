@@ -24,9 +24,9 @@ const delai = computed(() => {
   <NuxtLink :to="`/produits/${produit.slug}`" class="lien">
     <div class="visuel">
       <img v-if="produit.image && !photoAbsente" :src="adresse(produit.image.url)" :alt="produit.image.texte_alternatif" loading="lazy" @error="photoAbsente = true">
-      <IllustrationArticle
+      <VisuelArticle
         v-else-if="forme && teinte" :forme="forme" :hex="teinte"
-        :couleur="produit.couleurs.find(c => c.hex === teinte)?.nom" :brode="produit.personnalisable" fond
+        :couleur="produit.couleurs.find(c => c.hex === teinte)?.nom" :genre="produit.genre" :brode="produit.personnalisable" fond
       />
       <ChartePictogramme v-else :type="produit.rayon_slug" :taille="96" :teinte="produit.couleurs[0]?.hex" />
       <span class="badges">
