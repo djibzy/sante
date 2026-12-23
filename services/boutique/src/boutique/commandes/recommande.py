@@ -48,6 +48,8 @@ async def a_recommander(
                 variante_id=variante.id if variante else None,
                 quantite=ligne.quantite,
                 personnalisation=ligne.personnalisation if produit.personnalisable else None,
+                fil=ligne.fil if produit.personnalisable else None,
+                ecriture=ligne.ecriture if produit.personnalisable else None,
                 slug=produit.slug,
                 nom=produit.nom,
                 variante=variante.libelle if variante else None,

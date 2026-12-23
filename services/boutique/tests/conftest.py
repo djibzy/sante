@@ -95,11 +95,12 @@ async def app() -> AsyncIterator[FastAPI]:
         "TRUNCATE rayons, produits, zones_livraison, commandes, livreurs, compteurs_factures, "
         "notifications, journal_audit, tenues_proposees, codes_promo, limites_debit, "
         "membres_equipe, postes_equipe, reglages_boutique, demandes_contact, conseils, "
-        "structures_clientes, bannieres "
+        "structures_clientes, bannieres, cartes_cadeaux, favoris, questions_boutique, "
+        "coffrets_boutique, visites_jour "
         "RESTART IDENTITY CASCADE",
         # Postes de l'atelier : capacités d'origine (créées par la migration 0003).
         "UPDATE postes_atelier SET est_actif = true, capacite_jour = CASE code "
-        "WHEN 'broderie' THEN 30 WHEN 'impression' THEN 80 ELSE 40 END",
+        "WHEN 'broderie' THEN 30 WHEN 'impression' THEN 80 WHEN 'couture' THEN 10 ELSE 40 END",
     )
 
 

@@ -103,16 +103,23 @@ def vue(commande: Commande) -> CadeauVue | None:
 
 
 def obstacle_au_depart(commande: Commande, arrivee: Statut) -> str | None:
-    """Ce qui empêche de remettre le cadeau au livreur : rien ne se réclame à qui le reçoit."""
-    if (
-        commande.cadeau
-        and arrivee in (Statut.EN_LIVRAISON, Statut.LIVREE)
+    """Ce qui empêche le colis de partir : un cadeau ne réclame rien à qui le reçoit, et un colis
+    confié à une compagnie de transport (régions) est payé d'avance."""
+    if not (
+        arrivee in (Statut.EN_LIVRAISON, Statut.LIVREE)
         and commande.mode_livraison == ModeLivraison.LIVRAISON
         and commande.reste_a_payer > 0
     ):
+        return None
+    if commande.cadeau:
         return (
             "C'est un cadeau : encaissez d'abord le reste auprès de l'acheteur, pour ne rien "
             "réclamer à la personne qui le reçoit"
+        )
+    if commande.zone is not None and commande.zone.payee_d_avance:
+        return (
+            f"{commande.zone.nom} : la livraison se paie d'avance. Encaissez d'abord le reste, le "
+            "colis part ensuite"
         )
     return None
 
