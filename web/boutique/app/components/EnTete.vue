@@ -2,7 +2,7 @@
 import type { Metier, Rayon } from '~/types/catalogue'
 
 // En-tête de la boutique : bandeau d'annonce, recherche, « Mon espace », WhatsApp, panier, puis
-// six entrées de menu dont trois s'ouvrent en sous-menu (tenues, kits et matériel, structures).
+// sept entrées de menu dont trois s'ouvrent en sous-menu (tenues, kits et matériel, structures).
 // Le tiroir du téléphone reprend le même rangement.
 const route = useRoute()
 const config = useRuntimeConfig()
@@ -160,6 +160,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', fermer))
           </div>
         </div>
       </div>
+      <NuxtLink to="/offrir" class="entree" @mouseenter="survoler(null)">Offrir</NuxtLink>
       <NuxtLink to="/promotions" class="entree" @mouseenter="survoler(null)">Promotions</NuxtLink>
 
       <div v-if="ouvert === 'tenues'" class="mega">
@@ -200,6 +201,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', fermer))
       <summary>Kits et matériel</summary>
       <NuxtLink v-for="r in materiel" :key="r.slug" :to="`/rayons/${r.slug}`">{{ r.nom }}</NuxtLink>
     </details>
+    <NuxtLink to="/offrir" class="lien-tiroir">Offrir un cadeau</NuxtLink>
     <NuxtLink to="/collection" class="lien-tiroir">Collection</NuxtLink>
     <NuxtLink to="/composer" class="lien-tiroir">Composer ma tenue</NuxtLink>
     <NuxtLink to="/ma-photo" class="lien-tiroir">Trouver une tenue en photo</NuxtLink>

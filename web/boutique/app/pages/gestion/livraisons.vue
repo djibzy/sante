@@ -101,6 +101,7 @@ watch(verifie, charger)
             <NuxtLink :to="`/gestion/commandes/${a.reference}`" class="ref">{{ a.reference }}</NuxtLink>
             <strong>{{ a.client }}</strong>
             <a :href="`tel:${a.telephone}`">{{ formaterTelephone(a.telephone) }}</a>
+            <span v-if="a.offert_par" class="offert">Cadeau de {{ a.offert_par }}<template v-if="a.telephone_acheteur && a.telephone_acheteur !== a.telephone">, {{ formaterTelephone(a.telephone_acheteur) }}</template> : ne pas parler de prix</span>
             <span>{{ a.adresse }}</span>
             <span class="aide">{{ a.nombre_articles }} article{{ a.nombre_articles > 1 ? 's' : '' }}<template v-if="a.date_promise">, promis le {{ formaterDate(a.date_promise) }}</template></span>
           </div>
@@ -124,6 +125,7 @@ watch(verifie, charger)
             <NuxtLink :to="`/gestion/commandes/${a.reference}`" class="ref">{{ a.reference }}</NuxtLink>
             <strong>{{ a.client }}</strong>
             <a :href="`tel:${a.telephone}`">{{ formaterTelephone(a.telephone) }}</a>
+            <span v-if="a.offert_par" class="offert">Cadeau de {{ a.offert_par }}<template v-if="a.telephone_acheteur && a.telephone_acheteur !== a.telephone">, {{ formaterTelephone(a.telephone_acheteur) }}</template> : ne pas parler de prix</span>
             <span>{{ a.zone_nom }}, {{ a.adresse }}</span>
           </div>
           <div class="encaisser"><span class="aide">À encaisser</span><strong>{{ formaterFcfa(a.reste_a_payer) }}</strong></div>
@@ -162,6 +164,7 @@ watch(verifie, charger)
 .arret { padding: 14px 16px; display: grid; gap: 10px; grid-template-columns: 1fr auto; }
 .infos { display: grid; gap: 2px; }
 .ref { font-weight: 800; text-decoration: none; }
+.offert { justify-self: start; padding: 2px 10px; border-radius: 999px; background: var(--rose-pastel); font-weight: 650; }
 .encaisser { text-align: right; display: grid; align-content: start; }
 .encaisser strong { font-size: 1.15rem; color: var(--primaire); }
 .actions { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 8px; }

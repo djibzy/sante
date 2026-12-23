@@ -21,7 +21,7 @@ def creation(commande: Commande, lien: str | None) -> str:
         texte = f"Bibou : demande de devis {commande.reference} reçue. Nous vous appelons.{suivi}"
     else:
         texte = (
-            f"Bibou : commande {commande.reference} reçue ({_fcfa(commande.total)}). "
+            f"Bibou : {_objet(commande)} {commande.reference} reçue ({_fcfa(commande.total)}). "
             f"Nous vous appelons pour la confirmer.{suivi}"
         )
     return gsm(texte)
@@ -46,24 +46,34 @@ def changement(commande: Commande, statut: Statut) -> str | None:
             if commande.acompte and commande.montant_paye >= commande.acompte
             else f"Bibou : commande {ref} confirmée"
         )
-        + (f", prête vers le {date}." if date else "."),
+        + (f", prête vers le {date}." if date else ".")
+        + (
+            f" Cadeau : {reste} à régler avant la livraison."
+            if commande.cadeau and not retrait and commande.reste_a_payer
+            else ""
+        ),
         Statut.PRETE: f"Bibou : commande {ref} prête. Venez la retirer à la boutique. "
         f"A payer : {reste}."
         if retrait
         else None,
-        Statut.EN_LIVRAISON: f"Bibou : commande {ref} en route"
+        Statut.EN_LIVRAISON: f"Bibou : {_objet(commande)} {ref} en route"
         + (
             f" avec {commande.livreur.nom} ({afficher_telephone(commande.livreur.telephone)})"
             if commande.livreur
             else ""
         )
-        + f". A payer : {reste}.",
-        Statut.LIVREE: f"Bibou : commande {ref} remise. Merci de votre confiance ! "
+        # Un cadeau part entièrement payé : rien n'est réclamé à la livraison.
+        + ("." if commande.cadeau else f". A payer : {reste}."),
+        Statut.LIVREE: f"Bibou : {_objet(commande)} {ref} remise. Merci de votre confiance ! "
         "Donnez votre avis depuis votre lien de suivi.",
         Statut.ANNULEE: _annulation(commande),
     }
     texte = textes.get(statut)
     return gsm(texte) if texte else None
+
+
+def _objet(commande: Commande) -> str:
+    return "commande cadeau" if commande.cadeau else "commande"
 
 
 def _annulation(commande: Commande) -> str:
@@ -147,7 +157,8 @@ def pour_l_equipe(commande: Commande, zone: str | None) -> str:
     else:
         remise = f"livraison {zone}" if zone else "retrait en boutique"
         texte = (
-            f"Bibou : nouvelle commande {commande.reference}, {_fcfa(commande.total)}, {remise}. "
+            f"Bibou : nouvelle commande {commande.reference}, {_fcfa(commande.total)}, {remise}"
+            f"{', cadeau' if commande.cadeau else ''}. "
             "A confirmer dans Gestion."
         )
     return gsm(texte)

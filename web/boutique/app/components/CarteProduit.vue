@@ -10,7 +10,7 @@ const remise = computed(() => {
   return prix && avant ? Math.round((1 - prix / avant) * 100) : null
 })
 const forme = computed(() => formeArticle(props.produit.rayon_slug, props.produit.slug))
-const teinte = computed(() => props.produit.couleurs.find(c => c.hex)?.hex ?? null)
+const teinte = computed(() => props.produit.couleurs.find(c => c.hex)?.hex ?? TEINTES_OBJETS[forme.value ?? ''] ?? null)
 const delai = computed(() => {
   const p = props.produit
   if (!p.vendable_en_ligne) return 'Par notre pharmacien partenaire'

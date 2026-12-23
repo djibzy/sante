@@ -73,6 +73,7 @@ PUBLIQUES = [
     "/collection/Wax",
     "/ma-photo",
     "/univers/equipement",
+    "/offrir",
 ]
 EQUIPE = [
     "/gestion/tableau-de-bord",
@@ -219,8 +220,8 @@ def main() -> int:
         bureau = navigateur.new_context(viewport={"width": 1280, "height": 800}).new_page()
         bureau.goto(f"{ADRESSE}/", wait_until="networkidle")
         rayons = bureau.get_by_role("navigation", name="Rayons")
-        # Six entrées, dont trois sous-menus ; un clic ouvre le sous-menu même après le survol.
-        expect(rayons.locator(".entree")).to_have_count(6)
+        # Sept entrées, dont trois sous-menus ; un clic ouvre le sous-menu même après le survol.
+        expect(rayons.locator(".entree")).to_have_count(7)
         for entree, lien in (
             ("Tenues médicales", "Toutes les tenues"),
             ("Kits et matériel", "Kits de soins"),
@@ -269,6 +270,58 @@ def main() -> int:
         brodeur.wait_for_url(re.compile(r"/produits/"))
         expect(brodeur.get_by_label("Texte à broder (facultatif)")).to_have_value("")
         brodeur.context.close()
+
+        # Un coffret offert : deux articles au panier, nom et carte gardés jusqu'à la commande,
+        # la carte à imprimer dans la gestion.
+        courante["chemin"] = "offrir un coffret"
+        offrant = navigateur.new_context(viewport={"width": 390, "height": 844}).new_page()
+        offrant.on("pageerror", lambda e: noter(f"exception : {e}"))
+        offrant.goto(f"{ADRESSE}/offrir", wait_until="networkidle")
+        offrant.get_by_role("button", name="Offrir : La petite attention").click()
+        offrant.get_by_label("Le nom à broder ou à graver").fill("Awa Sidibé")
+        offrant.get_by_role("combobox", name="Calot en tissu wax").select_option("Wax orange")
+        offrant.get_by_role("button", name="Mettre au panier : La petite attention").click()
+        tiroir = offrant.get_by_role("dialog", name="Ajouté au panier")
+        expect(tiroir).to_contain_text("La petite attention")
+        tiroir.get_by_role("link", name="Voir le panier et commander").click()
+        offrant.wait_for_url(f"{ADRESSE}/panier")
+        expect(tiroir).to_have_count(0)  # refermé, sa disparition en fondu terminée
+        expect(offrant.locator(".ligne")).to_have_count(2)
+        expect(offrant.locator(".lignes")).to_contain_text("Awa Sidibé")
+        expect(offrant.locator(".lignes")).to_contain_text("Wax orange")
+        expect(offrant.get_by_label("C'est un cadeau")).to_be_checked()
+        erreurs.extend(f"/panier (cadeau) : accessibilité, {d}" for d in accessibilite(offrant))
+        offrant.locator(".option").get_by_text("Livraison", exact=True).click()
+        offrant.get_by_role("link", name="Commander", exact=True).click()
+        offrant.wait_for_url(f"{ADRESSE}/commande")
+        recoit = offrant.get_by_label("Prénom et nom de la personne qui reçoit")
+        expect(recoit).to_have_value("Awa Sidibé")
+        offrant.get_by_role("radio", name="Bravo").check(force=True)
+        offrant.get_by_label("Votre message").fill("Bravo pour ton diplôme !")
+        offrant.reload(wait_until="networkidle")  # gardé sur l'appareil
+        expect(offrant.get_by_label("Votre message")).to_have_value("Bravo pour ton diplôme !")
+        offrant.get_by_label("Prénom et nom", exact=True).fill("Moussa Keïta")
+        offrant.get_by_label("Téléphone", exact=True).fill("76 22 33 44")
+        offrant.locator(".option").get_by_text("Livraison", exact=True).click()
+        offrant.get_by_label("Adresse où remettre le cadeau").fill("Hôpital du Point G, pédiatrie")
+        if offrant.evaluate("document.documentElement.scrollWidth") > 391:
+            erreurs.append("/commande (cadeau) : la page déborde de l'écran du téléphone")
+        erreurs.extend(f"/commande (cadeau) : accessibilité, {d}" for d in accessibilite(offrant))
+        # Livré, le cadeau se règle avant son départ : rien « à la livraison ».
+        expect(offrant.locator("aside")).to_contain_text("avant la livraison")
+        expect(offrant.locator("aside")).not_to_contain_text("à la livraison")
+        if offrant.locator(".case input").count():  # acompte des articles faits à la demande
+            offrant.locator(".case input").check()
+        offrant.get_by_role("button", name="Confirmer la commande").click()
+        offrant.wait_for_url(re.compile(r"/suivi/"))
+        expect(offrant.get_by_role("heading", name="Votre cadeau pour Awa Sidibé")).to_be_visible()
+        erreurs.extend(f"/suivi (cadeau) : accessibilité, {d}" for d in accessibilite(offrant))
+        cadeau = offrant.url.split("/suivi/")[1].split("?")[0]
+        # Envoyé : le prochain achat n'est plus un cadeau.
+        assert offrant.evaluate("localStorage.getItem('bibou-cadeau') ?? '\"actif\":false'").count(
+            '"actif":false'
+        )
+        offrant.context.close()
 
         courante["chemin"] = "suggestions de recherche"
         page.goto(f"{ADRESSE}/", wait_until="networkidle")
@@ -650,6 +703,15 @@ def main() -> int:
         # La tuile « Habiller toute l'équipe ? » dans un rayon de tenues.
         page.goto(f"{ADRESSE}/rayons/blouses-medicales", wait_until="networkidle")
         expect(page.get_by_role("link", name="Habiller toute l'équipe ?")).to_be_visible()
+
+        # Le cadeau commandé plus haut : à qui, et la carte à imprimer.
+        courante["chemin"] = f"/gestion/commandes/{cadeau}"
+        page.goto(f"{ADRESSE}/gestion/commandes/{cadeau}", wait_until="networkidle")
+        expect(page.get_by_role("heading", name="Cadeau pour Awa Sidibé")).to_be_visible()
+        with page.expect_download() as carte:
+            page.get_by_role("button", name="Imprimer la carte (PDF)").click()
+        assert carte.value.suggested_filename == f"carte-{cadeau}.pdf"
+        erreurs.extend(f"{courante['chemin']} : accessibilité, {d}" for d in accessibilite(page))
 
         # Un poste de l'équipe, créé avec ses autorisations cochées.
         courante["chemin"] = "/gestion/equipe (nouveau poste)"

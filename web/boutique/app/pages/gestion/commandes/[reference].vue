@@ -338,6 +338,21 @@ watch(verifie, async () => {
               </div>
             </div>
 
+            <div v-if="commande.cadeau" class="carte bloc cadeau-gestion">
+              <h2>Cadeau pour {{ commande.cadeau.destinataire }}</h2>
+              <p v-if="commande.cadeau.telephone && commande.mode_livraison === 'livraison'">
+                Téléphone pour le livreur : <a :href="`tel:${commande.cadeau.telephone}`">{{ formaterTelephone(commande.cadeau.telephone) }}</a>
+              </p>
+              <p class="aide">Joindre la carte imprimée et ne laisser aucun prix dans le colis. <template v-if="commande.mode_livraison === 'livraison'">Il part une fois payé en entier : rien ne se réclame à la personne qui le reçoit.</template></p>
+              <div class="cartes-cadeau">
+                <CarteCadeau :carte="commande.cadeau.carte" />
+                <CarteCadeau verso v-bind="commande.cadeau" />
+              </div>
+              <div class="actions">
+                <button type="button" class="bouton" @click="telecharger(`${base}/carte.pdf`, `carte-${commande.reference}.pdf`)">Imprimer la carte (PDF)</button>
+              </div>
+            </div>
+
             <div v-if="devisModifiable" class="carte bloc">
               <h2>{{ commande.statut === 'devis_envoye' ? 'Corriger le devis' : 'Établir le devis' }}</h2>
               <div class="table-devis">
@@ -592,6 +607,7 @@ watch(verifie, async () => {
 .colonnes { display: grid; gap: 20px; margin-top: 16px; }
 @media (min-width: 960px) { .colonnes { grid-template-columns: minmax(0, 1fr) 380px; align-items: start; } }
 .principal, .lateral { display: grid; gap: 16px; align-content: start; }
+.cartes-cadeau { display: grid; gap: 14px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 230px), 1fr)); align-items: start; }
 .bloc { padding: 18px; display: grid; gap: 10px; }
 .bloc h2 { margin: 0; font-size: 1.1rem; }
 .bloc p { margin: 0; }

@@ -174,6 +174,7 @@ async def commander(
         principal=principal,
         adresse_ip=_ip(request),
         code_promo=donnees.code_promo,
+        cadeau=donnees.cadeau,
     )
     if not nouvelle.creee:
         response.status_code = status.HTTP_200_OK

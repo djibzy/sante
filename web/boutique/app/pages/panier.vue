@@ -3,6 +3,7 @@ useSeoMeta({ title: 'Panier', robots: 'noindex' })
 const { lignes, changerQuantite, reprise } = usePanier()
 onBeforeUnmount(() => { reprise.value = null }) // le message ne vaut que pour cette visite
 const { chiffrage, zones, enCours, erreur } = useChiffrage()
+const { cadeau } = useCadeau()
 const monte = ref(false)
 onMounted(() => { monte.value = true })
 
@@ -65,6 +66,10 @@ const aLaDemande = (index: number) => !!chiffrage.value?.acompte && !!chiffrage.
       </ul>
 
       <aside class="carte resume">
+        <label class="est-cadeau">
+          <input v-model="cadeau.actif" type="checkbox">
+          <span><strong>C'est un cadeau</strong><small>{{ cadeau.actif ? 'À l\'étape suivante : le nom de la personne et votre carte.' : 'Avec votre carte, sans prix dans le colis. C\'est offert.' }}</small></span>
+        </label>
         <ChoixLivraison :zones="zones" />
         <div v-if="erreur" class="alerte alerte-erreur" role="alert">{{ erreur }}</div>
         <RecapitulatifPrix :chiffrage="chiffrage" :en-cours="enCours" />
@@ -114,6 +119,9 @@ const aLaDemande = (index: number) => !!chiffrage.value?.acompte && !!chiffrage.
 .montant { grid-area: montant; text-align: right; white-space: nowrap; }
 .retirer { grid-area: retirer; justify-self: end; min-height: 36px; font-size: 0.9rem; }
 .resume { padding: 18px; display: grid; gap: 12px; position: sticky; top: 84px; }
+.est-cadeau { display: flex; gap: 12px; align-items: flex-start; padding: 12px 14px; border-radius: 14px; background: var(--rose-pastel); cursor: pointer; }
+.est-cadeau input { flex: none; width: 22px; height: 22px; margin-top: 2px; accent-color: var(--primaire); }
+.est-cadeau strong, .est-cadeau small { display: block; }
 .desactive { opacity: 0.5; pointer-events: auto; cursor: not-allowed; }
 .avec-logo { display: flex; align-items: center; gap: 6px; }
 .avec-logo img { width: 28px; height: 28px; object-fit: contain; border-radius: 6px; background: var(--fond-doux); }

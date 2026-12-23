@@ -15,6 +15,7 @@ from boutique import logos, papeterie, reglages_vente
 from boutique.atelier import delais, fabrication, stock
 from boutique.atelier.etats import EtatOrdre
 from boutique.commandes import acces, acompte, factures
+from boutique.commandes.cadeau import CadeauDemande, enregistre
 from boutique.commandes.cycle import (
     EN_ATTENTE_DE_L_EQUIPE,
     EPREUVE_VALIDABLE,
@@ -60,11 +61,11 @@ class Nouvelle:
     creee: bool  # faux quand la même demande arrive une seconde fois (réseau instable)
 
 
-def telephone(brut: str) -> str:
+def telephone(brut: str, de_qui: str = "Numéro de téléphone") -> str:
     try:
         return normaliser_telephone(brut)
     except NumeroInvalide as exc:
-        raise HTTPException(_422, "Numéro de téléphone invalide") from exc
+        raise HTTPException(_422, f"{de_qui} invalide") from exc
 
 
 async def zone_de(session: AsyncSession, livraison: Livraison) -> ZoneLivraison | None:
@@ -270,6 +271,7 @@ async def creer(
     etablissement: str | None = None,
     email: str | None = None,
     code_promo: str | None = None,
+    cadeau: CadeauDemande | None = None,
 ) -> Nouvelle:
     cle = cle or acces.nouvelle_cle()
     deja = await acces.charger_par_cle(session, cle)
@@ -277,6 +279,14 @@ async def creer(
         return Nouvelle(deja, cle, creee=False)
 
     numero = telephone(coordonnees.telephone)
+    offert = None
+    if cadeau is not None:
+        offert = enregistre(
+            cadeau,
+            telephone(cadeau.telephone, "Numéro de la personne qui reçoit le cadeau")
+            if cadeau.telephone
+            else None,
+        )
     zone = await zone_de(session, livraison)
     recentes = await session.scalar(
         select(func.count(Commande.id)).where(
@@ -342,6 +352,7 @@ async def creer(
         if statut == Statut.EN_ATTENTE
         else None,
         empreinte_cle_suivi=acces.empreinte(cle),
+        cadeau=offert,
     )
     commande.lignes = [
         LigneCommande(

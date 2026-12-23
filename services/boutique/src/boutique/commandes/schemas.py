@@ -5,6 +5,7 @@ from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
+from boutique.commandes.cadeau import CadeauDemande, CadeauVue
 from boutique.commandes.cycle import ModeLivraison, ModePaiement, Moyen, Statut
 from boutique.logos import MOTIF_JETON, Emplacement
 from boutique.papeterie import NUMERO_MAX, EnTete
@@ -135,6 +136,7 @@ class CreationCommande(BaseModel):
     note: str = Field("", max_length=500)
     mode_paiement: ModePaiement = ModePaiement.A_LA_LIVRAISON
     code_promo: str | None = Field(None, max_length=30)
+    cadeau: CadeauDemande | None = Field(None, description="Commande offerte à quelqu'un")
     cle_suivi: str | None = Field(
         None,
         min_length=22,
@@ -227,6 +229,7 @@ class CommandeClient(BaseModel):
     peut_accepter: bool
     historique: list[EvenementVue]
     epreuve: EpreuveVue | None = Field(None, description="Papeterie à l'en-tête : son épreuve")
+    cadeau: CadeauVue | None = Field(None, description="Commande offerte : à qui, et la carte")
 
 
 class CommandeCreee(BaseModel):
@@ -384,8 +387,10 @@ class ArretLivraison(BaseModel):
 
     reference: str
     statut: Statut
-    client: str
+    client: str = Field(description="À qui remettre la commande")
     telephone: str
+    offert_par: str | None = Field(None, description="Cadeau : l'acheteur ; vide sinon")
+    telephone_acheteur: str | None = None
     zone_nom: str | None
     adresse: str
     reste_a_payer: int

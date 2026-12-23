@@ -7,7 +7,7 @@ interface Metier { slug: string, nombre_produits: number }
 interface Page { elements: { slug: string }[], total: number }
 
 const FIXES = [
-  '/', '/tenues-medicales', '/explorer', '/composer', '/commande-equipe', '/nouveautes', '/promotions',
+  '/', '/tenues-medicales', '/explorer', '/composer', '/commande-equipe', '/nouveautes', '/promotions', '/offrir',
   '/services', '/broderie', '/guide-des-tailles', '/conditions', '/confidentialite', '/mentions-legales',
   '/questions-frequentes', '/contact', '/notre-histoire', '/plan-du-site', '/conseils',
 ]

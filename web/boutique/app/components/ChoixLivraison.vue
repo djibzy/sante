@@ -2,7 +2,7 @@
 import type { Zone } from '~/types/commandes'
 
 // Retrait gratuit à la boutique, ou livraison dans une zone desservie (frais affichés).
-const props = defineProps<{ zones: Zone[]; adresseRequise?: boolean }>()
+const props = defineProps<{ zones: Zone[]; adresseRequise?: boolean, cadeau?: boolean }>()
 const { livraison } = usePanier()
 const { adresse, horaires } = useRuntimeConfig().public
 watch(() => livraison.value.mode, (mode) => {
@@ -34,8 +34,8 @@ watch(() => livraison.value.mode, (mode) => {
         </select>
       </div>
       <div v-if="adresseRequise" class="champ">
-        <label for="adresse">Adresse</label>
-        <textarea id="adresse" v-model="livraison.adresse" maxlength="300" rows="2" required placeholder="Quartier, rue, porte, un repère connu" />
+        <label for="adresse">{{ cadeau ? 'Adresse où remettre le cadeau' : 'Adresse' }}</label>
+        <textarea id="adresse" v-model="livraison.adresse" maxlength="300" rows="2" required :placeholder="cadeau ? 'Domicile, ou hôpital et service' : 'Quartier, rue, porte, un repère connu'" />
       </div>
     </template>
   </fieldset>

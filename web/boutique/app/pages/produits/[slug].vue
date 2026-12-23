@@ -41,7 +41,7 @@ const format = ref<string | null>(formats.value[0]?.id ?? null)
 const variante = computed(() => formats.value.length ? formats.value.find(v => v.id === format.value) : produit.value?.variantes.find(v =>
   (v.couleur ?? null) === (produit.value!.couleurs.length ? couleur.value : null)
   && (v.taille ?? null) === (produit.value!.tailles.length ? taille.value : null)))
-const teinte = computed(() => produit.value?.couleurs.find(c => c.nom === couleur.value)?.hex ?? null)
+const teinte = computed(() => produit.value?.couleurs.find(c => c.nom === couleur.value)?.hex ?? TEINTES_OBJETS[formeArticle(produit.value?.rayon_slug ?? '', produit.value?.slug ?? '') ?? ''] ?? null)
 const tailleDisponible = (t: string) => produit.value!.variantes.some(v => v.taille === t && (!couleur.value || v.couleur === couleur.value))
 const prix = computed(() => variante.value?.prix ?? produit.value?.prix_public ?? null)
 const remise = computed(() => {
