@@ -29,6 +29,7 @@ const annee = new Date().getFullYear()
             <NuxtLink to="/tenues-medicales">Tenues médicales</NuxtLink>
             <NuxtLink to="/univers/equipement">Kits et matériel</NuxtLink>
             <NuxtLink to="/univers/papeterie">Papeterie</NuxtLink>
+            <NuxtLink to="/offrir">Offrir un cadeau</NuxtLink>
             <NuxtLink to="/collection">Collection</NuxtLink>
             <NuxtLink to="/nouveautes">Nouveautés</NuxtLink>
             <NuxtLink to="/promotions">Promotions</NuxtLink>

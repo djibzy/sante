@@ -34,6 +34,9 @@ export function estClaire(hexa: string): boolean {
 
 export const HEXA = /^#[0-9a-f]{6}$/i
 
+/** Accessoires et objets à offrir dessinés : le mot de leur adresse est le nom de leur forme. */
+const OBJETS = ['montre', 'porte-badge', 'badge', 'trousse', 'sac-cabas', 'sac-a-dos', 'sac-repas', 'gourde', 'tasse', 'carnet', 'agenda', 'stylos', 'tour-de-cou', 'organisateur', 'chaussettes']
+
 /**
  * Forme dessinée d'un article (illustration en attendant ses photos), d'après son rayon et
  * son adresse ; null : pas de dessin, le pictogramme du rayon le remplace.
@@ -45,7 +48,8 @@ export function formeArticle(rayon: string, slug: string): string | null {
   if (rayon === 'tenues-de-bloc') return slug.includes('calot') ? 'calot' : 'tenue-de-bloc'
   if (rayon === 'chaussures') return slug.includes('sabot') ? 'sabot' : 'basket'
   if (rayon === 'gilets-polos') return slug.includes('polo') ? 'polo' : 'gilet'
-  if (rayon === 'accessoires' && slug.includes('montre')) return 'montre'
+  if (rayon === 'accessoires') return OBJETS.find(o => slug.includes(o)) ?? null
+  if (slug === 'thermometre-digital') return 'thermometre'
   if (rayon === 'campagnes' && slug.includes('shirt')) return 'tshirt'
   return null
 }

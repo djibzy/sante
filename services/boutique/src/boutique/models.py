@@ -8,6 +8,7 @@ Montants en FCFA, en entiers. Une commande ne contient aucune donnée de santé.
 """
 
 from datetime import UTC, date, datetime
+from typing import Any
 from uuid import UUID
 
 from sqlalchemy import (
@@ -391,6 +392,9 @@ class Commande(IdMixin, HorodatageMixin, Base):
     # "par": "client" | "equipe", "nom": …, "note": …}. Elle ne vaut que pour les lignes dont
     # elle porte l'empreinte.
     epreuve_validee: Mapped[dict[str, str] | None] = mapped_column(JSONB)
+    # Commande offerte (boutique.commandes.cadeau) : {"destinataire": …, "telephone": E.164 ou
+    # null, "carte": …, "message": …, "signature": …} ; vide : achat pour soi.
+    cadeau: Mapped[dict[str, Any] | None] = mapped_column(JSONB(none_as_null=True))
     # Lien « payer pour un proche » : ne permet que de voir le montant dû et de payer en ligne.
     empreinte_cle_paiement: Mapped[str | None] = mapped_column(String(64), unique=True)
     livreur_id: Mapped[UUID | None] = mapped_column(ForeignKey("livreurs.id"), index=True)

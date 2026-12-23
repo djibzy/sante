@@ -3,7 +3,7 @@ useSeoMeta({ title: 'Politique de confidentialité', description: 'Les données 
 </script>
 
 <template>
-  <PageJuridique titre="Politique de confidentialité" mise-a-jour="13 novembre 2026">
+  <PageJuridique titre="Politique de confidentialité" mise-a-jour="24 décembre 2026">
     <p>
       Bibou est une boutique de Yasal Santé. Cette page dit quelles données nous recueillons,
       pourquoi, avec qui nous les partageons, combien de temps nous les gardons et comment
@@ -31,6 +31,7 @@ useSeoMeta({ title: 'Politique de confidentialité', description: 'Les données 
       <tbody>
         <tr><td>Compte : nom, numéro de téléphone, langue, mot de passe (gardé sous forme d'empreinte, jamais en clair)</td><td>Vous connecter, retrouver vos commandes, appliquer le prix professionnel</td></tr>
         <tr><td>Commande ou devis : nom, téléphone, adresse de livraison, établissement, courriel (facultatif), articles, textes à broder, précisions</td><td>Préparer, fabriquer, livrer et facturer ; vous appeler pour confirmer</td></tr>
+        <tr><td>Cadeau : nom de la personne qui reçoit, son téléphone (facultatif), texte de la carte, donnés par l'acheteur</td><td>Imprimer la carte et remettre le cadeau, rien d'autre ; effacés avec la commande</td></tr>
         <tr><td>Paiements : montant, moyen, référence de la transaction</td><td>Suivre ce qui est payé et ce qui reste dû</td></tr>
         <tr><td>Avis : note, texte, prénom et initiale du nom</td><td>Aider les autres clients, après relecture</td></tr>
         <tr><td>Adresse IP, dans le journal de sécurité</td><td>Détecter les abus et les intrusions</td></tr>
@@ -45,7 +46,7 @@ useSeoMeta({ title: 'Politique de confidentialité', description: 'Les données 
     <h2>Qui y a accès</h2>
     <ul>
       <li>L'équipe Bibou, chacun selon son rôle : l'atelier ne voit pas votre téléphone.</li>
-      <li>Le livreur de votre commande : votre nom, votre téléphone et l'adresse de livraison.</li>
+      <li>Le livreur de votre commande : votre nom, votre téléphone et l'adresse de livraison ; pour un cadeau, ceux de la personne qui le reçoit.</li>
       <li>Orange, qui achemine nos SMS : votre numéro et le texte du message.</li>
       <li>
         CinetPay, si vous payez en ligne : le montant et la référence de la commande. Votre numéro
@@ -74,7 +75,7 @@ useSeoMeta({ title: 'Politique de confidentialité', description: 'Les données 
       votre téléphone et n'en sortent pas, sauf si vous cochez leur envoi en demandant une tenue.
     </p>
     <p>
-      Un seul cookie, réservé à votre connexion (illisible par les pages du site). Le panier, les
+      Un seul cookie, réservé à votre connexion (illisible par les pages du site). Le panier, la carte d'un cadeau, les
       favoris, les liens de suivi et le catalogue enregistré pour le mode hors ligne restent dans
       la mémoire de votre navigateur ; vous pouvez les effacer à tout moment depuis ses réglages.
       Aucun cookie publicitaire ni de mesure d'audience.

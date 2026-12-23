@@ -11,7 +11,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from boutique import logos, papeterie
-from boutique.commandes import acces, acompte, factures, operations, remboursements
+from boutique.commandes import acces, acompte, cadeau, factures, operations, remboursements
 from boutique.commandes.cycle import LIBELLES, ModeLivraison, Statut, passage_autorise
 from boutique.commandes.epreuve import reponse_epreuve
 from boutique.commandes.pdf import MOYENS, reponse_devis, reponse_facture
@@ -167,6 +167,8 @@ async def changer_statut(
         raise HTTPException(_409, obstacle)
     if arrivee == Statut.EN_LIVRAISON and commande.mode_livraison != ModeLivraison.LIVRAISON:
         raise HTTPException(_409, "Cette commande est à retirer à la boutique")
+    if obstacle := cadeau.obstacle_au_depart(commande, arrivee):
+        raise HTTPException(_409, obstacle)
     if donnees.livreur_id is not None:
         livreur = await session.get(Livreur, donnees.livreur_id)
         if livreur is None or not livreur.est_actif:
@@ -253,6 +255,15 @@ async def epreuve_en_pdf(
     session: AsyncSession = Depends(session_db),
 ) -> Response:
     return reponse_epreuve(await acces.charger(session, reference))
+
+
+@routeur.get("/commandes/{reference}/carte.pdf", summary="Cadeau : la carte à imprimer")
+async def carte_en_pdf(
+    reference: str,
+    _: Principal = Depends(voir),
+    session: AsyncSession = Depends(session_db),
+) -> Response:
+    return cadeau.reponse_carte(await acces.charger(session, reference))
 
 
 @routeur.post(
@@ -805,8 +816,12 @@ async def livraisons(
         ArretLivraison(
             reference=c.reference,
             statut=Statut(c.statut),
-            client=c.etablissement or c.nom_client,
-            telephone=c.telephone,
+            # Un cadeau se remet à la personne qui le reçoit ; sans son numéro, on appelle
+            # l'acheteur.
+            client=c.cadeau["destinataire"] if c.cadeau else c.etablissement or c.nom_client,
+            telephone=(c.cadeau or {}).get("telephone") or c.telephone,
+            offert_par=c.nom_client if c.cadeau else None,
+            telephone_acheteur=c.telephone if c.cadeau else None,
             zone_nom=zone,
             adresse=c.adresse,
             reste_a_payer=c.reste_a_payer,

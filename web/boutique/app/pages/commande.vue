@@ -5,6 +5,8 @@ const { utilisateur } = useSession()
 const { chiffrage, zones, enCours } = useChiffrage()
 const { envoyer, envoi, erreur, gardee, annulerEnvoiGarde } = useEnvoiCommande('/api/v1/commandes')
 const { enLigne } = useHorsLigne()
+const { cadeau, demande: cadeauDemande } = useCadeau()
+const cadeauLivre = computed(() => cadeau.value.actif && livraison.value.mode === 'livraison')
 
 // Sans réseau, le serveur ne peut pas chiffrer : total indicatif à partir des prix vus.
 const estimation = computed(() => {
@@ -43,6 +45,7 @@ function valider() {
     livraison: { ...livraison.value },
     lignes: demande.value,
     note: note.value,
+    cadeau: cadeauDemande.value,
     // Seulement un code que le serveur vient d'accepter (hors ligne : celui saisi, revérifié).
     code_promo: (enLigne.value ? chiffrage.value?.code_promo : codePromo.value) || null,
   })
@@ -70,7 +73,8 @@ function valider() {
           <input id="telephone" v-model="client.telephone" type="tel" inputmode="tel" autocomplete="tel" placeholder="76 12 34 56" required>
           <span class="aide">Nous vous appelons à ce numéro pour confirmer la commande.</span>
         </div>
-        <ChoixLivraison :zones="zones" adresse-requise />
+        <ChoixLivraison :zones="zones" adresse-requise :cadeau="cadeau.actif" />
+        <ChoixCadeau :livre="livraison.mode === 'livraison'" />
         <div class="champ">
           <label for="note">Précisions (facultatif)</label>
           <textarea id="note" v-model="note" maxlength="500" rows="3" placeholder="Horaires où vous joindre, couleur souhaitée…" />
@@ -83,7 +87,11 @@ function valider() {
         <p v-if="acompte">
           Rien à payer maintenant. Après notre appel, un acompte de {{ formaterFcfa(acompte) }} lance
           la fabrication de vos articles faits à la demande : en ligne (Orange Money, Moov Money) ou à
-          la boutique. Le reste à la livraison ou au retrait.
+          la boutique. Le reste {{ cadeauLivre ? 'avant la livraison : la personne qui reçoit n\'a rien à payer' : 'à la livraison ou au retrait' }}.
+        </p>
+        <p v-else-if="cadeauLivre">
+          Rien à payer maintenant. Après notre appel, vous réglez en ligne (Orange Money, Moov Money) ou à la
+          boutique, puis le cadeau part. La personne qui le reçoit n'a rien à payer.
         </p>
         <p v-else>
           À la livraison ou au retrait, en espèces ou par transfert Orange Money ou Moov Money.

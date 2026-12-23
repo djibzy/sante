@@ -3,6 +3,9 @@ import type { Chiffrage } from '~/types/commandes'
 
 defineProps<{ chiffrage: Chiffrage | null; enCours?: boolean }>()
 const { livraison } = usePanier()
+// Un cadeau livré se règle avant son départ : la personne qui le reçoit n'a rien à payer.
+const { cadeau } = useCadeau()
+const quand = computed(() => (cadeau.value.actif && livraison.value.mode === 'livraison' ? 'avant la livraison' : 'à la livraison'))
 </script>
 
 <template>
@@ -24,13 +27,13 @@ const { livraison } = usePanier()
         <dt>Réduction {{ chiffrage.code_promo }}</dt><dd>− {{ formaterFcfa(chiffrage.remise) }}</dd>
       </div>
       <div class="total">
-        <dt>{{ chiffrage.acompte ? 'Total' : 'Total à payer à la livraison' }}</dt><dd>{{ formaterFcfa(chiffrage.total) }}</dd>
+        <dt>{{ chiffrage.acompte ? 'Total' : `Total à payer ${quand}` }}</dt><dd>{{ formaterFcfa(chiffrage.total) }}</dd>
       </div>
       <template v-if="chiffrage.acompte">
         <div class="acompte">
           <dt>Acompte à la confirmation <small>non remboursable</small></dt><dd>{{ formaterFcfa(chiffrage.acompte) }}</dd>
         </div>
-        <div><dt>Reste à la livraison</dt><dd>{{ formaterFcfa(chiffrage.total - chiffrage.acompte) }}</dd></div>
+        <div><dt>Reste {{ quand }}</dt><dd>{{ formaterFcfa(chiffrage.total - chiffrage.acompte) }}</dd></div>
       </template>
     </dl>
     <p class="aide">

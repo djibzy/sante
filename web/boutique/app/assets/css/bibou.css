@@ -51,6 +51,19 @@
   --grille: #ede5d8;
 }
 
+/* Pastels de l'espace « Offrir » et des cartes (public/cartes) : fonds seulement, le texte
+   reste à l'encre (plus de 13:1). */
+:root {
+  --rose-pastel: #ffe3ea;
+  --menthe-pastel: #def3ea;
+  --lilas-pastel: #ece4fb;
+  --peche-pastel: #ffeedd;
+}
+.teinte-rose { --fond-teinte: var(--rose-pastel); }
+.teinte-menthe { --fond-teinte: var(--menthe-pastel); }
+.teinte-lilas { --fond-teinte: var(--lilas-pastel); }
+.teinte-peche { --fond-teinte: var(--peche-pastel); }
+
 /* Titres : Fraunces, proche du « bibou » du logo. Le texte reste dans les polices du système. */
 h1, h2, h3 { font-family: var(--police-titres); font-weight: 600; letter-spacing: -0.01em; }
 

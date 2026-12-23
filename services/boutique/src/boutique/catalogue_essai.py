@@ -6,6 +6,9 @@ Yasal et avec des collections aux noms maliens. Les noms des modèles sont des p
 les textes sont réécrits. Les prix sont ceux du fabricant (hors taxes) convertis en FCFA et
 arrondis à 500 : ce sont des prix d'essai, pas une grille de vente.
 
+S'y ajoutent des idées cadeaux (page « Offrir »), proposées par la boutique et non par le
+fabricant, à des prix d'essai estimés.
+
 Tout produit chargé ici est un produit d'essai (``est_essai``) et reste inactif : le public ne
 le voit jamais, personne ne peut le commander, rien ne part à l'atelier ni chez l'imprimeur.
 ``effacer`` les retire tous d'un coup.
@@ -132,6 +135,16 @@ def _modele(
 def _slug(texte: str) -> str:
     sans_accents = unicodedata.normalize("NFKD", texte).encode("ascii", "ignore").decode()
     return "-".join(sans_accents.lower().replace("'", " ").replace("·", " ").split())
+
+
+def _objet(slug: str, nom: str, resume: str, prix: int, **autres: Any) -> dict[str, Any]:
+    """Idée cadeau (page « Offrir »), sans taille à choisir. Ces articles ne viennent pas du
+    fabricant : ce sont des propositions, à des prix d'essai ronds, à fixer avec les
+    fournisseurs."""
+    slug = PREFIXE + slug
+    return _produit(
+        slug, nom, "accessoires", resume, prix, None, delai=DELAI, metiers=TOUS, **autres
+    )
 
 
 BROD = " Brodé à votre nom ou au logo de votre structure."
@@ -656,6 +669,94 @@ PRODUITS: list[dict[str, Any]] = [
         tailles=POINTURES,
         genre="mixte",
         couleurs=(BLANC, NOIR, GRIS, BEIGE, AZUR, OLIVE),
+    ),
+    # Idées cadeaux : ce que l'on offre à une infirmière ou un infirmier sans connaître sa taille.
+    _objet(
+        "sac-cabas",
+        "Sac cabas du soignant",
+        "Grand cabas en toile épaisse, prénom brodé, poche intérieure.",
+        9_000,
+        couleurs=(BLEU_CIEL, ROSE_PALE, SAUGE),
+        personnalisable=True,
+        est_nouveau=True,
+    ),
+    _objet(
+        "sac-a-dos",
+        "Sac à dos de garde",
+        "Compartiment pour la blouse, poche isolée pour les chaussures.",
+        18_000,
+        couleurs=(MARINE, SAUGE, ROSE),
+    ),
+    _objet(
+        "sac-repas",
+        "Sac repas isotherme",
+        "Garde le repas au frais jusqu'à la pause, se nettoie d'un coup d'éponge.",
+        8_500,
+        couleurs=(PECHE, BLEU_CIEL),
+    ),
+    _objet(
+        "gourde",
+        "Gourde isotherme",
+        "50 cl en inox, prénom gravé, de l'eau fraîche toute la garde.",
+        7_500,
+        couleurs=(BLEU_ROI, ROSE, SAUGE),
+        personnalisable=True,
+    ),
+    _objet(
+        "tasse",
+        "Tasse de la pause",
+        "Grande tasse en céramique pour le thé ou le café.",
+        4_000,
+        couleurs=(ROSE_PALE, BLANC),
+    ),
+    _objet(
+        "carnet",
+        "Carnet de garde",
+        "Format poche, pages lignées, couverture lavable. Pour ses notes, jamais pour un patient.",
+        3_000,
+        couleurs=(PECHE, BLEU_CIEL, SAUGE),
+    ),
+    _objet(
+        "agenda",
+        "Agenda des gardes",
+        "Une semaine par double page, avec les gardes à cocher.",
+        6_500,
+        couleurs=(FRAMBOISE, BLEU_ROI),
+    ),
+    _objet(
+        "stylos",
+        "Trio de stylos",
+        "Trois stylos quatre couleurs à clip solide.",
+        3_000,
+        couleurs=(ROSE,),
+    ),
+    _objet(
+        "porte-badge",
+        "Porte-badge enrouleur",
+        "Fil rétractable, clip métal, pochette transparente.",
+        2_500,
+        couleurs=(BLEU_ROI, ROSE, EMERAUDE),
+    ),
+    _objet(
+        "tour-de-cou",
+        "Tour de cou",
+        "Ruban doux avec attache de sécurité et mousqueton.",
+        2_500,
+        couleurs=(BLEU_CIEL, ROSE),
+    ),
+    _objet(
+        "organisateur",
+        "Organisateur de poche",
+        "Ciseaux, stylos et lampe rangés, il se glisse dans la poche de la blouse.",
+        4_500,
+        couleurs=(BLEU_CIEL, PECHE, NOIR),
+    ),
+    _objet(
+        "chaussettes",
+        "Chaussettes de garde",
+        "Coton doux, tige haute, taille unique du 37 au 43.",
+        2_500,
+        couleurs=(ABRICOT, BLEU_ROI),
     ),
 ]
 

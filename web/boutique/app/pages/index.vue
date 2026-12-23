@@ -47,6 +47,9 @@ const PROMESSES = computed(() => [
   { titre: 'Espèces ou mobile money', texte: `${paiement.value} Orange Money, Moov Money ou espèces.` },
   { titre: 'Suivi étape par étape', texte: suivi.value },
 ])
+const CADEAUX = [
+  { forme: 'montre', hex: '#e58fa5' }, { forme: 'calot', hex: '#1f4fa8', couleur: 'Wax bleu' }, { forme: 'badge', hex: '#2e8b6e' },
+]
 const AUTRES = [
   { titre: 'Kits de soins', texte: 'Hygiène, premiers secours, relais communautaires.', lien: '/rayons/kits', picto: 'kits' },
   { titre: 'Matériel médical', texte: 'Thermomètres, tensiomètres, et le pharmacien partenaire.', lien: '/rayons/materiel-medical', picto: 'materiel-medical' },
@@ -86,6 +89,17 @@ const AUTRES = [
           <NuxtLink to="/nouveautes">Les nouveautés</NuxtLink>
         </div>
         <GrilleProduits :produits="vedettes" />
+      </div>
+    </section>
+
+    <section class="conteneur section" aria-labelledby="titre-offrir-accueil">
+      <div class="offrir-accueil">
+        <BoiteCadeau :objets="CADEAUX" />
+        <div>
+          <h2 id="titre-offrir-accueil">Offrez à une infirmière, à un infirmier</h2>
+          <p>Des coffrets à son nom, sans taille à deviner, avec votre carte imprimée dans le colis.</p>
+          <div class="appels"><NuxtLink to="/offrir" class="bouton">Trouver un cadeau</NuxtLink></div>
+        </div>
       </div>
     </section>
 
@@ -178,6 +192,18 @@ const AUTRES = [
 .metier strong { font-size: clamp(0.82rem, 2.4vw, 1rem); line-height: 1.25; }
 
 .bande-sable { margin-top: clamp(48px, 6vw, 84px); padding: clamp(40px, 5.5vw, 76px) 0; background: var(--sable); }
+
+/* Espace « Offrir » : la boîte ouverte sur le rose de ses pages. */
+.offrir-accueil { display: grid; gap: 8px; align-items: center; border-radius: 28px; background: var(--rose-pastel); overflow: hidden; }
+.offrir-accueil .boite { max-width: 380px; margin: 0 auto; padding: 24px 24px 0; }
+.offrir-accueil > div { padding: 18px 22px 28px; }
+.offrir-accueil h2 { margin: 0 0 10px; font-size: clamp(1.7rem, 3.2vw, 2.5rem); line-height: 1.1; text-wrap: balance; }
+.offrir-accueil p { margin: 0; }
+@media (min-width: 820px) {
+  .offrir-accueil { grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.2fr); gap: 40px; }
+  .offrir-accueil .boite { align-self: end; }
+  .offrir-accueil > div { padding: 36px 40px 36px 0; }
+}
 
 /* Les couleurs en grandes bandes, d'un bord à l'autre de l'écran. */
 .teintes { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(max(96px, 12.5%), 1fr)); }

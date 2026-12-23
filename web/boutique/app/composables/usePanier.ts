@@ -113,6 +113,7 @@ export function usePanier() {
     lignes.value = []
     enregistrer()
     choisirCode('') // le code accompagnait ce panier-là
+    useCadeau().oublier() // le cadeau aussi
   }
 
   function retenirSuivi(suivi: SuiviLocal) {

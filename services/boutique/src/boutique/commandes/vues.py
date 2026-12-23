@@ -3,7 +3,7 @@
 from datetime import datetime
 
 from boutique import papeterie
-from boutique.commandes import acompte, remboursements
+from boutique.commandes import acompte, cadeau, remboursements
 from boutique.commandes.cycle import (
     ANNULABLES_PAR_CLIENT,
     EPREUVE_VALIDABLE,
@@ -80,6 +80,7 @@ def vue_client(commande: Commande) -> CommandeClient:
         peut_annuler=statut in ANNULABLES_PAR_CLIENT,
         peut_accepter=statut == Statut.DEVIS_ENVOYE and not devis_expire(commande),
         epreuve=_epreuve(commande, statut),
+        cadeau=cadeau.vue(commande),
         historique=[
             EvenementVue(
                 statut=Statut(e.statut),

@@ -1,5 +1,6 @@
 import type { LignePanier } from '~/composables/usePanier'
 import type { EnTete } from '~/types/catalogue'
+import type { CleCarte } from '~/utils/cadeaux'
 
 export type Statut =
   | 'devis_demande' | 'devis_envoye' | 'devis_refuse' | 'en_attente' | 'acompte_attendu'
@@ -103,6 +104,15 @@ export interface EpreuveVue {
   peut_valider: boolean
 }
 
+/** Commande offerte : à qui elle est remise, et la carte jointe. */
+export interface Cadeau {
+  destinataire: string
+  telephone: string | null
+  carte: CleCarte
+  message: string
+  signature: string
+}
+
 export interface Commande {
   reference: string
   statut: Statut
@@ -136,6 +146,7 @@ export interface Commande {
   peut_annuler: boolean
   peut_accepter: boolean
   epreuve?: EpreuveVue | null // vide : rien à imprimer
+  cadeau?: Cadeau | null
   historique: Evenement[]
 }
 
@@ -226,8 +237,10 @@ export interface Livreur {
 export interface ArretLivraison {
   reference: string
   statut: Statut
-  client: string
+  client: string // à qui remettre la commande
   telephone: string
+  offert_par: string | null // cadeau : l'acheteur
+  telephone_acheteur: string | null
   zone_nom: string | null
   adresse: string
   reste_a_payer: number

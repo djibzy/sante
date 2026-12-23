@@ -139,6 +139,10 @@ onMounted(charger)
           Nous vous appelons au {{ formaterTelephone(commande.telephone) }} pour la confirmer. Ensuite, un acompte de
           {{ formaterFcfa(commande.acompte) }} (non remboursable) lance la fabrication de vos articles faits à la demande.
         </p>
+        <p v-else-if="commande.cadeau && commande.mode_livraison === 'livraison'">
+          Nous vous appelons au {{ formaterTelephone(commande.telephone) }} pour la confirmer. Vous réglez ensuite, puis le cadeau
+          part : {{ commande.cadeau.destinataire }} n'aura rien à payer.
+        </p>
         <p v-else>Nous vous appelons au {{ formaterTelephone(commande.telephone) }} pour la confirmer. Rien à payer avant la livraison.</p>
         <template v-if="cle">
           <p class="aide">Ce lien permet de suivre votre commande. Gardez-le, ou envoyez-le-vous sur WhatsApp.</p>
@@ -179,6 +183,12 @@ onMounted(charger)
           </button>
         </div>
         <aside class="carte bloc">
+          <div v-if="commande.cadeau" class="cadeau-suivi">
+            <h2>Votre cadeau pour {{ commande.cadeau.destinataire }}</h2>
+            <CarteCadeau :carte="commande.cadeau.carte" />
+            <CarteCadeau verso v-bind="commande.cadeau" />
+            <p class="aide">Une faute dans la carte ? Écrivez-nous dans les messages avant la préparation.</p>
+          </div>
           <div v-if="commande.epreuve" class="epreuve">
             <h2>Épreuve d'impression</h2>
             <template v-if="commande.epreuve.validee">
@@ -261,4 +271,5 @@ onMounted(charger)
 .relue input { margin-top: 3px; }
 .fil-suivi { margin-top: 20px; }
 @media (min-width: 900px) { .colonnes { grid-template-columns: minmax(0, 1fr) 360px; align-items: start; } }
+.cadeau-suivi { display: grid; gap: 12px; }
 </style>
