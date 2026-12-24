@@ -27,6 +27,11 @@ async function charger() {
         <article v-for="c in resultat.corrections" :key="c.question_id" class="carte bloc">
           <CorrectionQuestion :correction="c" />
         </article>
+        <div v-if="resultat.retirees.length" class="carte bloc">
+          <h2>{{ resultat.retirees.length > 1 ? 'Questions retirées' : 'Question retirée' }}</h2>
+          <p>{{ resultat.retirees.length > 1 ? 'Elles contenaient une erreur et ne comptent plus' : 'Elle contenait une erreur et ne compte plus' }} dans votre note.</p>
+          <ul><li v-for="r in resultat.retirees" :key="r.enonce">{{ r.enonce }} <span class="aide">Pourquoi : {{ r.motif_retrait }}</span></li></ul>
+        </div>
         <p v-if="resultat.corrections.length < resultat.total" class="aide">Les questions que vous n'avez pas ouvertes comptent comme fausses.</p>
       </template>
       <NuxtLink to="/espace" class="bouton">Retour à mon espace</NuxtLink>

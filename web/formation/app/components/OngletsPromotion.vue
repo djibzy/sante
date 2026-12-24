@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// Les écrans d'une promotion, pour la gestion. La relectrice n'a que les séries et les staffs.
+// Les écrans d'une promotion, pour la gestion. La relectrice n'a que les séries, les staffs et les fiches.
 const props = defineProps<{ id: string }>()
 const { estGestionnaire } = useEquipe()
 const packs = usePacksConnus() // un pack n'a ni exposés, ni questions reçues
@@ -8,6 +8,7 @@ const base = `/equipe/promotions/${props.id}`
 const onglets = computed(() => [
   { vers: base, nom: estGestionnaire.value ? 'Séries et inscriptions' : 'Séries' },
   ...(packs.value.includes(props.id) ? [] : [{ vers: `${base}/staffs`, nom: 'Staffs' }]),
+  { vers: `${base}/fiches`, nom: 'Fiches de cours' },
   ...(estGestionnaire.value
     ? [
         ...(packs.value.includes(props.id) || communautes.value.includes(props.id) ? [] : [{ vers: `${base}/exposes`, nom: 'Exposés' }]),

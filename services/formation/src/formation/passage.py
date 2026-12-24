@@ -182,6 +182,15 @@ def avancer(
     return servie
 
 
+def absente(serie: Serie, question_id: UUID, sinon: str) -> HTTPException:
+    """La question ne se pose pas (ou plus) : l'écran reconnaît celle qui vient d'être retirée."""
+    retiree = any(q.id == question_id and q.retiree_le for q in serie.questions)
+    return HTTPException(
+        status.HTTP_409_CONFLICT,
+        "Cette question vient d'être retirée : passez à la suite" if retiree else sinon,
+    )
+
+
 def repondre(
     serie: Serie,
     essai: Tentative,
@@ -192,11 +201,7 @@ def repondre(
 ) -> Reponse:
     reponse = next((r for r in essai.reponses if r.question_id == question_id), None)
     if reponse is None:
-        if any(q.id == question_id and q.retiree_le for q in serie.questions):
-            raise HTTPException(
-                status.HTTP_409_CONFLICT, "Cette question vient d'être retirée : passez à la suite"
-            )
-        raise HTTPException(status.HTTP_409_CONFLICT, "Cette question n'est pas celle en cours")
+        raise absente(serie, question_id, "Cette question n'est pas celle en cours")
     if reponse.repondue_le is not None:
         return reponse  # envoi répété sur un réseau lent : la première réponse reste
     question = la_question(serie, question_id)

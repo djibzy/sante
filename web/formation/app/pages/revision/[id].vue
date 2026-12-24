@@ -47,7 +47,7 @@ function cocher(i: number) {
   <section class="conteneur etroit">
     <AccesCompte @pret="suivante">
       <h1>Réviser</h1>
-      <div v-if="erreur" class="alerte alerte-erreur" role="alert">{{ erreur }}</div>
+      <div v-if="erreur" class="alerte alerte-erreur" role="alert">{{ erreur }} <button v-if="etat" type="button" class="bouton bouton-discret" @click="suivante">Passer à la suite</button></div>
       <p v-if="!etat && !erreur" class="aide" role="status">Chargement…</p>
       <template v-if="etat">
         <dl v-if="etat.total" class="compteurs">
@@ -62,6 +62,7 @@ function cocher(i: number) {
           <button type="button" class="bouton bouton-large" :disabled="envoi" @click="suivante">Question suivante</button>
         </div>
         <form v-else-if="etat.question" class="carte bloc" @submit.prevent="repondre">
+          <ContexteQuestion :question="etat.question" />
           <fieldset>
             <legend ref="titre" tabindex="-1">{{ etat.question.enonce }}</legend>
             <p v-if="etat.question.plusieurs" class="aide">Plusieurs réponses sont bonnes : cochez-les toutes.</p>

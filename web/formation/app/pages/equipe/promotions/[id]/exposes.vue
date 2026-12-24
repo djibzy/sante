@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { Expose, InscriptionEquipe } from '~/types/formation'
+import type { Expose, InscriptionEquipe, Orateur } from '~/types/formation'
 
 // Planifier les exposés de la promotion, choisir qui présente, puis noter après la séance.
 useSeoMeta({ title: 'Exposés de la promotion', robots: 'noindex' })
@@ -19,7 +19,7 @@ const { erreur, message, envoi, charge, agir, ouvrir } = useActions(async () => 
 const VIDE = { titre: '', consigne: '', lieu: '', prevu_le: '', support: '' }
 const fiche = reactive({ ...VIDE, orateurs: [] as string[] })
 const edite = ref<Expose | 'nouveau' | null>(null)
-const note = reactive({ expose: '', note: null as number | '' | null, appreciation: '' })
+const note = reactive({ expose: '', note: null as number | '' | null, appreciation: '', orateurs: [] as Orateur[] })
 const aSupprimer = ref('')
 const passe = (e: Expose) => new Date(e.prevu_le).getTime() <= Date.now()
 
@@ -41,10 +41,10 @@ async function enregistrer() {
   if (reussi) edite.value = null
 }
 function ouvrirNote(e: Expose) {
-  Object.assign(note, { expose: e.id, note: e.note, appreciation: e.appreciation })
+  Object.assign(note, { expose: e.id, note: e.note, appreciation: e.appreciation, orateurs: e.orateurs.map(o => ({ ...o })) })
 }
 async function noter() {
-  const body = { note: note.note === '' ? null : note.note, appreciation: note.appreciation }
+  const body = corpsNote(note)
   const reussi = await agir(async () => {
     await appeler(`/api/v1/equipe/exposes/${note.expose}/note`, { method: 'POST', body })
     return 'Note enregistrée. Seuls les étudiants qui ont présenté la voient.'
@@ -98,11 +98,13 @@ async function supprimer(e: Expose) {
           <p class="aide">{{ formaterDateHeure(e.prevu_le) }}<template v-if="e.lieu"> · {{ e.lieu }}</template></p>
           <p>{{ e.orateurs.length ? `Présenté par ${e.orateurs.map(o => o.nom).join(', ')}` : 'Personne n\'est encore choisi.' }}</p>
           <p v-if="e.note !== null || e.appreciation"><strong v-if="e.note !== null">{{ surVingt(e.note) }}</strong> {{ e.appreciation }}</p>
+          <p v-for="o in e.orateurs.filter(x => x.note !== null || x.appreciation)" :key="o.inscription_id" class="aide">{{ o.nom }} : {{ [o.note === null ? '' : surVingt(o.note), o.appreciation].filter(Boolean).join(' · ') }}</p>
           <form v-if="note.expose === e.id" @submit.prevent="noter">
             <div class="grille-champs">
               <div class="champ"><label :for="`note-${e.id}`">Note sur 20</label><input :id="`note-${e.id}`" v-model.number="note.note" type="number" min="0" max="20" step="1"></div>
               <div class="champ"><label :for="`avis-${e.id}`">Appréciation</label><textarea :id="`avis-${e.id}`" v-model="note.appreciation" rows="2" maxlength="1000" /></div>
             </div>
+            <NotesOrateurs v-model="note.orateurs" :uid="e.id" />
             <div class="boutons">
               <button type="submit" class="bouton" :disabled="envoi">Enregistrer la note</button>
               <button type="button" class="bouton bouton-discret" @click="note.expose = ''">Annuler</button>

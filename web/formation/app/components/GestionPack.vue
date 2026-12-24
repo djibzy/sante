@@ -1,20 +1,26 @@
 <script setup lang="ts">
-import type { InscriptionEquipe, Paiement, PromotionEquipe, SaisiePaiement } from '~/types/formation'
+import type { DeclarationEquipe, InscriptionEquipe, Paiement, PromotionEquipe, SaisiePaiement } from '~/types/formation'
 
 // Un pack, côté équipe : ses réglages, les paiements à noter, les accès ouverts.
 const props = defineProps<{ pack: PromotionEquipe, inscriptions: InscriptionEquipe[], envoi: boolean }>()
 const emit = defineEmits<{ agir: [action: () => Promise<string>] }>()
 const { appeler } = useApiFormation()
 const paiements = ref<Paiement[]>([])
+const declarations = ref<DeclarationEquipe[]>([])
+const refus = reactive({ declaration: '', motif: '' })
 const reglages = ref(false)
 const paye = ref('') // l'inscription dont on note le paiement
 const fiche = reactive({
   titre: props.pack.titre, description: props.pack.description, prix_fcfa: props.pack.prix_fcfa ?? 0,
   duree_jours: props.pack.duree_jours ?? 90, comment_payer: props.pack.comment_payer,
+  jours_parrainage: props.pack.jours_parrainage,
 })
 
 const chargerPaiements = async () => {
-  paiements.value = await appeler<Paiement[]>(`/api/v1/equipe/promotions/${props.pack.id}/paiements`)
+  [paiements.value, declarations.value] = await Promise.all([
+    appeler<Paiement[]>(`/api/v1/equipe/promotions/${props.pack.id}/paiements`),
+    appeler<DeclarationEquipe[]>(`/api/v1/equipe/promotions/${props.pack.id}/declarations`),
+  ])
 }
 onMounted(() => emit('agir', async () => { await chargerPaiements(); return '' }))
 
@@ -34,6 +40,12 @@ const payer = (i: InscriptionEquipe, body: SaisiePaiement) => emit('agir', async
   paye.value = ''
   await chargerPaiements()
   return `Paiement noté : l'accès de ${i.nom} est ouvert jusqu'au ${formaterDate(fin!)}.`
+})
+const trancher = (d: DeclarationEquipe, confirmee: boolean) => emit('agir', async () => {
+  await appeler(`/api/v1/equipe/declarations/${d.id}/decision`, { method: 'POST', body: { confirmee, motif: confirmee ? '' : refus.motif } })
+  refus.declaration = refus.motif = ''
+  await chargerPaiements()
+  return confirmee ? `Paiement noté : l'accès de ${d.nom} est ouvert.` : `${d.nom} est prévenu que le paiement n'a pas été trouvé.`
 })
 const annuler = (p: Paiement) => emit('agir', async () => {
   await appeler(`/api/v1/equipe/paiements/${p.id}/annulation`, { method: 'POST' })
@@ -56,6 +68,7 @@ const retirer = (i: InscriptionEquipe) => emit('agir', async () => {
           <div class="champ"><label for="pack-titre">Nom du pack</label><input id="pack-titre" v-model="fiche.titre" required minlength="3" maxlength="120"></div>
           <div class="champ"><label for="pack-prix">Prix (FCFA)</label><input id="pack-prix" v-model.number="fiche.prix_fcfa" type="number" min="0" max="100000000" required></div>
           <div class="champ"><label for="pack-duree">Durée de l'accès (jours)</label><input id="pack-duree" v-model.number="fiche.duree_jours" type="number" min="1" max="730" required></div>
+          <div class="champ"><label for="pack-parrainage">Jours offerts par parrainage</label><input id="pack-parrainage" v-model.number="fiche.jours_parrainage" type="number" min="0" max="90" required><span class="aide">Au parrain et à son ami, au premier paiement de l'ami. 0 : pas de parrainage.</span></div>
         </div>
         <p class="aide">Un nouveau prix ou une nouvelle durée vaut pour les prochains paiements.</p>
         <div class="champ"><label for="pack-description">Description</label><textarea id="pack-description" v-model="fiche.description" rows="3" maxlength="1000" /></div>
@@ -71,6 +84,27 @@ const retirer = (i: InscriptionEquipe) => emit('agir', async () => {
           {{ pack.est_ouverte ? 'Arrêter la vente' : 'Mettre en vente' }}
         </button>
       </div>
+    </section>
+
+    <section v-if="declarations.length" class="carte bloc" aria-labelledby="titre-declarations">
+      <h2 id="titre-declarations">Paiements déclarés ({{ declarations.length }})</h2>
+      <p class="aide">L'étudiant dit avoir payé. Cherchez la référence et le montant ({{ formaterFcfa(pack.prix_fcfa ?? 0) }}) dans vos messages avant de confirmer.</p>
+      <ul class="lignes">
+        <li v-for="d in declarations" :key="d.id">
+          <span><strong>{{ d.nom }}</strong><br><span class="aide">{{ MOYENS[d.moyen] }} · {{ d.reference }} · {{ formaterDateHeure(d.declaree_le) }}</span></span>
+          <form v-if="refus.declaration === d.id" @submit.prevent="trancher(d, false)">
+            <div class="champ"><label :for="`refus-${d.id}`">Que dire à l'étudiant ?</label><input :id="`refus-${d.id}`" v-model="refus.motif" required minlength="3" maxlength="300"></div>
+            <div class="boutons">
+              <button type="submit" class="bouton" :disabled="envoi">Envoyer la réponse</button>
+              <button type="button" class="bouton bouton-discret" @click="refus.declaration = ''">Annuler</button>
+            </div>
+          </form>
+          <span v-else class="boutons">
+            <button type="button" class="bouton" :disabled="envoi" :aria-label="`Bien reçu de ${d.nom}`" @click="trancher(d, true)">Bien reçu</button>
+            <button type="button" class="bouton bouton-discret danger" :aria-label="`Pas trouvé pour ${d.nom}`" @click="Object.assign(refus, { declaration: d.id, motif: '' })">Pas trouvé</button>
+          </span>
+        </li>
+      </ul>
     </section>
 
     <section v-if="attente.length" class="carte bloc" aria-labelledby="titre-attente">

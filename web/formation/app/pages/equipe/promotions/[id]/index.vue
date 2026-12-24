@@ -6,7 +6,7 @@ import type { InscriptionEquipe, PromotionEquipe, SerieEquipe } from '~/types/fo
 useSeoMeta({ title: 'Promotion', robots: 'noindex' })
 const id = useRoute().params.id as string
 const { appeler } = useApiFormation()
-const { estGestionnaire, estRelecteur } = useEquipe()
+const { estGestionnaire } = useEquipe()
 const promotion = ref<PromotionEquipe | null>(null)
 const autres = ref<PromotionEquipe[]>([]) // où une série peut être copiée
 const inscriptions = ref<InscriptionEquipe[]>([])
@@ -43,7 +43,7 @@ async function charger() {
   inscriptions.value = desInscriptions
 }
 
-async function agir(action: () => Promise<string | undefined>) {
+async function agir(action: () => Promise<string | void>) {
   erreur.value = message.value = ''
   envoi.value = true
   try {
@@ -66,10 +66,6 @@ const decider = (i: InscriptionEquipe, statut: 'acceptee' | 'refusee') => agir(a
 const regler = (body: { lien_telegram?: string, est_ouverte?: boolean }) => agir(async () => {
   await appeler(`/api/v1/equipe/promotions/${id}`, { method: 'PATCH', body })
   return 'Promotion mise à jour.'
-})
-const relire = (s: SerieEquipe) => agir(async () => {
-  await appeler(`/api/v1/equipe/series/${s.id}/relecture`, { method: 'POST' })
-  return `« ${s.titre} » est relue. L'équipe peut la publier.`
 })
 const publier = (s: SerieEquipe) => agir(async () => {
   const { prevenus_par_telegram: n } = await appeler<{ prevenus_par_telegram: number }>(`/api/v1/equipe/series/${s.id}/publication`, { method: 'POST' })
@@ -113,7 +109,7 @@ const ETATS = { brouillon: 'À relire', relue: 'Relue, à publier', publiee: 'Pu
         <template v-else>
           <GestionPack v-if="estPack && estGestionnaire" :key="promotion.id" :pack="promotion" :inscriptions="inscriptions" :envoi="envoi" @agir="agir" />
           <section v-else-if="estGestionnaire" class="carte bloc" aria-labelledby="titre-code">
-            <h2 id="titre-code">Inscriptions {{ promotion.est_ouverte ? 'ouvertes' : 'fermées' }}</h2>
+            <h2 id="titre-code">{{ promotion.archivee_le ? 'Année archivée' : `Inscriptions ${promotion.est_ouverte ? 'ouvertes' : 'fermées'}` }}</h2>
             <p v-if="estCommunaute">Les étudiants de toutes les écoles s'inscrivent sur <NuxtLink to="/staffs">la page des staffs</NuxtLink>.</p>
             <p v-else>Code à donner aux étudiants : <strong class="code">{{ promotion.code }}</strong></p>
             <form class="lien" @submit.prevent="regler({ lien_telegram: lien })">
@@ -123,14 +119,16 @@ const ETATS = { brouillon: 'À relire', relue: 'Relue, à publier', publiee: 'Pu
               </div>
               <button type="submit" class="bouton bouton-secondaire" :disabled="envoi || lien === promotion.lien_telegram">Enregistrer le lien</button>
             </form>
-            <button type="button" class="bouton bouton-discret" :disabled="envoi" @click="regler({ est_ouverte: !promotion.est_ouverte })">
+            <button v-if="!promotion.archivee_le" type="button" class="bouton bouton-discret" :disabled="envoi" @click="regler({ est_ouverte: !promotion.est_ouverte })">
               {{ promotion.est_ouverte ? 'Fermer les inscriptions' : 'Rouvrir les inscriptions' }}
             </button>
+            <ReglagesClasse :key="`${promotion.ecole}${promotion.classe}${promotion.archivee_le}`" :promotion="promotion" :envoi="envoi" @agir="agir" />
           </section>
 
           <section v-if="attente.length && !estPack" class="carte bloc" aria-labelledby="titre-attente">
             <h2 id="titre-attente">Demandes à vérifier ({{ attente.length }})</h2>
             <p class="aide">{{ estCommunaute ? 'Acceptez les étudiants en santé de cette année. Au moindre doute, appelez avant.' : 'Comparez les noms avec la liste de la classe avant d\'accepter.' }}</p>
+            <ListeClasse v-if="!estCommunaute" :promotion="id" :envoi="envoi" @agir="agir" />
             <ul class="lignes">
               <li v-for="i in attente" :key="i.id">
                 <span><strong>{{ i.nom }}</strong><br><span class="aide"><template v-if="i.ecole">{{ i.ecole }}, {{ i.filiere }}<br></template>{{ i.pseudonyme }} · {{ formaterDateHeure(i.cree_le) }}</span></span>
@@ -159,11 +157,8 @@ const ETATS = { brouillon: 'À relire', relue: 'Relue, à publier', publiee: 'Pu
               <p class="aide">
                 Ouvre le {{ formaterDateHeure(s.ouvre_le) }}<template v-if="s.ferme_le">, ferme le {{ formaterDateHeure(s.ferme_le) }}</template><template v-if="s.secondes_par_question"> · {{ s.secondes_par_question }} s par question</template><template v-if="s.duree_minutes"> · {{ s.duree_minutes }} minutes</template><template v-if="s.est_libre"> · extrait gratuit</template><template v-if="s.relue_par"> · relue par {{ s.relue_par }}</template>
               </p>
-              <ol v-if="lue === s.id" class="questions">
-                <li v-for="q in s.questions" :key="q.id">
-                  <LectureQuestion :question="q" />
-                </li>
-              </ol>
+              <p v-if="s.statut !== 'publiee' && s.questions.some(q => q.remarque)"><span class="pastille pastille-danger">Remarques du relecteur</span></p>
+              <QuestionsSerie v-if="lue === s.id" :serie="s" :envoi="envoi" @agir="agir" @corriger="editee = $event" />
               <form v-if="aConfirmer === `copier:${s.id}`" @submit.prevent="copier(s)">
                 <div class="champ">
                   <label :for="`copie-${s.id}`">Copier vers</label>
@@ -175,7 +170,7 @@ const ETATS = { brouillon: 'À relire', relue: 'Relue, à publier', publiee: 'Pu
                 </div>
               </form>
               <div v-else-if="aConfirmer.endsWith(s.id)" role="alert">
-                <p v-if="aConfirmer.startsWith('publier')">Une fois publiée, la série ne se modifie plus et les étudiants sont prévenus. Publier ?</p>
+                <p v-if="aConfirmer.startsWith('publier')">Une fois publiée, la série ne se modifie plus et les étudiants sont prévenus. Seule une question fausse pourra être retirée. Publier ?</p>
                 <p v-else>Ce brouillon sera supprimé pour toujours. Supprimer ?</p>
                 <div class="boutons">
                   <button type="button" class="bouton" :disabled="envoi" @click="aConfirmer.startsWith('publier') ? publier(s) : supprimer(s)">
@@ -188,7 +183,6 @@ const ETATS = { brouillon: 'À relire', relue: 'Relue, à publier', publiee: 'Pu
                 <button type="button" class="bouton bouton-secondaire" :aria-expanded="lue === s.id" @click="lue = lue === s.id ? null : s.id">
                   {{ lue === s.id ? 'Masquer les questions' : 'Lire les questions' }}
                 </button>
-                <button v-if="estRelecteur && s.statut === 'brouillon' && lue === s.id" type="button" class="bouton" :disabled="envoi" @click="relire(s)">Valider ces questions et leurs réponses</button>
                 <button v-if="estGestionnaire && s.statut === 'relue'" type="button" class="bouton" @click="aConfirmer = `publier:${s.id}`">Publier</button>
                 <button v-if="estGestionnaire && autres.length" type="button" class="bouton bouton-discret" :aria-label="`Copier « ${s.titre} » vers une autre promotion`" @click="cible = autres[0]!.id; aConfirmer = `copier:${s.id}`">Copier</button>
                 <template v-if="estGestionnaire && s.statut !== 'publiee'">
@@ -233,7 +227,6 @@ const ETATS = { brouillon: 'À relire', relue: 'Relue, à publier', publiee: 'Pu
 .serie { margin: 0; }
 .serie header { display: flex; flex-wrap: wrap; gap: 8px; justify-content: space-between; align-items: start; }
 .serie h3 { margin: 0; }
-.questions { display: grid; gap: 14px; padding-left: 1.4em; }
 .etudiants { padding: 4px 12px; }
 .matricule { white-space: nowrap; }
 .tableau td { vertical-align: middle; }

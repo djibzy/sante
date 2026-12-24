@@ -9,9 +9,34 @@ const inscriptions = ref<Inscription[] | null>(null)
 const series = ref<Record<string, SerieEtudiant[]>>({})
 const ecoles = ref<Ecole[]>([])
 const erreur = ref('')
+const { reserve, estGarde, garder } = useHorsLigne()
+const { adresse } = useOutils()
+const pro = adresse('professionnels')
+const enGarde = ref('') // l'exercice en train de se garder
+const refusGarde = reactive({ serie: '', texte: '' })
+const seGarde = (s: SerieEtudiant) => s.type === 'exercice' && ['ouverte', 'commencee', 'terminee'].includes(s.etat)
+async function garderHorsLigne(s: SerieEtudiant) {
+  enGarde.value = s.id
+  refusGarde.serie = ''
+  try {
+    await garder(s.id)
+  } catch (e) {
+    Object.assign(refusGarde, { serie: s.id, texte: messageErreur(e) })
+  } finally {
+    enGarde.value = ''
+  }
+}
 
 // Un pack montre son sommaire avant le paiement ; une classe s'ouvre quand on y est accepté.
 const montree = (i: Inscription) => i.acces === 'ouvert' || (i.promotion.genre === 'pack' && i.statut !== 'refusee')
+
+// Les années finies passent derrière celles en cours. La dernière année mène vers l'outil des
+// professionnels : un simple lien, aucune donnée ne passe d'un outil à l'autre.
+const rangees = computed(() => [...inscriptions.value ?? []].sort((a, b) => Number(a.archivee) - Number(b.archivee)))
+const presqueDiplome = computed(() => inscriptions.value?.some(i => i.statut === 'acceptee' && i.promotion.annee === 3 && i.promotion.genre !== 'pack'))
+function remplacer(suite: Inscription) {
+  inscriptions.value = inscriptions.value!.map(i => (i.id === suite.id ? suite : i))
+}
 
 async function charger() {
   try {
@@ -66,6 +91,7 @@ function precision(s: SerieEtudiant): string {
       <h1>Mon espace</h1>
       <div v-if="erreur" class="alerte alerte-erreur" role="alert">
         {{ erreur }} <button type="button" class="bouton bouton-discret" @click="erreur = ''; charger()">Réessayer</button>
+        <NuxtLink v-if="reserve.gardes.length" to="/hors-ligne" class="bouton">Mes exercices hors ligne</NuxtLink>
       </div>
       <p v-else-if="!inscriptions" class="aide" role="status">Chargement…</p>
       <div v-for="e in ecoles" :key="e.id" class="carte bloc">
@@ -83,16 +109,18 @@ function precision(s: SerieEtudiant): string {
         </div>
       </div>
 
-      <section v-for="i in inscriptions ?? []" :key="i.id" class="promotion">
+      <section v-for="i in rangees" :key="i.id" class="promotion">
         <header class="carte bloc">
           <h2>{{ nomPromotion(i.promotion) }}</h2>
+          <p v-if="i.archivee"><span class="pastille pastille-attente">Année terminée</span> <span class="aide">Vous pouvez encore réviser.</span></p>
           <p class="aide">{{ i.promotion.genre === 'pack' ? i.promotion.filiere : i.promotion.ecole }}</p>
           <template v-if="i.promotion.genre === 'pack'">
-            <CommentPayer :inscription="i" />
+            <CommentPayer :inscription="i" @declare="remplacer" />
             <div v-if="i.acces === 'ouvert'" class="boutons">
               <NuxtLink :to="suite(i.promotion.id).lien" class="bouton bouton-large">{{ suite(i.promotion.id).nom }}</NuxtLink>
               <NuxtLink v-if="suite(i.promotion.id).serie" :to="`/revision/${i.promotion.id}`" class="bouton bouton-secondaire">Réviser</NuxtLink>
               <NuxtLink :to="`/progression/${i.promotion.id}`" class="bouton bouton-secondaire">Ma progression</NuxtLink>
+              <NuxtLink :to="`/fiches/promotion/${i.promotion.id}`" class="bouton bouton-secondaire">Fiches de cours</NuxtLink>
             </div>
           </template>
           <p v-else-if="i.statut === 'en_attente'" class="alerte alerte-info" role="status">
@@ -114,6 +142,7 @@ function precision(s: SerieEtudiant): string {
               <NuxtLink v-if="suite(i.promotion.id).serie" :to="`/revision/${i.promotion.id}`">Réviser</NuxtLink>
               <NuxtLink :to="`/classement/${i.promotion.id}`">Classement</NuxtLink>
               <NuxtLink :to="`/progression/${i.promotion.id}`">Ma progression</NuxtLink>
+              <NuxtLink :to="`/fiches/promotion/${i.promotion.id}`">Fiches de cours</NuxtLink>
               <template v-if="i.promotion.genre === 'classe'">
                 <NuxtLink :to="`/exposes/${i.promotion.id}`">Exposés</NuxtLink>
                 <NuxtLink :to="`/staffs/${i.promotion.id}`">Staffs</NuxtLink>
@@ -133,6 +162,11 @@ function precision(s: SerieEtudiant): string {
                   <span class="aide">{{ nomSerie(s) }}<template v-if="s.est_libre && i.acces !== 'ouvert'"> · extrait gratuit</template></span>
                   <strong>{{ s.titre }}</strong>
                   <span class="aide">{{ precision(s) }}</span>
+                  <template v-if="seGarde(s)">
+                    <NuxtLink v-if="estGarde(s.id)" to="/hors-ligne" class="garde">Gardé hors ligne</NuxtLink>
+                    <button v-else type="button" class="garde" :disabled="!!enGarde" :aria-label="`Garder hors ligne : ${s.titre}`" @click="garderHorsLigne(s)">{{ enGarde === s.id ? 'Un instant…' : 'Garder hors ligne' }}</button>
+                    <span v-if="refusGarde.serie === s.id" class="aide danger" role="alert">{{ refusGarde.texte }}</span>
+                  </template>
                 </div>
                 <NuxtLink v-if="s.etat === 'ouverte' || s.etat === 'commencee'" :to="`/${s.type === 'examen' ? 'examens' : 'series'}/${s.id}`" class="bouton">
                   {{ s.etat === 'commencee' ? 'Reprendre' : 'Commencer' }}
@@ -146,12 +180,18 @@ function precision(s: SerieEtudiant): string {
           </template>
         </template>
       </section>
-      <p v-if="inscriptions?.length"><NuxtLink to="/rejoindre">Rejoindre une autre promotion</NuxtLink> · <NuxtLink to="/staffs">Les staffs</NuxtLink> · <NuxtLink to="/packs">Préparer mon examen</NuxtLink></p>
+      <div v-if="pro && presqueDiplome" class="carte bloc">
+        <h2>Diplôme en poche ?</h2>
+        <p>Faites-le vérifier et ouvrez votre espace professionnel : emplois, formations et échanges entre soignants.</p>
+        <a :href="`${pro}/bienvenue`" class="bouton bouton-secondaire">Ouvrir mon espace professionnel</a>
+      </div>
+      <p v-if="inscriptions?.length"><NuxtLink v-if="reserve.gardes.length || reserve.envois.length" to="/hors-ligne">Mes exercices hors ligne</NuxtLink><template v-if="reserve.gardes.length || reserve.envois.length"> · </template><NuxtLink to="/rejoindre">Rejoindre une autre promotion</NuxtLink> · <NuxtLink to="/staffs">Les staffs</NuxtLink> · <NuxtLink to="/packs">Préparer mon examen</NuxtLink><template v-if="pro"> · <a :href="`${pro}/formations`">Trouver une formation</a></template></p>
     </AccesCompte>
   </section>
 </template>
 
 <style scoped>
+.garde { justify-self: start; min-height: 36px; display: inline-flex; align-items: center; padding: 0; border: 0; background: none; color: var(--primaire-fonce); font: inherit; font-size: 0.9rem; font-weight: 650; text-decoration: underline; cursor: pointer; }
 .promotion { margin-bottom: 32px; }
 .promotion header p { margin: 0 0 10px; }
 .promotion header h2 { margin-bottom: 2px; }
