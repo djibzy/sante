@@ -106,7 +106,7 @@ def nomme_un_medicament(*textes: str) -> bool:
 
 
 def est_douteux(*textes: str) -> bool:
-    """À regarder par l'équipe. Un médicament aussi : la liste a pu grandir après l'ajout du produit."""
+    """À regarder par l'équipe ; un médicament ajouté avant que la liste le connaisse aussi."""
     return nomme_un_medicament(*textes) or any(_DOUTEUX.search(sans_accents(t)) for t in textes)
 
 
