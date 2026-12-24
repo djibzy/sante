@@ -4,7 +4,7 @@ import type { Activite, Affectation, PageAffectations, PageProfils, Profil } fro
 // Missions : qui fait quoi, où et quand. Une mission de terrain est liée à une activité et n'a
 // aucun texte libre. Le bénévole confirme depuis son espace ; changer le jour, l'heure ou
 // l'activité lui redemande sa confirmation.
-const { reference, campagne, chargerCampagne, erreurCampagne } = useCampagne()
+const { reference, campagne, chargerCampagne } = useCampagne()
 useSeoMeta({ title: 'Missions', robots: 'noindex' })
 const { appeler, telecharger } = useApiCampagnes()
 const { quandPret } = useMoi()
@@ -165,13 +165,12 @@ quandPret(async () => {
 </script>
 
 <template>
-  <section class="conteneur">
+  <div class="rubrique">
     <AccesRole :roles="COORDINATION">
-      <EnteteCampagne :campagne="campagne" :reference="reference" :erreur="erreurCampagne" />
       <div class="entete-page">
         <h2>Missions</h2>
         <div class="boutons">
-          <NuxtLink class="bouton bouton-secondaire" :to="`/campagnes/${reference}/presences`">Équipe et présences</NuxtLink>
+          <NuxtLink class="bouton bouton-secondaire" :to="adresseRubrique(reference, 'presences')">Équipe et présences</NuxtLink>
           <button type="button" class="bouton bouton-secondaire" :disabled="enLot" @click="attestationsEnLot">{{ enLot ? 'Préparation…' : 'Toutes les attestations (PDF)' }}</button>
           <button v-if="campagne?.ouverte && edite !== 'nouvelle'" type="button" class="bouton" @click="editer(null)">Confier une mission</button>
         </div>
@@ -184,7 +183,7 @@ quandPret(async () => {
         <h3>{{ courante ? `Mission de ${courante.benevole ?? 'ce bénévole'}` : 'Nouvelle mission' }}</h3>
         <p v-if="!activites.length" class="alerte alerte-info" role="note">
           Une mission se rattache à une activité (séance, formation, direct).
-          <NuxtLink :to="`/campagnes/${reference}/activites`">Ajoutez d'abord une activité</NuxtLink>.
+          <NuxtLink :to="adresseRubrique(reference, 'activites')">Ajoutez d'abord une activité</NuxtLink>.
         </p>
         <div class="grille-champs">
           <template v-if="!courante">
@@ -284,7 +283,7 @@ quandPret(async () => {
       </div>
       <div v-if="suivant" class="boutons suite"><button type="button" class="bouton bouton-secondaire" @click="lister(true)">Afficher la suite</button></div>
     </AccesRole>
-  </section>
+  </div>
 </template>
 
 <style scoped>

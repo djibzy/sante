@@ -10,7 +10,7 @@ import type { Analyse, Contenu, Fichier, LigneReseaux, ListeFichiers, Rattrapage
 // On dépose un dossier entier sans le trier : le navigateur mesure chaque fichier, le serveur
 // propose ses réseaux (vertical : TikTok, Reels, stories, statut WhatsApp…) et son jour (lu dans
 // « J16_Mer-16-dec »), et un tableau les montre avant l'envoi. Un même fichier ne part qu'une fois.
-const { reference, campagne, chargerCampagne, erreurCampagne } = useCampagne()
+const { reference, campagne, chargerCampagne } = useCampagne()
 useSeoMeta({ title: 'Fichiers', robots: 'noindex' })
 const { appeler, telecharger } = useApiCampagnes()
 const { quandPret, pilote } = useMoi()
@@ -357,9 +357,8 @@ quandPret(() => Promise.all([chargerCampagne(), charger()]), COORDINATION)
 </script>
 
 <template>
-  <section class="conteneur">
+  <div class="rubrique">
     <AccesRole :roles="COORDINATION">
-      <EnteteCampagne :campagne="campagne" :reference="reference" :erreur="erreurCampagne" />
       <h2>Fichiers</h2>
       <p class="rappel">
         Supports à diffuser, scripts, quiz, logos, preuves en totaux. Un fichier n'a pas d'adresse publique : il se télécharge ici, selon le rôle.
@@ -513,7 +512,7 @@ quandPret(() => Promise.all([chargerCampagne(), charger()]), COORDINATION)
       </div>
       </section>
     </AccesRole>
-  </section>
+  </div>
 </template>
 
 <style scoped>

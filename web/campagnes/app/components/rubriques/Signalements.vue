@@ -3,7 +3,7 @@ import type { PageSignalements, Signalement } from '~/types/campagnes'
 
 // Les problèmes signalés par les bénévoles : le pilotage les lit, répond et clôt. Le référent
 // des bénévoles ne les lit pas : un signalement peut le concerner.
-const { reference, campagne, chargerCampagne, erreurCampagne } = useCampagne()
+const { reference, campagne, chargerCampagne } = useCampagne()
 useSeoMeta({ title: 'Signalements', robots: 'noindex' })
 const { appeler } = useApiCampagnes()
 const { quandPret } = useMoi()
@@ -58,9 +58,8 @@ quandPret(() => Promise.all([chargerCampagne(), lister()]), PILOTAGE)
 </script>
 
 <template>
-  <section class="conteneur">
+  <div class="rubrique">
     <AccesRole :roles="PILOTAGE">
-      <EnteteCampagne :campagne="campagne" :reference="reference" :erreur="erreurCampagne" />
       <div class="entete-page">
         <h2>Signalements<template v-if="charge"> · {{ aTraiter }} à traiter</template></h2>
         <div class="champ filtre">
@@ -113,7 +112,7 @@ quandPret(() => Promise.all([chargerCampagne(), lister()]), PILOTAGE)
       </div>
       <div v-if="suivant" class="boutons suite"><button type="button" class="bouton bouton-secondaire" @click="lister(true)">Afficher la suite</button></div>
     </AccesRole>
-  </section>
+  </div>
 </template>
 
 <style scoped>

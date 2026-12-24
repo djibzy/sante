@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { Parcours, ProgressionParcours } from '~/types/campagnes'
 
-// Mon parcours, dans « Mon compte » : mon niveau et mes points dans chaque campagne, puis
+// Mon parcours, dans « Moi » : mon niveau et mes points dans chaque campagne, puis
 // l'historique de mes missions avec ce que chacune m'a rapporté. Tout est recalculé par le
 // serveur à chaque lecture ; rien des autres bénévoles.
 const { appeler } = useApiCampagnes()
@@ -71,14 +71,14 @@ onMounted(async () => {
         </dl>
         <p v-if="c.preuves_manquantes" class="aide rappel-preuve">
           {{ pluriel(c.preuves_manquantes, 'publication') }} sans preuve.
-          <NuxtLink to="/benevole/digital">Envoyer mes preuves</NuxtLink>
+          <NuxtLink to="/benevole/aujourdhui">Écrire mes vues</NuxtLink>
         </p>
       </article>
 
       <h3 class="titre-historique">Mon historique</h3>
       <p v-if="!parcours.historique.length" class="aide">
-        Pas encore de mission. Votre référent vous en confiera ; vous pouvez aussi prendre une
-        publication dans <NuxtLink to="/benevole/digital">les missions digitales</NuxtLink>.
+        Pas encore de mission. Votre première publication vous attend dans
+        <NuxtLink to="/benevole/aujourdhui">Aujourd'hui</NuxtLink>.
       </p>
       <ol v-else class="historique">
         <li v-for="h in historique" :key="h.id" class="ligne-historique">
@@ -95,7 +95,6 @@ onMounted(async () => {
       </button>
       <p v-if="tout && parcours.historique_tronque" class="aide">Seules les 100 missions les plus récentes sont montrées.</p>
       <p class="aide regle">{{ parcours.regle }} Niveaux : {{ parcours.niveaux.map(n => `${n.libelle} dès ${n.seuil} point${n.seuil > 1 ? 's' : ''}`).join(', ') }}. Les missions annulées ne comptent pas ; tout est effacé avec les missions à la fin de la conservation.</p>
-      <NuxtLink to="/benevole" class="bouton bouton-secondaire">Mes missions à venir et mon attestation</NuxtLink>
     </template>
   </div>
 </template>

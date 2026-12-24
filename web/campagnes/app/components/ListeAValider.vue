@@ -4,8 +4,8 @@ import type { Campagne, Contenu, PageReleves, Plan, Releve, TableauDigital } fro
 // Tout ce qui attend la main de la direction, sur une seule liste et en mots simples : les textes
 // à valider (un clic chacun) et les relevés du soir (un par un, ou tous d'un coup). Les pages
 // « Contenus » et « Relevés » gardent le détail (versions, captures, motifs de refus).
-const props = defineProps<{ campagne: Campagne; reference: string; demandes?: number }>()
-const emit = defineEmits<{ change: [] }>()
+const props = defineProps<{ campagne: Campagne; reference: string }>()
+const emit = defineEmits<{ change: []; compte: [n: number] }>()
 const { appeler } = useApiCampagnes()
 const { referentiel, chargerReferentiel } = useReferentiel()
 const { a } = useMoi()
@@ -77,7 +77,7 @@ async function valider(c: Contenu) {
 const libelleMesure = (cle: string) => referentiel.value?.mesures[cle] ?? cle
 const resume = (r: Releve) => Object.entries(r.mesures)
   .filter(([, v]) => v !== null)
-  .map(([cle, v]) => `${lireComptage(v)} ${libelleMesure(cle).toLowerCase()}`)
+  .map(([cle, v]) => `${lireComptage(v)} ${libelleMesure(cle).replace(' (nombre)', '').toLowerCase()}`)
   .join(', ') || 'aucun chiffre'
 
 async function confirmer(liste: Releve[]) {
@@ -117,18 +117,22 @@ async function accorder(p: Plan, accepte: boolean) {
   }
 }
 
-const rien = computed(() => charge.value && !missions.value.length && !contenus.value.length && !releves.value.length && !props.demandes)
+// Rien à valider : la carte ne s'affiche pas. Deux textes et cinq relevés d'abord ; le reste sur demande.
+const nombreAValider = computed(() => props.campagne.ouverte ? missions.value.length + contenus.value.length + releves.value.length : 0)
+watch(nombreAValider, n => emit('compte', n))
+const tousLesTextes = ref(false)
+const tousLesReleves = ref(false)
+const textesVus = computed(() => tousLesTextes.value ? contenus.value : contenus.value.slice(0, 2))
+const relevesVus = computed(() => tousLesReleves.value ? releves.value : releves.value.slice(0, 5))
 
 onMounted(charger)
 </script>
 
 <template>
-  <div class="carte fiche a-valider">
+  <div v-if="nombreAValider || erreur || message" class="carte fiche a-valider">
     <h2>À valider</h2>
     <div v-if="erreur" class="alerte alerte-erreur" role="alert">{{ erreur }}</div>
     <div v-if="message" class="alerte alerte-succes" role="status">{{ message }}</div>
-    <p v-if="!charge && !erreur" class="aide" role="status">Chargement…</p>
-    <p v-if="rien" class="aide">Rien n'attend votre validation.</p>
 
     <section v-if="missions.length && campagne.ouverte">
       <h3>Missions à publier ({{ missions.length }})</h3>
@@ -153,7 +157,7 @@ onMounted(charger)
       <h3>Textes à valider ({{ contenus.length }})</h3>
       <p class="aide">Un bénévole ne reçoit un texte qu'une fois que vous avez confirmé qu'il est juste. Lisez-le, puis validez.</p>
       <ul class="liste">
-        <li v-for="c in contenus" :key="c.id" class="ligne-texte">
+        <li v-for="c in textesVus" :key="c.id" class="ligne-texte">
           <div class="tete">
             <strong>{{ c.titre }}</strong>
             <span class="aide">{{ c.prevu_le ? `prévu le ${jourLong(c.prevu_le)}` : 'sans date' }}<template v-if="c.version > 1"> · version {{ c.version }}, corrigée depuis la dernière validation</template></span>
@@ -165,10 +169,11 @@ onMounted(charger)
           </div>
           <div class="boutons">
             <button type="button" class="bouton bouton-petit" :disabled="envoi || !peutValider(c)" @click="valider(c)">Valider ce texte</button>
-            <NuxtLink :to="`/campagnes/${reference}/contenus`" class="bouton bouton-discret">Corriger</NuxtLink>
+            <NuxtLink :to="adresseRubrique(reference, 'textes')" class="bouton bouton-discret">Corriger</NuxtLink>
           </div>
         </li>
       </ul>
+      <button v-if="contenus.length > 2" type="button" class="bouton bouton-discret" :aria-expanded="tousLesTextes" @click="tousLesTextes = !tousLesTextes">{{ tousLesTextes ? 'Montrer moins' : `Voir les ${contenus.length - 2} autres textes` }}</button>
     </section>
 
     <section v-if="releves.length && campagne.ouverte">
@@ -179,10 +184,10 @@ onMounted(charger)
       </p>
       <div class="boutons">
         <button type="button" class="bouton" :disabled="envoi" @click="confirmer(releves)">Tout confirmer ({{ releves.length }})</button>
-        <NuxtLink :to="`/campagnes/${reference}/releves`" class="bouton bouton-discret">Voir le détail ou en écarter un</NuxtLink>
+        <NuxtLink :to="adresseRubrique(reference, 'releves')" class="bouton bouton-discret">Voir le détail ou en écarter un</NuxtLink>
       </div>
       <ul class="liste">
-        <li v-for="r in releves" :key="r.id" class="ligne-releve">
+        <li v-for="r in relevesVus" :key="r.id" class="ligne-releve">
           <span>
             <strong>{{ r.benevole }}</strong> · {{ r.nom_reseau }} · {{ resume(r) }}
             <a v-if="r.lien_publication" :href="r.lien_publication" target="_blank" rel="noopener noreferrer">voir</a>
@@ -190,12 +195,7 @@ onMounted(charger)
           <button type="button" class="bouton bouton-discret" :disabled="envoi" @click="confirmer([r])">Confirmer</button>
         </li>
       </ul>
-    </section>
-
-    <section v-if="demandes">
-      <h3>Personnes qui veulent devenir bénévoles ({{ demandes }})</h3>
-      <p class="aide">Elles ont demandé à rejoindre la campagne. Rien ne leur est ouvert avant votre accord.</p>
-      <NuxtLink :to="`/acces?onglet=demandes&campagne=${reference}`" class="bouton bouton-secondaire bouton-petit">Répondre</NuxtLink>
+      <button v-if="releves.length > 5" type="button" class="bouton bouton-discret" :aria-expanded="tousLesReleves" @click="tousLesReleves = !tousLesReleves">{{ tousLesReleves ? 'Montrer moins' : `Voir les ${releves.length - 5} autres` }}</button>
     </section>
   </div>
 </template>

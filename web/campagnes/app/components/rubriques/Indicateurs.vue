@@ -4,7 +4,7 @@ import type { Cellule, Comptage, Indicateur, TableauIndicateurs } from '~/types/
 // Les indicateurs de la campagne : ce qu'elle mesure, avec quelle définition, d'après quelle
 // source, pour quelle cible, semaine par semaine. Certains se calculent sur ce que l'outil sait
 // déjà ; les autres se saisissent. Toujours des totaux, jamais une personne ni un résultat.
-const { reference, campagne, chargerCampagne, erreurCampagne } = useCampagne()
+const { reference, campagne, chargerCampagne } = useCampagne()
 useSeoMeta({ title: 'Indicateurs', robots: 'noindex' })
 const { appeler } = useApiCampagnes()
 const { quandPret, pilote } = useMoi()
@@ -126,9 +126,8 @@ quandPret(() => Promise.all([chargerCampagne(), charger()]), COORDINATION)
 </script>
 
 <template>
-  <section class="conteneur">
+  <div class="rubrique">
     <AccesRole :roles="COORDINATION">
-      <EnteteCampagne :campagne="campagne" :reference="reference" :erreur="erreurCampagne" />
       <div class="entete-page">
         <h2>Indicateurs</h2>
         <button v-if="definissable && edite !== 'nouveau'" type="button" class="bouton" @click="editer(null)">Ajouter un indicateur</button>
@@ -143,7 +142,7 @@ quandPret(() => Promise.all([chargerCampagne(), charger()]), COORDINATION)
         </p>
         <p v-if="!tableau.semaines.length" class="alerte alerte-info" role="note">
           Donnez ses dates à la campagne : les semaines se comptent depuis son début.
-          <NuxtLink v-if="pilote" :to="`/campagnes/${reference}/cadrage`">Modifier le cadrage</NuxtLink>
+          <NuxtLink v-if="pilote" :to="adresseRubrique(reference, 'cadrage')">Modifier le cadrage</NuxtLink>
         </p>
 
         <div v-if="!tableau.indicateurs.length" class="carte fiche">
@@ -256,7 +255,7 @@ quandPret(() => Promise.all([chargerCampagne(), charger()]), COORDINATION)
         </p>
       </template>
     </AccesRole>
-  </section>
+  </div>
 </template>
 
 <style scoped>

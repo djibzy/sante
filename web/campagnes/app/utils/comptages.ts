@@ -24,6 +24,18 @@ export function lireCumul(cumul: Cumul): string {
   return `moins de ${5 * Math.max(cumul.petits, 1)}`
 }
 
+/** La somme de plusieurs totaux, avec les mêmes réserves que chacun. */
+export function sommeCumuls(cumuls: Cumul[]): Cumul {
+  const somme = (cle: 'minimum_connu' | 'petits' | 'non_mesures' | 'parts') => cumuls.reduce((n, c) => n + c[cle], 0)
+  const exact = cumuls.length > 0 && cumuls.every(c => c.exact)
+  const total: Cumul = {
+    valeur: exact ? cumuls.reduce((n, c) => n + (c.valeur ?? 0), 0) : null,
+    minimum_connu: somme('minimum_connu'), petits: somme('petits'), non_mesures: somme('non_mesures'), parts: somme('parts'),
+    exact, affichage: '',
+  }
+  return { ...total, affichage: lireCumul(total) }
+}
+
 /** Pourquoi le total n'est pas exact, en clair. */
 export function reserveCumul(cumul: Cumul): string {
   if (cumul.exact || cumul.parts === 0) return ''

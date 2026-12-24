@@ -14,10 +14,10 @@ l'équipe.
 ## Chaque jour
 
 1. Ouvrez **Aujourd'hui**. La publication du jour y est, avec son texte et sa vidéo ou son image.
-2. Touchez **Copier le texte**, téléchargez la vidéo ou l'image si vous ne l'avez pas encore.
-3. Publiez sur votre compte, sans changer le texte.
-4. Revenez et touchez **J'ai publié**. C'est tout. Les chiffres (vues, partages) s'ajoutent plus
-   tard, si l'équipe vous le demande, avec une capture d'écran de votre publication.
+2. Touchez **Publier sur Facebook** (ou votre réseau) : le texte est copié et le téléphone vous
+   propose l'application. Collez le texte, sans le changer, et publiez sur votre compte.
+3. Revenez et touchez **Oui, c'est publié**. C'est tout.
+4. Le soir, le même écran vous demande combien de vues : un chiffre suffit.
 
 ## Les règles
 
@@ -31,12 +31,13 @@ l'équipe.
 
 ## Si ça ne marche pas
 
-- **Pas de réseau** : publiez plus tard ; touchez « J'ai publié » quand le réseau revient.
+- **Pas de réseau** : publiez plus tard ; si vous avez touché « Oui, c'est publié » sans réseau, l'outil
+  le garde et l'envoie seul quand le réseau revient.
 - **Mot de passe oublié** : écrivez à votre responsable des bénévoles ; l'équipe vous redonne l'accès.
-- **Un problème** (comportement, message inquiétant) : **Signaler un problème**, en bas de
-  l'écran. Seule la direction le lit.
+- **Un problème** (comportement, message inquiétant) : **Moi**, puis
+  **Signaler un problème**. Seule la direction le lit.
 
 ## À la fin
 
 Votre **attestation** se débloque selon les jours où vous avez publié. Elle se télécharge en PDF
-dans **Mes missions**. Merci de passer le relais !
+dans **Moi**. Merci de passer le relais !

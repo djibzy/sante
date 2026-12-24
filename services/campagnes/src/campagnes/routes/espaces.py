@@ -239,7 +239,7 @@ def _mission_digitale(mission: Affectation) -> dict[str, Any]:
         "id": mission.id,
         "plan_id": mission.plan_id,
         "offre_id": mission.offre_id,
-        "titre": mission.titre,
+        "titre": vues.titre_sans_reseau(mission.titre, offre.reseau),
         "jour": mission.jour,
         "statut": mission.statut,
         "libelle_statut": LIBELLES_MISSION[StatutMission(mission.statut)],

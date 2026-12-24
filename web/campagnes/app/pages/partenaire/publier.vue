@@ -35,7 +35,7 @@ quandPret(async () => {
           <p v-if="!campagne.ouverte" class="alerte alerte-info" role="note">Cette campagne est clôturée : plus de nouvelle mission.</p>
           <FormulairePublication
             v-else :reference="campagne.reference" :debut="campagne.debut_le" :fin="campagne.fin_le"
-            :relecture="campagne.relecture_clinique_requise"
+            :relecture="campagne.relecture_clinique_requise" partenaire
           />
           <p><NuxtLink :to="`/bibliotheque?campagne=${campagne.reference}`">Voir la Bibliothèque de la campagne</NuxtLink></p>
         </template>

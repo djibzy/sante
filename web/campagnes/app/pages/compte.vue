@@ -138,15 +138,11 @@ onMounted(async () => {
         <p v-if="moi?.libelle_role" class="aide">Dans Campagnes : {{ moi.libelle_role }}<template v-if="moi.casquette_benevole && moi.role !== 'benevole'"> et bénévole</template>.</p>
         <p class="aide">Ce compte est le même pour tous les services de Yasal Santé.</p>
         <nav class="sommaire" aria-label="Rubriques de mon compte">
-          <a v-if="benevole" href="#mes-missions">Mes missions</a>
+          <NuxtLink v-if="benevole" to="/benevole">Mes publications et mon attestation</NuxtLink>
           <a href="#securite">Sécurité</a>
           <a href="#confidentialite">Confidentialité</a>
         </nav>
       </div>
-      <section v-if="benevole" id="mes-missions" class="carte" aria-labelledby="titre-mes-missions">
-        <h2 id="titre-mes-missions">Mes missions et ma progression</h2>
-        <MonParcours />
-      </section>
       <h2 id="securite" class="titre-rubrique">Sécurité</h2>
       <form class="carte" @submit.prevent="changer">
         <h2>Changer mon mot de passe</h2>

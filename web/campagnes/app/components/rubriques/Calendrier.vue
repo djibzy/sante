@@ -4,7 +4,7 @@ import type { Objectif, Plan, TableauDigital } from '~/types/campagnes'
 // Missions digitales : le plan du jour (les publications proposées), les cibles et la synthèse.
 // Ce sont des déclarations de bénévoles sur leurs propres publications : aucune connexion aux
 // réseaux. « Déclaré » n'est pas « relu ».
-const { reference, campagne, chargerCampagne, erreurCampagne } = useCampagne()
+const { reference, campagne, chargerCampagne } = useCampagne()
 useSeoMeta({ title: 'Digital', robots: 'noindex' })
 const { appeler } = useApiCampagnes()
 const { quandPret, pilote, a } = useMoi()
@@ -120,9 +120,8 @@ quandPret(async () => {
 </script>
 
 <template>
-  <section class="conteneur">
+  <div class="rubrique">
     <AccesRole :roles="COORDINATION">
-      <EnteteCampagne :campagne="campagne" :reference="reference" :erreur="erreurCampagne" />
       <div v-if="erreur" class="alerte alerte-erreur" role="alert">{{ erreur }}</div>
       <div v-if="message" class="alerte alerte-succes" role="status">{{ message }}</div>
 
@@ -131,7 +130,7 @@ quandPret(async () => {
         <div class="tuiles">
           <div class="carte tuile"><span class="chiffre">{{ tableau.synthese.missions.choisies }}</span><span>mission{{ tableau.synthese.missions.choisies > 1 ? 's' : '' }} choisie{{ tableau.synthese.missions.choisies > 1 ? 's' : '' }}</span></div>
           <div class="carte tuile"><span class="chiffre">{{ tableau.synthese.missions.declarees }}</span><span>relevé{{ tableau.synthese.missions.declarees > 1 ? 's' : '' }} déclaré{{ tableau.synthese.missions.declarees > 1 ? 's' : '' }}</span></div>
-          <NuxtLink :to="`/campagnes/${reference}/releves`" class="carte tuile">
+          <NuxtLink :to="adresseRubrique(reference, 'releves')" class="carte tuile">
             <span class="chiffre">{{ tableau.synthese.missions.a_relire }}</span><span>à relire</span>
           </NuxtLink>
           <div class="carte tuile"><span class="chiffre">{{ tableau.synthese.missions.relues }}</span><span>relu{{ tableau.synthese.missions.relues > 1 ? 's' : '' }}</span></div>
@@ -190,7 +189,7 @@ quandPret(async () => {
                 <button type="button" class="bouton bouton-petit" :disabled="envoi" @click="accorder(p, true)">Donner mon accord et publier</button>
                 <button type="button" class="bouton bouton-discret" :disabled="envoi" @click="accorder(p, false)">Renvoyer à son auteur</button>
               </template>
-              <button v-if="p.statut === 'publie'" type="button" class="bouton bouton-discret" :disabled="envoi" @click="changerStatut(p, 'ferme')">Fermer aux nouveaux choix</button>
+              <button v-if="p.statut === 'publie' && p.etat !== 'ferme'" type="button" class="bouton bouton-discret" :disabled="envoi" @click="changerStatut(p, 'ferme')">Fermer aux nouveaux choix</button>
               <button v-if="p.statut === 'ferme'" type="button" class="bouton bouton-discret" :disabled="envoi" @click="changerStatut(p, 'publie')">Rouvrir</button>
               <BoutonSupprimer
                 :envoi="envoi" question="Supprimer ce plan ?"
@@ -201,7 +200,7 @@ quandPret(async () => {
         </template>
       </div>
     </AccesRole>
-  </section>
+  </div>
 </template>
 
 <style scoped>

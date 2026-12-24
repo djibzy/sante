@@ -4,7 +4,7 @@ import type { Activite, Affectation, PageAffectations, ResultatEquipe, ResultatP
 // Équipe et présences : confier la même mission à toute une équipe, imprimer la feuille de
 // présence d'une activité, puis noter d'un coup qui était là. Une mission confiée ici se voit
 // et se modifie ensuite dans « Missions », comme les autres.
-const { reference, campagne, chargerCampagne, erreurCampagne } = useCampagne()
+const { reference, campagne, chargerCampagne } = useCampagne()
 useSeoMeta({ title: 'Équipe et présences', robots: 'noindex' })
 const { appeler, telecharger } = useApiCampagnes()
 const { quandPret } = useMoi()
@@ -151,9 +151,8 @@ quandPret(async () => {
 </script>
 
 <template>
-  <section class="conteneur">
+  <div class="rubrique">
     <AccesRole :roles="COORDINATION">
-      <EnteteCampagne :campagne="campagne" :reference="reference" :erreur="erreurCampagne" />
       <h2>Équipe et présences</h2>
       <p class="rappel">Pour une formation ou une séance : confier la même mission à toute une équipe, imprimer la feuille de présence, puis noter d'un coup qui était là.</p>
       <div v-if="erreur" class="alerte alerte-erreur" role="alert">{{ erreur }}</div>
@@ -165,7 +164,7 @@ quandPret(async () => {
           <option value="" disabled>Choisir…</option>
           <option v-for="a in activites.filter(x => x.statut !== 'annulee')" :key="a.id" :value="a.id">{{ a.titre }}<template v-if="a.nature !== 'terrain'"> ({{ a.libelle_nature.toLowerCase() }})</template> – {{ jourLong(a.jour) }}</option>
         </select>
-        <span v-if="!activites.length" class="aide"><NuxtLink :to="`/campagnes/${reference}/activites`">Ajoutez d'abord une activité</NuxtLink>.</span>
+        <span v-if="!activites.length" class="aide"><NuxtLink :to="adresseRubrique(reference, 'activites')">Ajoutez d'abord une activité</NuxtLink>.</span>
       </div>
 
       <template v-if="activite">
@@ -223,7 +222,7 @@ quandPret(async () => {
         </form>
       </template>
     </AccesRole>
-  </section>
+  </div>
 </template>
 
 <style scoped>

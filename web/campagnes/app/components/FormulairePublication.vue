@@ -7,8 +7,8 @@ import type { AnalyseFichierKit, ContenuValide, LectureDossier, Plan } from '~/t
 // les comptes à identifier, et l'aperçu de ce que le bénévole recevra. Chaque fichier est classé
 // tout seul d'après sa forme (vertical : TikTok, Reels, stories, statut ; carré : publication
 // Facebook et Instagram) : les réseaux qui l'acceptent se cochent d'eux-mêmes, et un réseau coché
-// qu'aucun fichier ne sert est signalé. Un bouton envoie ; « Programmer » et « Brouillon » attendent derrière
-// la flèche. L'API décide si la mission s'ouvre tout de suite (le propriétaire, une direction qui
+// qu'aucun fichier ne sert est signalé. Deux boutons : envoyer maintenant, ou
+// programmer ; tout ce qui n'est pas indispensable est dans « Options ». L'API décide si la mission s'ouvre tout de suite (le propriétaire, une direction qui
 // publie seule) ou si elle attend l'accord du propriétaire.
 const props = defineProps<{
   reference: string
@@ -19,6 +19,10 @@ const props = defineProps<{
   textes?: ContenuValide[]
   // Les réseaux cochés d'avance (« reseau|format »), ceux de la dernière mission.
   reseauxParDefaut?: string[]
+  // Le mot-dièse de la campagne, écrit d'avance.
+  motDiese?: string
+  // Un partenaire : sa publication part à YASAL, qui donne son accord.
+  partenaire?: boolean
 }>()
 const emit = defineEmits<{ publiee: [plan: Plan] }>()
 const { appeler } = useApiCampagnes()
@@ -32,7 +36,6 @@ const erreur = ref('')
 const envoi = ref(false)
 const progression = ref('')
 const publiee = ref<Plan | null>(null)
-const menu = ref(false)
 const champFichier = ref<HTMLInputElement | null>(null)
 
 type Quand = 'maintenant' | 'programmer'
@@ -41,7 +44,7 @@ interface Compte { nom: string; reseau: string }
 const VIDE = () => ({
   source: 'nouveau' as 'nouveau' | 'existant',
   contenu: '',
-  titre: '', texte: '', motsCles: '', consignes: '',
+  titre: '', texte: '', motsCles: props.motDiese ?? '', consignes: '',
   reseaux: [] as string[],
   formats: {} as Record<string, string>,
   legendes: {} as Record<string, string>,
@@ -403,7 +406,7 @@ const horairesOuverts = ref(false)
 const dernierJour = computed(() => dates.value.fin ?? dates.value.jour)
 const fermeLe = computed(() => `${dernierJour.value}T${fiche.heureFermeture || HEURE_FERMETURE}:00Z`)
 const horaires = computed(() => ({
-  ouverture: fiche.quand === 'maintenant' ? 'Dès l\'envoi' : `${jourLong(dates.value.jour)} à ${heureCourte(fiche.heure)}`,
+  ouverture: fiche.quand === 'maintenant' ? (props.partenaire ? 'Dès l\'accord de YASAL' : 'Dès l\'envoi') : `${jourLong(dates.value.jour)} à ${heureCourte(fiche.heure)}`,
   fermeture: `${jourLong(dernierJour.value)} à ${heureCourte(fiche.heureFermeture || HEURE_FERMETURE)}`,
   preuves: fiche.rapports
     ? `${jourLong(fiche.rapports)} à ${heureCourte(fiche.heureRapports || HEURE_FIN_RAPPORTS)}`
@@ -411,14 +414,15 @@ const horaires = computed(() => ({
 }))
 const resume = computed(() => {
   const n = fiche.reseaux.length
-  const quand = fiche.quand === 'maintenant' ? 'tout de suite' : `le ${jourLong(dates.value.jour)} à ${fiche.heure}`
+  const quand = fiche.quand === 'maintenant' ? (props.partenaire ? 'dès l\'accord de YASAL' : 'tout de suite') : `le ${jourLong(dates.value.jour)} à ${fiche.heure}`
   const k = fichiers.value.length
   return `${k ? `${k} fichier${k > 1 ? 's' : ''} · ` : ''}${n} réseau${n > 1 ? 'x' : ''} · les bénévoles le reçoivent ${quand}${dates.value.fin ? `, jusqu'au ${jourLong(dates.value.fin)}` : ''}`
 })
-const libelleEnvoi = computed(() => fiche.quand === 'maintenant' ? 'Envoyer aux bénévoles' : 'Programmer')
+const libelleEnvoi = computed(() => props.partenaire
+  ? 'Envoyer à YASAL pour accord'
+  : fiche.quand === 'maintenant' ? 'Envoyer maintenant' : 'Programmer')
 function programmer() {
   fiche.quand = 'programmer'
-  menu.value = false
   if (fiche.jour === aujourdHui() && heurePassee.value) {
     const demain = lendemain(aujourdHui())
     if (!props.fin || demain <= props.fin) fiche.jour = demain
@@ -433,7 +437,7 @@ function manque(brouillon: boolean): string {
   if (!fiche.reseaux.length && !dossierLu.value) return 'Choisissez au moins un réseau.'
   if (brouillon) return ''
   if (fiche.quand === 'programmer' && (!fiche.jour || !fiche.heure)) return 'Choisissez le jour et l\'heure.'
-  if (heurePassee.value) return 'Cette heure est déjà passée : choisissez une heure à venir, ou « Tout de suite ».'
+  if (heurePassee.value) return 'Cette heure est déjà passée : choisissez une heure à venir, ou « Plutôt tout de suite ».'
   if (fiche.plusieursJours && !fiche.fin) return 'Choisissez jusqu\'à quel jour la mission reste ouverte.'
   if (!fiche.heureFermeture) return 'Choisissez l\'heure de fermeture.'
   if (new Date(fermeLe.value).getTime() <= (dates.value.ouvre ? new Date(dates.value.ouvre).getTime() : Date.now())) {
@@ -452,7 +456,6 @@ const titre = computed(() => {
 
 async function publier(brouillon = false) {
   erreur.value = ''
-  menu.value = false
   const m = manque(brouillon)
   if (m) {
     erreur.value = m
@@ -676,33 +679,40 @@ const message = computed(() => {
                   :aria-expanded="legendesOuvertes.includes(cle)"
                   @click="legendesOuvertes.includes(cle) ? (legendesOuvertes = legendesOuvertes.filter(x => x !== cle)) : legendesOuvertes.push(cle)"
                 >
-                  {{ fiche.legendes[cle] ? 'Légende adaptée ✓' : 'Adapter la légende' }}
+                  {{ fiche.legendes[cle] ? 'Adapté ✓' : 'Adapter' }}
+                  <span class="visuellement-cache"> la légende et le lien pour {{ nomReseau(cle) }}</span>
                 </button>
               </div>
               <p v-if="probleme(cle)" class="signalement" role="status">
                 ⚠ {{ probleme(cle)!.texte }}
                 <button v-if="probleme(cle)!.format" type="button" class="bouton-texte" @click="changerFormat(cle, probleme(cle)!.format!)">Passer en {{ nomFormat(probleme(cle)!.format!) }}</button>
               </p>
-              <div v-if="fiche.source === 'nouveau'" class="champ lien-compte">
-                <label :for="`pub-lien-${cle}`" class="visuellement-cache">Lien de votre compte {{ nomReseau(cle) }}</label>
-                <input :id="`pub-lien-${cle}`" v-model="fiche.liensComptes[cle]" type="url" inputmode="url" maxlength="1500" :placeholder="`Lien de votre compte ${nomReseau(cle)} (facultatif)`">
-              </div>
               <div v-if="legendesOuvertes.includes(cle) && fiche.source === 'nouveau'" class="champ">
                 <label :for="`pub-legende-${cle}`">Légende pour {{ nomReseau(cle) }}</label>
                 <textarea :id="`pub-legende-${cle}`" v-model="fiche.legendes[cle]" rows="2" maxlength="200" :placeholder="fiche.texte || 'Une version plus courte, un autre ton…'" />
                 <span class="aide">Vide : le message ci-dessus.</span>
               </div>
+              <div v-if="legendesOuvertes.includes(cle) && fiche.source === 'nouveau'" class="champ lien-compte">
+                <label :for="`pub-lien-${cle}`" class="visuellement-cache">Lien de votre compte {{ nomReseau(cle) }}</label>
+                <input :id="`pub-lien-${cle}`" v-model="fiche.liensComptes[cle]" type="url" inputmode="url" maxlength="1500" :placeholder="`Lien de votre compte ${nomReseau(cle)} (facultatif)`">
+              </div>
             </li>
           </ul>
-          <div v-if="fiche.source === 'nouveau' && !fiche.reseaux.includes('tiktok')" class="champ lien-compte">
-            <label for="pub-lien-tiktok-relais">Votre compte TikTok, ajouté aux statuts WhatsApp et aux relais</label>
-            <input id="pub-lien-tiktok-relais" v-model="fiche.liensComptes.tiktok" type="url" inputmode="url" maxlength="1500" placeholder="https://www.tiktok.com/@votrecompte (facultatif)">
-          </div>
         </section>
 
+        <details class="carte bloc plus">
+          <summary>Options <span class="aide">titre, consignes, comptes à identifier, horaires</span></summary>
+          <div class="champ">
+            <label for="pub-titre">Titre de la mission</label>
+            <input id="pub-titre" v-model="fiche.titre" type="text" maxlength="200" :placeholder="titre">
+          </div>
+          <div class="champ">
+            <label for="pub-consignes">Consignes aux bénévoles</label>
+            <input id="pub-consignes" v-model="fiche.consignes" type="text" maxlength="200" placeholder="Publiez la vidéo avec la légende, sans la modifier.">
+          </div>
         <!-- Les comptes à identifier -->
-        <section class="carte bloc" aria-labelledby="pub-comptes">
-          <h3 id="pub-comptes">Comptes à identifier</h3>
+        <section class="bloc-option" aria-labelledby="pub-comptes">
+          <h4 id="pub-comptes">Comptes à identifier</h4>
           <p class="aide">Les pages publiques à citer : le ministère, vos partenaires, votre page. Jamais une personne sans son accord.</p>
           <ul v-if="fiche.comptes.length" class="comptes">
             <li v-for="(c, i) in fiche.comptes" :key="`${c.reseau}-${c.nom}`">
@@ -721,17 +731,48 @@ const message = computed(() => {
             <button type="button" class="bouton bouton-secondaire bouton-petit" @click="ajouterCompte">Ajouter</button>
           </div>
         </section>
-
-        <details class="carte bloc plus">
-          <summary>Plus d'options : titre, consignes</summary>
-          <div class="champ">
-            <label for="pub-titre">Titre de la mission</label>
-            <input id="pub-titre" v-model="fiche.titre" type="text" maxlength="200" :placeholder="titre">
+          <div v-if="fiche.source === 'nouveau' && !fiche.reseaux.includes('tiktok')" class="champ lien-compte">
+            <label for="pub-lien-tiktok-relais">Votre compte TikTok, ajouté aux statuts WhatsApp et aux relais</label>
+            <input id="pub-lien-tiktok-relais" v-model="fiche.liensComptes.tiktok" type="url" inputmode="url" maxlength="1500" placeholder="https://www.tiktok.com/@votrecompte (facultatif)">
           </div>
-          <div class="champ">
-            <label for="pub-consignes">Consignes aux bénévoles</label>
-            <input id="pub-consignes" v-model="fiche.consignes" type="text" maxlength="200" placeholder="Publiez la vidéo avec la légende, sans la modifier.">
+          <section class="bloc-option">
+          <label class="case">
+            <input v-model="fiche.plusieursJours" type="checkbox">
+            <span>Laisser ouverte plusieurs jours</span>
+          </label>
+          <div v-if="fiche.plusieursJours" class="champ">
+            <label for="pub-fin">Jusqu'au</label>
+            <ChampDate id="pub-fin" v-model="fiche.fin" :min="dates.jour" :max="fin ?? undefined" />
           </div>
+          <section class="horaires" aria-labelledby="pub-horaires">
+            <h4 id="pub-horaires">Horaires <span class="aide">(heure de Bamako)</span></h4>
+            <dl>
+              <div><dt>Ouverture</dt><dd>{{ horaires.ouverture }}</dd></div>
+              <div><dt>Fermeture</dt><dd>{{ horaires.fermeture }}</dd></div>
+              <div><dt>Preuves jusqu'au</dt><dd>{{ horaires.preuves }}</dd></div>
+            </dl>
+            <button type="button" class="bouton-texte" :aria-expanded="horairesOuverts" @click="horairesOuverts = !horairesOuverts">
+              {{ horairesOuverts ? 'Garder ces horaires' : 'Changer les horaires' }}
+            </button>
+            <template v-if="horairesOuverts">
+              <div v-if="fiche.quand === 'maintenant'" class="aide">Pour une autre heure d'ouverture, touchez « Programmer ».</div>
+              <div class="champ">
+                <label for="pub-fermeture">Heure de fermeture, le dernier jour</label>
+                <input id="pub-fermeture" v-model="fiche.heureFermeture" type="time">
+              </div>
+              <div class="grille-champs">
+                <div class="champ">
+                  <label for="pub-rapports">Preuves acceptées jusqu'au</label>
+                  <ChampDate id="pub-rapports" v-model="fiche.rapports" :min="dernierJour" />
+                </div>
+                <div class="champ">
+                  <label for="pub-rapports-heure">À</label>
+                  <input id="pub-rapports-heure" v-model="fiche.heureRapports" type="time">
+                </div>
+              </div>
+            </template>
+          </section>
+          </section>
         </details>
       </div>
 
@@ -770,42 +811,6 @@ const message = computed(() => {
             </div>
             <button v-if="!commenceApres()" type="button" class="bouton-texte" @click="fiche.quand = 'maintenant'">Plutôt tout de suite</button>
           </template>
-          <label class="case">
-            <input v-model="fiche.plusieursJours" type="checkbox">
-            <span>Laisser ouverte plusieurs jours</span>
-          </label>
-          <div v-if="fiche.plusieursJours" class="champ">
-            <label for="pub-fin">Jusqu'au</label>
-            <ChampDate id="pub-fin" v-model="fiche.fin" :min="dates.jour" :max="fin ?? undefined" />
-          </div>
-          <section class="horaires" aria-labelledby="pub-horaires">
-            <h4 id="pub-horaires">Horaires <span class="aide">(heure de Bamako)</span></h4>
-            <dl>
-              <div><dt>Ouverture</dt><dd>{{ horaires.ouverture }}</dd></div>
-              <div><dt>Fermeture</dt><dd>{{ horaires.fermeture }}</dd></div>
-              <div><dt>Preuves jusqu'au</dt><dd>{{ horaires.preuves }}</dd></div>
-            </dl>
-            <button type="button" class="bouton-texte" :aria-expanded="horairesOuverts" @click="horairesOuverts = !horairesOuverts">
-              {{ horairesOuverts ? 'Garder ces horaires' : 'Changer les horaires' }}
-            </button>
-            <template v-if="horairesOuverts">
-              <div v-if="fiche.quand === 'maintenant'" class="aide">Pour une autre heure d'ouverture, choisissez « Programmer » sous la flèche du bouton d'envoi.</div>
-              <div class="champ">
-                <label for="pub-fermeture">Heure de fermeture, le dernier jour</label>
-                <input id="pub-fermeture" v-model="fiche.heureFermeture" type="time">
-              </div>
-              <div class="grille-champs">
-                <div class="champ">
-                  <label for="pub-rapports">Preuves acceptées jusqu'au</label>
-                  <ChampDate id="pub-rapports" v-model="fiche.rapports" :min="dernierJour" />
-                </div>
-                <div class="champ">
-                  <label for="pub-rapports-heure">À</label>
-                  <input id="pub-rapports-heure" v-model="fiche.heureRapports" type="time">
-                </div>
-              </div>
-            </template>
-          </section>
           <template v-if="relectureExigee">
             <label class="case">
               <input v-model="fiche.relu" type="checkbox">
@@ -818,15 +823,11 @@ const message = computed(() => {
           </template>
           <div v-if="erreur" class="alerte alerte-erreur" role="alert">{{ erreur }}</div>
           <p class="aide resume" role="status">{{ progression || resume }}</p>
-          <div class="bouton-double">
+          <div class="envois">
             <button type="submit" class="bouton principal" :disabled="envoi">{{ envoi ? 'Envoi…' : libelleEnvoi }}</button>
-            <button type="button" class="bouton fleche" aria-label="Autres choix d'envoi" :aria-expanded="menu" :disabled="envoi" @click="menu = !menu">▾</button>
+            <button v-if="fiche.quand === 'maintenant'" type="button" class="bouton bouton-secondaire principal" :disabled="envoi" @click="programmer">{{ partenaire ? 'Proposer un jour et une heure' : 'Programmer' }}</button>
           </div>
-          <div v-if="menu" class="menu-envoi">
-            <button v-if="fiche.quand === 'maintenant'" type="button" @click="programmer">Programmer un jour et une heure</button>
-            <button v-else-if="!commenceApres()" type="button" @click="fiche.quand = 'maintenant'; menu = false">Envoyer tout de suite</button>
-            <button type="button" @click="publier(true)">Enregistrer en brouillon</button>
-          </div>
+          <button type="button" class="bouton-texte brouillon" :disabled="envoi" @click="publier(true)">Enregistrer en brouillon</button>
         </div>
       </aside>
     </form>
@@ -846,7 +847,7 @@ const message = computed(() => {
 .depot { position: relative; display: grid; justify-items: center; gap: 6px; padding: 28px 16px; border: 2px dashed var(--bordure); border-radius: 16px; background: var(--fond-doux); text-align: center; cursor: pointer; }
 .depot:focus-within { outline: 3px solid var(--primaire); outline-offset: 2px; }
 .depot-titre { font-weight: 700; color: var(--primaire-fonce); }
-.kit { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 10px; }
+.kit { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(max(104px, min(22%, 150px)), 1fr)); gap: 10px; align-items: start; }
 .kit li { position: relative; display: grid; gap: 4px; }
 .vignette { display: grid; place-items: center; width: 100%; aspect-ratio: 4 / 5; object-fit: cover; border-radius: 12px; border: 1px solid var(--bordure); background: var(--fond-doux); font-weight: 700; color: var(--texte-doux); }
 .ajouter-petit { position: relative; font-size: 2rem; color: var(--primaire); cursor: pointer; border-style: dashed; }
@@ -895,6 +896,11 @@ const message = computed(() => {
 .legende-apercu { margin: 0; white-space: pre-line; overflow-wrap: anywhere; }
 .faux-bouton { display: block; padding: 12px; border-radius: 999px; background: var(--primaire); color: #fff; font-weight: 700; text-align: center; }
 .envoi { gap: 8px; }
+.envois { display: grid; gap: 8px; }
+.envois .principal { min-height: 52px; font-size: 1.05rem; }
+.brouillon { justify-self: center; }
+.bloc-option { display: grid; gap: 10px; padding-top: 12px; border-top: 1px solid var(--bordure); }
+.bloc-option h4 { margin: 0; }
 .horaires { display: grid; gap: 6px; padding: 10px 12px; border-radius: 12px; background: var(--fond-doux); }
 .horaires h4 { margin: 0; font-size: 0.95rem; }
 .horaires dl { margin: 0; display: grid; gap: 4px; }
@@ -902,12 +908,5 @@ const message = computed(() => {
 .horaires dt { color: var(--texte-doux); }
 .horaires dd { margin: 0; font-weight: 700; text-align: right; }
 .resume { margin: 0; }
-.bouton-double { display: flex; gap: 2px; }
-.bouton-double .principal { flex: 1; min-height: 52px; border-radius: 999px 0 0 999px; font-size: 1.05rem; }
-.bouton-double .fleche { width: 52px; min-height: 52px; padding: 0; border-radius: 0 999px 999px 0; background: var(--primaire-fonce); font-size: 1.1rem; }
-.menu-envoi { display: grid; border: 1px solid var(--bordure); border-radius: 12px; overflow: hidden; }
-.menu-envoi button { min-height: 48px; padding: 0 14px; border: 0; border-bottom: 1px solid var(--bordure); background: var(--surface); font: inherit; text-align: left; cursor: pointer; }
-.menu-envoi button:last-child { border-bottom: 0; }
-.menu-envoi button:hover { background: var(--primaire-clair); }
 .visuellement-cache { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 </style>

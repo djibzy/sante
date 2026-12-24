@@ -3,14 +3,14 @@ import type { BenevoleClasse, Classement, Prioritaires } from '~/types/campagnes
 
 // Les bénévoles de la campagne classés par niveau : qui confier d'abord, qui relancer. Le niveau
 // se calcule à partir des présences et des preuves ; il n'est jamais écrit sur la fiche.
-const { reference, campagne, chargerCampagne, erreurCampagne } = useCampagne()
+const { reference, campagne, chargerCampagne } = useCampagne()
 useSeoMeta({ title: 'Bénévoles par niveau', robots: 'noindex' })
 const { appeler } = useApiCampagnes()
 const { quandPret } = useMoi()
 const classement = ref<Classement | null>(null)
 const erreur = ref('')
 const activite = ref<'tout' | 'terrain' | 'digital'>('tout')
-const tri = ref<'niveau' | 'relancer' | 'nom'>('niveau')
+const tri = ref<'niveau' | 'relancer' | 'nom'>(useRoute().query.tri === 'relancer' ? 'relancer' : 'niveau')
 const niveau = ref('')
 const q = ref('')
 
@@ -29,7 +29,7 @@ const visibles = computed(() => (classement.value?.benevoles ?? []).filter(b => 
 function relance(b: BenevoleClasse): string {
   const site = import.meta.client ? window.location.origin : ''
   const texte = b.preuves_manquantes
-    ? `Bonjour ${b.prenom}, merci pour vos publications. Il manque la preuve de ${b.preuves_manquantes > 1 ? `${b.preuves_manquantes} publications` : 'une publication'} : touchez « J'ai publié » et envoyez le lien et les chiffres ici : ${site}/benevole/digital`
+    ? `Bonjour ${b.prenom}, merci pour vos publications. Il manque la preuve de ${b.preuves_manquantes > 1 ? `${b.preuves_manquantes} publications` : 'une publication'} : touchez « Oui, c'est publié », puis écrivez vos vues ici : ${site}/benevole/aujourdhui`
     : `Bonjour ${b.prenom}, la campagne continue et nous comptons sur vous. Vos missions vous attendent : ${site}/benevole/aujourdhui`
   return `https://wa.me/${b.telephone.replace(/\D/g, '')}?text=${encodeURIComponent(texte)}`
 }
@@ -52,9 +52,8 @@ quandPret(() => Promise.all([chargerCampagne().then(chargerPrioritaires), charge
 </script>
 
 <template>
-  <section class="conteneur">
+  <div class="rubrique">
     <AccesRole :roles="COORDINATION">
-      <EnteteCampagne :campagne="campagne" :reference="reference" :erreur="erreurCampagne" />
       <h2>Bénévoles par niveau</h2>
       <p class="rappel">
         Le niveau se calcule à partir de ce que chacun a fait dans cette campagne : présences, publications et preuves.
@@ -129,7 +128,7 @@ quandPret(() => Promise.all([chargerCampagne().then(chargerPrioritaires), charge
         </ol>
       </template>
     </AccesRole>
-  </section>
+  </div>
 </template>
 
 <style scoped>

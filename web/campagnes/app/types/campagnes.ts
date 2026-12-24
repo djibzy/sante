@@ -172,6 +172,8 @@ export interface IdentiteCampagne {
   slogan: string
   /** « #b01e2d » ; vide : la couleur de l'organisation. */
   couleur: string
+  /** « #BougeonsEnsemble » ; vide : aucun. */
+  mot_diese?: string
   /** Le logo se lit par /api/v1/campagnes/{reference}/logo (voir LogoCampagne). */
   logo: boolean
 }
@@ -324,6 +326,8 @@ export interface Contenu {
   /** Le calendrier des publications : le jour prévu, puis le jour de diffusion. */
   prevu_le: string | null
   publie_le: string | null
+  /** Le jour où les bénévoles l'ont reçu, si une mission l'a diffusé. */
+  diffuse_le: string | null
   /** Auprès de qui le message a été essayé, et ce qui a changé. */
   pretest: string
   valide_direction: boolean
@@ -1096,7 +1100,9 @@ export interface Moyens {
     natures: Choix[]
     statuts: Choix[]
   }
-  financement: { prevu: number; couvert: number; a_trouver: number; recu: number; paye: number; solde: number }
+  financement: { prevu: number; couvert: number; a_trouver: number; recu: number; paye: number; solde: number
+    /** Ce qui est payé, rapporté aux participations ; rien tant qu'il n'y en a pas assez pour le dire. */
+    cout_par_participation: { valeur: number | null; exact: boolean } }
   note: string
 }
 
@@ -1108,7 +1114,9 @@ export interface EntreeJournal {
   libelle: string
   objet_type: string
   objet: string
+  nom_objet: string
   campagne: string
+  nom_campagne: string
   qui: string
   role: Role | ''
   libelle_role: string

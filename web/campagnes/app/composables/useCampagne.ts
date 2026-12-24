@@ -6,10 +6,14 @@ export function useCampagne() {
   const reference = computed(() => String(route.params.reference ?? '').toUpperCase())
   const { appeler } = useApiCampagnes()
   const campagne = useState<Campagne | null>('campagne', () => null)
-  const erreurCampagne = ref('')
+  // Partagée : la page et la rubrique ouverte montrent la même erreur.
+  const erreurCampagne = useState('campagne-erreur', () => '')
 
   async function chargerCampagne() {
-    if (campagne.value?.reference !== reference.value) campagne.value = null
+    if (campagne.value?.reference !== reference.value) {
+      campagne.value = null
+      erreurCampagne.value = ''
+    }
     try {
       campagne.value = await appeler<Campagne>(`/api/v1/campagnes/${reference.value}`)
       erreurCampagne.value = ''

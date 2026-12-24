@@ -203,7 +203,7 @@ onMounted(charger)
 
       <p v-if="!candidats.length" class="alerte alerte-info" role="note">
         Aucun texte n'est encore écrit pour cette campagne.
-        <NuxtLink :to="`/campagnes/${reference}/contenus`">Écrire le texte du jour</NuxtLink>
+        <NuxtLink :to="adresseRubrique(reference, 'textes')">Écrire le texte du jour</NuxtLink>
       </p>
 
       <template v-else>
@@ -252,7 +252,7 @@ onMounted(charger)
             {{ envoi ? 'Envoi…' : aValider ? 'Valider le texte et lancer la mission' : 'Lancer la mission du jour' }}
           </button>
         </div>
-        <p class="aide">Pour programmer une heure ou écrire des consignes par réseau : <NuxtLink :to="`/campagnes/${reference}/digital`">Programmation → Calendrier</NuxtLink>.</p>
+        <p class="aide">Pour programmer une heure ou écrire des consignes par réseau : <NuxtLink :to="adresseRubrique(reference, 'calendrier')">le calendrier</NuxtLink>.</p>
       </template>
     </template>
   </div>

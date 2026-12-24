@@ -1,12 +1,10 @@
 <script setup lang="ts">
 import type { Plan, TableauDigital } from '~/types/campagnes'
 
-// La partie « Programmation » d'une campagne, sur une seule page, sans sous-menu : le bouton
-// pour publier ou programmer, ce qui est ouvert aujourd'hui, ce qui attend (accord, brouillon),
-// ce qui est programmé, jour par jour, puis les outils d'organisation (calendrier, activités,
-// missions de terrain). Les pages de détail restent, on y entre depuis ici.
-const { reference, campagne, chargerCampagne, erreurCampagne } = useCampagne()
-useSeoMeta({ title: 'Programmation', robots: 'noindex' })
+// Publier : le formulaire d'abord, prêt à remplir (le kit, le message, les réseaux), puis ce qui
+// est ouvert, programmé ou à reprendre. Le calendrier complet et les cibles sont une rubrique.
+const { reference, campagne, chargerCampagne } = useCampagne()
+useSeoMeta({ title: 'Publier' })
 const { appeler } = useApiCampagnes()
 const { quandPret, pilote } = useMoi()
 const tableau = ref<TableauDigital | null>(null)
@@ -15,7 +13,6 @@ const message = ref('')
 const envoi = ref(false)
 
 const digital = computed(() => campagne.value?.mode !== 'physique')
-const base = computed(() => `/campagnes/${reference.value}`)
 
 async function charger() {
   if (!digital.value) return
@@ -65,13 +62,11 @@ const heure = (iso: string | null) => iso ? new Date(iso).toISOString().slice(11
 const titre = (p: Plan) => p.offres[0]?.titre ?? 'Mission'
 const reseaux = (p: Plan) => [...new Set(p.offres.map(o => o.nom_reseau))].join(' · ')
 
-interface Outil { nom: string; chemin: string; aide: string; si: boolean }
-const outils = computed<Outil[]>(() => [
-  { nom: pilote.value ? 'Lancer la journée' : 'Publications du jour', chemin: `${base.value}/aujourdhui`, aide: 'Qui a publié aujourd\'hui, qui relancer.', si: digital.value },
-  { nom: 'Calendrier', chemin: `${base.value}/digital`, aide: 'Toutes les missions digitales, jour par jour, et les cibles.', si: digital.value },
-  { nom: 'Activités', chemin: `${base.value}/activites`, aide: 'Séances de terrain, formations et directs.', si: true },
-  { nom: 'Missions', chemin: `${base.value}/missions`, aide: 'Qui fait quoi sur le terrain, et les présences.', si: true },
-].filter(o => o.si))
+const derniersReseaux = computed(() => {
+  const derniere = [...plans.value].reverse().find(p => p.statut !== 'brouillon')
+  return derniere?.offres.map(o => `${o.reseau}|${o.format}`) ?? []
+})
+const nombreAVenir = computed(() => aVenir.value.reduce((n, j) => n + j.liste.length, 0))
 
 quandPret(async () => {
   await chargerCampagne()
@@ -80,27 +75,29 @@ quandPret(async () => {
 </script>
 
 <template>
-  <section class="conteneur">
+  <div class="rubrique">
     <AccesRole :roles="COORDINATION">
-      <EnteteCampagne :campagne="campagne" :reference="reference" :erreur="erreurCampagne" />
-      <div class="entete-programmation">
-        <div>
-          <h2>Programmation</h2>
-          <p class="aide">Tout ce qui est prévu pour les bénévoles, sur une seule page.</p>
-        </div>
-        <NuxtLink v-if="pilote && digital && campagne?.ouverte" :to="`${base}/publier`" class="bouton">+ Nouvelle publication</NuxtLink>
-      </div>
       <div v-if="erreur" class="alerte alerte-erreur" role="alert">{{ erreur }}</div>
       <div v-if="message" class="alerte alerte-succes" role="status">{{ message }}</div>
 
       <template v-if="digital && tableau">
-        <div class="chiffres" role="list">
-          <p role="listitem" class="carte chiffre"><strong>{{ ouvertes.length }}</strong> ouverte{{ ouvertes.length > 1 ? 's' : '' }} maintenant</p>
-          <p role="listitem" class="carte chiffre"><strong>{{ aVenir.reduce((n, j) => n + j.liste.length, 0) }}</strong> programmée{{ aVenir.reduce((n, j) => n + j.liste.length, 0) > 1 ? 's' : '' }}</p>
-          <p role="listitem" class="carte chiffre"><strong>{{ enAttente.length }}</strong> en attente d'accord</p>
-          <p role="listitem" class="carte chiffre"><strong>{{ brouillons.length }}</strong> brouillon{{ brouillons.length > 1 ? 's' : '' }}</p>
-        </div>
+        <template v-if="pilote && campagne?.ouverte">
+          <div class="entete-page">
+            <h2>Nouvelle publication</h2>
+            <a href="#prevu" class="vers-prevu">{{ ouvertes.length }} ouverte{{ ouvertes.length > 1 ? 's' : '' }}, {{ nombreAVenir }} programmée{{ nombreAVenir > 1 ? 's' : '' }} ↓</a>
+          </div>
+          <FormulairePublication
+            :reference="reference" :debut="campagne.debut_le" :fin="campagne.fin_le"
+            :relecture="campagne.relecture_clinique_requise" :textes="tableau.contenus_valides ?? []"
+            :reseaux-par-defaut="derniersReseaux" :mot-diese="campagne.identite.mot_diese" @publiee="charger"
+          />
+        </template>
+        <p v-else-if="campagne && !campagne.ouverte" class="alerte alerte-info" role="note">Cette campagne est clôturée : plus de nouvelle mission.</p>
 
+        <div id="prevu" class="entete-page prevu">
+          <h2>Ce qui est prévu</h2>
+          <NuxtLink :to="adresseRubrique(reference, 'calendrier')" class="bouton bouton-secondaire bouton-petit">Calendrier et cibles</NuxtLink>
+        </div>
         <section class="bloc" aria-labelledby="titre-ouvertes">
           <h3 id="titre-ouvertes">Ouvertes maintenant</h3>
           <p v-if="!ouvertes.length" class="aide">Aucune mission ouverte en ce moment.</p>
@@ -137,42 +134,25 @@ quandPret(async () => {
               <span v-if="modifiable" class="actions"><BoutonSupprimer :envoi="envoi" question="Supprimer cette mission ?" @confirmer="supprimer(p)" /></span>
             </li>
           </ul>
-          <p class="aide"><NuxtLink :to="`${base}/digital`">Ouvrir le calendrier</NuxtLink> pour accorder, modifier ou publier.</p>
+          <p class="aide"><NuxtLink :to="adresseRubrique(reference, 'calendrier')">Ouvrir le calendrier</NuxtLink> pour accorder, modifier ou publier.</p>
         </section>
       </template>
 
-      <section v-if="campagne" class="bloc" aria-labelledby="titre-outils">
-        <h3 id="titre-outils">Organiser</h3>
-        <ul class="outils">
-          <li v-for="o in outils" :key="o.chemin">
-            <NuxtLink :to="o.chemin" class="carte outil">
-              <strong>{{ o.nom }}</strong>
-              <span class="aide">{{ o.aide }}</span>
-            </NuxtLink>
-          </li>
-        </ul>
-      </section>
-      <p v-if="!campagne && !erreurCampagne" class="aide" role="status">Chargement…</p>
+      <p v-if="!tableau && !erreur && digital" class="aide" role="status">Chargement…</p>
     </AccesRole>
-  </section>
+  </div>
 </template>
 
 <style scoped>
-.entete-programmation { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 10px; margin-bottom: 12px; }
-.entete-programmation h2 { margin: 0; }
-.chiffres { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(46%, 150px), 1fr)); gap: 8px; margin: 0 0 16px; }
-.chiffre { margin: 0; padding: 10px 12px; }
-.chiffre strong { display: block; font-size: 1.5rem; }
+h2 { margin: 0; font-size: 1.25rem; }
+.vers-prevu { font-weight: 600; }
+.prevu { margin-top: 28px; scroll-margin-top: 80px; }
 .bloc { margin-bottom: 20px; }
 .bloc h3 { margin: 0 0 8px; }
 .jour h4 { margin: 10px 0 6px; font-size: 1rem; }
-.liste, .outils { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
-.ligne { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; padding: 10px 12px; margin: 0; }
+.liste, .ligne { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; padding: 10px 12px; margin: 0; }
 .moment { flex: none; min-width: 6.5em; font-weight: 700; }
 .quoi { display: grid; min-width: 0; flex: 1; }
 .actions { flex: none; display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 6px; }
 .quoi .aide { margin: 0; }
-.outils { grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr)); }
-.outil { display: grid; gap: 2px; padding: 12px; color: var(--texte); text-decoration: none; height: 100%; }
-.outil:hover strong { color: var(--primaire); text-decoration: underline; }
 </style>

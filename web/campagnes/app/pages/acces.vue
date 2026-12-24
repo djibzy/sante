@@ -37,6 +37,8 @@ const erreur = ref('')
 const message = ref('')
 const refusDuLot = ref<DecisionsEnLot['refus']>([])
 const envoi = ref(false)
+// Après un accord : le message WhatsApp prêt à envoyer à la personne.
+const bienvenue = ref<{ nom: string; lien: string } | null>(null)
 const ouverte = ref<string | null>(null) // demande ou accès en cours d'examen
 const refus = ref<string | null>(null)
 const note = ref('')
@@ -132,6 +134,7 @@ async function suite(liste: 'demandes' | 'membres') {
 async function ecrire(action: () => Promise<string>) {
   erreur.value = message.value = ''
   refusDuLot.value = []
+  bienvenue.value = null
   envoi.value = true
   try {
     message.value = await action()
@@ -154,6 +157,14 @@ async function avecFiche(habilitation: Habilitation, fiche: NouvelleFiche | null
   return { ...habilitation, profil_id: creee.id }
 }
 
+/** « Votre espace est ouvert », avec le lien de l'écran qui l'attend, au numéro de son compte. */
+function messageDeBienvenue(d: Demande, role: Habilitation['role']) {
+  if (!d.telephone) return null
+  const ecran = role === 'benevole' ? '/benevole/aujourdhui' : role === 'partenaire' ? '/partenaire' : '/campagnes'
+  const texte = `Bonjour ${d.nom.split(' ')[0]}, votre demande est acceptée${d.campagne ? ` pour la campagne « ${d.campagne.nom} »` : ''}. Votre espace est ouvert ici : ${window.location.origin}${ecran}`
+  return { nom: d.nom, lien: `https://wa.me/${d.telephone.replace(/\D/g, '')}?text=${encodeURIComponent(texte)}` }
+}
+
 const accepter = (d: Demande, habilitation: Habilitation, fiche: NouvelleFiche | null, creerFiche: boolean) => ecrire(async () => {
   await appeler(`/api/v1/admin/demandes/${d.id}/decision`, {
     method: 'POST',
@@ -162,6 +173,7 @@ const accepter = (d: Demande, habilitation: Habilitation, fiche: NouvelleFiche |
       habilitation: await avecFiche(habilitation, fiche),
     },
   })
+  bienvenue.value = messageDeBienvenue(d, habilitation.role)
   return `${d.nom} : accès donné. Son espace s'ouvre à sa prochaine visite.`
 })
 
@@ -235,9 +247,11 @@ watch([statut, filtreCampagne], charger)
       <template v-else>
         <nav class="onglets" aria-label="Rubriques des accès">
           <NuxtLink v-for="o in ONGLETS" :key="o.cle" :to="{ query: { onglet: o.cle } }" :class="{ actif: o.cle === onglet.cle }">{{ o.titre }}</NuxtLink>
+          <NuxtLink to="/structures">Structures</NuxtLink>
         </nav>
         <div v-if="erreur" class="alerte alerte-erreur" role="alert">{{ erreur }}</div>
         <div v-if="message" class="alerte alerte-succes" role="status">{{ message }}</div>
+        <p v-if="bienvenue"><a :href="bienvenue.lien" target="_blank" rel="noopener noreferrer" class="bouton bouton-secondaire">Prévenir {{ bienvenue.nom }} sur WhatsApp</a></p>
         <div v-if="refusDuLot.length" class="alerte alerte-info" role="note">
           <p><strong>À revoir une par une :</strong></p>
           <ul>

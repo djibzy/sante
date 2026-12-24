@@ -28,10 +28,16 @@ const onglets = computed(() => {
   return [
     ...premiers,
     { nom: 'Messages', lien: '/messages', trace: TRACES.messages },
-    { nom: 'Mon compte', lien: '/compte', trace: TRACES.compte },
+    // Le bénévole a trois pages ; son compte s'ouvre depuis « Moi ».
+    role === 'benevole'
+      ? { nom: 'Moi', lien: '/benevole', trace: TRACES.compte }
+      : { nom: 'Mon compte', lien: '/compte', trace: TRACES.compte },
   ]
 })
-const actif = (lien: string) => route.path === lien || route.path.startsWith(`${lien}/`)
+const MOI = ['/benevole', '/compte', '/bibliotheque', '/kit']
+const actif = (lien: string) => lien === '/benevole'
+  ? MOI.some(c => route.path === c || (c === '/kit' && route.path.startsWith('/kit/')))
+  : route.path === lien || route.path.startsWith(`${lien}/`)
 </script>
 
 <template>

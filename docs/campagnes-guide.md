@@ -28,19 +28,19 @@ Le propriétaire est le seul rôle donné depuis le serveur. Tous les autres se 
 | Étape | Où | Ce que l'outil exige |
 |---|---|---|
 | Ouvrir la campagne | Campagnes → Ouvrir une campagne | Le nom suffit ; elle naît en brouillon, invisible des bénévoles. Pour une date d'appui : menu **Journées mondiales** (prochaine date, campagnes déjà faites, journées retenues par la direction), puis « Créer une campagne pour cette journée », qui reprend la journée comme thème |
-| Cadrer | Vue d'ensemble → Modifier le cadrage | Objectif et public, dates, lieux (terrain), canaux (digital) ; la situation de départ et ses sources se notent ici |
-| Planifier | Plan | Rien d'exigé : « Proposer un plan type » donne dix-sept actions à corriger (section 3) |
-| Planifier le terrain | Activités | Au moins une activité avec son lieu ; pour chacune, l'autorisation du lieu, le matériel à emporter et le repli |
-| Consigner les accords | Vue d'ensemble → Accords obtenus | L'accord de la direction, la relecture par un professionnel nommé si les messages parlent de santé, la référence écrite de ces décisions |
-| Écrire les messages | Contenus | Un texte de 200 caractères au plus, puis « Valider cette version » (direction, relecteur, référence) ; le visuel ou l'audio se joint dans **Fichiers** |
-| Lancer | Vue d'ensemble → Déclarer prête, puis Lancer | Tous les points de « Avant le lancement » cochés |
+| Cadrer | Préparer → Cadrage et identité | Objectif et public, dates, lieux (terrain), canaux (digital) ; la situation de départ et ses sources se notent ici |
+| Planifier | Préparer → Plan d'action | Rien d'exigé : « Proposer un plan type » donne dix-sept actions à corriger (section 3) |
+| Planifier le terrain | Équipe → Activités | Au moins une activité avec son lieu ; pour chacune, l'autorisation du lieu, le matériel à emporter et le repli |
+| Consigner les accords | Préparer → Accords obtenus | L'accord de la direction, la relecture par un professionnel nommé si les messages parlent de santé, la référence écrite de ces décisions |
+| Écrire les messages | Préparer → Textes | Un texte de 200 caractères au plus, puis « Valider cette version » (direction, relecteur, référence) ; le visuel ou l'audio se joint dans **Fichiers** |
+| Lancer | Préparer → Déclarer la campagne prête, puis Lancer | Tous les points de « Avant le lancement » cochés |
 
 Corriger un texte déjà validé crée une nouvelle version : elle n'est plus remise aux bénévoles
 tant qu'elle n'est pas validée de nouveau.
 
 ## 3. Piloter : plan, calendrier, indicateurs
 
-**Le plan d'action** (onglet **Plan**) range les actions par étape : analyse de la situation,
+**Le plan d'action** (**Préparer → Plan d'action**) range les actions par étape : analyse de la situation,
 stratégie, création et pré-test, mise en œuvre et suivi, évaluation. Chaque action a un
 responsable, une échéance, l'action qu'elle attend, et un état. « Faite » exige une **preuve**
 (un compte rendu, un document, une date de réunion) ; « Bloquée » exige de dire ce qui bloque.
@@ -48,12 +48,12 @@ Le plan type est une proposition, datée d'après le début et la fin de la camp
 La direction écrit ; le responsable des bénévoles lit. Sous le plan, les **risques** : ce qui
 peut arriver, sa probabilité, sa gravité, la parade prévue, qui s'en occupe.
 
-**Le calendrier des publications** est la liste des **Contenus**, rangée par jour prévu. Un
+**Le calendrier des publications** est la liste des **Textes**, rangée par jour prévu. Un
 contenu a son jour prévu, puis son jour de diffusion quand il passe à « Publié » (aujourd'hui
 par défaut). Le **pré-test** se note sur le contenu : auprès de qui le message a été essayé, ce
 qui a changé. Noter le pré-test ou déplacer la date ne touche pas à la version validée.
 
-**Les indicateurs** (onglet **Indicateurs**) : une définition, une source, une cible, une valeur
+**Les indicateurs** (**Résultats → Indicateurs**) : une définition, une source, une cible, une valeur
 par semaine (S1 commence le jour du début). « Proposer les indicateurs types » en crée sept :
 
 | Indicateur | Valeurs |
@@ -68,7 +68,7 @@ totaux qu'un partenaire de santé vous transmet (personnes orientées, dépistag
 une décision de la direction et du juriste : aucun n'est proposé d'office. Un indicateur
 « partagé » montre son total aux partenaires, dans leur espace.
 
-**Les moyens** (onglet **Moyens**, réservé au propriétaire et à la direction). Le **budget** :
+**Les moyens** (**Préparer → Argent et partenaires**, réservé au propriétaire et à la direction). Le **budget** :
 un poste par dépense, avec son montant prévu, engagé (commandé) et payé, en FCFA. Les
 **partenariats** : pour chaque structure, ce qui est demandé, promis, reçu, la prochaine action
 et sa date, et ce que la campagne lui doit en retour (son logo, un rapport). En tête : ce que le
@@ -80,13 +80,13 @@ un accès voit sa propre ligne dans son espace, jamais le budget ni les autres p
 **Pour les bénévoles** : `docs/campagnes-benevole-en-bref.md` tient sur une page, à imprimer ou à
 envoyer en photo. Le reste de ce guide est pour l'équipe.
 
-**Les fichiers** (onglet **Fichiers**). Supports à diffuser, scripts, quiz, logos, preuves en
+**Les fichiers** (**Préparer → Fichiers**). Supports à diffuser, scripts, quiz, logos, preuves en
 totaux : image, PDF, audio (une version enregistrée en bambara, par exemple) ou vidéo MP4,
 20 Mo au plus par fichier (200 Mo pour une vidéo), 2 Go par campagne. Seuls le propriétaire et la direction déposent,
 en attestant que les personnes qu'on y voit ont accepté d'y apparaître et qu'il ne contient
 aucune information de santé sur une personne : une vidéo tournée avec vos intervenants, leur
 visage à l'écran, est admise ; **jamais une liste de noms ni une feuille de présence remplie**. Pour chaque fichier, vous décidez s'il est remis aux bénévoles (ils le
-téléchargent dans **Missions digitales → Supports à télécharger**) et aux partenaires (dans leur
+téléchargent dans **Moi → Textes et images à partager**) et aux partenaires (dans leur
 espace). Un fichier **joint à un contenu** fait partie de sa version : le déposer ou le retirer
 la remet à valider, et les bénévoles ne le reçoivent qu'une fois la version validée. Une image
 est réenregistrée sans ses métadonnées (position, appareil) ; l'empreinte affichée permet de
@@ -188,7 +188,7 @@ par nom). Personne ne décide de sa propre demande ni ne modifie son propre acc�
 bénévoles qui veut publier et rendre ses missions comme un bénévole n'a pas besoin d'un second
 compte. Le responsable de l'annuaire crée sa fiche (approuvée), puis, dans **Accès → Accès
 donnés**, celui qui gère les accès modifie son accès et choisit « Sa fiche de bénévole ». La
-personne garde son rôle et voit en plus **Mon espace bénévole** dans le menu : elle y choisit ses
+personne garde son rôle et voit en plus **Mes missions de bénévole** dans le menu **Plus** : elle y choisit ses
 publications, les déclare, joint ses captures et répond à ses missions de terrain. Elle compte
 dans l'écran du jour et les rappels, comme les autres bénévoles. Le propriétaire, lui, n'a pas
 cette casquette : pour publier, il demande un accès de bénévole avec un autre compte.
@@ -208,41 +208,31 @@ serveur lui lit un code de secours (`docs/exploitation.md`) : elle choisit « J'
 
 ## 5. Pendant la campagne
 
-**Quatre parties.** Une campagne s'ouvre sur quatre parties, dans l'ordre du cycle d'une
-campagne de santé (P-Process) : on prépare une fois, puis on ne fait que programmer, suivre et
-évaluer.
+**Cinq pages.** Une campagne s'ouvre sur cinq pages, les mêmes pour toute l'équipe. Le reste est
+une rubrique de l'une d'elles, ouverte d'un geste, avec un lien pour revenir à la page.
 
-| Partie | Rubriques |
-| --- | --- |
-| **Programmation** | Une seule page : Publier ou programmer, ouvertes maintenant, programmées, à reprendre ; puis Lancer la journée, Calendrier, Activités, Missions |
-| **Suivi** | Tableau du jour, À valider, Relevés, Indicateurs, Bénévoles, Signalements |
-| **Évaluation** | Statistiques, Bilan et rapport |
-| **Préparation** | Cadrage, Plan, Textes à valider, Bibliothèque, Fichiers, Budget et partenaires |
+| Page | Ce qu'on y fait | Rubriques |
+| --- | --- | --- |
+| **Aujourd'hui** | Valider ce qui attend, voir ce qui reste à faire et où en sont les bénévoles | Envoyer un texte déjà prêt, Chiffres déclarés, Signalements |
+| **Publier** | Écrire une publication et l'envoyer ou la programmer ; voir celles qui sont ouvertes ou prévues | Calendrier et cibles |
+| **Équipe** | Voir qui a publié, relancer sur WhatsApp, ouvrir le recrutement | Bénévoles par niveau, Activités, Missions de terrain, Équipe et présences |
+| **Résultats** | Lire les chiffres et préparer le rapport | Indicateurs, Statistiques des chaînes, Bilan détaillé |
+| **Préparer** | Suivre les étapes avant le lancement, consigner les accords, lancer | Cadrage et identité, Plan d'action, Textes, Fichiers, Bibliothèque, Argent et partenaires |
 
-Tant que la campagne est en brouillon ou prête, **Préparation** vient en premier ; une fois
-lancée, elle passe en dernier. Chacun ne voit que les rubriques de son rôle.
+Tant que la campagne n'est pas lancée, **Aujourd'hui** renvoie vers **Préparer**. Chacun ne voit que
+les rubriques de son rôle. Les adresses des anciens écrans mènent à la bonne rubrique.
 
-**La page Programmation** n'a pas de sous-menu : tout ce qui est prévu pour les bénévoles y tient.
-En haut, le bouton **Publier ou programmer** et quatre chiffres (ouvertes maintenant,
-programmées, en attente d'accord, brouillons). Puis les missions ouvertes, les missions
-programmées rangées par jour avec leur heure d'ouverture, celles à reprendre (en attente
-d'accord, brouillons), et les outils d'organisation : Lancer la journée, Calendrier, Activités,
-Missions. Sur chacun de ces écrans, « ← Programmation » ramène à la page.
+Le bénévole a trois pages : **Aujourd'hui** (ce qu'il a à faire), **Messages** et **Moi** (son
+attestation, ses réseaux, ses publications, les textes et fichiers, signaler un problème).
 
-**Publier ou programmer** (Programmation, propriétaire et direction) : quatre étapes, une à la
-fois ; « Suivant » ne passe que si l'étape est complète, et dit ce qui manque.
-1. *Contenu* : un nouveau texte (titre, texte, mots-dièse) ou un texte déjà validé, et si l'on
-veut un visuel, une vidéo ou un son (avec l'attestation). 2. *Réseaux* : ceux de la dernière
-mission sont cochés d'avance, et des consignes. 3. *Programmer* : **Publier maintenant** (les
-bénévoles la voient dès l'envoi) ou **Programmer** (un jour et une heure de Bamako, 10 h
-proposée : elle s'ouvre seule) ; « Laisser la mission ouverte plusieurs jours » la garde ouverte
-jusqu'à une date (par exemple tout le mois) ; « Preuves acceptées jusqu'au » (un jour et une
-heure) se règle ici aussi.
-4. *Vérifier et publier* : le récapitulatif (contenu, réseaux, moment, chacun avec « Modifier »),
-la relecture du professionnel de santé si la campagne l'exige, puis **Publier maintenant** ou
-**Programmer**, ou « Enregistrer en brouillon ». Une étape faite se rouvre en touchant son nom en
-haut, sans perdre la saisie. Une heure déjà passée est refusée. Un texte déjà validé repart sans
-nouvelle validation ; seul un texte nouveau ou modifié la demande.
+**Nouvelle publication** (page Publier, propriétaire et direction) tient sur un écran : le texte
+(nouveau ou déjà validé), un visuel, une vidéo ou un son si l'on veut (avec l'attestation), les
+réseaux (ceux de la dernière fois sont cochés), puis **Envoyer maintenant**, que les bénévoles
+voient tout de suite, ou **Programmer**, qui l'ouvre seule au jour et à l'heure choisis. Le texte
+s'adapte par réseau (« Adapter »). Les réglages rares sont sous **Options** : mission ouverte
+plusieurs jours, heure limite des preuves, consignes. « Enregistrer en brouillon » garde le
+travail. Une heure déjà passée est refusée. Un texte déjà validé repart sans nouvelle
+validation ; seul un texte nouveau ou modifié la demande.
 
 **Les heures d'une mission**, à l'heure de Bamako, quand rien d'autre n'est choisi : elle ouvre à
 la publication (ou à l'heure programmée, 10 h d'habitude), **ne prend plus de choix à 22 h** son
@@ -258,43 +248,42 @@ bénévole, n'importe quel jour de sa période.
 La direction aussi, sauf si l'organisation qui porte la campagne demande l'accord du propriétaire
 (**Structures**, case « Les missions publiées par la direction de ses campagnes attendent mon
 accord », que seul le propriétaire coche). Ses missions qui portent un texte nouveau ou modifié
-passent alors « À valider » : le propriétaire les trouve dans la liste **À valider**, ou dans
-**Calendrier**, et les publie ou les renvoie en brouillon. Une mission faite d'un texte déjà
+passent alors « À valider » : le propriétaire les trouve sous **À valider**, en haut d'**Aujourd'hui**, ou dans
+**Calendrier et cibles**, et les publie ou les renvoie en brouillon. Une mission faite d'un texte déjà
 validé, à sa version validée, s'ouvre sans nouvel accord.
 
 **Valider une fois, pas à chaque publication.** Après le lancement, la validation ne reste qu'à
 trois endroits : un message de santé avant sa première publication (et après toute
 modification), un relevé déclaré par un bénévole avant qu'il compte dans les chiffres, la fiche
-d'un nouveau bénévole. Les prérequis et les accords du lancement se font une fois : sur la vue
-d'ensemble d'une campagne lancée, ils se replient sous « Préparation faite avant le
-lancement ». Quand la campagne exige la relecture d'un professionnel de santé,
+d'un nouveau bénévole. Les prérequis et les accords du lancement se font une fois : ils
+restent sur la page **Préparer**, que l'équipe n'ouvre plus chaque jour. Quand la campagne exige la relecture d'un professionnel de santé,
 l'auteur la coche et nomme le professionnel dans l'écran de publication.
 
 **Les chaînes.** Chaque structure partenaire qui a un accès à la campagne a sa chaîne, comme un
 vidéaste a la sienne ; YASAL a la sienne aussi. Dans son espace, le partenaire touche « Publier
-une mission sur ma chaîne » : mêmes quatre étapes. Sa mission attend toujours l'accord
+une mission sur ma chaîne » : le même écran. Sa mission attend toujours l'accord
 du propriétaire, qui veille à ce qu'un message de santé soit juste.
 
-**La Bibliothèque** (Préparation → Bibliothèque ; pour un bénévole, en bas de « Aujourd'hui » ;
+**La Bibliothèque** (Préparer → Bibliothèque ; pour un bénévole, dans **Moi** ;
 pour un partenaire, dans son espace) : les textes publiés et leurs visuels, vidéos et sons,
 rangés par chaîne. Chacun les lit, copie le texte et télécharge les fichiers qui lui sont remis,
 sans prendre de mission. Celui qui a déposé un texte le retire ; le propriétaire peut tout
 retirer, et remettre. Un texte retiré n'est plus remis à personne et ses missions ne sont plus
 proposées ; les preuves déjà reçues restent comptées. Les versions, la validation et le
-calendrier des textes sont dans **Textes et versions** (l'ancienne rubrique « Contenus »).
+calendrier des textes sont dans **Préparer → Textes**.
 
 **Trois natures d'activité.** Une activité est une **séance de terrain** (causerie, stand), une
 **formation des bénévoles** ou un **direct en ligne** (le canal se note comme lieu). Le bilan les
 compte à part : un bénévole formé ou une vue en direct n'est pas une participation de proximité.
 Un bénévole noté présent à une formation compte comme formé.
 
-**Sur le terrain.** Dans **Missions**, « Confier une mission » : un bénévole, une activité, ce
-qu'il fait, le jour, l'heure, le référent. Le bénévole la voit dans **Mes missions** et confirme
+**Sur le terrain.** Dans **Équipe → Missions de terrain**, « Confier une mission » : un bénévole, une activité, ce
+qu'il fait, le jour, l'heure, le référent. Le bénévole la voit dans **Aujourd'hui** et confirme
 ou décline. Changer le jour, l'heure ou l'activité lui redemande sa confirmation. Après
 l'activité : « Modifier, noter la présence » (réalisée, présent, heures), et dans **Activités**,
 le comptage observé avec sa preuve (la feuille de comptage, pas une liste de noms).
 
-**En équipe.** Dans **Missions → Équipe et présences** (ou « Équipe et présences » sur une
+**En équipe.** Dans **Équipe → Équipe et présences** (ou « Équipe et présences » sur une
 activité) :
 
 - **confier la même mission à une équipe**, à une zone, ou à tous les bénévoles dont l'accès
@@ -308,12 +297,12 @@ activité) :
 
 **Signalements.** Un bénévole signale un danger, un comportement déplacé, un souci de matériel
 ou d'organisation depuis **Signaler un problème** (200 caractères, jamais d'information de
-santé). Seuls le propriétaire et la direction le lisent, dans l'onglet **Signalements** de la
+santé). Seuls le propriétaire et la direction le lisent, dans **Aujourd'hui → Signalements** de la
 campagne : le référent du bénévole peut être concerné. Répondez, puis clôturez : la personne lit
 la réponse dans son espace. Ce n'est pas un numéro d'urgence, et l'écran le dit.
 
-**Rappels dans l'application et alarme.** En haut de « Aujourd'hui », le bénévole voit
-**Mes rappels** : ses missions d'aujourd'hui et de demain, les publications du jour prêtes (ou
+**Rappels dans l'application et alarme.** « Aujourd'hui » montre au bénévole
+ce qu'il a à faire : ses missions d'aujourd'hui et de demain, les publications du jour prêtes (ou
 l'heure à laquelle elles ouvriront), les preuves qu'il lui reste à envoyer. Ce sont les mêmes
 rappels que le bot Telegram, calculés à l'ouverture : rien n'est envoyé ni gardé. Sur chaque
 mission à venir, **⏰ Me prévenir** ajoute la mission à l'agenda de son téléphone avec une
@@ -322,7 +311,7 @@ application fermée et sans réseau. Une mission digitale commence à l'ouvertur
 à 10 h. Le rappel d'une preuve dit jusqu'à quand elle est acceptée (« avant demain 10:00 ») et
 disparaît quand les rapports sont fermés.
 
-**Tableau du jour.** Dans **Suivi → Tableau du jour**, toute la coordination (direction
+**Ce qui reste à faire.** Dans **Aujourd'hui**, toute la coordination (direction
 et responsable des bénévoles) voit ce qui attend une action, chaque ligne avec son bouton :
 demandes d'accès, publications sans preuve sur sept jours, bénévoles à relancer, relevés à relire
 (pilotage), présences à noter, jours de la semaine sans publication prévue. En dessous : l'état
@@ -330,7 +319,7 @@ des publications du jour et celles programmées, les activités de terrain des t
 jours avec le nombre de bénévoles confiés (en rouge s'il n'y en a aucun), et le nombre de
 bénévoles. Aucun nom sur ce tableau : ils sont un clic plus loin.
 
-**Bénévoles par niveau.** Dans **Suivi → Bénévoles**, chaque bénévole de la
+**Bénévoles par niveau.** Dans **Équipe → Bénévoles par niveau**, chaque bénévole de la
 campagne a un niveau calculé à partir de ce qu'il a fait : Nouveau (aucune mission), À démarrer,
 Débutant, Actif, Pilier. Barème : présence notée 3 points, publication relue 3, déclarée pas
 encore relue 1, absence −2, publication passée sans preuve −1. La fiabilité est la part des
@@ -339,7 +328,7 @@ ou moins de la moitié de leurs missions tenues ; un bouton prépare le message 
 classement se filtre par activité (terrain, digital), par zone ou équipe. Rien n'est écrit sur la
 fiche : le niveau disparaît avec les missions à la fin de la conservation.
 
-**Sur les réseaux.** Dans **Digital**, « Composer un plan » pour un jour : une offre par réseau
+**Sur les réseaux.** Dans **Publier → Calendrier et cibles**, « Composer un plan » pour un jour : une offre par réseau
 et par format, chacune avec un contenu validé ; un bénévole prend une offre, ou plusieurs si vous
 le permettez. « Publié » ouvre le choix, « Fermé » l'arrête. **Programmer** : donnez au plan une
 heure d'ouverture et une heure de fermeture (heure du Mali) ; publié à l'avance, il reste
@@ -348,20 +337,20 @@ fermeture, à 22 h si vous n'en avez pas choisi (ceux qui ont choisi déclarent 
 publication, tant que les rapports sont ouverts). L'annonce Telegram du matin
 dit l'heure d'ouverture d'un plan programmé plus tard dans la journée. Pour les jours suivants,
 « Copier pour un autre jour » reprend les offres d'un plan sur le premier jour libre ; le contenu
-prévu ce jour-là dans **Contenus** (avec son lien) est mis sur chaque offre, sinon « Le même
-contenu pour toutes les offres » le choisit d'un coup. Le bénévole, dans **Missions digitales**,
-voit d'abord les publications d'aujourd'hui et de demain (les jours suivants sur un bouton),
-prend une publication, copie le texte, publie sur son propre compte, puis déclare ses compteurs
-(heure de publication, lien public, vues, réactions…) et, s'il le veut, **son compte rendu** :
-quelques mots (200 caractères) sur ce qui a marché ou une difficulté, jamais un nom ni une
-information de santé. Il peut joindre **une capture d'écran** de sa publication ; la direction
-l'ouvre dans **Relevés** (« Voir la capture d'écran »).
+prévu ce jour-là dans **Textes** (avec son lien) est mis sur chaque offre, sinon « Le même
+contenu pour toutes les offres » le choisit d'un coup. Le bénévole, dans
+**Aujourd'hui**, touche « Publier sur … » : l'outil prend la mission, copie le texte et ouvre le
+partage du téléphone avec les fichiers. Il publie sur son propre compte, revient et touche « Oui,
+c'est publié ». Dans **Moi → Mes publications et mes points**, il peut ajouter **son compte rendu** : quelques
+mots (200 caractères) sur ce qui a marché ou une difficulté, jamais un nom ni une information de
+santé. Il peut joindre **une capture d'écran** ; la direction l'ouvre dans **Chiffres déclarés**
+(« Voir la capture d'écran »).
 
-**Mes compteurs du soir** (en haut de **Mes publications**, côté bénévole) : toutes les
+**« Combien de vues ? »** (dans **Aujourd'hui**, côté bénévole) : toutes les
 publications dont les preuves sont ouvertes, sur un seul écran. Les chiffres de la dernière fois
 sont déjà remplis (ils sont cumulatifs) ; le bénévole change ce qui a bougé, ajoute le lien s'il
 manque et, s'il veut, une capture, puis touche **Envoyer** une seule fois. Le jour et l'heure de
-publication viennent de « J'ai publié » ; une publication pas encore marquée se coche « Je l'ai
+publication viennent de « Oui, c'est publié » ; une publication pas encore marquée se coche « Je l'ai
 publiée ». Rien n'est envoyé pour une publication qui n'a pas changé. Chaque soir à l'heure des rappels, le bot
 Telegram rappelle à chacun ses publications restées sans preuve, tant que leur mission accepte
 encore les rapports.
@@ -376,7 +365,7 @@ publication peut dater du jour prévu ou d'après ; la mission affiche la date l
 elle le bénévole lit que les rapports sont fermés et que son référent peut les rouvrir. Avec le bot Telegram, les bénévoles qui
 n'ont encore rien pris reçoivent à 10 h « les publications du jour sont prêtes » ; si la mission
 est lancée un peu plus tard, le message part dès qu'elle est publiée. Dans
-**Relevés**, vous lisez le compte rendu, ouvrez le lien, puis « Confirmer ce relevé » ou « Ne
+**Chiffres déclarés**, vous lisez le compte rendu, ouvrez le lien, puis « Confirmer ce relevé » ou « Ne
 pas retenir » avec un motif. Le compte rendu n'entre ni dans les totaux, ni dans le journal, ni
 dans l'export ; il s'efface avec le relevé.
 
@@ -420,7 +409,7 @@ et le relu. **Bilan** rassemble le terrain (séances, participations prévues et
 diffusion (contenus publiés, directs tenus), les bénévoles (missions, heures, bénévoles formés),
 l'avis des bénévoles et le digital ; il s'imprime et son tableau digital s'exporte en CSV.
 
-**Statistiques** (Évaluation → Statistiques) montre chaque chaîne comme un tableau de bord de
+**Statistiques** (Résultats → Statistiques des chaînes) montre chaque chaîne comme un tableau de bord de
 chaîne vidéo : YASAL, puis chaque partenaire qui a publié une mission. Sur 7, 28 ou 90 jours :
 les vues, les réactions, partages et commentaires, les publications (dont confirmées), les
 bénévoles mobilisés, les vues jour par jour, les missions qui ont le plus porté et la répartition
@@ -447,7 +436,7 @@ donner. Elle s'écrit pendant la campagne ou après sa clôture. **Clôturer** a
 les missions et les relevés ; le plan, les risques, les valeurs des indicateurs et l'évaluation
 se complètent encore, jusqu'à l'**archivage**, qui fige tout.
 
-**L'identité de la campagne.** Dans **Préparation → Cadrage**, rubrique « Identité et
+**L'identité de la campagne.** Dans **Préparer → Cadrage et identité**, rubrique « Identité et
 attestations » : le logo (une image déposée, ou les initiales de la campagne), la couleur (une
 teinte assez foncée pour qu'un texte blanc se lise dessus), le slogan ou le mot-dièse, et la
 fonction et le nom de la personne qui signe les attestations. Ils apparaissent en tête des pages
@@ -476,7 +465,7 @@ sont dessinées à la demande : rien n'est gardé, et une nouvelle couleur ou un
 change le kit aussitôt.
 
 **L'attestation.** Chaque bénévole télécharge son attestation de participation (PDF) depuis
-**Mes missions → Mon engagement**, dès une première mission tenue ou une première publication
+**Moi**, dès une première mission tenue ou une première publication
 déclarée. Elle reprend ce que la coordination a consigné (formations suivies, missions tenues,
 heures, publications), aux couleurs de la campagne, avec le signataire et, si son accord est
 consigné, le professionnel qui a relu les messages. Son numéro (AT-101-3F9A2C71) reste le même
@@ -578,5 +567,5 @@ une structure que rien ne cite. Le reste se clôture, s'annule ou se ferme.
 | Numéro vérifié par SMS à la création du compte | Rappeler le numéro du compte avant d'accepter une demande |
 | Vidéos de plus de 200 Mo | Un lien public dans le contenu ou dans l'offre ; mieux, une version allégée (une vidéo de 15 Mo se télécharge sur un petit forfait) |
 | Comptabilité (pièces, paiements) | Votre comptabilité : l'outil ne garde que des montants déclarés |
-| Hors ligne complet | « J'ai publié » marche sans réseau : la marque reste sur le téléphone (identifiant de la mission et heure, rien d'autre) et part seule au retour du réseau, page ouverte ou rouverte. Le reste demande le réseau ; pour le terrain, la feuille de présence imprimée |
+| Hors ligne complet | « Oui, c'est publié » marche sans réseau : la marque reste sur le téléphone (identifiant de la mission et heure, rien d'autre) et part seule au retour du réseau, page ouverte ou rouverte. Le reste demande le réseau ; pour le terrain, la feuille de présence imprimée |
 | Notice et charte validées, déclaration à l'APDP | Elles se présentent comme des projets : essais seulement, pas de collecte réelle à grande échelle |

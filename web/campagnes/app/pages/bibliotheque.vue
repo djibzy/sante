@@ -6,7 +6,12 @@ const route = useRoute()
 const { quandPret } = useMoi()
 const reference = computed(() => (route.query.campagne ? String(route.query.campagne) : undefined))
 const pret = ref(false)
-quandPret(() => (pret.value = true))
+const { moi } = useMoi()
+quandPret(() => {
+  // Un bénévole lit les textes depuis « Moi » : un écran de moins.
+  if (moi.value?.role === 'benevole') return navigateTo('/benevole?voir=textes', { replace: true })
+  pret.value = true
+})
 </script>
 
 <template>

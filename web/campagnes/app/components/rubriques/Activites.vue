@@ -4,7 +4,7 @@ import type { Activite, Comptage, NatureActivite } from '~/types/campagnes'
 // Activités : une séance avec le public, une formation des bénévoles ou un direct en ligne. Où,
 // quand, avec qui, combien de personnes prévues, puis combien observées, avec la preuve agrégée
 // (feuille de comptage). Jamais de liste de participants.
-const { reference, campagne, chargerCampagne, erreurCampagne } = useCampagne()
+const { reference, campagne, chargerCampagne } = useCampagne()
 useSeoMeta({ title: 'Activités', robots: 'noindex' })
 const { appeler } = useApiCampagnes()
 const { quandPret, pilote } = useMoi()
@@ -112,9 +112,8 @@ quandPret(() => Promise.all([chargerCampagne(), charger()]), COORDINATION)
 </script>
 
 <template>
-  <section class="conteneur">
+  <div class="rubrique">
     <AccesRole :roles="COORDINATION">
-      <EnteteCampagne :campagne="campagne" :reference="reference" :erreur="erreurCampagne" />
       <div class="entete-page">
         <h2>Activités</h2>
         <button v-if="campagne?.ouverte && edite !== 'nouvelle'" type="button" class="bouton" @click="editer(null)">Ajouter une activité</button>
@@ -193,12 +192,12 @@ quandPret(() => Promise.all([chargerCampagne(), charger()]), COORDINATION)
           </p>
           <div class="boutons">
             <button v-if="campagne?.ouverte" type="button" class="bouton bouton-discret" @click="editer(a)">Modifier, saisir le comptage</button>
-            <NuxtLink v-if="a.statut !== 'annulee'" class="bouton bouton-discret" :to="{ path: `/campagnes/${reference}/presences`, query: { activite: a.id } }">Équipe et présences</NuxtLink>
+            <NuxtLink v-if="a.statut !== 'annulee'" class="bouton bouton-discret" :to="adresseRubrique(reference, 'presences', { activite: a.id })">Équipe et présences</NuxtLink>
           </div>
         </article>
       </div>
     </AccesRole>
-  </section>
+  </div>
 </template>
 
 <style scoped>
