@@ -106,6 +106,9 @@ async def test_retirer_pendant_un_examen(client: AsyncClient, horloge: Horloge) 
     copie = await envoyer(client, f"/series/{examen}/examen", entetes=awa)
     premiere, *autres = copie["questions"]
     await _retirer(client, premiere["id"])
+    corps = {"question_id": premiere["id"], "choix": bonnes(premiere)}
+    refus = await envoyer(client, f"/series/{examen}/examen/reponses", corps, awa, 409, "PUT")
+    assert "retirée" in refus["detail"]
     for question in autres:
         corps = {"question_id": question["id"], "choix": bonnes(question)}
         await envoyer(client, f"/series/{examen}/examen/reponses", corps, awa, 204, "PUT")
