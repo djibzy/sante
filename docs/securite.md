@@ -182,6 +182,11 @@ pas à pas pour le fondateur : `docs/securiser-serveur.md`, partie B).
    missions, relevés, accès des bénévoles qui n'avaient qu'elle et fiches sans autre mission ni
    accès effacés, bilan figé juste avant ; adresses IP du journal après un an. Reste à les
    écrire dans la politique de confidentialité.
+10. **Liens secrets de Prestations** (contrat, facture, partenaire, projet) : clé tirée au hasard,
+   gardée en base sous forme d'empreinte ; refaire un lien ferme l'ancien ; essais limités par
+   adresse IP ; pages lues dans le navigateur, hors des moteurs de recherche et des caches.
+   Téléphone de l'agent : la tournée du jour (structures, contacts) et les saisies en attente y
+   restent, la tournée est effacée à la déconnexion ; aucun prix, aucun mot de passe.
 8. **Prestations** : l'équipe de terrain (rôle `prestations:terrain`) voit adresses et
    téléphones des structures, jamais les prix ni les relevés ; les comptes du linge ne portent
    aucune donnée de santé (rappel sur chaque champ d'observation). Le linge souillé des

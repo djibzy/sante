@@ -116,7 +116,7 @@ jobs:
       # Le marché relit le catalogue de démonstration de Bibou.
       MARCHE_URL_BIBOU: http://localhost:8002
       MARCHE_URL_PUBLIQUE_BIBOU: http://localhost:8002
-      # Formation, Professionnels et l'annuaire donnent les rôles de leur équipe à travers Comptes. Clé d'essai, sans valeur.
+      # Formation, Professionnels, l'annuaire et les prestations donnent les rôles de leur équipe à travers Comptes. Clé d'essai, sans valeur.
       COMPTES_CLE_SERVICES: cle-des-parcours-de-l-integration-continue
       FORMATION_CLE_SERVICES: cle-des-parcours-de-l-integration-continue
       FORMATION_URL_COMPTES: http://localhost:8001
@@ -124,6 +124,8 @@ jobs:
       PROFESSIONNELS_URL_COMPTES: http://localhost:8001
       ANNUAIRE_CLE_SERVICES: cle-des-parcours-de-l-integration-continue
       ANNUAIRE_URL_COMPTES: http://localhost:8001
+      PRESTATIONS_CLE_SERVICES: cle-des-parcours-de-l-integration-continue
+      PRESTATIONS_URL_COMPTES: http://localhost:8001
       # Bot d'essai, sans valeur : il signe les données de la mini-app ; aucun appel à Telegram.
       # Un Telegram imité écoute sur 8099 le temps du parcours des staffs, et lui seul.
       COMPTES_TELEGRAM_JETON: 123456:jeton-d-essai-sans-valeur

@@ -13,7 +13,7 @@ const whatsapp = computed(() => config.public.whatsapp
   : null)
 
 const ETAPES = [
-  { titre: 'On compte ensemble', texte: 'À chaque collecte, notre agent compte chaque pièce devant votre personnel. Le compte vous arrive par SMS : c\'est votre bon de collecte.' },
+  { titre: 'On compte ensemble', texte: 'À chaque collecte, notre agent compte chaque pièce devant votre personnel. Le compte vous est envoyé : c\'est votre bon de collecte.' },
   { titre: 'Lavé chez un partenaire vérifié', texte: 'Une blanchisserie partenaire que nous avons visitée : linge médical lavé à part, à haute température, séché et rangé propre.' },
   { titre: 'Rendu au jour promis', texte: 'Plié, tenues repassées, rendu le jour convenu et recompté devant vous. Une pièce manque ? Elle est signalée aussitôt, recherchée, puis remplacée ou remboursée.' },
   { titre: 'Un relevé chaque mois', texte: 'Bons de collecte, pièces rendues, montant : tout figure sur un relevé simple à vérifier, avant la facture.' },
@@ -50,7 +50,7 @@ const formulaire = reactive({
 const volumes = ref<Record<string, number | null>>({})
 const envoi = ref(false)
 const erreur = ref('')
-const recue = ref<{ reference: string; message: string } | null>(null)
+const recue = ref<{ reference: string; message: string; sms: boolean } | null>(null)
 const totalDemande = computed(() => Object.values(volumes.value).reduce<number>((a, b) => a + (b ?? 0), 0))
 
 function reporter() {
@@ -62,7 +62,7 @@ async function envoyer() {
   erreur.value = ''
   envoi.value = true
   try {
-    recue.value = await appeler<{ reference: string; message: string }>('/api/v1/demandes', {
+    recue.value = await appeler<{ reference: string; message: string; sms: boolean }>('/api/v1/demandes', {
       method: 'POST',
       body: {
         ...formulaire,
@@ -176,7 +176,7 @@ async function envoyer() {
         <div class="alerte alerte-succes" role="status">
           <strong>{{ recue.reference }}</strong> – {{ recue.message }}
         </div>
-        <p>Un SMS de confirmation part vers votre numéro. Gardez la référence pour en parler avec nous.</p>
+        <p>{{ recue.sms ? 'Un SMS de confirmation part vers votre numéro. ' : '' }}Gardez la référence pour en parler avec nous.</p>
       </template>
       <template v-else>
         <h2 id="titre-demande">Demander une visite</h2>

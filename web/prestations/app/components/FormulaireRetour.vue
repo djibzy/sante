@@ -2,14 +2,15 @@
 import type { Collecte } from '~/types/prestations'
 
 // Recomptage au retour, devant la structure : chaque article enlevé est recompté ; un écart
-// est signalé à la structure dans le SMS du retour.
+// est signalé à la structure dans le message du retour.
 const props = defineProps<{ collecte: Collecte }>()
-const emit = defineEmits<{ fait: [collecte: Collecte]; fermer: [] }>()
-const { appeler } = useApiPrestations()
+const emit = defineEmits<{ fait: [collecte: Collecte | null]; fermer: [] }>()
+const { envoyer } = useHorsReseau()
 const id = `retour-${props.collecte.reference}`
 const quantites = ref<number[]>(props.collecte.lignes.map(l => l.quantite_enlevee))
 const recuPar = ref('')
 const observations = ref('')
+const signature = ref('')
 const envoi = ref(false)
 const erreur = ref('')
 const manquantes = computed(() => props.collecte.lignes
@@ -19,17 +20,20 @@ async function valider() {
   erreur.value = ''
   envoi.value = true
   try {
-    const collecte = await appeler<Collecte>(`/api/v1/collectes/${props.collecte.reference}/retour`, {
-      method: 'POST',
-      body: {
+    emit('fait', await envoyer({
+      chemin: `/api/v1/collectes/${props.collecte.reference}/retour`,
+      corps: {
         lignes: props.collecte.lignes.map((l, i) => ({
           article: l.article, precision: l.precision, quantite: quantites.value[i] ?? 0,
         })),
         recu_par: recuPar.value,
         observations: observations.value,
+        signature: signature.value,
       },
-    })
-    emit('fait', collecte)
+      libelle: `${props.collecte.reference}, ${props.collecte.contrat.structure} : linge rendu`,
+      contrat: props.collecte.contrat.reference,
+      jour: aujourdHui(),
+    }))
   } catch (e) {
     erreur.value = messageErreur(e)
   } finally {
@@ -62,6 +66,7 @@ async function valider() {
       <label :for="`${id}-obs`">Observations <span class="aide">(facultatif)</span></label>
       <textarea :id="`${id}-obs`" v-model="observations" maxlength="1000" rows="2" />
     </div>
+    <ZoneSignature v-model="signature" libelle="Faire signer la structure" />
     <div v-if="erreur" class="alerte alerte-erreur" role="alert">{{ erreur }}</div>
     <div class="boutons">
       <button type="submit" class="bouton" :disabled="envoi">Valider le retour</button>

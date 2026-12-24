@@ -1,7 +1,9 @@
 <script setup lang="ts">
-import type { Demande, Offre, PageDemandes, StatutDemande } from '~/types/prestations'
+import type { Demande, Offre, PageDemandes, ProjetEquipe, ProjetResume, StatutDemande } from '~/types/prestations'
+import { classeProjet } from '~/types/prestations'
 
-// Demandes reçues de la page publique : rappeler, noter, signer un contrat ou classer.
+// Demandes reçues de la page publique : rappeler, noter, signer un contrat, écrire
+// l'offre du studio, ou classer. Les projets du studio en cours sont le dernier onglet.
 useSeoMeta({ title: 'Demandes', robots: 'noindex' })
 const ONGLETS: { cle: string; titre: string; statuts: StatutDemande[] }[] = [
   { cle: 'nouvelles', titre: 'Nouvelles', statuts: ['nouvelle'] },
@@ -9,12 +11,17 @@ const ONGLETS: { cle: string; titre: string; statuts: StatutDemande[] }[] = [
   { cle: 'signees', titre: 'Signées', statuts: ['signee'] },
   { cle: 'sans-suite', titre: 'Sans suite', statuts: ['sans_suite'] },
   { cle: 'toutes', titre: 'Toutes', statuts: [] },
+  { cle: 'projets', titre: 'Projets du studio', statuts: [] },
 ]
 const route = useRoute()
 const { appeler } = useApiPrestations()
 const { verifie, estGestionnaire } = useEquipe()
 const onglet = computed(() => ONGLETS.find(o => o.cle === route.query.onglet) ?? ONGLETS[0]!)
+const surProjets = computed(() => onglet.value.cle === 'projets')
+const projets = ref<ProjetResume[] | null>(null)
 const page = ref<PageDemandes | null>(null)
+const offreDe = ref<string | null>(null) // demande dont l'offre s'écrit
+const nouvelleOffre = reactive({ offre: '', montant: null as number | null })
 const offre = ref<Offre | null>(null)
 const notes = ref<Record<string, string>>({})
 const erreur = ref('')
@@ -33,11 +40,33 @@ const famille = computed(() => FAMILLES.find(f => f.cle === route.query.service)
 async function charger() {
   if (!estGestionnaire.value) return
   try {
+    if (surProjets.value) {
+      projets.value = await appeler<ProjetResume[]>('/api/v1/admin/studio/projets')
+      return
+    }
     ;[page.value, offre.value] = await Promise.all([
       appeler<PageDemandes>('/api/v1/admin/demandes', { query: { statut: onglet.value.statuts, service: famille.value.services } }),
       offre.value ?? appeler<Offre>('/api/v1/offre'),
     ])
     notes.value = Object.fromEntries(page.value.elements.map(d => [d.id, d.notes_equipe]))
+  } catch (e) {
+    erreur.value = messageErreur(e)
+  }
+}
+
+function ecrireOffre(d: Demande) {
+  offreDe.value = d.id
+  const service = offre.value?.studio.find(s => s.code === d.service)
+  nouvelleOffre.offre = service ? `${service.libelle}\n\n${service.inclus.map(i => `- ${i}`).join('\n')}\n` : ''
+  nouvelleOffre.montant = null
+}
+
+async function creerOffre(d: Demande) {
+  try {
+    const projet = await appeler<ProjetEquipe>('/api/v1/admin/studio/projets', {
+      method: 'POST', body: { demande_reference: d.reference, ...nouvelleOffre },
+    })
+    await navigateTo(`/equipe/studio/${projet.reference}`)
   } catch (e) {
     erreur.value = messageErreur(e)
   }
@@ -68,13 +97,25 @@ watch([verifie, () => route.query.onglet, () => route.query.service], charger)
       <nav class="onglets" aria-label="Filtrer les demandes">
         <NuxtLink v-for="o in ONGLETS" :key="o.cle" :to="{ query: { ...route.query, onglet: o.cle } }" :class="{ actif: o.cle === onglet.cle }">{{ o.titre }}</NuxtLink>
       </nav>
-      <nav class="onglets" aria-label="Filtrer par service">
+      <nav v-if="!surProjets" class="onglets" aria-label="Filtrer par service">
         <NuxtLink v-for="f in FAMILLES" :key="f.cle" :to="{ query: { ...route.query, service: f.cle || undefined } }" :class="{ actif: f.cle === famille.cle }">{{ f.titre }}</NuxtLink>
       </nav>
       <div v-if="erreur" class="alerte alerte-erreur" role="alert">{{ erreur }}</div>
       <div v-if="message" class="alerte alerte-succes" role="status">{{ message }}</div>
-      <p v-if="page && !page.elements.length" class="aide">Aucune demande ici.</p>
-      <div class="liste-cartes">
+      <template v-if="surProjets">
+        <p v-if="projets && !projets.length" class="aide">Aucun projet : écrivez une offre depuis une demande du studio.</p>
+        <div class="liste-cartes">
+          <NuxtLink v-for="x in projets ?? []" :key="x.reference" :to="`/equipe/studio/${x.reference}`" class="carte projet">
+            <span><strong>{{ x.structure }}</strong><span class="aide">{{ x.reference }} · {{ x.libelle_service }} · {{ formaterFcfa(x.montant) }}{{ x.forme === 'mensuel' ? ' par mois' : '' }}</span></span>
+            <span class="boutons">
+              <span v-if="x.a_revoir" class="pastille pastille-danger">{{ x.a_revoir }} à revoir</span>
+              <span :class="classeProjet(x.statut)">{{ x.libelle_statut }}</span>
+            </span>
+          </NuxtLink>
+        </div>
+      </template>
+      <p v-if="!surProjets && page && !page.elements.length" class="aide">Aucune demande ici.</p>
+      <div v-if="!surProjets" class="liste-cartes">
         <article v-for="d in page?.elements ?? []" :key="d.id" class="carte demande">
           <header>
             <div>
@@ -100,7 +141,17 @@ watch([verifie, () => route.query.onglet, () => route.query.service], charger)
             <label :for="`notes-${d.id}`">Notes de l'équipe</label>
             <textarea :id="`notes-${d.id}`" v-model="notes[d.id]" rows="2" maxlength="2000" placeholder="Appel, visite prévue, besoins…" />
           </div>
+          <form v-if="offreDe === d.id" class="formulaire-terrain" @submit.prevent="creerOffre(d)">
+            <div class="champ"><label :for="`offre-${d.id}`">Ce que nous proposons</label><textarea :id="`offre-${d.id}`" v-model="nouvelleOffre.offre" rows="8" minlength="10" maxlength="4000" required /></div>
+            <div class="champ montant"><label :for="`montant-${d.id}`">Prix (FCFA{{ offre?.studio.find(x => x.code === d.service)?.forme === 'mensuel' ? ' par mois' : '' }})</label><input :id="`montant-${d.id}`" v-model.number="nouvelleOffre.montant" type="number" inputmode="numeric" min="0" step="500" required></div>
+            <div class="boutons">
+              <button type="submit" class="bouton">Enregistrer l'offre</button>
+              <button type="button" class="bouton bouton-discret" @click="offreDe = null">Fermer</button>
+            </div>
+          </form>
           <div class="boutons">
+            <NuxtLink v-if="d.projet_reference" :to="`/equipe/studio/${d.projet_reference}`" class="bouton">Projet {{ d.projet_reference }}</NuxtLink>
+            <button v-else-if="d.du_studio && offreDe !== d.id" type="button" class="bouton" @click="ecrireOffre(d)">Écrire l'offre</button>
             <button type="button" class="bouton bouton-secondaire" @click="modifier(d, { notes_equipe: notes[d.id] ?? '' })">Enregistrer les notes</button>
             <template v-if="d.statut !== 'signee'">
               <button v-if="d.statut !== 'en_discussion'" type="button" class="bouton bouton-secondaire" @click="modifier(d, { statut: 'en_discussion', notes_equipe: notes[d.id] ?? '' })">En discussion</button>
@@ -116,6 +167,10 @@ watch([verifie, () => route.query.onglet, () => route.query.service], charger)
 </template>
 
 <style scoped>
+.projet { padding: 14px 16px; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px; align-items: center; text-decoration: none; color: var(--texte); }
+.projet:hover { border-color: var(--primaire); }
+.projet .aide { display: block; }
+.montant { max-width: 260px; }
 .demande { padding: 16px; display: grid; gap: 6px; }
 .demande header { display: flex; justify-content: space-between; gap: 10px; align-items: start; }
 .demande h2 { margin: 0; font-size: 1.15rem; }

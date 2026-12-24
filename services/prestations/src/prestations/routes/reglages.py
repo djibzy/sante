@@ -106,7 +106,7 @@ async def exiger_second_code(
     if donnees.exige and not principal.second_facteur:
         raise HTTPException(
             status.HTTP_409_CONFLICT,
-            "Activez d'abord votre propre second code (« Mon compte »), puis reconnectez-vous : "
+            "Activez d'abord votre propre second code (juste au-dessus), puis réessayez : "
             "sinon cet écran se fermerait pour vous",
         )
     regles = await reglages.a_modifier(session)

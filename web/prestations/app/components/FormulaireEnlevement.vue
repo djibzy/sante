@@ -2,15 +2,15 @@
 import type { ArticleOffre, Collecte, ContratResume } from '~/types/prestations'
 
 // Comptage à l'enlèvement, devant le personnel de la structure. Recompter avant le dépôt
-// remplace le comptage précédent (la structure reçoit le SMS corrigé).
+// remplace le comptage précédent (la structure reçoit le message corrigé).
 const props = defineProps<{
   contrat: ContratResume
   jour: string
   articles: ArticleOffre[]
   collecte?: Collecte | null
 }>()
-const emit = defineEmits<{ fait: [collecte: Collecte]; fermer: [] }>()
-const { appeler } = useApiPrestations()
+const emit = defineEmits<{ fait: [collecte: Collecte | null, pieces: number]; fermer: [] }>()
+const { envoyer } = useHorsReseau()
 const id = `enlevement-${props.contrat.reference}`
 
 const depart = props.collecte?.lignes ?? []
@@ -21,6 +21,7 @@ const precision = ref(depart.find(l => l.article === 'autre')?.precision ?? '')
 const sacs = ref<number | null>(props.collecte?.sacs ?? null)
 const remisPar = ref(props.collecte?.remis_par ?? '')
 const observations = ref(props.collecte?.observations ?? '')
+const signature = ref('')
 const envoi = ref(false)
 const erreur = ref('')
 const total = computed(() => Object.values(quantites.value).reduce<number>((a, b) => a + (b ?? 0), 0))
@@ -32,14 +33,17 @@ async function valider() {
     const lignes = Object.entries(quantites.value)
       .filter(([, n]) => (n ?? 0) > 0)
       .map(([article, n]) => ({ article, quantite: n, precision: article === 'autre' ? precision.value : '' }))
-    const collecte = await appeler<Collecte>('/api/v1/collectes', {
-      method: 'POST',
-      body: {
+    const collecte = await envoyer({
+      chemin: '/api/v1/collectes',
+      corps: {
         contrat_id: props.contrat.id, jour: props.jour, lignes, sacs: sacs.value,
-        remis_par: remisPar.value, observations: observations.value,
+        remis_par: remisPar.value, observations: observations.value, signature: signature.value,
       },
+      libelle: `${props.contrat.structure} : ${total.value} pièces enlevées`,
+      contrat: props.contrat.reference,
+      jour: props.jour,
     })
-    emit('fait', collecte)
+    emit('fait', collecte, total.value)
   } catch (e) {
     erreur.value = messageErreur(e)
   } finally {
@@ -51,7 +55,7 @@ async function valider() {
 <template>
   <form class="formulaire-terrain" @submit.prevent="valider">
     <h3>{{ collecte?.statut === 'enlevee' ? 'Recompter le linge' : 'Compter le linge enlevé' }}</h3>
-    <p class="aide">Comptez avec la personne qui remet le linge : la structure reçoit le compte par SMS.</p>
+    <p class="aide">Comptez avec la personne qui remet le linge : la structure reçoit ce compte.</p>
     <GrilleArticles v-model="quantites" v-model:precision="precision" :articles="articles" :identifiant="id" />
     <div class="grille-champs">
       <div class="champ">
@@ -67,6 +71,7 @@ async function valider() {
       <label :for="`${id}-obs`">Observations <span class="aide">(taches, accrocs… jamais un nom de patient)</span></label>
       <textarea :id="`${id}-obs`" v-model="observations" maxlength="1000" rows="2" />
     </div>
+    <ZoneSignature v-model="signature" libelle="Faire signer la structure" />
     <div v-if="erreur" class="alerte alerte-erreur" role="alert">{{ erreur }}</div>
     <div class="boutons">
       <button type="submit" class="bouton" :disabled="envoi || !total">Valider {{ total }} pièce{{ total > 1 ? 's' : '' }}</button>

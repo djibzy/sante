@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { Offre, Partenaire } from '~/types/prestations'
+import type { LienSecret, Offre, Partenaire } from '~/types/prestations'
 
 // Blanchisseries et pressings partenaires : ce qu'ils nous facturent, leur délai, la visite
 // d'hygiène. Notre propre blanchisserie, une fois ouverte, s'ajoute ici comme partenaire interne.
@@ -10,6 +10,7 @@ const partenaires = ref<Partenaire[] | null>(null)
 const offre = ref<Offre | null>(null)
 const erreur = ref('')
 const message = ref('')
+const lien = ref<{ id: string; lien: LienSecret } | null>(null)
 const edite = ref<string | null>(null) // id, « nouveau » ou rien
 
 const VIDE = {
@@ -58,6 +59,17 @@ async function enregistrer() {
     message.value = `${enregistre.nom} enregistré.`
     edite.value = null
     await charger()
+  } catch (e) {
+    erreur.value = messageErreur(e)
+  }
+}
+
+/** Son écran : le linge que nous lui confions, « c'est prêt », et ce que nous lui devons. */
+async function envoyerLien(p: Partenaire) {
+  erreur.value = ''
+  try {
+    lien.value = { id: p.id, lien: await appeler<LienSecret>(`/api/v1/admin/partenaires/${p.id}/lien`, { method: 'POST' }) }
+    p.a_un_lien = true
   } catch (e) {
     erreur.value = messageErreur(e)
   }
@@ -122,7 +134,14 @@ watch(verifie, charger)
             {{ p.mode_tarif === 'kg' ? `${formaterFcfa(p.tarif_kg ?? 0)} le kilo` : `${Object.keys(p.tarifs).length} tarif(s) à la pièce` }} ·
             {{ p.hygiene_verifiee_le ? `hygiène vérifiée le ${formaterDate(p.hygiene_verifiee_le)}` : 'visite d\'hygiène à faire' }}
           </p>
-          <button type="button" class="bouton bouton-discret" @click="editer(p)">Modifier</button>
+          <div class="boutons">
+            <button type="button" class="bouton bouton-discret" @click="editer(p)">Modifier</button>
+            <button v-if="p.est_actif" type="button" class="bouton bouton-secondaire" @click="envoyerLien(p)">{{ p.a_un_lien ? 'Refaire le lien de son écran' : 'Lui ouvrir son écran' }}</button>
+          </div>
+          <template v-if="lien?.id === p.id">
+            <p class="aide">Il y voit le linge confié, dit quand c'est prêt, et suit ce que vous lui devez. Un nouveau lien remplace l'ancien.</p>
+            <LienAEnvoyer :lien="lien.lien" libelle="Lien de son écran" class="lien-cree" />
+          </template>
         </article>
       </div>
     </AccesEquipe>
@@ -140,5 +159,6 @@ watch(verifie, charger)
 .partenaire header { display: flex; gap: 10px; align-items: center; justify-content: space-between; width: 100%; }
 .partenaire h2 { margin: 0; font-size: 1.1rem; }
 .partenaire p { margin: 0; }
+.lien-cree { width: 100%; }
 .inactif { opacity: 0.75; }
 </style>

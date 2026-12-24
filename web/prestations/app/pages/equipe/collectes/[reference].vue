@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { Collecte, PartenaireResume } from '~/types/prestations'
+import type { Collecte, MomentSignature, PartenaireResume } from '~/types/prestations'
 import { classeCollecte } from '~/types/prestations'
 
 // Bon de collecte : les comptes de chaque étape, à imprimer ou à montrer à la structure.
@@ -13,6 +13,9 @@ const partenaires = ref<PartenaireResume[]>([])
 const erreur = ref('')
 const message = ref('')
 const retour = ref(false)
+const correction = ref(false)
+const signatures = ref<{ moment: MomentSignature; image: string }[]>([])
+const messageBon = ref<{ charger: () => Promise<void> } | null>(null)
 const motif = ref('')
 
 async function charger() {
@@ -22,16 +25,38 @@ async function charger() {
       appeler<Collecte>(`/api/v1/collectes/${reference.value}`),
       appeler<PartenaireResume[]>('/api/v1/partenaires'),
     ])
+    await chargerSignatures()
   } catch (e) {
     erreur.value = messageErreur(e)
   }
 }
 
-function mettreAJour(c: Collecte, texte: string) {
-  collecte.value = c
-  retour.value = false
-  message.value = texte
+function oublierSignatures() {
+  for (const s of signatures.value) URL.revokeObjectURL(s.image)
+  signatures.value = []
+}
+
+/** Les signatures sont protégées par la session : elles se lisent par l'API, jamais par une adresse. */
+async function chargerSignatures() {
+  oublierSignatures()
+  for (const moment of collecte.value?.signatures ?? []) {
+    const image = await appeler<Blob>(`/api/v1/collectes/${reference.value}/signatures/${moment}.png`, { responseType: 'blob' })
+    signatures.value.push({ moment, image: URL.createObjectURL(image) })
+  }
+}
+onBeforeUnmount(oublierSignatures)
+
+function mettreAJour(c: Collecte | null, texte: string) {
+  retour.value = correction.value = false
   erreur.value = ''
+  if (!c) { // pas de réseau : la saisie attend sur le téléphone
+    void navigateTo('/equipe/tournee')
+    return
+  }
+  collecte.value = c
+  message.value = texte
+  void messageBon.value?.charger()
+  void chargerSignatures().catch(() => {})
 }
 
 async function agir(chemin: string, body: Record<string, unknown> | undefined, texte: string) {
@@ -106,28 +131,34 @@ watch(verifie, charger)
           </table>
         </div>
 
-        <p v-if="collecte.pieces_manquantes" class="alerte alerte-erreur manquantes">
-          {{ collecte.pieces_manquantes }} pièce{{ collecte.pieces_manquantes > 1 ? 's' : '' }} manquante{{ collecte.pieces_manquantes > 1 ? 's' : '' }} au retour :
-          à rechercher chez le partenaire, puis à remplacer ou rembourser.
-        </p>
+        <PiecesManquantes v-if="collecte.pieces_manquantes" :key="collecte.pieces_manquantes" :collecte="collecte" :gestion="estGestionnaire" @change="mettreAJour" />
+        <MessageBon ref="messageBon" :reference="collecte.reference" class="sans-impression" />
         <ol v-if="etapes.length" class="etapes">
           <li v-for="e in etapes" :key="e.nom"><strong>{{ e.nom }}</strong> le {{ formaterDateHeure(e.quand!) }}<template v-if="e.detail"> – {{ e.detail }}</template></li>
         </ol>
         <p v-if="collecte.observations"><strong>À l'enlèvement :</strong> {{ collecte.observations }}</p>
         <p v-if="collecte.observations_retour"><strong>Au retour :</strong> {{ collecte.observations_retour }}</p>
+        <div v-if="signatures.length" class="signatures">
+          <figure v-for="s in signatures" :key="s.moment">
+            <img :src="s.image" :alt="`Signature ${s.moment === 'retour' ? 'au retour' : 'à l\'enlèvement'}`">
+            <figcaption class="aide">{{ s.moment === 'retour' ? `Au retour, ${collecte.recu_par}` : `À l'enlèvement, ${collecte.remis_par}` }}</figcaption>
+          </figure>
+        </div>
         <p v-if="collecte.motif_annulation"><strong>Annulée :</strong> {{ collecte.motif_annulation }}</p>
 
         <div class="actions">
           <FormulaireDepot
-            v-if="collecte.statut === 'enlevee'" :collecte="collecte" :partenaires="partenaires"
-            @fait="c => mettreAJour(c, `Déposée chez ${c.partenaire?.nom}.`)"
+            v-if="collecte.statut === 'enlevee'" :reference="collecte.reference" :contrat="collecte.contrat" :partenaire="collecte.partenaire"
+            :partenaires="partenaires" @fait="c => mettreAJour(c, `Déposée chez ${c?.partenaire?.nom}.`)"
           />
           <div class="boutons">
             <button v-if="collecte.statut === 'chez_partenaire'" type="button" class="bouton bouton-secondaire" @click="agir('prete', undefined, 'Linge prêt chez le partenaire.')">Prête chez le partenaire</button>
             <button v-if="['chez_partenaire', 'prete'].includes(collecte.statut) && !retour" type="button" class="bouton" @click="retour = true">Rendre et recompter</button>
+            <button v-if="collecte.statut === 'rendue' && estGestionnaire && !correction" type="button" class="bouton bouton-secondaire" @click="correction = true">Corriger le retour</button>
             <button type="button" class="bouton bouton-discret" @click="imprimer">Imprimer le bon</button>
           </div>
           <FormulaireRetour v-if="retour" :collecte="collecte" @fait="c => mettreAJour(c, 'Linge rendu et recompté.')" @fermer="retour = false" />
+          <CorrectionRetour v-if="correction" :collecte="collecte" @fait="c => mettreAJour(c, 'Retour corrigé, la raison est gardée.')" @fermer="correction = false" />
           <form v-if="peutAnnuler" class="annuler" @submit.prevent="agir('annulation', { motif }, 'Collecte annulée.')">
             <div class="champ">
               <label for="motif">Annuler cette collecte : pourquoi ?</label>
@@ -144,7 +175,9 @@ watch(verifie, charger)
 <style scoped>
 .bon { padding: 16px; display: grid; gap: 14px; }
 .bon .tableau { font-size: 0.92rem; }
-.manquantes { margin: 0; }
+.signatures { display: flex; flex-wrap: wrap; gap: 12px; }
+.signatures figure { margin: 0; }
+.signatures img { display: block; width: 240px; max-width: 100%; border: 1px solid var(--bordure); border-radius: 8px; background: #fff; }
 .infos { display: grid; gap: 14px; }
 @media (min-width: 720px) { .infos { grid-template-columns: 1.4fr 1fr; } }
 .infos h2 { margin: 0 0 4px; font-size: 1.2rem; }
@@ -158,5 +191,5 @@ watch(verifie, charger)
 .actions { display: grid; gap: 10px; }
 .annuler { display: grid; gap: 0 12px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr)); align-items: end; border-top: 1px solid var(--bordure); padding-top: 12px; }
 .annuler .bouton { margin-bottom: 1rem; }
-@media print { .actions { display: none; } }
+@media print { .actions, .sans-impression { display: none; } }
 </style>

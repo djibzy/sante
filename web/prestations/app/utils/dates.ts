@@ -21,3 +21,9 @@ export function jourCourt(jour: string): string {
 export function moisCourant(): string {
   return aujourdHui().slice(0, 7)
 }
+
+/** Où aller : la position notée au contrat, sinon une recherche de l'adresse sur la carte. */
+export function lienCarte(position: string, adresse: string): string {
+  if (position.startsWith('https://')) return position
+  return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(position || adresse)}`
+}
