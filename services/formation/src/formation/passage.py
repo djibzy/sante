@@ -14,8 +14,16 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
-from formation.models import Question, Reponse, Serie, Tentative, TypeSerie
-from formation.schemas import Avancement, Correction, QuestionServie, SerieResume
+from formation.models import Question, Reponse, Serie, StatutFiche, Tentative, TypeSerie
+from formation.schemas import (
+    Avancement,
+    Correction,
+    CorrigeQuestion,
+    FicheLien,
+    QuestionPosee,
+    QuestionServie,
+    SerieResume,
+)
 
 
 def maintenant() -> datetime:
@@ -56,9 +64,45 @@ async def tentative(
     return trouvee
 
 
+def actives(serie: Serie) -> list[Question]:
+    """Sans les questions retirées après la publication."""
+    return [q for q in serie.questions if q.retiree_le is None]
+
+
+def melanger(serie: Serie) -> list[str]:
+    """Un ordre au hasard, où les étapes d'un cas pratique se suivent toujours."""
+    blocs: list[list[Question]] = []
+    for question in actives(serie):
+        if question.cas and blocs and blocs[-1][-1].cas == question.cas:
+            blocs[-1].append(question)
+        else:
+            blocs.append([question])
+    random.SystemRandom().shuffle(blocs)
+    return [str(q.id) for bloc in blocs for q in bloc]
+
+
+def ecarter(serie: Serie, essai: Tentative) -> bool:
+    """Ôte de la copie les questions retirées, et refait la note si elle était déjà donnée."""
+    gardees = {str(q.id) for q in actives(serie)}
+    ordre = [q for q in essai.ordre if q in gardees]
+    if len(ordre) == len(essai.ordre):
+        return False
+    essai.ordre = ordre
+    essai.reponses = [r for r in essai.reponses if str(r.question_id) in gardees]
+    ancien, meilleur = essai.score, essai.meilleur_score
+    if essai.terminee_le is not None:
+        essai.score = sum(r.correcte for r in essai.reponses)
+        if serie.type != TypeSerie.EXAMEN:
+            essai.duree_ms = _duree(essai)
+    if meilleur is not None:
+        # Les réponses d'un ancien passage ne sont plus là : au doute, l'étudiant garde ses points.
+        dernier = essai.terminee_le is not None and meilleur == ancien
+        essai.meilleur_score = essai.score if dernier else min(meilleur, len(ordre))
+    return True
+
+
 def nouvelle(serie: Serie, inscription_id: UUID, instant: datetime) -> Tentative:
-    ordre = [str(q.id) for q in serie.questions]
-    random.SystemRandom().shuffle(ordre)
+    ordre = melanger(serie)
     return Tentative(
         serie_id=serie.id,
         inscription_id=inscription_id,
@@ -75,15 +119,19 @@ def _limite(serie: Serie, reponse: Reponse) -> datetime | None:
     return min(limite, serie.ferme_le) if serie.ferme_le else limite
 
 
-def clore(essai: Tentative, instant: datetime) -> None:
-    essai.terminee_le = instant
-    essai.score = sum(r.correcte for r in essai.reponses)
-    essai.meilleur_score = max(essai.meilleur_score or 0, essai.score)
-    essai.duree_ms = sum(
+def _duree(essai: Tentative) -> int:
+    return sum(
         int((r.repondue_le - r.servie_le).total_seconds() * 1000)
         for r in essai.reponses
         if r.repondue_le
     )
+
+
+def clore(essai: Tentative, instant: datetime) -> None:
+    essai.terminee_le = instant
+    essai.score = sum(r.correcte for r in essai.reponses)
+    essai.meilleur_score = max(essai.meilleur_score or 0, essai.score)
+    essai.duree_ms = _duree(essai)
 
 
 def limite_examen(serie: Serie, essai: Tentative) -> datetime:
@@ -104,6 +152,7 @@ def avancer(
     blanc n'a pas de question en attente : sa copie est seulement rendue à l'heure dite."""
     if essai.terminee_le:
         return None
+    ecarter(serie, essai)
     if serie.type == TypeSerie.EXAMEN:
         fin = limite_examen(serie, essai)
         if instant >= fin + timedelta(seconds=grace_secondes):
@@ -143,6 +192,10 @@ def repondre(
 ) -> Reponse:
     reponse = next((r for r in essai.reponses if r.question_id == question_id), None)
     if reponse is None:
+        if any(q.id == question_id and q.retiree_le for q in serie.questions):
+            raise HTTPException(
+                status.HTTP_409_CONFLICT, "Cette question vient d'être retirée : passez à la suite"
+            )
         raise HTTPException(status.HTTP_409_CONFLICT, "Cette question n'est pas celle en cours")
     if reponse.repondue_le is not None:
         return reponse  # envoi répété sur un réseau lent : la première réponse reste
@@ -170,14 +223,41 @@ def choix_valides(question: Question, choix: list[int]) -> list[int]:
     return choisis
 
 
-def correction(serie: Serie, reponse: Reponse) -> Correction:
-    question = la_question(serie, reponse.question_id)
-    return Correction(
+def posee(question: Question) -> QuestionPosee:
+    return QuestionPosee(
+        id=question.id,
+        enonce=question.enonce,
+        choix=question.choix,
+        plusieurs=len(question.bonnes) > 1,
+        cas=question.cas,
+        image_id=question.image_id,
+        image_description=question.image_description,
+    )
+
+
+def corrige(question: Question) -> CorrigeQuestion:
+    """La question et sa réponse ; il faut avoir chargé sa fiche de cours."""
+    fiche = question.fiche
+    return CorrigeQuestion(
         question_id=question.id,
         enonce=question.enonce,
         choix=question.choix,
         bonnes=question.bonnes,
         explication=question.explication,
+        cas=question.cas,
+        image_id=question.image_id,
+        image_description=question.image_description,
+        audio_id=question.audio_id,
+        audio_bambara_id=question.audio_bambara_id,
+        fiche=FicheLien.model_validate(fiche)
+        if fiche is not None and fiche.statut == StatutFiche.PUBLIEE
+        else None,
+    )
+
+
+def correction(serie: Serie, reponse: Reponse) -> Correction:
+    return Correction(
+        **corrige(la_question(serie, reponse.question_id)).model_dump(),
         votre_choix=reponse.choix,
         correcte=reponse.correcte,
         hors_delai=reponse.hors_delai,
@@ -193,14 +273,10 @@ def vue(
 ) -> Avancement:
     servie = None
     if en_cours is not None:
-        question = la_question(serie, en_cours.question_id)
         limite = _limite(serie, en_cours)
         servie = QuestionServie(
-            id=question.id,
+            **posee(la_question(serie, en_cours.question_id)).model_dump(),
             rang=len(essai.reponses),
-            enonce=question.enonce,
-            choix=question.choix,
-            plusieurs=len(question.bonnes) > 1,
             secondes_restantes=(limite - instant).total_seconds() if limite else None,
         )
     visible = resultats_visibles(serie, instant)

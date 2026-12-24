@@ -10,7 +10,7 @@ from sqlalchemy import select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from formation import acces, passage, staffs
+from formation import acces, activite, passage, staffs
 from formation.conduite import LETTRES
 from formation.models import (
     CodeGroupe,
@@ -209,6 +209,7 @@ async def _noter_presence(session: AsyncSession, staff: Staff, moi: Inscription)
         .values(staff_id=staff.id, inscription_id=moi.id, arrivee_le=passage.maintenant())
         .on_conflict_do_nothing()
     )
+    await activite.noter(session, moi, passage.maintenant())
 
 
 async def _present(session: AsyncSession, staff: Staff, moi: Inscription) -> ReponseTelegram:

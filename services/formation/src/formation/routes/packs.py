@@ -6,7 +6,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request, status
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from formation import abonnements, acces, passage
+from formation import abonnements, acces, passage, reglages
 from formation.models import (
     GenrePromotion,
     Inscription,
@@ -31,9 +31,12 @@ from formation.schemas import (
 )
 from socle.audit import journaliser
 from socle.db import session_db
+from socle.limites import LimiteParCompte
 from socle.security import Principal, principal_requis
 
 routeur = APIRouter(prefix="/api/v1", tags=["packs"])
+# Un code d'ami ne se devine pas par essais.
+ESSAIS_CODE = LimiteParCompte("pack", 20, 3600)
 
 
 @routeur.get("/packs", summary="Packs en vente")
@@ -51,7 +54,7 @@ async def vitrine(session: AsyncSession = Depends(session_db)) -> list[PackVue]:
             func.count(Serie.id.distinct()).filter(Serie.est_libre),
         )
         .join(Question, Question.serie_id == Serie.id)
-        .where(Serie.statut == StatutSerie.PUBLIEE)
+        .where(Serie.statut == StatutSerie.PUBLIEE, Question.retiree_le.is_(None))
         .group_by(Serie.promotion_id)
     )
     contenu = {p: (examens, questions, extraits) for p, examens, questions, extraits in lignes}
@@ -70,6 +73,7 @@ async def vitrine(session: AsyncSession = Depends(session_db)) -> list[PackVue]:
     "/packs/{pack_id}/demande",
     status_code=status.HTTP_201_CREATED,
     summary="Demander un pack : ses extraits s'ouvrent, le reste après le paiement",
+    dependencies=[Depends(ESSAIS_CODE)],
 )
 async def demander(
     pack_id: UUID,
@@ -88,6 +92,10 @@ async def demander(
     )
     if deja is not None:
         raise HTTPException(status.HTTP_409_CONFLICT, "Vous avez déjà demandé ce pack")
+    if pack.prix_fcfa and not demande.accepte_conditions:
+        raise HTTPException(
+            status.HTTP_422_UNPROCESSABLE_CONTENT, "Lisez et acceptez les conditions de vente"
+        )
     inscription = Inscription(
         promotion=pack,
         compte_id=principal.id,
@@ -96,10 +104,28 @@ async def demander(
         statut=StatutInscription.EN_ATTENTE,
         notice_version=NOTICE_VERSION,
         notice_acceptee_le=passage.maintenant(),
+        conditions_acceptees_le=passage.maintenant() if demande.accepte_conditions else None,
+        parrain_id=await _parrain(session, pack, demande.code_parrain),
     )
     session.add(inscription)
     await session.commit()
     return vue_inscription(inscription)
+
+
+async def _parrain(session: AsyncSession, pack: Promotion, code: str) -> UUID | None:
+    code = code.upper().replace(" ", "")
+    if not code:
+        return None
+    parrain: UUID | None = await session.scalar(
+        select(Inscription.id).where(
+            Inscription.promotion_id == pack.id, Inscription.code_parrain == code
+        )
+    )
+    if parrain is None or not pack.jours_parrainage:
+        raise HTTPException(
+            status.HTTP_422_UNPROCESSABLE_CONTENT, "Ce code d'ami n'existe pas pour ce pack"
+        )
+    return parrain
 
 
 async def _pack(session: AsyncSession, identifiant: UUID) -> Promotion:
@@ -156,6 +182,14 @@ async def modifier(
     if pack.est_ouverte and pack.prix_fcfa and not pack.comment_payer:
         raise HTTPException(
             status.HTTP_409_CONFLICT, "Écrivez comment payer avant de mettre ce pack en vente"
+        )
+    vendu = (
+        pack.est_ouverte and pack.prix_fcfa and changements.keys() & {"est_ouverte", "prix_fcfa"}
+    )
+    if vendu and not (await reglages.lire(session)).conditions_vente:
+        raise HTTPException(
+            status.HTTP_409_CONFLICT,
+            "Écrivez d'abord les conditions de vente dans les réglages (remboursement, durée)",
         )
     journaliser(
         session,

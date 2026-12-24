@@ -46,10 +46,7 @@ def vue(serie: Serie, essai: Tentative, instant: datetime) -> CopieExamen:
         if terminee
         else [
             QuestionExamen(
-                id=questions[q].id,
-                enonce=questions[q].enonce,
-                choix=questions[q].choix,
-                plusieurs=len(questions[q].bonnes) > 1,
+                **passage.posee(questions[q]).model_dump(),
                 choisis=reponses[q].choix,
             )
             for q in essai.ordre
