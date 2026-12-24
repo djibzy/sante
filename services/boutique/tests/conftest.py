@@ -108,3 +108,21 @@ async def app() -> AsyncIterator[FastAPI]:
 async def client(app: FastAPI) -> AsyncIterator[AsyncClient]:
     async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as c:
         yield c
+
+
+@pytest.fixture(autouse=True)
+def date_du_jour(request: pytest.FixtureRequest, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Les dates lues à l'import d'un fichier de tests sont relues avant chaque test : une suite
+    lancée peu avant minuit (UTC) attendait sinon les chiffres de la veille."""
+    maintenant = datetime.now(UTC)
+    module = request.module
+    if hasattr(module, "AUJOURD_HUI"):
+        jour = maintenant.date()
+        texte = isinstance(module.AUJOURD_HUI, str)
+        monkeypatch.setattr(module, "AUJOURD_HUI", str(jour) if texte else jour)
+    if hasattr(module, "MIDI"):
+        monkeypatch.setattr(
+            module, "MIDI", maintenant.replace(hour=12, minute=0, second=0, microsecond=0)
+        )
+    if hasattr(module, "ANNEE"):
+        monkeypatch.setattr(module, "ANNEE", maintenant.year)
