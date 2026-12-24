@@ -6,7 +6,8 @@ const { utilisateur, vientDeSInscrire, etatNumero } = useSession()
 const visible = ref(false)
 const exige = ref(false)
 const fait = ref(false)
-const route = useRoute() // « Mon compte » le demande déjà
+const chemin = useRoute()
+const ailleurs = computed(() => chemin.path !== '/mon-compte') // « Mon compte » le demande déjà
 
 watch(() => utilisateur.value?.id, async (compte) => {
   visible.value = false
@@ -25,7 +26,7 @@ function fermer() {
 </script>
 
 <template>
-  <section v-if="visible && route.path !== '/mon-compte'" class="demande" aria-labelledby="titre-numero-demande">
+  <section v-if="visible && ailleurs" class="demande" aria-labelledby="titre-numero-demande">
     <div>
       <h2 id="titre-numero-demande">{{ fait ? 'Merci' : 'Confirmez votre numéro' }}</h2>
       <CharteNumero @confirme="fait = true" />

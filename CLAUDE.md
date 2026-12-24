@@ -13,7 +13,9 @@ campagnes, puis orientation médicale) sur un socle commun. Références :
   (application d'authentification), organisations, bot Telegram (liaison du compte, codes ;
   service `comptes-telegram`, `docs/telegram.md`), numéro confirmé, appareils, aide aux comptes
   (rôle `comptes:aide`, écran `/aide-comptes` de `web/accueil/`) (port 8001)
-- `services/boutique/` : catalogue, puis commandes et atelier (port 8002)
+- `services/boutique/` : catalogue (saisi dans la gestion ou importé d'un fichier Excel :
+  `import_catalogue/`, une colonne du fichier = une ligne de `colonnes.py`), puis commandes et
+  atelier (port 8002)
 - `services/prestations/` : services aux structures avec des partenaires, d'abord l'entretien du
   linge (demandes, contrats, tournée, collectes comptées, relevés ; port 8003)
 - `services/campagnes/` : campagnes de sensibilisation (cadrage, plan d'action et indicateurs,
