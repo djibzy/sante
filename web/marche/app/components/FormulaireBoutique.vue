@@ -13,6 +13,8 @@ const fiche = reactive({
   latitude: b?.latitude ?? null, longitude: b?.longitude ?? null,
   livre: b?.livre ?? true, retrait: b?.retrait ?? true,
   frais_livraison: b?.frais_livraison ?? 500, delai_livraison: b?.delai_livraison ?? '',
+  zones_livraison: (b?.zones_livraison ?? []).map(z => ({ ...z })) as { nom: string, prix: number | '' }[],
+  ouvre_a: b?.ouvre_a ?? '', ferme_a: b?.ferme_a ?? '', jours_fermes: [...(b?.jours_fermes ?? [])],
   en_pause: b?.en_pause ?? false,
 })
 const accepte = ref(false)
@@ -37,8 +39,12 @@ function localiser() {
 }
 const enregistrer = () => agir(async () => {
   if (!fiche.livre && !fiche.retrait) throw refus('Choisissez la livraison, le retrait, ou les deux.')
+  if (!!fiche.ouvre_a !== !!fiche.ferme_a) throw refus('Donnez l\'heure d\'ouverture et l\'heure de fermeture, ou aucune des deux.')
+  if (fiche.jours_fermes.length > 6) throw refus('Votre boutique ouvre au moins un jour par semaine.')
+  const noms = fiche.zones_livraison.map(z => z.nom.trim().toLowerCase())
+  if (new Set(noms).size !== noms.length) throw refus('Deux zones de livraison ont le même nom.')
   const { en_pause, ...commune } = fiche
-  const corps = { ...commune, frais_livraison: fiche.livre ? Number(fiche.frais_livraison) || 0 : 0 }
+  const corps = { ...commune, frais_livraison: fiche.livre ? Number(fiche.frais_livraison) || 0 : 0, zones_livraison: fiche.livre ? fiche.zones_livraison.map(z => ({ nom: z.nom, prix: Number(z.prix) || 0 })) : [] }
   const recue = b
     ? await appeler<BoutiqueVendeur>(`/api/v1/vendeur/boutiques/${b.id}`, { method: 'PUT', body: { ...corps, en_pause } })
     : await appeler<BoutiqueVendeur>('/api/v1/vendeur/boutiques', { method: 'POST', body: { ...corps, accepte_regles: accepte.value } })
@@ -86,9 +92,24 @@ const envoyerPhoto = (fichier: File) => agir(async () => {
         <label for="b-adresse">Adresse ou repère</label>
         <input id="b-adresse" v-model="fiche.adresse" maxlength="200" placeholder="En face de la mosquée">
       </div>
+      <div class="grille-champs">
+        <div class="champ">
+          <label for="b-ouvre">Ouvre à</label>
+          <input id="b-ouvre" v-model="fiche.ouvre_a" type="time">
+        </div>
+        <div class="champ">
+          <label for="b-ferme">Ferme à</label>
+          <input id="b-ferme" v-model="fiche.ferme_a" type="time">
+        </div>
+      </div>
+      <fieldset class="jours">
+        <legend>Jours de fermeture</legend>
+        <label v-for="(jour, i) in JOURS" :key="jour" class="case"><input v-model="fiche.jours_fermes" type="checkbox" :value="i"><span>{{ jour }}</span></label>
+      </fieldset>
+      <p class="aide">Avec ces heures, les clients voient si vous êtes ouvert en ce moment.</p>
       <div class="champ">
-        <label for="b-horaires">Heures d'ouverture</label>
-        <input id="b-horaires" v-model="fiche.horaires" maxlength="120" placeholder="8 h à 21 h, tous les jours">
+        <label for="b-horaires">Heures d'ouverture, en toutes lettres (facultatif)</label>
+        <input id="b-horaires" v-model="fiche.horaires" maxlength="120" placeholder="8 h à 21 h, de garde un dimanche sur deux">
       </div>
       <div class="champ">
         <label for="b-description">Présentation (facultatif)</label>
@@ -101,7 +122,7 @@ const envoyerPhoto = (fichier: File) => agir(async () => {
       <label class="case"><input v-model="fiche.retrait" type="checkbox"><span>Les clients peuvent venir retirer</span></label>
       <label class="case"><input v-model="fiche.livre" type="checkbox"><span>Je livre</span></label>
       <div v-if="fiche.livre" class="grille-champs">
-        <div class="champ">
+        <div v-if="!fiche.zones_livraison.length" class="champ">
           <label for="b-frais">Prix de la livraison (F)</label>
           <input id="b-frais" v-model.number="fiche.frais_livraison" type="number" inputmode="numeric" min="0" max="50000" required>
         </div>
@@ -110,6 +131,16 @@ const envoyerPhoto = (fichier: File) => agir(async () => {
           <input id="b-delai" v-model="fiche.delai_livraison" maxlength="40" placeholder="45 min">
         </div>
       </div>
+      <fieldset v-if="fiche.livre" class="zones">
+        <legend>Un prix par zone (facultatif)</legend>
+        <p class="aide">Le client choisit sa zone dans le panier. Sans zone, le prix est le même partout.</p>
+        <div v-for="(z, i) in fiche.zones_livraison" :key="i" class="zone">
+          <input v-model="z.nom" :aria-label="`Zone ${i + 1}`" required minlength="2" maxlength="60" placeholder="Rive droite">
+          <input v-model="z.prix" :aria-label="`Prix de la zone ${i + 1} (F)`" type="number" inputmode="numeric" min="0" max="50000" required placeholder="Prix (F)">
+          <button type="button" class="bouton bouton-discret danger" :aria-label="`Retirer la zone ${i + 1}`" @click="fiche.zones_livraison.splice(i, 1)">Retirer</button>
+        </div>
+        <button v-if="fiche.zones_livraison.length < 15" type="button" class="bouton bouton-secondaire" @click="fiche.zones_livraison.push({ nom: '', prix: '' })"><Picto nom="plus" /> Ajouter une zone</button>
+      </fieldset>
       <label v-if="b" class="case"><input v-model="fiche.en_pause" type="checkbox"><span>Mettre en pause (congés, stock vide) : les clients ne voient plus la boutique</span></label>
       <label v-else class="case">
         <input v-model="accepte" type="checkbox" required>
@@ -124,5 +155,12 @@ const envoyerPhoto = (fichier: File) => agir(async () => {
 
 <style scoped>
 .photo-boutique { display: grid; gap: 10px; margin-bottom: 20px; }
+.jours, .zones { border: 0; margin: 0 0 1rem; padding: 0; }
+.jours { display: flex; flex-wrap: wrap; gap: 6px 16px; margin-bottom: 4px; }
+.jours legend, .zones legend { font-weight: 650; padding: 0; margin-bottom: 8px; }
+.jours .case { margin: 0; min-height: 34px; }
+.zone { display: grid; grid-template-columns: minmax(0, 1fr) 100px auto; gap: 8px; margin-bottom: 8px; }
+.zone input { min-width: 0; min-height: 48px; padding: 0 12px; border: 1px solid var(--contour); border-radius: 10px; font: inherit; color: inherit; background: #fff; }
+@media (max-width: 459px) { .zone { grid-template-columns: minmax(0, 1fr) 100px; } .zone .bouton { grid-column: 1 / -1; justify-self: start; } }
 .facade { aspect-ratio: 16 / 7; border-radius: 10px; }
 </style>

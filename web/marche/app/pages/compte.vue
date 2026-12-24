@@ -9,7 +9,7 @@ const effacement = ref(false)
 const empechement = ref('')
 const { erreur, message, envoi, agir } = useActions(async () => {})
 
-const recuperer = () => agir(() => telecharger('/api/v1/moi/donnees', 'mes-donnees-boutique.json'))
+const recuperer = () => agir(() => telecharger('/api/v1/moi/donnees', 'mes-donnees-marche.json'))
 const demanderEffacement = () => agir(async () => {
   const etat = await appeler<{ possible: boolean, motif: string }>('/api/v1/moi/oubli')
   empechement.value = etat.motif
@@ -18,7 +18,7 @@ const demanderEffacement = () => agir(async () => {
 const effacer = () => agir(async () => {
   await appeler('/api/v1/moi/oubli', { method: 'POST' })
   effacement.value = false
-  return 'C\'est fait : vos données de la boutique sont effacées.'
+  return 'C\'est fait : vos données du marché sont effacées.'
 })
 async function sortir() {
   await deconnexion()
@@ -42,7 +42,7 @@ async function sortir() {
         </div>
         <section class="carte bloc" aria-labelledby="titre-telegram">
           <h2 id="titre-telegram">Telegram</h2>
-          <p>Reliez votre compte pour être prévenu dans Telegram : votre commande est prête, ou un client commande chez vous.</p>
+          <p>Reliez votre compte pour être prévenu dans Telegram : votre commande est prête ou en route, un client commande chez vous.</p>
           <CharteTelegram />
         </section>
         <section v-if="autorise" class="carte bloc" aria-labelledby="titre-code">
@@ -50,11 +50,11 @@ async function sortir() {
           <CharteSecondFacteur />
         </section>
         <section class="carte bloc" aria-labelledby="titre-donnees">
-          <h2 id="titre-donnees">Mes données dans la boutique</h2>
+          <h2 id="titre-donnees">Mes données sur le marché</h2>
           <div v-if="message" class="alerte alerte-succes" role="status">{{ message }}</div>
           <div v-if="erreur" class="alerte alerte-erreur" role="alert">{{ erreur }}</div>
           <div v-if="empechement" class="alerte alerte-info" role="status">Effacement impossible pour le moment : {{ empechement }}</div>
-          <p><NuxtLink to="/confidentialite">Ce que la boutique garde, et qui voit quoi</NuxtLink></p>
+          <p><NuxtLink to="/confidentialite">Ce que le marché garde, et qui voit quoi</NuxtLink></p>
           <div v-if="!effacement" class="boutons">
             <button type="button" class="bouton bouton-secondaire" :disabled="envoi" @click="recuperer">Télécharger mes données</button>
             <button type="button" class="bouton bouton-discret danger" :disabled="envoi" @click="demanderEffacement">Effacer mes données</button>

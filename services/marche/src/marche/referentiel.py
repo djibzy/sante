@@ -106,7 +106,8 @@ def nomme_un_medicament(*textes: str) -> bool:
 
 
 def est_douteux(*textes: str) -> bool:
-    return any(_DOUTEUX.search(sans_accents(t)) for t in textes)
+    """À regarder par l'équipe. Un médicament aussi : un produit ajouté avant la liste peut en être un."""
+    return nomme_un_medicament(*textes) or any(_DOUTEUX.search(sans_accents(t)) for t in textes)
 
 
 def slug(texte: str) -> str:

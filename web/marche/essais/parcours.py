@@ -1,7 +1,9 @@
 """Parcours de contrôle du marché, dans un vrai navigateur : une vendeuse crée son compte, demande
-sa boutique, ajoute un produit avec sa photo, se voit refuser un médicament et importe un tableau ;
-l'équipe ouvre la boutique et reprend le catalogue de Bibou ; un client sans compte cherche,
-compare, commande à deux boutiques et suit sa commande ; la vendeuse la prépare et la remet ; la
+sa boutique, ajoute deux produits avec leur photo, dont un par tailles, se voit refuser un médicament
+et importe un tableau ; l'équipe ouvre la boutique, relit ses produits et reprend le catalogue de
+Bibou ; un client sans compte cherche, signale un produit, commande à deux boutiques (l'une livre,
+l'autre non) et suit sa commande ; la vendeuse retire un produit qui manque, livre, puis lit ses
+ventes ; le client la note ; l'équipe retrouve la commande ; la
 mini-app Telegram s'ouvre avec des données signées. Chaque écran passe les règles WCAG 2.1 A et AA
 d'axe-core (défauts graves et critiques), n'écrit aucune erreur dans la console et tient sur un
 téléphone et sur un ordinateur.
@@ -39,6 +41,7 @@ IGNORES = ("401", "NUXT_E5002")
 SUITE = f"{random.randrange(10**6):06d}"  # le parcours se rejoue sur la même base
 BOUTIQUE = f"Pharmacie du Fleuve {SUITE}"
 PRODUIT = f"Pansements {SUITE}"
+BLOUSE = f"Blouse {SUITE}"
 TABLEAU = (
     "nom;prix;stock;rayon;description\r\n"
     f"Savon doux {SUITE};700;;Hygiène;\r\n"
@@ -116,7 +119,12 @@ def ouvrir_boutique(c: Controle, page: Page) -> None:
     page.get_by_label("Nom de la boutique").fill(BOUTIQUE)
     page.get_by_label("Type").select_option("pharmacie")
     page.get_by_label("Quartier, ville").fill("Kalaban Coura, Bamako")
-    page.get_by_label("Heures d'ouverture").fill("8 h à 21 h")
+    page.get_by_label("Ouvre à").fill("00:00")
+    page.get_by_label("Ferme à").fill("23:59")
+    for rang, (zone, prix) in enumerate((("Rive droite", "500"), ("Rive gauche", "1500")), 1):
+        page.get_by_role("button", name="Ajouter une zone").click()
+        page.get_by_label(f"Zone {rang}", exact=True).fill(zone)
+        page.get_by_label(f"Prix de la zone {rang}").fill(prix)
     page.get_by_role("button", name=re.compile("noter sa position")).click()
     expect(page.get_by_text("Position notée")).to_be_visible()
     page.get_by_label("Livré en").fill("25 min")
@@ -137,7 +145,20 @@ def ouvrir_boutique(c: Controle, page: Page) -> None:
     c.verifier(page, "ajout-de-produit")
     page.get_by_role("button", name="Enregistrer").click()
     expect(page.get_by_text(f"{PRODUIT} : enregistré.")).to_be_visible()
-    expect(page.locator("ul.produits img")).to_have_count(1)
+    expect(page.get_by_text("En attente de relecture")).to_be_visible()
+    page.get_by_role("button", name="Ajouter un produit").click()
+    page.get_by_label("Nom du produit").fill(BLOUSE)
+    page.get_by_label("Rayon").select_option("tenues")
+    for rang, taille in enumerate(("Taille M", "Taille L"), 1):
+        page.get_by_role("button", name="Ajouter une taille").click()
+        page.get_by_label(f"Taille ou couleur {rang}", exact=True).fill(taille)
+        page.get_by_label(f"Prix {rang} (F)").fill("9000")
+        page.get_by_label(f"Stock {rang}").fill("2")
+    page.locator("form input[type=file]").set_input_files(PHOTO)
+    c.verifier(page, "produit-par-tailles")
+    page.get_by_role("button", name="Enregistrer").click()
+    expect(page.get_by_text(f"{BLOUSE} : enregistré.")).to_be_visible()
+    expect(page.locator("ul.produits img")).to_have_count(2)
     page.locator("input[type=file][accept*=csv]").set_input_files(
         {"name": "produits.csv", "mimeType": "text/csv", "buffer": TABLEAU.encode()}
     )
@@ -154,9 +175,22 @@ def equipe(c: Controle, page: Page) -> None:
     page.get_by_role("button", name="Se connecter").click()
     page.wait_for_url("**/equipe")
     fiche = page.locator("li", has=page.get_by_role("heading", name=re.compile(BOUTIQUE)))
+    fiche.get_by_text("Ce que nous avons vérifié").click()
+    fiche.get_by_label("Numéro RCCM").fill("MA.BKO.2026.B.1234")
+    fiche.get_by_label("Visite le").fill("2026-12-20")
+    c.verifier(page, "equipe-verification")
+    fiche.get_by_role("button", name="Enregistrer la vérification").click()
+    expect(fiche.get_by_text("visite du 20 décembre 2026")).to_be_visible()
     fiche.get_by_label(re.compile("Boutique vérifiée")).check()
     fiche.get_by_role("button", name="Ouvrir", exact=True).click()
     expect(page.get_by_text(f"{BOUTIQUE} : ouverte.")).to_be_visible()
+    page.get_by_role("button", name=re.compile("^Produits")).click()
+    c.verifier(page, "equipe-produits")
+    for nom in (PRODUIT, BLOUSE):
+        produit = page.locator("li", has=page.get_by_text(nom, exact=True))
+        produit.get_by_role("button", name="Accepter").click()
+        expect(page.get_by_text(f"{nom} peut se vendre.")).to_be_visible()
+    page.get_by_role("button", name=re.compile("^Boutiques")).click()
 
     page.get_by_role("button", name="Relire le catalogue de Bibou").click()
     expect(page.get_by_text(re.compile(r"Bibou : [1-9]\d* articles repris"))).to_be_visible()
@@ -179,6 +213,17 @@ def commander(c: Controle, page: Page) -> str:
     page.get_by_role("button", name="Voir ce qui est près de moi").click()
     expect(page.get_by_role("heading", name="Boutiques près de vous")).to_be_visible()
     c.verifier(page, "accueil")
+    aller(page, "/recherche?q=paracetamol")
+    expect(page.get_by_text("Les médicaments ne se vendent pas en ligne")).to_be_visible()
+    aller(page, "/recherche?q=pansmant")
+    expect(page.get_by_text("Voici ce qui s'en approche")).to_be_visible()
+    page.locator("summary", has_text="Filtrer").click()
+    page.get_by_label("Boutiques ouvertes").check()
+    page.get_by_label("Prix jusqu'à (F)").fill("2000")
+    page.get_by_role("button", name="Voir les produits").click()
+    page.wait_for_url(re.compile("prix_max=2000"))
+    expect(page.get_by_role("link", name=PRODUIT, exact=True)).to_be_visible()
+    c.verifier(page, "filtres")
     page.get_by_label("Rechercher un produit").fill(PRODUIT)
     page.get_by_label("Rechercher un produit").press("Enter")
     page.wait_for_url("**/recherche?q=*")
@@ -189,10 +234,21 @@ def commander(c: Controle, page: Page) -> str:
     expect(page.get_by_role("heading", name=PRODUIT, level=1, exact=True)).to_be_visible()
     page.get_by_role("button", name="Un de plus").click()
     page.get_by_role("button", name="Ajouter au panier", exact=True).click()
+    page.get_by_text("Signaler ce produit").click()
+    page.get_by_label("Qu'est-ce qui ne va pas ?").select_option("trompeur")
     c.verifier(page, "produit")
+    page.get_by_role("button", name="Envoyer à l'équipe").click()
+    expect(page.get_by_text("va regarder ce produit")).to_be_visible()
+    partage = page.get_by_role("link", name="Partager sur WhatsApp").get_attribute("href") or ""
+    assert partage.startswith("https://wa.me/?text=") and "produits" in partage
     page.get_by_role("link", name=BOUTIQUE).click()
     expect(page.get_by_text("Boutique vérifiée")).to_be_visible()
     c.verifier(page, "boutique")
+    page.get_by_role("link", name=BLOUSE, exact=True).click()
+    page.wait_for_url("**/produits/*")
+    page.get_by_role("button", name="Taille M").click()
+    page.get_by_role("button", name="Ajouter au panier", exact=True).click()
+    expect(page.get_by_text("ajouté au panier")).to_be_visible()
 
     # Un article de Bibou, avec sa taille.
     aller(page, "/boutiques/bibou")
@@ -205,10 +261,12 @@ def commander(c: Controle, page: Page) -> str:
     c.verifier(page, "produit-de-bibou")
 
     page.get_by_role("link", name="Voir le panier").click()
-    # Bibou ne livre pas encore d'ici : le panier le dit, et le retrait convient aux deux.
+    # Bibou ne livre pas encore d'ici : on y va soi-même, l'autre boutique livre dans sa zone.
     expect(page.get_by_text("Cette boutique ne livre pas")).to_be_visible()
     expect(page.get_by_role("button", name="Commander", exact=True)).to_be_disabled()
-    page.get_by_role("button", name="Retrait en boutique").click()
+    page.get_by_label("Bibou", exact=True).get_by_role("button", name="Aller chercher").click()
+    page.get_by_label("Zone de livraison").select_option("Rive droite")
+    page.get_by_label("Où livrer ?").fill("Kalaban Coura, rue 210, près de la mosquée")
     page.get_by_label("Votre nom").fill("Moussa Client")
     page.get_by_label("Votre numéro").fill("66 12 34 56")
     page.get_by_role("button", name="Moov Money").click()
@@ -225,13 +283,33 @@ def preparer(c: Controle, page: Page, client: Page, reference: str) -> None:
     aller(page, "/vendeur")
     expect(page.get_by_role("heading", name=reference)).to_be_visible()
     c.verifier(page, "commandes-a-preparer")
+    page.get_by_role("button", name="Un produit manque").click()
+    page.get_by_role("button", name=f"Il manque : {BLOUSE}").click()
+    expect(page.get_by_text(f"{BLOUSE} est retiré de {reference}")).to_be_visible()
     page.get_by_role("button", name="Marquer comme prête").click()
     expect(page.get_by_text(f"{reference} est prête")).to_be_visible()
+    lien = page.get_by_role("link", name="Prévenir sur WhatsApp").get_attribute("href") or ""
+    assert lien.startswith("https://wa.me/22366123456?text=") and "Il%20manque" in lien, lien
+    page.get_by_role("button", name="Partie en livraison").click()
+    expect(page.get_by_text(f"{reference} est en route")).to_be_visible()
+    c.verifier(page, "commande-en-route")
     aller(client, f"/suivi/{reference}")
     sienne = client.get_by_label(BOUTIQUE, exact=True)
-    expect(sienne.locator("[aria-current=step]")).to_have_text("Prête à retirer")
+    expect(sienne.locator("[aria-current=step]")).to_have_text("En route")
+    expect(sienne.get_by_text("Manquait : vous ne le payez pas")).to_be_visible()
     page.get_by_role("button", name="Remise au client").click()
     expect(page.get_by_text(f"{reference} est remise")).to_be_visible()
+    page.get_by_role("button", name="Mes ventes").click()
+    expect(page.get_by_text(re.compile(f"3 × {PRODUIT}"))).to_be_visible()
+    c.verifier(page, "mes-ventes")
+    with page.expect_download() as fichier:
+        page.get_by_role("button", name="Télécharger pour Excel").click()
+    assert PRODUIT in Path(fichier.value.path()).read_text("utf-8-sig")
+
+    client.get_by_role("button", name="Actualiser").click()
+    sienne.get_by_role("button", name="4 sur 5").click()
+    expect(client.get_by_text("Merci ! Votre note aide")).to_be_visible()
+    c.verifier(client, "suivi-servi")
 
     # Le client annule l'article de Bibou, pas encore préparé.
     part = client.get_by_label("Bibou", exact=True)
@@ -248,6 +326,21 @@ def preparer(c: Controle, page: Page, client: Page, reference: str) -> None:
     aller(autre, f"/suivi/{reference}")
     expect(autre.get_by_text("Elle s'ouvre sur le téléphone qui a commandé")).to_be_visible()
     c.attendues = ()
+
+
+def suivre_l_activite(c: Controle, page: Page, reference: str) -> None:
+    aller(page, "/equipe")
+    page.get_by_role("button", name=re.compile("^Produits")).click()
+    produit = page.locator("li", has=page.get_by_text(PRODUIT, exact=True))
+    expect(produit.get_by_text("Signalé : Photo ou prix trompeur (1)")).to_be_visible()
+    produit.get_by_role("button", name="Rien à reprocher").click()
+    expect(page.get_by_text("signalement traité")).to_be_visible()
+    page.get_by_role("button", name="Commandes et activité").click()
+    page.get_by_label("Référence donnée par le client").fill(reference.lower())
+    page.get_by_role("button", name="Chercher").click()
+    expect(page.get_by_text("Moussa Client")).to_be_visible()
+    expect(page.get_by_role("heading", name=BOUTIQUE)).to_be_visible()
+    c.verifier(page, "equipe-activite")
 
 
 def donnees_signees() -> str:
@@ -306,9 +399,11 @@ def main() -> int:
         for page in (vendeuse, client):
             page.set_default_timeout(15_000)
         ouvrir_boutique(c, vendeuse)
-        equipe(c, c.page(1280))
+        bureau = c.page(1280)
+        equipe(c, bureau)
         reference = commander(c, client)
         preparer(c, vendeuse, client, reference)
+        suivre_l_activite(c, bureau, reference)
         aller(vendeuse, "/compte")
         c.verifier(vendeuse, "compte")
         if JETON_BOT:

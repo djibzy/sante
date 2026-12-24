@@ -66,6 +66,9 @@ class BoutiqueVue(_Lu):
     quartier: str
     adresse: str
     horaires: str
+    ouvre_a: str
+    ferme_a: str
+    jours_fermes: list[int]
     latitude: float | None
     longitude: float | None
     photo: str
@@ -189,6 +192,9 @@ class BoutiqueSuivi(_Lu):
     quartier: str
     adresse: str
     horaires: str
+    ouvre_a: str
+    ferme_a: str
+    jours_fermes: list[int]
     delai_livraison: str
 
 
@@ -279,9 +285,6 @@ class BoutiqueVendeur(BoutiqueVue):
     en_pause: bool
     source: str
     relecture: bool
-    ouvre_a: str
-    ferme_a: str
-    jours_fermes: list[int]
     a_preparer: int = 0
 
 

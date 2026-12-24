@@ -10,6 +10,21 @@ useSeoMeta({
   title: () => produit.value?.nom ?? 'Produit',
   description: () => produit.value?.description.slice(0, 160) || undefined,
 })
+const photoAbsolue = useAdressePhoto()
+// L'aperçu dans WhatsApp quand l'adresse est partagée.
+useSeoMeta({
+  ogTitle: () => `${produit.value?.nom}, ${prixF(produit.value?.prix ?? 0)}`,
+  ogDescription: () => `Chez ${produit.value?.boutique.nom}, ${produit.value?.boutique.quartier}`,
+  ogImage: () => (produit.value?.photo ? photoAbsolue(produit.value.photo) : undefined),
+})
+const signalement = ref('')
+const signale = ref('')
+const { erreur, envoi, agir } = useActions(async () => {})
+const { appeler } = useApiMarche()
+const signaler = () => agir(async () => {
+  await appeler(`/api/v1/produits/${produit.value!.id}/signalement`, { method: 'POST', body: { motif: signalement.value } })
+  signale.value = 'Merci. L\'équipe Yasal Santé va regarder ce produit.'
+})
 const { ajouter } = usePanier()
 const { position, resume, parDistance } = usePosition()
 const choisi = ref<string | null>(null)
@@ -34,12 +49,16 @@ function mettre() {
   <div v-if="produit">
     <NuxtLink :to="{ path: '/recherche', query: { rayon: produit.categorie } }" class="retour"><Picto nom="retour" /> {{ CATEGORIES[produit.categorie] }}</NuxtLink>
     <div class="detail">
-      <PhotoProduit :photo="produit.photo" :rayon="produit.categorie" :taille-picto="120" class="carte grande" />
+      <div>
+        <PhotoProduit :photo="produit.photo" :rayon="produit.categorie" :taille-picto="120" class="carte grande" />
+        <p v-if="estIllustration(produit.photo)" class="aide illustration">Image d'illustration : le vêtement et sa couleur, portés par un mannequin.</p>
+      </div>
       <div>
         <h1>{{ produit.nom }}</h1>
         <p class="vendeur">
           Vendu par <NuxtLink :to="`/boutiques/${produit.boutique.slug}`">{{ produit.boutique.nom }}</NuxtLink><br>
           <span class="aide">{{ resume(produit.boutique) }}</span>
+          <InfosBoutique :boutique="produit.boutique" />
         </p>
         <p class="prix grand-prix"><small v-if="produit.choix.length && !choix">dès </small>{{ prixF(prix) }}</p>
         <p v-if="produit.restant" class="pastille pastille-accent">Plus que {{ produit.restant }}</p>
@@ -58,6 +77,22 @@ function mettre() {
         </template>
         <p v-else class="pastille pastille-attente">Épuisé pour le moment</p>
         <p v-if="produit.description" class="description">{{ produit.description }}</p>
+        <p class="partage"><Partager :texte="`${produit.nom}, ${prixF(produit.prix)}, chez ${produit.boutique.nom}`" /></p>
+        <p v-if="signale" class="alerte alerte-succes" role="status">{{ signale }}</p>
+        <details v-else class="signaler">
+          <summary>Signaler ce produit</summary>
+          <form @submit.prevent="signaler">
+            <div class="champ">
+              <label for="signalement">Qu'est-ce qui ne va pas ?</label>
+              <select id="signalement" v-model="signalement" required>
+                <option value="" disabled>Choisir…</option>
+                <option v-for="(nom, cle) in SIGNALEMENTS" :key="cle" :value="cle">{{ nom }}</option>
+              </select>
+            </div>
+            <p v-if="erreur" class="alerte alerte-erreur" role="alert">{{ erreur }}</p>
+            <button type="submit" class="bouton bouton-secondaire" :disabled="envoi">Envoyer à l'équipe</button>
+          </form>
+        </details>
       </div>
     </div>
 
@@ -96,6 +131,9 @@ h1 { overflow-wrap: anywhere; }
 .options button:disabled { opacity: 0.5; cursor: not-allowed; }
 .achat { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
 .achat .bouton { flex: 1; min-width: 190px; }
+.illustration { margin: 6px 0 0; }
+.partage { margin: 20px 0 6px; }
+.signaler summary { min-height: 44px; display: inline-flex; align-items: center; color: var(--texte-doux); text-decoration: underline; text-underline-offset: 4px; cursor: pointer; }
 .description { margin-top: 20px; white-space: pre-line; }
 .offres { display: grid; gap: 12px; margin-top: 14px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 330px), 1fr)); }
 .offre { display: grid; grid-template-columns: 72px 1fr; gap: 10px 14px; padding: 12px; align-items: center; }

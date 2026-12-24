@@ -9,7 +9,7 @@ const { autorise } = useEquipe()
 const { appeler } = useApiMarche()
 const boutiques = ref<BoutiqueVendeur[]>([])
 const choisie = ref('')
-const onglet = ref<'commandes' | 'produits' | 'boutique'>('commandes')
+const onglet = ref<'commandes' | 'produits' | 'ventes' | 'boutique'>('commandes')
 const nouvelle = ref(false)
 const { erreur, charge, ouvrir } = useActions(async () => {
   boutiques.value = await appeler<BoutiqueVendeur[]>('/api/v1/vendeur/boutiques')
@@ -30,7 +30,7 @@ async function creee(b: BoutiqueVendeur) {
   await ouvrir()
 }
 const ETATS: Record<string, string> = {
-  en_attente: 'L\'équipe regarde votre demande. Préparez déjà vos produits : ils seront en vente dès l\'ouverture.',
+  en_attente: 'L\'équipe regarde votre demande. Préparez déjà vos produits : elle les relit aussi avant la vente.',
   suspendue: 'Votre boutique est suspendue.',
   refusee: 'Votre demande n\'est pas acceptée.',
   fermee: 'Cette boutique est fermée.',
@@ -64,10 +64,12 @@ const ETATS: Record<string, string> = {
         <div class="choix onglets" role="group" aria-label="Rubriques">
           <button type="button" :aria-pressed="onglet === 'commandes'" @click="onglet = 'commandes'">Commandes<template v-if="boutique.a_preparer"> ({{ boutique.a_preparer }})</template></button>
           <button type="button" :aria-pressed="onglet === 'produits'" @click="onglet = 'produits'">Mes produits</button>
+          <button type="button" :aria-pressed="onglet === 'ventes'" @click="onglet = 'ventes'">Mes ventes</button>
           <button type="button" :aria-pressed="onglet === 'boutique'" @click="onglet = 'boutique'">Ma boutique</button>
         </div>
         <VendeurCommandes v-if="onglet === 'commandes'" :key="`c${boutique.id}`" :boutique="boutique" @change="ouvrir" />
         <VendeurProduits v-else-if="onglet === 'produits'" :key="`p${boutique.id}`" :boutique="boutique" />
+        <VendeurVentes v-else-if="onglet === 'ventes'" :key="`v${boutique.id}`" :boutique="boutique" />
         <div v-else class="etroit">
           <FormulaireBoutique :key="`f${boutique.id}`" :boutique="boutique" @enregistree="ouvrir" />
           <button v-if="boutiques.length < 3" type="button" class="bouton bouton-discret" @click="nouvelle = true">Demander une autre boutique</button>

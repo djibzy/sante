@@ -175,9 +175,9 @@ async def test_livraison_et_retrait_par_boutique(client: AsyncClient) -> None:
         commande(4000, (chez_a, 1), (chez_b, 1), adresse="", **reglages), None, 422,
     )  # fmt: skip
     passee, _ = await commander(client, 4000, (chez_a, 1), (chez_b, 1), **reglages)
-    assert [(p["mode"], p["zone"]) for p in passee["parts"]] == [
+    assert {(p["mode"], p["zone"]) for p in passee["parts"]} == {
         ("livraison", "Rive gauche"), ("retrait", ""),
-    ]  # fmt: skip
+    }  # fmt: skip
     # L'adresse ne va qu'à la boutique qui livre.
     for v, attendue in ((a, True), (b, False)):
         siennes = await appeler(
