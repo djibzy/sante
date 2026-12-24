@@ -5,6 +5,8 @@ téléphone, réduite à 1600 pixels et réencodée en WebP : le fichier servi n
 métadonnée (position GPS, modèle de téléphone) et pèse quelques dizaines de kilo-octets.
 """
 
+from base64 import b64encode
+from hashlib import sha256
 from io import BytesIO
 from pathlib import Path
 
@@ -142,3 +144,38 @@ def enregistrer(contenu: bytes, dossier: Path) -> str:
     nom = f"{uuid7()}.webp"
     (cible / nom).write_bytes(webp)
     return f"/medias/{SOUS_DOSSIER}/{nom}"
+
+
+def adresse_empreinte(contenu: bytes) -> str:
+    """Adresse d'une photo importée, tirée de son contenu : la même photo garde la même adresse,
+    et un fichier importé deux fois ne la met pas deux fois sur l'article."""
+    return f"/medias/{SOUS_DOSSIER}/{sha256(contenu).hexdigest()[:40]}.webp"
+
+
+def enregistrer_unique(contenu: bytes, dossier: Path) -> str:
+    """Comme ``enregistrer``, à l'adresse donnée par ``adresse_empreinte``."""
+    adresse = adresse_empreinte(contenu)
+    cible = dossier / SOUS_DOSSIER / adresse.rsplit("/", 1)[1]
+    if not cible.exists():
+        webp = convertir(contenu)
+        cible.parent.mkdir(parents=True, exist_ok=True)
+        provisoire = cible.with_name(f"{uuid7()}.tmp")  # jamais de photo à moitié écrite
+        provisoire.write_bytes(webp)
+        provisoire.replace(cible)
+    return adresse
+
+
+def vignette(contenu: bytes, cote: int = 112) -> str | None:
+    """Petite image à montrer avant d'enregistrer (data:), ou None si la photo est illisible."""
+    try:
+        with Image.open(BytesIO(contenu)) as originale:
+            if originale.format not in FORMATS or originale.width * originale.height > PIXELS_MAX:
+                return None
+            originale.draft("RGB", (cote * 2, cote * 2))  # JPEG : décodé en petit, bien plus vite
+            petite = _a_plat(ImageOps.exif_transpose(originale))
+            petite.thumbnail((cote, cote))
+            sortie = BytesIO()
+            petite.save(sortie, "WEBP", quality=70)
+    except (UnidentifiedImageError, OSError, Image.DecompressionBombError):
+        return None
+    return "data:image/webp;base64," + b64encode(sortie.getvalue()).decode()
