@@ -21,7 +21,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from comptes import groupes
+from comptes import groupes, numero
 from comptes.models import (
     GroupeTelegram,
     JournalAudit,
@@ -223,6 +223,12 @@ SANS_COMPTE = (
 )
 
 
+NUMERO_NON_CONFIRME = (
+    "Cette personne n'a pas encore confirmé son numéro : elle le fait dans « Mon compte », puis "
+    "vous l'ajoutez"
+)
+
+
 class ChangementRole(BaseModel):
     source: str = Field(pattern=r"^[a-z]{3,30}$")
     telephone: str = Field(min_length=6, max_length=30)
@@ -236,6 +242,7 @@ class CompteEquipe(BaseModel):
     nom: str
     telephone: str
     roles: list[str]
+    numero_verifie: bool = False
 
 
 @routeur.post(
@@ -257,8 +264,17 @@ async def changer_role(
     utilisateur = await session.scalar(
         select(Utilisateur).where(Utilisateur.telephone == telephone).with_for_update()
     )
+    if demande.retirer and (utilisateur is None or demande.role not in utilisateur.roles):
+        # Le service garde parfois le numéro d'avant : on retrouve la personne qui l'a quitté.
+        utilisateur = await numero.ancien_titulaire(session, telephone, demande.role) or utilisateur
     if utilisateur is None or not utilisateur.est_actif:
         raise HTTPException(status.HTTP_404_NOT_FOUND, SANS_COMPTE)
+    if (
+        _parametres(request).numero_exige
+        and not demande.retirer
+        and not utilisateur.telephone_verifie
+    ):
+        raise HTTPException(status.HTTP_409_CONFLICT, NUMERO_NON_CONFIRME)
     avait = demande.role in utilisateur.roles
     autres = [r for r in utilisateur.roles if r != demande.role]
     utilisateur.roles = autres if demande.retirer else [*autres, demande.role]
@@ -278,6 +294,7 @@ async def changer_role(
         nom=utilisateur.nom,
         telephone=utilisateur.telephone,
         roles=list(utilisateur.roles),
+        numero_verifie=utilisateur.telephone_verifie,
     )
 
 

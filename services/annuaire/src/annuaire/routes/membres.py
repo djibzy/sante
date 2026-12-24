@@ -1,6 +1,7 @@
 """L'équipe : donner ou retirer un rôle à l'écran. Le droit vit dans le service
 Comptes, qui n'accepte de ce service que ses deux rôles et trace chaque changement."""
 
+from typing import Any
 from uuid import UUID
 
 import httpx
@@ -20,7 +21,7 @@ routeur = APIRouter(prefix="/api/v1/equipe/membres", tags=["équipe"])
 
 async def _changer_role(
     request: Request, telephone: str, role: str, principal: Principal, *, retirer: bool
-) -> dict[str, str]:
+) -> dict[str, Any]:
     """Le compte à ce numéro (identifiant, nom, téléphone), une fois son rôle changé."""
     reglages = parametres(request)
     cle = reglages.cle_services.get_secret_value()
@@ -48,7 +49,7 @@ async def _changer_role(
         raise HTTPException(status.HTTP_404_NOT_FOUND, reponse.json()["detail"])
     if reponse.status_code != status.HTTP_200_OK:
         raise indisponible
-    corps: dict[str, str] = reponse.json()
+    corps: dict[str, Any] = reponse.json()
     return corps
 
 
@@ -98,7 +99,9 @@ async def ajouter(
     await session.flush()
     tracer(session, principal, "membre.ajoute", "compte", membre.compte_id, role=membre.role)
     await session.commit()
-    return MembreVue.model_validate(membre)
+    vue = MembreVue.model_validate(membre)
+    vue.numero_verifie = compte.get("numero_verifie")
+    return vue
 
 
 @routeur.delete("/{membre_id}", status_code=status.HTTP_204_NO_CONTENT, summary="Retirer un rôle")

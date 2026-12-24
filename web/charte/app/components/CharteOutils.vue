@@ -5,7 +5,8 @@ import type { Outil } from '../composables/useOutils'
 
 const props = defineProps<{ ici: Outil }>()
 const { outils } = useOutils()
-const autres = computed(() => outils.filter(o => o.cle !== props.ici))
+const annuaireOuvert = useAnnuaireOuvert()
+const autres = computed(() => outils.filter(o => o.cle !== props.ici && (o.cle !== 'annuaire' || annuaireOuvert.value)))
 </script>
 
 <template>

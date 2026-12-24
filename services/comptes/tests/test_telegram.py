@@ -30,6 +30,7 @@ class FauxBot:
         self.messages: list[tuple[int, str]] = []
         self.boutons: list[dict[str, Any]] = []
         self.panne = False
+        self.numeros_demandes = 0
 
     async def envoyer(
         self, chat_id: int, texte: str, *boutons: dict[str, Any] | None, sujet: int | None = None
@@ -38,6 +39,10 @@ class FauxBot:
             raise telegram.ErreurTelegram("sendMessage", "403 Forbidden", bloque=True)
         self.messages.append((chat_id, texte))
         self.boutons = [b for b in boutons if b is not None]
+
+    async def demander_numero(self, chat_id: int, texte: str) -> None:
+        self.messages.append((chat_id, texte))
+        self.numeros_demandes += 1
 
     def dernier(self) -> str:
         return self.messages[-1][1]
@@ -102,6 +107,7 @@ async def test_sans_bot_regle(client: AsyncClient) -> None:
         "relie": False,
         "nom_telegram": None,
         "relie_le": None,
+        "sms": False,
     }
     refus = await client.post("/api/v1/auth/telegram/liaison", headers=entete(jetons))
     assert refus.status_code == 409
@@ -190,7 +196,7 @@ async def test_sans_liaison_le_code_part_par_sms(
 async def test_delier(app: FastAPI, client: AsyncClient, bot: FauxBot) -> None:
     jetons = await inscrire(client)
     await relier(app, client, bot, jetons)
-    assert await recu(app, bot, "/delier") == telegram.DELIE
+    assert await recu(app, bot, "/delier") == telegram.DELIE_SANS_SMS
     assert not (await client.get("/api/v1/auth/telegram", headers=entete(jetons))).json()["relie"]
 
     await relier(app, client, bot, jetons)

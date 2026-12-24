@@ -9,18 +9,28 @@ from sqlalchemy import case, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
-from annuaire import horloge
-from annuaire.models import Centre, StatutCentre
+from annuaire import comptes, horloge
+from annuaire.models import Centre, JournalAudit, StatutCentre
 from annuaire.referentiel import COMMUNES
 from annuaire.routes import (
     GESTION,
     VERIFICATION,
-    filtres_du_texte,
+    comprendre,
     introuvable,
     parametres,
     tracer,
 )
-from annuaire.schemas import Bilan, CentreEquipe, Fiche, Point, Retrait, Verification
+from annuaire.schemas import (
+    Bilan,
+    CentreEquipe,
+    Changement,
+    Etape,
+    Fiche,
+    FicheImportee,
+    Point,
+    Retrait,
+    Verification,
+)
 from annuaire.vues import vue_equipe
 from socle.db import session_db
 from socle.security import Principal
@@ -71,13 +81,13 @@ async def _refuser_doublon(session: AsyncSession, fiche: Fiche, sauf: UUID | Non
         )
 
 
-def _ecrire(centre: Centre, fiche: Fiche) -> list[str]:
-    """Reporte la fiche et rend les champs changés."""
-    changes = []
+def _ecrire(centre: Centre, fiche: Fiche) -> dict[str, list[Any]]:
+    """Reporte la fiche et rend les champs changés, avec leur valeur d'avant et d'après."""
+    changes = {}
     for champ, valeur in fiche.model_dump().items():
         if getattr(centre, champ) != valeur:
+            changes[champ] = [getattr(centre, champ), valeur]
             setattr(centre, champ, valeur)
-            changes.append(champ)
     return changes
 
 
@@ -110,7 +120,7 @@ async def lister(
 ) -> list[CentreEquipe]:
     """Dans la file : les erreurs signalées, puis les fiches jamais vérifiées, puis les plus
     anciennes ; un centre qui n'a pas répondu passe après les autres de son rang."""
-    filtres = filtres_du_texte(q)
+    filtres = comprendre(q).filtres
     if a_verifier:
         filtres.append(_a_verifier(request))
     rang = case(
@@ -139,6 +149,41 @@ async def lire(
     return _vue(request, await _trouver(session, centre_id))
 
 
+@routeur.get("/centres/{centre_id}/historique", summary="Qui a fait quoi sur cette fiche")
+async def historique(
+    centre_id: UUID,
+    request: Request,
+    _: Principal = Depends(VERIFICATION),
+    session: AsyncSession = Depends(session_db),
+) -> list[Etape]:
+    """Du plus récent au plus ancien. Les noms viennent de Comptes au moment de la lecture : un
+    compte supprimé n'a plus de nom ici non plus."""
+    lignes = list(
+        await session.scalars(
+            select(JournalAudit)
+            .where(JournalAudit.objet_type == "centre", JournalAudit.objet_id == str(centre_id))
+            .order_by(JournalAudit.cree_le.desc(), JournalAudit.id.desc())
+            .limit(100)
+        )
+    )
+    noms = await comptes.noms(parametres(request), {x.acteur_id for x in lignes if x.acteur_id})
+    return [
+        Etape(
+            le=x.cree_le,
+            action=x.action,
+            par=noms.get(x.acteur_id, "Une personne de l'équipe") if x.acteur_id else "L'outil",
+            mode=x.details.get("mode"),
+            motif=x.details.get("motif", ""),
+            signalements=x.details.get("signalements", []),
+            changements=[
+                Changement(champ=champ, avant=avant, apres=apres)
+                for champ, (avant, apres) in x.details.get("changements", {}).items()
+            ],
+        )
+        for x in lignes
+    ]
+
+
 @routeur.post("/centres", status_code=status.HTTP_201_CREATED, summary="Ajouter un centre")
 async def ajouter(
     fiche: Fiche,
@@ -159,7 +204,7 @@ async def ajouter(
 @routeur.put("/centres/{centre_id}", summary="Corriger une fiche qui n'est pas en ligne")
 async def corriger(
     centre_id: UUID,
-    fiche: Fiche,
+    fiche: FicheImportee,
     request: Request,
     principal: Principal = Depends(VERIFICATION),
     session: AsyncSession = Depends(session_db),
@@ -172,7 +217,15 @@ async def corriger(
         )
     await _refuser_doublon(session, fiche, centre.id)
     changes = _ecrire(centre, fiche)
-    tracer(session, principal, "centre.corrige", "centre", centre.id, champs=changes)
+    tracer(
+        session,
+        principal,
+        "centre.corrige",
+        "centre",
+        centre.id,
+        champs=list(changes),
+        changements=changes,
+    )
     await session.commit()
     return _vue(request, centre)
 
@@ -208,7 +261,8 @@ async def verifier(
         "centre",
         centre.id,
         mode=saisie.mode,
-        champs=changes,
+        champs=list(changes),
+        changements=changes,
         signalements=signalements,
     )
     await session.commit()

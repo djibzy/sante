@@ -49,7 +49,9 @@ class Controle:
     def contexte(self, largeur: int = 390) -> BrowserContext:
         contexte = self.navigateur.new_context(viewport={"width": largeur, "height": 844})
         contexte.on("console", lambda m: self.noter(m.text) if m.type == "error" else None)
-        contexte.on("page", lambda page: page.on("pageerror", lambda e: self.noter(f"exception : {e}")))
+        contexte.on(
+            "page", lambda page: page.on("pageerror", lambda e: self.noter(f"exception : {e}"))
+        )
         return contexte
 
     def noter(self, texte: str) -> None:
@@ -101,7 +103,10 @@ def reseau_lent(controle: Controle) -> None:
     liberer()
     page.wait_for_load_state("networkidle")
     page.wait_for_timeout(300)
-    if (page.input_value("#structure"), page.input_value("#type")) != ("Clinique du réseau lent", "maternite"):
+    if (page.input_value("#structure"), page.input_value("#type")) != (
+        "Clinique du réseau lent",
+        "maternite",
+    ):
         controle.erreurs.append("réseau lent : la saisie faite avant le chargement est perdue")
 
     libres["oui"] = False
@@ -155,7 +160,13 @@ def main() -> int:
 
         # La gestion rappelle, puis signe le contrat (collecte le jour même, à la pièce).
         gestion = connecter(controle, GESTION, 1280)
-        for chemin in ("/equipe", "/equipe/demandes", "/equipe/contrats", "/equipe/partenaires", "/equipe/releves"):
+        for chemin in (
+            "/equipe",
+            "/equipe/demandes",
+            "/equipe/contrats",
+            "/equipe/partenaires",
+            "/equipe/releves",
+        ):
             gestion.goto(f"{ADRESSE}{chemin}", wait_until="networkidle")
             controle.verifier(gestion, chemin)
         gestion.goto(f"{ADRESSE}/equipe/demandes", wait_until="networkidle")
@@ -166,7 +177,9 @@ def main() -> int:
         expect(gestion.get_by_label("Nom", exact=True)).to_have_value(structure)
         gestion.get_by_label(jour_du_contrat, exact=True).check()
         gestion.get_by_label("Retour promis (jours, dimanche exclu)").fill("2")
-        gestion.get_by_label("Partenaire par défaut").select_option(label="Pressing de démonstration")
+        gestion.get_by_label("Partenaire par défaut").select_option(
+            label="Pressing de démonstration"
+        )
         for article, prix in (("blouse", "500"), ("drap", "700"), ("taie", "250")):
             gestion.locator(f"#tarif-{article}").fill(prix)
         # Estimation du mois avec les volumes de la demande : 520 draps, 260 taies, 130 blouses.
@@ -188,7 +201,9 @@ def main() -> int:
         expect(structure_page.get_by_text("Ce lien est incomplet")).to_be_visible()
         structure_page.goto(f"{ADRESSE}{chemin_lien}", wait_until="networkidle")
         controle.verifier(structure_page, "suivi par la structure")
-        structure_page.get_by_label("Écrire à Yasal Santé").fill("Pouvez-vous passer à 8 h demain ?")
+        structure_page.get_by_label("Écrire à Yasal Santé").fill(
+            "Pouvez-vous passer à 8 h demain ?"
+        )
         structure_page.get_by_role("button", name="Envoyer", exact=True).click()
         expect(structure_page.locator(".texte")).to_have_text("Pouvez-vous passer à 8 h demain ?")
         gestion.goto(f"{ADRESSE}/equipe/contrats", wait_until="networkidle")
@@ -221,15 +236,22 @@ def main() -> int:
         depot = agent.locator(".carte-collecte", has_text=structure).first
         bon = depot.locator(".reference").inner_text()
         depot.get_by_role("button", name="Déposé chez le partenaire").click()
-        expect(agent.locator(".alerte-succes")).to_contain_text(f"{bon} : déposée chez Pressing de démonstration")
-        agent.goto(f"{ADRESSE}/equipe/tournee?jour={retour_promis(maintenant, 2)}", wait_until="networkidle")
+        expect(agent.locator(".alerte-succes")).to_contain_text(
+            f"{bon} : déposée chez Pressing de démonstration"
+        )
+        agent.goto(
+            f"{ADRESSE}/equipe/tournee?jour={retour_promis(maintenant, 2)}",
+            wait_until="networkidle",
+        )
         a_rendre = agent.locator(".carte-collecte", has_text=bon)
         a_rendre.get_by_role("button", name="Rendre et recompter").click()
         a_rendre.get_by_label("Drap").fill("11")
         a_rendre.get_by_label("Reçu par (nom, fonction)").fill("Mariam, lingère")
         controle.verifier(agent, "retour")
         a_rendre.get_by_role("button", name="Valider le retour").click()
-        expect(agent.locator(".alerte-succes")).to_contain_text(f"{bon} : rendue, 1 pièce(s) manquante(s)")
+        expect(agent.locator(".alerte-succes")).to_contain_text(
+            f"{bon} : rendue, 1 pièce(s) manquante(s)"
+        )
         agent.goto(f"{ADRESSE}/equipe/collectes/{bon}", wait_until="networkidle")
         expect(agent.locator(".manquantes")).to_contain_text("1 pièce manquante au retour")
         controle.verifier(agent, "bon de collecte")

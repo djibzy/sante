@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { Centre } from '~/types/annuaire'
 
-const props = defineProps<{ centre: Centre, type: string, commune: string, services: string }>()
+const props = defineProps<{ centre: Centre, type: string, commune: string, services: string, distance?: number | null }>()
 const aujourdhui = computed(() => props.centre.horaires[rangDuJour()])
 </script>
 
@@ -10,7 +10,7 @@ const aujourdhui = computed(() => props.centre.horaires[rangDuJour()])
     <span class="enseigne">{{ type }}</span>
     <div class="texte">
       <h3><NuxtLink :to="`/centre/${centre.id}`">{{ centre.nom }}</NuxtLink></h3>
-      <p>{{ centre.quartier }}, {{ commune }}<template v-if="centre.repere">. {{ centre.repere }}</template></p>
+      <p><strong v-if="typeof distance === 'number'" class="distance">{{ nomDistance(distance) }}</strong> {{ centre.quartier }}, {{ commune }}<template v-if="centre.repere">. {{ centre.repere }}</template></p>
       <p>{{ services }}</p>
       <p v-if="centre.toujours_ouvert" class="ouvert">Ouvert 24 h/24</p>
       <p v-else>
@@ -33,6 +33,7 @@ h3 { margin: 0; font-size: 1.2rem; }
 h3 a { color: inherit; text-decoration: none; }
 h3 a:hover { text-decoration: underline; }
 p { margin: 3px 0 0; color: var(--texte-doux); font-size: 0.95rem; overflow-wrap: anywhere; }
+.distance { color: var(--texte); }
 .ouvert { color: var(--primaire); font-weight: 700; }
 .ferme { color: var(--accent-texte); }
 .appel { display: grid; gap: 6px; justify-items: end; padding: 14px 20px 14px 0; color: var(--texte-doux); font-size: 0.88rem; }

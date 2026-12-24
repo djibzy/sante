@@ -4,18 +4,20 @@ Des établissements seulement : aucun nom de soignant, aucune donnée de santé,
 place dans la liste ne s'achète pas : il n'existe pas de champ pour cela.
 """
 
-from datetime import datetime
+from datetime import date, datetime
 from enum import StrEnum
 from typing import Any
 from uuid import UUID
 
 from sqlalchemy import (
     CheckConstraint,
+    Date,
     DateTime,
     Double,
     ForeignKey,
     Index,
     Integer,
+    LargeBinary,
     MetaData,
     String,
     UniqueConstraint,
@@ -85,8 +87,12 @@ class Centre(IdMixin, HorodatageMixin, Base):
     toujours_ouvert: Mapped[bool] = mapped_column(
         nullable=False, default=False, server_default=false()
     )
-    # Sept jours, lundi d'abord : {"ouvre": "08:00", "ferme": "16:00"} ou null (fermé).
+    # Sept jours, lundi d'abord : {"ouvre": "08:00", "ferme": "16:00"} ou null (fermé). La pause de
+    # midi s'y ajoute : "pause_debut" et "pause_fin".
     horaires: Mapped[list[dict[str, str] | None]] = mapped_column(JSONB, nullable=False)
+    ferme_les_feries: Mapped[bool] = mapped_column(
+        nullable=False, default=False, server_default=false()
+    )
     services: Mapped[list[str]] = mapped_column(ARRAY(String(20)), nullable=False)
     latitude: Mapped[float | None] = mapped_column(Double)
     longitude: Mapped[float | None] = mapped_column(Double)
@@ -138,6 +144,44 @@ class MembreEquipe(IdMixin, HorodatageMixin, Base):
     nom: Mapped[str] = mapped_column(String(120), nullable=False)
     telephone: Mapped[str] = mapped_column(String(20), nullable=False)
     role: Mapped[str] = mapped_column(String(40), nullable=False)
+
+
+class JourFerie(IdMixin, Base):
+    """Une fête dont la date change chaque année (Ramadan, Tabaski, Maouloud…), saisie par la
+    gestion quand elle est annoncée. Les fêtes à date fixe sont dans `annuaire.feries`."""
+
+    __tablename__ = "jours_feries"
+
+    jour: Mapped[date] = mapped_column(Date, unique=True, nullable=False)
+    nom: Mapped[str] = mapped_column(String(80), nullable=False)
+
+
+class Voix(IdMixin, HorodatageMixin, Base):
+    """Le nom d'un besoin dit en bambara, enregistré par l'équipe : quelques secondes, gardées en
+    base. Sans enregistrement, le site ne montre pas de bouton."""
+
+    __tablename__ = "voix"
+
+    service: Mapped[str] = mapped_column(String(20), unique=True, nullable=False)
+    type_mime: Mapped[str] = mapped_column(String(20), nullable=False)
+    contenu: Mapped[bytes] = mapped_column(LargeBinary, nullable=False)
+
+
+class Compteur(IdMixin, Base):
+    """Combien de fois par jour une porte est ouverte ou un besoin cherché. Rien sur la personne :
+    ni adresse, ni appareil, ni compte, ni les mots qu'elle a tapés."""
+
+    __tablename__ = "compteurs"
+    __table_args__ = (
+        UniqueConstraint("jour", "quoi", "cle", "commune", name="uq_compteurs_jour_cle"),
+    )
+
+    jour: Mapped[date] = mapped_column(Date, nullable=False)
+    quoi: Mapped[str] = mapped_column(String(20), nullable=False)
+    cle: Mapped[str] = mapped_column(String(20), nullable=False)
+    commune: Mapped[str] = mapped_column(String(20), nullable=False, default="")
+    nombre: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    sans_reponse: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
 
 
 class JournalAudit(JournalAuditMixin, Base):

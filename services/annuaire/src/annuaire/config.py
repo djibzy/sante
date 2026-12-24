@@ -21,3 +21,10 @@ class ParametresAnnuaire(ParametresService):
     # Au-delà, une fiche revient dans la file de l'équipe et le public est invité à appeler avant
     # de se déplacer.
     jours_de_validite: int = 90
+
+    # L'accueil, le bot et le bas des sites montrent l'annuaire quand chaque commune a au moins ce
+    # nombre de centres en ligne : avant, une personne y chercherait en vain.
+    centres_par_commune: int = 3
+
+    # Adresse du site, pour le code à scanner des affichettes et les alertes de l'équipe.
+    url_publique: str = "http://localhost:3007"

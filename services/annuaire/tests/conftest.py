@@ -91,8 +91,8 @@ async def app() -> AsyncIterator[FastAPI]:
     yield application
     await application.state.moteur.dispose()
     await _executer(
-        "TRUNCATE centres, signalements, membres_equipe, journal_audit, limites_debit "
-        "RESTART IDENTITY CASCADE"
+        "TRUNCATE centres, signalements, membres_equipe, journal_audit, limites_debit, "
+        "jours_feries, voix, compteurs RESTART IDENTITY CASCADE"
     )
 
 
@@ -119,6 +119,8 @@ class Comptes:
     def __init__(self) -> None:
         self.roles: list[tuple[str, bool]] = []  # rôle, retiré
         self.compte_id = str(uuid4())
+        self.messages: list[dict[str, Any]] = []
+        self.noms: dict[str, str] = {}
         self.en_panne = False
 
     def repondre(self, requete: httpx.Request) -> httpx.Response:
@@ -126,13 +128,19 @@ class Comptes:
         if self.en_panne:
             return httpx.Response(503)
         corps = json.loads(requete.content)
+        if requete.url.path == "/interne/v1/comptes/noms":
+            connus = {c: self.noms[c] for c in corps["comptes"] if c in self.noms}
+            return httpx.Response(200, json=connus)
         assert corps["source"] == "annuaire"
+        if requete.url.path == "/interne/v1/equipe/messages":
+            self.messages.append(corps)
+            return httpx.Response(200, json={"envoyes": 1})
         assert requete.url.path == "/interne/v1/roles"
         if corps["telephone"] == "+22370000099":
             return httpx.Response(404, json={"detail": "Aucun compte à ce numéro"})
         self.roles.append((corps["role"], corps["retirer"]))
         personne = {"compte_id": self.compte_id, "nom": "Dr Awa", "telephone": corps["telephone"]}
-        return httpx.Response(200, json={**personne, "roles": []})
+        return httpx.Response(200, json={**personne, "roles": [], "numero_verifie": False})
 
 
 @pytest.fixture

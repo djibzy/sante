@@ -36,6 +36,9 @@ class BotDeGroupe:
         self.messages.append((chat_id, texte))
         self.sujet = sujet
 
+    async def demander_numero(self, chat_id: int, texte: str) -> None:
+        self.messages.append((chat_id, texte))
+
     async def appeler(self, methode: str, **donnees: Any) -> Any:
         if methode in self.refus:
             raise telegram.ErreurTelegram(methode, "400 not enough rights")

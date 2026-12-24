@@ -27,6 +27,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from comptes import codes
 from comptes import second_facteur as totp
 from comptes import telegram as bot
+from comptes.appareils import nom_appareil
 from comptes.coffre import Coffre
 from comptes.config import LONGUEUR_EQUIPE, ROLES_EQUIPE, ParametresComptes
 from comptes.jetons import Signataire, empreinte, nouveau_jeton_rafraichissement
@@ -110,6 +111,8 @@ async def _emettre_jetons(
     """`second_facteur` : cette session a été ouverte avec le second code ; ses jetons le disent
     (revendication « amr ») tant que le compte garde son second facteur."""
     p = _parametres(request)
+    if appareil in (None, "", "navigateur"):
+        appareil = nom_appareil(request.headers.get("user-agent", ""))
     brut, emp = nouveau_jeton_rafraichissement()
     jeton = JetonRafraichissement(
         utilisateur_id=utilisateur.id,
@@ -500,10 +503,7 @@ async def mot_de_passe_oublie(
                 taches.add_task(bot.envoyer_code, request.app, chat_id, texte, telephone)
             else:
                 taches.add_task(codes.envoyer_sms, request.app, telephone, texte)
-    sms_en_place = p.sms_fournisseur != "journal" or getattr(
-        request.app.state, "expediteur_sms", None
-    )
-    if sms_en_place:
+    if codes.sms_en_place(request.app):
         return Message(message=CODE_ENVOYE)
     return Message(message=CODE_SANS_SMS if p.telegram_actif else CODE_SANS_ENVOI)
 

@@ -10,6 +10,17 @@ const { referentiel } = await useReferentiel()
 function ouvrirJour(i: number, ouvert: boolean) {
   fiche.value.horaires[i] = ouvert ? { ...(fiche.value.horaires[i - 1] ?? { ouvre: '08:00', ferme: '16:00' }) } : null
 }
+function basculerPause(i: number) {
+  const h = fiche.value.horaires[i]
+  if (!h) return
+  if (h.pause_debut) {
+    delete h.pause_debut
+    delete h.pause_fin
+  } else {
+    h.pause_debut = '12:00'
+    h.pause_fin = '14:00'
+  }
+}
 function commeLundi() {
   for (let i = 1; i < 5; i++) fiche.value.horaires[i] = fiche.value.horaires[0] ? { ...fiche.value.horaires[0] } : null
 }
@@ -83,10 +94,16 @@ function prendrePosition() {
           <span v-if="fiche.horaires[i]" class="heures">
             <input v-model="fiche.horaires[i]!.ouvre" type="time" :aria-label="`${jour}, ouverture`" required> à
             <input v-model="fiche.horaires[i]!.ferme" type="time" :aria-label="`${jour}, fermeture`" required>
+            <span v-if="fiche.horaires[i]!.pause_debut" class="pause">
+              Pause de <input v-model="fiche.horaires[i]!.pause_debut" type="time" :aria-label="`${jour}, début de la pause`" required> à
+              <input v-model="fiche.horaires[i]!.pause_fin" type="time" :aria-label="`${jour}, fin de la pause`" required>
+            </span>
+            <button v-if="fiche.horaires[i]!.pause_debut || fiche.horaires[i]!.ouvre < fiche.horaires[i]!.ferme" type="button" class="bouton bouton-discret" @click="basculerPause(i)">{{ fiche.horaires[i]!.pause_debut ? 'Sans pause' : 'Ajouter une pause' }}<span class="visuellement-cache">, {{ jour }}</span></button>
           </span>
           <span v-else class="aide">Fermé</span>
         </div>
         <button type="button" class="bouton bouton-discret" @click="commeLundi">Mardi à vendredi comme lundi</button>
+        <label class="case"><input v-model="fiche.ferme_les_feries" type="checkbox"> Fermé les jours fériés</label>
       </template>
       <label v-if="confirmes" class="confirme"><input v-model="confirmes" type="checkbox" value="horaires"> Horaires confirmés</label>
     </fieldset>
@@ -108,6 +125,7 @@ legend + * { clear: both; }
 .case { margin: 6px 0; }
 .jour { display: grid; grid-template-columns: 8em minmax(0, 1fr); align-items: center; min-height: 48px; }
 .heures { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.pause { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 .heures input { min-height: 44px; padding: 0 8px; border: 1.5px solid var(--bordure); border-radius: 10px; background: var(--surface); color: inherit; font: inherit; }
 @media (max-width: 480px) { .jour { grid-template-columns: minmax(0, 1fr); padding-bottom: 8px; } }
 .services { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); }

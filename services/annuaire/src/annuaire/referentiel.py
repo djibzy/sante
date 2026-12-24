@@ -4,6 +4,7 @@ Les mots du public sont à côté de chaque service : « dentiste » ou « accou
 bons centres.
 """
 
+import re
 import unicodedata
 from typing import NamedTuple
 
@@ -41,6 +42,8 @@ SERVICES = {
     "maternite": Service(
         "Maternité", "maternite accouchement grossesse enceinte sage-femme cpn gynecologue"
     ),
+    # Le test du VIH, et lui seul : « dépistage » tout court enverrait vers une prise de tension.
+    "depistage": Service("Dépistage VIH", "depistage depister test tests tester vih sida"),
     "vaccination": Service("Vaccination", "vaccination vaccin vaccins"),
     "enfants": Service("Enfants", "enfant enfants bebe pediatre pediatrie"),
     "dents": Service("Dents", "dent dents dentiste dentaire"),
@@ -65,6 +68,34 @@ def simplifier(texte: str) -> str:
     """Sans accents ni majuscules : « Œil » devient « oeil »."""
     texte = texte.lower().replace("œ", "oe").replace("’", "'")
     return "".join(c for c in unicodedata.normalize("NFD", texte) if not unicodedata.combining(c))
+
+
+# « Pharmacie de garde », « clinique de nuit » : ouvert après minuit, d'après les horaires. Le tour
+# de garde de la semaine n'est pas connu de l'annuaire.
+MOTS_DE_NUIT = {"garde", "gardes", "nuit", "nuits"}
+_SANS_ARRET = re.compile(r"\b24 ?h?(eures)? ?(/|sur) ?24 ?h?\b|\b24 ?h\b")
+_COMMUNE = re.compile(
+    r"\bcommunes? ?(?:n[°o] ?)?(vi|iv|v|i{1,3}|[1-6]|un|une|deux|trois|quatre|cinq|six)\b"
+)
+_NUMEROS = {
+    **{"i": 1, "ii": 2, "iii": 3, "iv": 4, "v": 5, "vi": 6},
+    **{"un": 1, "une": 1, "deux": 2, "trois": 3, "quatre": 4, "cinq": 5, "six": 6},
+}
+
+
+def extraire_commune(texte: str) -> tuple[str, str | None]:
+    """« gynecologue commune 3 » donne « gynecologue » et « commune-3 ». Texte déjà simplifié."""
+    trouve = _COMMUNE.search(texte)
+    if trouve is None:
+        return texte, None
+    numero = trouve[1]
+    code = f"commune-{_NUMEROS.get(numero, numero)}"
+    return f"{texte[: trouve.start()]} {texte[trouve.end() :]}", code
+
+
+def sans_arret_en_nuit(texte: str) -> str:
+    """« 24h/24 » se cherche comme « nuit »."""
+    return _SANS_ARRET.sub(" nuit ", texte)
 
 
 def services_du_mot(mot: str) -> list[str]:

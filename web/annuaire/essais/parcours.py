@@ -1,6 +1,6 @@
 """Parcours de contrôle de l'annuaire, dans un vrai navigateur : la gestion donne le rôle à une
 vérificatrice, qui ajoute un centre fictif, le vérifie et le met en ligne ; une personne le trouve
-par besoin, ouvre sa fiche et signale une erreur ; la fiche revient en tête de la file ; la gestion
+par besoin, par la nuit et près d'elle, ouvre sa fiche et signale une erreur ; la fiche revient en tête de la file ; la gestion
 la retire. Chaque écran passe les règles WCAG 2.1 A et AA d'axe-core (défauts graves et critiques),
 n'écrit aucune erreur dans la console et tient sur un téléphone.
 
@@ -10,6 +10,8 @@ Les services Comptes et Annuaire, l'interface et deux comptes de l'équipe doive
     python essais/parcours.py        # ANNUAIRE_ADRESSE=http://localhost:3007 par défaut
 """
 
+import csv
+import io
 import os
 import random
 import re
@@ -91,6 +93,7 @@ def remplir(page: Page, nom: str) -> None:
     page.get_by_role("checkbox", name="Lundi").check()
     page.get_by_role("button", name="Mardi à vendredi comme lundi").click()
     page.get_by_role("checkbox", name="Maternité").check()
+    page.get_by_role("checkbox", name="Dépistage VIH").check()
 
 
 def parcours(controle: Controle) -> None:
@@ -117,6 +120,35 @@ def parcours(controle: Controle) -> None:
     equipe.get_by_role("button", name="Ajouter, puis vérifier").click()
     equipe.wait_for_url("**/equipe/centre/**")
     expect(equipe.get_by_text("Jamais vérifiée")).to_be_visible()
+
+    controle.etape = "import"
+    importe = f"Cabinet importé {random.randint(0, 999_999):06d}"
+    texte = io.StringIO()
+    csv.writer(texte, delimiter=";").writerows(
+        [
+            ["Nom", "Type", "Commune", "Quartier", "Téléphone"],
+            [importe, "Pharmacie", "Commune II", "Quartier d'essai", "20 22 00 02"],
+            ["", "Pharmacie", "Commune II", "Quartier d'essai", "20 22 00 03"],
+        ]
+    )
+    aller(gestion, "/equipe/importer")
+    gestion.locator("input[type=file]").set_input_files(
+        {"name": "centres.csv", "mimeType": "text/csv", "buffer": texte.getvalue().encode()}
+    )
+    expect(gestion.get_by_role("heading", name="1 centre à ajouter")).to_be_visible()
+    controle.verifier(gestion, "equipe-importer")
+    gestion.get_by_role("button", name="Ajouter 1 centre").click()
+    expect(gestion.get_by_text("1 centre ajouté, à vérifier maintenant")).to_be_visible()
+    aller(gestion, "/equipe/reglages")
+    expect(gestion.get_by_text("Fête de l'Indépendance")).not_to_have_count(0)
+    son = b"OggS" + bytes(2000)  # assez pour être reconnu ; il ne se joue pas
+    gestion.locator("input[type=file]").first.set_input_files(
+        {"name": "voix.ogg", "mimeType": "audio/ogg", "buffer": son}
+    )
+    expect(gestion.get_by_text("Enregistrement gardé")).to_be_visible()
+    controle.verifier(gestion, "equipe-fetes-et-voix")
+    gestion.get_by_role("button", name="Retirer la voix").first.click()
+    expect(gestion.get_by_text("Enregistrement retiré")).to_be_visible()
 
     controle.etape = "public avant vérification"
     public = controle.page()
@@ -150,6 +182,19 @@ def parcours(controle: Controle) -> None:
     expect(public.get_by_role("heading", name="Aucun centre trouvé")).to_be_visible()
     public.go_back()
 
+    controle.etape = "nuit et proximité"
+    aller(public, f"/?q={nom}")
+    public.get_by_role("button", name="Ouvert la nuit").click()
+    expect(public.get_by_role("heading", name="Aucun centre")).to_be_visible()
+    public.go_back()
+    expect(public.get_by_role("link", name=nom, exact=True)).to_be_visible()
+    public.context.grant_permissions(["geolocation"])
+    public.context.set_geolocation({"latitude": 12.6392, "longitude": -8.0029})
+    public.get_by_role("button", name="Près de moi").click()
+    expect(public.get_by_text("Votre position reste dans votre téléphone")).to_be_visible()
+    expect(public.get_by_role("link", name=nom, exact=True)).to_be_visible()
+    controle.verifier(public, "pres-de-moi")
+
     controle.etape = "fiche"
     public.get_by_role("link", name=nom, exact=True).click()
     public.wait_for_url("**/centre/**")
@@ -165,12 +210,34 @@ def parcours(controle: Controle) -> None:
     public.get_by_role("button", name="Prévenir l'équipe").click()
     expect(public.get_by_text("Merci. L'équipe va vérifier.")).to_be_visible()
 
+    controle.etape = "affichette"
+    affichette = controle.page(800)
+    aller(affichette, public.url.removeprefix(ADRESSE).split("?")[0] + "/affichette")
+    expect(affichette.get_by_text(nom)).to_be_visible()
+    controle.verifier(affichette, "affichette")
+
+    controle.etape = "visites"
+    aller(gestion, "/equipe/visites")
+    expect(gestion.get_by_role("heading", name="Besoins cherchés")).to_be_visible()
+    expect(gestion.get_by_text("Maternité").first).to_be_visible()
+    controle.verifier(gestion, "equipe-visites")
+
     controle.etape = "retrait"
     aller(gestion, "/equipe")
     signalee = gestion.get_by_role("link", name=nom)
     expect(signalee).to_contain_text("Erreur signalée")
     controle.verifier(gestion, "equipe-file-signalement")
     signalee.click()
+    gestion.wait_for_url("**/equipe/centre/**")
+    gestion.get_by_text("Historique de la fiche").click()
+    expect(gestion.get_by_text("Vérificatrice Annuaire").first).to_be_visible()
+    controle.verifier(gestion, "equipe-historique")
+    gestion.get_by_text("Retirer cette fiche").click()
+    gestion.get_by_label("Pourquoi").fill("Centre fictif du parcours de contrôle")
+    gestion.get_by_role("button", name="Retirer la fiche").click()
+    expect(gestion.get_by_text("Fiche retirée")).to_be_visible()
+    aller(gestion, "/equipe/centres")
+    gestion.get_by_role("link", name=importe).click()
     gestion.wait_for_url("**/equipe/centre/**")
     gestion.get_by_text("Retirer cette fiche").click()
     gestion.get_by_label("Pourquoi").fill("Centre fictif du parcours de contrôle")
