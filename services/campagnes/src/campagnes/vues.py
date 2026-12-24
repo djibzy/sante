@@ -6,7 +6,7 @@ from datetime import UTC, date, datetime, time, timedelta
 from typing import Any
 from uuid import UUID
 
-from campagnes import acces, horloge, liens, niveaux
+from campagnes import acces, horloge, liens, mots_dieses, niveaux
 from campagnes.comptages import composer
 from campagnes.config import ParametresCampagnes
 from campagnes.models import (
@@ -116,7 +116,12 @@ def structure(s: Structure) -> dict[str, Any]:
 def identite(c: Campagne) -> dict[str, Any]:
     """Ce qui fait reconnaître la campagne à l'écran. Le logo se lit par
     /api/v1/campagnes/{reference}/logo, qui vérifie le rôle."""
-    return {"slogan": c.slogan, "couleur": c.couleur, "logo": c.logo_id is not None}
+    return {
+        "slogan": c.slogan,
+        "couleur": c.couleur,
+        "logo": c.logo_id is not None,
+        "mot_diese": c.mot_diese or mots_dieses.du_nom(c.nom),
+    }
 
 
 def logo_attestation(logo: LogoAttestation, fichier: Fichier | None) -> dict[str, Any]:
@@ -315,14 +320,18 @@ def comptes_pour(c: Contenu, reseau: str) -> list[str]:
     return list(dict.fromkeys([*c.comptes.get("tous", []), *c.comptes.get(reseau, [])]))
 
 
-def contenu(c: Contenu, campagne_: Campagne) -> dict[str, Any]:
+def contenu(c: Contenu, campagne_: Campagne, diffuse_le: date | None = None) -> dict[str, Any]:
+    """`diffuse_le` : le premier jour où les bénévoles l'ont reçu (`campagnes.diffusion`)."""
     return {
         "id": c.id,
         "titre": c.titre,
         "format": c.format,
         "canal": c.canal,
         "statut": c.statut,
-        "libelle_statut": LIBELLES_CONTENU[StatutContenu(c.statut)],
+        "libelle_statut": LIBELLES_CONTENU[
+            StatutContenu.PUBLIE if diffuse_le else StatutContenu(c.statut)
+        ],
+        "diffuse_le": diffuse_le or c.publie_le,
         "texte_publication": c.texte_publication,
         "mots_cles": c.mots_cles,
         "legendes": dict(c.legendes),
@@ -607,11 +616,16 @@ def mission(a: Affectation, c: Campagne, lieu: str, nature: str = "terrain") -> 
     }
 
 
+def titre_sans_reseau(titre: str, reseau: str) -> str:
+    """« Le dépistage · TikTok » → « Le dépistage » : à l'écran, le réseau se dit à côté."""
+    return titre.removesuffix(f" · {nom_reseau(reseau)}")
+
+
 def offre(o: OffreDigitale, c: Contenu, campagne_: Campagne, *, equipe: bool) -> dict[str, Any]:
     approuvee = contenu_approuve(c, campagne_) and c.version == o.contenu_version
     vue = {
         "id": o.id,
-        "titre": o.titre,
+        "titre": titre_sans_reseau(o.titre, o.reseau),
         "reseau": o.reseau,
         "nom_reseau": nom_reseau(o.reseau),
         "format": o.format,
@@ -952,10 +966,11 @@ def _en_clair(valeur: Any) -> str:
     return str(valeur)[:300]
 
 
-def entree_journal(e: JournalAudit, qui: str) -> dict[str, Any]:
+def entree_journal(e: JournalAudit, qui: str, noms: Mapping[str, str]) -> dict[str, Any]:
     """Une ligne du journal d'audit, pour le propriétaire : qui, quoi, sur quelle fiche, quand.
     Sans l'adresse IP, qui reste à l'exploitant ; une entrée ne porte jamais le contenu d'une
-    fiche (voir `acces.tracer`)."""
+    fiche (voir `acces.tracer`). `noms` : le nom actuel des fiches citées par leur identifiant,
+    lu au moment de l'affichage ; rien n'en est gardé dans le journal."""
     details = dict(e.details or {})
     role = str(details.pop("role", "") or "")
     reference = str(details.pop("campagne", "") or "")
@@ -968,11 +983,14 @@ def entree_journal(e: JournalAudit, qui: str) -> dict[str, Any]:
         "libelle": LIBELLES_JOURNAL.get(e.action, e.action),
         "objet_type": e.objet_type or "",
         "objet": e.objet_id or "",
+        "nom_objet": noms.get(e.objet_id or "", ""),
         "campagne": reference,
+        "nom_campagne": noms.get(reference, ""),
         "qui": qui,
         "role": role,
         "libelle_role": LIBELLES_ROLE[Role(role)] if role in Role else "",
         "details": [
-            {"cle": cle, "valeur": _en_clair(valeur)} for cle, valeur in sorted(details.items())
+            {"cle": cle, "valeur": noms.get(str(valeur)) or _en_clair(valeur)}
+            for cle, valeur in sorted(details.items())
         ],
     }

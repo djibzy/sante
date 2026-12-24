@@ -703,6 +703,21 @@ def annexes_moyens(
                 (62, 44, 24, 24, 24),
             )
         )
+        cout = argent["financement"]["cout_par_participation"]
+        if cout["valeur"] is not None:
+            annexes.append(
+                (
+                    "Coût (FCFA)",
+                    ("Ce qui est mesuré", "Montant"),
+                    [
+                        (
+                            "Payé par participation relevée sur le terrain",
+                            ("" if cout["exact"] else "au plus ") + _milliers(cout["valeur"]),
+                        )
+                    ],
+                    (134, 44),
+                )
+            )
     soutiens = argent["partenariats"]["lignes"]
     if soutiens:
         annexes.append(

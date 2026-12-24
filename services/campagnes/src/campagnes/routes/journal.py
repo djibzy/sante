@@ -8,6 +8,7 @@ reste dans la base pour l'exploitant, un an au plus ; elle n'est pas montrée ic
 Le journal se lit, il ne se corrige pas : aucune route ne modifie ni n'efface une ligne.
 """
 
+from collections import defaultdict
 from datetime import UTC, date, datetime, time, timedelta
 from typing import Annotated, Any
 from uuid import UUID
@@ -18,7 +19,24 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from campagnes import acces, vues
 from campagnes.acces import Contexte
-from campagnes.models import JournalAudit, Membre
+from campagnes.models import (
+    Action,
+    Activite,
+    Affectation,
+    Campagne,
+    Contenu,
+    DemandeAcces,
+    Fichier,
+    Indicateur,
+    JournalAudit,
+    LigneBudget,
+    Membre,
+    OffreDigitale,
+    Partenariat,
+    Profil,
+    Risque,
+    Structure,
+)
 from campagnes.referentiel import FAMILLES_JOURNAL, Role
 from campagnes.routes import Limite, invalide
 from socle.db import session_db
@@ -29,6 +47,64 @@ PROPRIETAIRE = acces.exiger(Role.PROPRIETAIRE)
 Famille = Annotated[str, Query(pattern=r"^[a-z_]{1,40}$")]
 Reference = Annotated[str, Query(max_length=20)]
 SANS_ACCES = "Compte sans accès aujourd'hui"
+
+
+# Le nom sous lequel l'équipe connaît chaque sorte de fiche.
+NOMS: dict[str, tuple[Any, Any]] = {
+    "action": (Action.id, Action.titre),
+    "activite": (Activite.id, Activite.titre),
+    "affectation": (Affectation.id, Affectation.titre),
+    "budget": (LigneBudget.id, LigneBudget.poste),
+    "contenu": (Contenu.id, Contenu.titre),
+    "demande": (DemandeAcces.id, DemandeAcces.nom),
+    "fichier": (Fichier.id, Fichier.nom),
+    "indicateur": (Indicateur.id, Indicateur.libelle),
+    "membre": (Membre.id, Membre.nom),
+    "partenariat": (Partenariat.id, Partenariat.objet),
+    # Une publication se reconnaît au texte qu'elle porte.
+    "plan": (OffreDigitale.plan_id, Contenu.titre),
+    "profil": (Profil.id, func.concat(Profil.prenom, " ", Profil.nom)),
+    "risque": (Risque.id, Risque.titre),
+    "structure": (Structure.id, Structure.nom),
+}
+
+
+def _uuid(valeur: Any) -> UUID | None:
+    try:
+        return UUID(valeur) if isinstance(valeur, str) else None
+    except ValueError:
+        return None
+
+
+async def _noms(session: AsyncSession, page: list[JournalAudit]) -> dict[str, str]:
+    """Le nom actuel des fiches que ces lignes citent. Une fiche effacée n'a plus de nom : sa
+    ligne garde son identifiant."""
+    voulus: dict[str, set[UUID]] = defaultdict(set)
+    references: set[str] = set()
+    for e in page:
+        cites = [(e.objet_type or "", e.objet_id), *(e.details or {}).items()]
+        for sorte, valeur in cites:
+            ident = _uuid(valeur)
+            if ident is not None and sorte in NOMS:
+                voulus[sorte].add(ident)
+            elif sorte == "campagne" and isinstance(valeur, str) and valeur.startswith("CA-"):
+                references.add(valeur)
+    noms: dict[str, str] = {}
+    for sorte, idents in voulus.items():
+        cle, nom = NOMS[sorte]
+        requete = select(cle, nom).where(cle.in_(idents))
+        if sorte == "plan":
+            requete = requete.join(Contenu, Contenu.id == OffreDigitale.contenu_id)
+        noms |= {str(ident): str(valeur) for ident, valeur in await session.execute(requete)}
+    numeros = [int(r[3:]) for r in references if r[3:].isdigit()]
+    if numeros:
+        noms |= {
+            f"CA-{numero}": nom
+            for numero, nom in await session.execute(
+                select(Campagne.numero, Campagne.nom).where(Campagne.numero.in_(numeros))
+            )
+        }
+    return noms
 
 
 def _debut(jour: date) -> datetime:
@@ -83,8 +159,9 @@ async def lire_le_journal(
             return "Outil (tâche automatique)"
         return noms.get(e.acteur_id, SANS_ACCES)
 
+    cites = await _noms(session, page)
     reponse: dict[str, Any] = {
-        "entrees": [vues.entree_journal(e, qui(e)) for e in page],
+        "entrees": [vues.entree_journal(e, qui(e), cites) for e in page],
         "suivant": page[-1].id if len(lignes) > limite else None,
     }
     if apres is None:

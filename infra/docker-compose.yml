@@ -246,6 +246,8 @@ services:
       CAMPAGNES_JWT_CLE_PUBLIQUE: ${BOUTIQUE_JWT_CLE_PUBLIQUE:?}
       # La boutique appelle Campagnes quand une personne y supprime son compte commun.
       CAMPAGNES_CORS_ORIGINES: '["https://campagnes.${DOMAINE}", "https://boutique.${DOMAINE}"]'
+      # L'adresse écrite dans le code QR des attestations et dans les messages.
+      CAMPAGNES_ADRESSE_SITE: https://campagnes.${DOMAINE}
       # Annonces par Telegram : confiées au service Comptes, qui tient le bot.
       CAMPAGNES_URL_COMPTES: http://comptes:8000
       CAMPAGNES_CLE_SERVICES: ${CLE_SERVICES:-}

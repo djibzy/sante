@@ -25,6 +25,7 @@ from campagnes.referentiel import (
     mesures_admises,
     nom_reseau,
 )
+from campagnes.vues import titre_sans_reseau
 
 PERIODES = (7, 28, 90)
 # Les tuiles du haut : ce qu'un partenaire regarde d'abord.
@@ -33,10 +34,16 @@ CLASSEMENT = 5
 
 
 def effectif(nombre: int) -> dict[str, Any]:
-    """Un nombre de publications ou de bénévoles : exact à partir de 5, sinon « moins de 5 »."""
+    """Un nombre de bénévoles : exact à partir de 5, sinon « moins de 5 »."""
     if nombre < SEUIL:
         return {"valeur": None, "affichage": PETIT}
     return {"valeur": nombre, "affichage": str(nombre)}
+
+
+def effectif_publications(nombre: int) -> dict[str, Any]:
+    """Un nombre de publications : zéro s'écrit « 0 », car une publication n'est pas une
+    personne ; de 1 à 4, « moins de 5 », pour ne pas désigner leurs auteurs."""
+    return {"valeur": 0, "affichage": "0"} if nombre == 0 else effectif(nombre)
 
 
 @dataclass
@@ -88,8 +95,8 @@ class _Tas:
             if self.declare[m].attendus
         ]
         return {
-            "publications": effectif(self.publications),
-            "confirmees": effectif(self.confirmees),
+            "publications": effectif_publications(self.publications),
+            "confirmees": effectif_publications(self.confirmees),
             "benevoles": effectif(len(self.benevoles)),
             "vues": self.declare["vues"].vue(),
             "interactions": self.interactions().vue(),
@@ -153,7 +160,7 @@ async def chaine(
             par_mission[offre.id],
         ):
             tas.ajouter(admises, profil, *sources)
-        titres[offre.id] = (offre.titre, offre.reseau)
+        titres[offre.id] = (titre_sans_reseau(offre.titre, offre.reseau), offre.reseau)
 
     serie = []
     jour = debut

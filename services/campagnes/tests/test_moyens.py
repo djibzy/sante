@@ -17,6 +17,7 @@ from campagnes.entretien import ramasser_les_fichiers
 from .aides import (
     API,
     PROPRIETAIRE,
+    activite,
     benevole,
     campagne,
     compte,
@@ -471,7 +472,7 @@ async def test_le_budget_et_les_partenariats(client: AsyncClient, app: FastAPI) 
     }  # fmt: skip
     assert tableau["financement"] == {
         "prevu": 200000, "couvert": 150000, "a_trouver": 50000, "recu": 120000, "paye": 100000,
-        "solde": 20000,
+        "solde": 20000, "cout_par_participation": {"valeur": None, "exact": False},
     }  # fmt: skip
     assert [p["structure"] for p in tableau["partenariats"]["lignes"]] == [
         "Fondation Keneya", "Mairie", "Mairie",
@@ -671,3 +672,25 @@ async def test_le_partenaire_repond_a_une_demande(client: AsyncClient, app: Fast
     ]["lignes"]
     assert [bool(p["repondu_le"]) for p in lignes] == [True, True, False, False]
     assert (await journal(app)).count("partenariat.reponse") == 2
+
+
+async def test_le_cout_par_participation(client: AsyncClient) -> None:
+    ref = (await lancer(client, await campagne(client)))["reference"]
+    adresse = f"{API}/campagnes/{ref}/moyens"
+
+    async def cout() -> dict[str, Any]:
+        lu = await ok(await client.get(adresse, headers=PROPRIETAIRE))
+        valeur: dict[str, Any] = lu["financement"]["cout_par_participation"]
+        return valeur
+
+    poste = {"poste": "Transport", "categorie": "deplacements", "prevu": 20000, "paye": 10000}
+    await ok(
+        await client.post(f"{API}/campagnes/{ref}/budget", json=poste, headers=PROPRIETAIRE), 201
+    )
+    assert await cout() == {"valeur": None, "exact": False}  # personne n'a encore été compté
+    tenue = {"statut": "realisee", "preuve": "Feuille n° 1"}
+    await activite(client, ref, observe=30, **tenue)
+    assert await cout() == {"valeur": 334, "exact": True}  # 333,3 arrondi au franc supérieur
+    # Un « moins de 5 » : le total est un minimum, le coût un maximum.
+    await activite(client, ref, observe="moins de 5", **tenue)
+    assert await cout() == {"valeur": 334, "exact": False}

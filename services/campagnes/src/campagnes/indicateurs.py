@@ -12,6 +12,7 @@ son bilan.
 """
 
 import re
+from collections import Counter
 from datetime import date, timedelta
 from typing import Any
 
@@ -20,13 +21,12 @@ from sqlalchemy import Date, case, cast, func, or_, select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
-from campagnes import horloge
+from campagnes import diffusion, horloge
 from campagnes.comptages import MESSAGE_PETIT, PETIT, SEUIL, Cumul, composer, decomposer
 from campagnes.models import (
     Activite,
     Affectation,
     Campagne,
-    Contenu,
     Indicateur,
     ReleveDigital,
     ValeurIndicateur,
@@ -41,7 +41,6 @@ from campagnes.referentiel import (
     Niveau,
     Presence,
     StatutActivite,
-    StatutContenu,
     StatutMission,
     StatutReleve,
 )
@@ -198,12 +197,15 @@ async def _calculer(
         return cellules, _exacte(formes or 0), sans_date
 
     if calcul == Calcul.CONTENUS_PUBLIES:
-        requete = (
-            select(semaine(Contenu.publie_le), func.count())
-            .where(Contenu.campagne_id == campagne.id, Contenu.statut == StatutContenu.PUBLIE)
-            .group_by(PREMIERE)
+        jours = (await diffusion.lire(session, [campagne])).jours.values()
+        par_numero = Counter(semaine_du(campagne, j) for j in jours)
+        sans_date = par_numero.pop(None, 0)
+        return (
+            {numero: _exacte(n) for numero, n in par_numero.items() if numero is not None},
+            _exacte(len(jours)),
+            sans_date,
         )
-    elif calcul in (Calcul.DIRECTS_TENUS, Calcul.SEANCES_TENUES):
+    if calcul in (Calcul.DIRECTS_TENUS, Calcul.SEANCES_TENUES):
         nature = NatureActivite.DIRECT if calcul == Calcul.DIRECTS_TENUS else NatureActivite.TERRAIN
         requete = (
             select(semaine(Activite.jour), func.count())

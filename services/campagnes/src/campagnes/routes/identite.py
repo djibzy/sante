@@ -88,6 +88,7 @@ async def regler_l_identite(
         if not fichier.type_mime.startswith("image/"):
             raise invalide("Le logo doit être une image (PNG, JPEG ou WebP).")
     campagne.slogan = donnees.slogan
+    campagne.mot_diese = donnees.mot_diese
     campagne.couleur = donnees.couleur
     campagne.logo_id = donnees.logo_id
     campagne.signataire_nom = donnees.signataire_nom
@@ -291,6 +292,7 @@ async def _habillage(
         nom=campagne.nom,
         couleur=doc.couleur,
         slogan=campagne.slogan,
+        mot_diese=campagne.mot_diese,
         logo=doc.logo,
         theme=doc.theme,
         porteur=doc.porteur,
@@ -310,7 +312,7 @@ async def le_kit(
     return {
         "campagne": {"reference": campagne.reference, "nom": campagne.nom},
         "identite": vues.identite(campagne),
-        "mot_diese": kit.hashtag(campagne.nom),
+        "mot_diese": vues.identite(campagne)["mot_diese"],
         "modeles": [
             {
                 "code": m.code,

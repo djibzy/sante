@@ -71,7 +71,9 @@ async def _identite(
 async def test_l_identite_de_la_campagne(app: FastAPI, client: AsyncClient) -> None:
     ca = await lancer(client, await campagne(client))
     ref = ca["reference"]
-    assert ca["identite"] == {"slogan": "", "couleur": "", "logo": False}
+    assert ca["identite"] == {
+        "slogan": "", "couleur": "", "logo": False, "mot_diese": "#ParlonsVIH",
+    }  # fmt: skip
     await nommer_editeur(client)
     awa, _ = await benevole(client, 20, [ref])
 
@@ -86,6 +88,7 @@ async def test_l_identite_de_la_campagne(app: FastAPI, client: AsyncClient) -> N
     reglee = await _identite(client, ref, ca["revision"], logo_id=image["id"], couleur="#B01E2D")
     assert reglee["identite"] == {
         "slogan": "Informé, protégé : parlons-en", "couleur": "#b01e2d", "logo": True,
+        "mot_diese": "#ParlonsVIH",
     }  # fmt: skip
     assert reglee["signataire_fonction"] == "Coordinateur de la campagne"
     # Une ancienne version du formulaire n'écrase pas la nouvelle.

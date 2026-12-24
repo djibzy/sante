@@ -63,11 +63,16 @@ async def test_le_proprietaire_lit_qui_a_fait_quoi(client: AsyncClient, app: Fas
         "objet_type": "campagne",
         "objet": ref,
         "campagne": ref,
+        "nom_objet": "Parlons VIH",
+        "nom_campagne": "Parlons VIH",
         "qui": "Fatoumata, propriétaire",
         "role": "proprietaire",
         "libelle_role": "Propriétaire",
         "details": [],
     }
+    # La fiche citée se lit sous son nom, pas sous un identifiant.
+    fiche = next(e for e in page["entrees"] if e["objet_type"] == "profil")
+    assert fiche["nom_objet"] == "Awa Diallo"
     # Ni adresse IP, ni contenu de fiche : le journal dit qu'une fiche a bougé, pas ce qu'elle dit.
     texte = (await client.get(JOURNAL, headers=PROPRIETAIRE)).text
     assert "adresse_ip" not in texte and "127.0.0.1" not in texte

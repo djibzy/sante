@@ -12,7 +12,7 @@ from httpx import AsyncClient
 from PIL import Image
 from pypdf import PdfReader
 
-from campagnes import documents, kit
+from campagnes import documents, kit, mots_dieses
 
 from .aides import API, PROPRIETAIRE, benevole, campagne, journal, lancer, nommer_editeur, ok
 
@@ -152,7 +152,7 @@ def test_chaque_modele_du_kit_se_dessine() -> None:
                 assert image.size == modele.taille and image.mode == "RGBA"
     # Sans aucun logo, les initiales remplacent le symbole.
     assert kit.png("badge", kit.Habillage(nom="Mains propres", couleur=(23, 122, 74)))
-    assert kit.hashtag("Le Relais Rouge") == "#RelaisRouge"
+    assert mots_dieses.du_nom("Le Relais Rouge") == "#RelaisRouge"
     assert kit.propre("  Bonjour\n\x00tout   le monde ") == "Bonjour tout le monde"
 
 
@@ -199,3 +199,18 @@ async def test_le_kit_de_la_campagne(app: FastAPI, client: AsyncClient) -> None:
     assert (
         await client.get(f"{API}/campagnes/{autre['reference']}/kit", headers=awa)
     ).status_code == 404
+
+
+async def test_un_seul_mot_diese_par_campagne(client: AsyncClient) -> None:
+    ca = await campagne(client)
+    assert ca["identite"]["mot_diese"] == "#ParlonsVIH"  # tiré du nom, tant que rien n'est choisi
+    choisi = await ok(
+        await client.put(
+            f"{API}/campagnes/{ca['reference']}/identite",
+            headers=PROPRIETAIRE,
+            json={"mot_diese": "#relais rouge", "revision_attendue": ca["revision"]},
+        )
+    )
+    assert choisi["identite"]["mot_diese"] == "#RelaisRouge"
+    lu = await ok(await client.get(f"{API}/campagnes/{ca['reference']}/kit", headers=PROPRIETAIRE))
+    assert lu["mot_diese"] == "#RelaisRouge"

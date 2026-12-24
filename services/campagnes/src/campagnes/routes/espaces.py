@@ -12,7 +12,7 @@ from sqlalchemy import or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
-from campagnes import acces, bilans, digital, horloge, indicateurs, vues
+from campagnes import acces, bilans, diffusion, digital, horloge, indicateurs, vues
 from campagnes.acces import Contexte
 from campagnes.models import (
     Activite,
@@ -486,6 +486,7 @@ async def partenaire_de_la_campagne(
             select(Contenu).where(Contenu.id.in_({f.contenu_id for f in remis if f.contenu_id}))
         )
     }
+    en_attente = (await diffusion.lire(session, [campagne])).en_attente
     return {
         "reference": campagne.reference,
         "nom": campagne.nom,
@@ -531,7 +532,15 @@ async def partenaire_de_la_campagne(
         "fichiers": [
             vues.fichier(f, contenus.get(f.contenu_id) if f.contenu_id else None, equipe=False)
             for f in remis
-            if not f.contenu_id or vues.contenu_approuve(contenus[f.contenu_id], campagne)
+            if not f.contenu_id
+            or (
+                vues.contenu_approuve(contenus[f.contenu_id], campagne)
+                # Programmé : seule la chaîne qui l'a déposé le voit avant l'heure.
+                and (
+                    f.contenu_id not in en_attente
+                    or (structure_id and contenus[f.contenu_id].structure_id == structure_id)
+                )
+            )
         ],
     }
 
