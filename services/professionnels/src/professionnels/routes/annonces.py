@@ -1,20 +1,37 @@
 """Offres d'emploi et formations continues : lues par les professionnels vérifiés, proposées par
-eux, publiées par la gestion."""
+eux ou par un employeur (professionnels.routes.employeurs), publiées par la gestion."""
 
 from datetime import date
-from typing import Any
+from typing import Annotated, Any
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, HTTPException, Request, status
-from sqlalchemy import ColumnElement, or_, select
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
+from sqlalchemy import ColumnElement, delete, func, or_, select
+from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
-from professionnels import acces, horloge
+from professionnels import acces, effectif, horloge
 from professionnels.messager import annoncer
-from professionnels.models import Annonce, Profil, StatutAnnonce, StatutProfil, TypeAnnonce
+from professionnels.models import (
+    Annonce,
+    Favori,
+    Inscrit,
+    Profil,
+    RoleMembre,
+    StatutAnnonce,
+    StatutProfil,
+    TypeAnnonce,
+)
 from professionnels.routes import GESTION, parametres, tracer
-from professionnels.schemas import AnnonceEquipe, AnnonceVue, Refus, SaisieAnnonce
+from professionnels.schemas import (
+    AnnonceEquipe,
+    AnnonceVue,
+    InscritVue,
+    Refus,
+    SaisieAnnonce,
+    SaisieMiseEnAvant,
+)
 from socle.db import session_db
 from socle.limites import LimiteParCompte
 from socle.security import Principal, principal_requis
@@ -33,6 +50,7 @@ SANS_FORMATION: dict[str, Any] = {
     "fin_le": None,
     "lien": "",
     "inscriptions_ouvertes": True,
+    "inscription_ici": False,
 }
 
 
@@ -59,19 +77,19 @@ def _defaut(saisie: SaisieAnnonce, limite_connue: date | None) -> str:
     return ""
 
 
-def _verifier(saisie: SaisieAnnonce, limite_connue: date | None = None) -> None:
+def verifier(saisie: SaisieAnnonce, limite_connue: date | None = None) -> None:
     if defaut := _defaut(saisie, limite_connue):
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, defaut)
 
 
-def _champs(saisie: SaisieAnnonce) -> dict[str, Any]:
+def champs(saisie: SaisieAnnonce) -> dict[str, Any]:
     """Une offre d'emploi n'a pas de coût ni de thème, une formation pas de contrat."""
-    champs = saisie.model_dump()
-    champs |= SANS_FORMATION if saisie.type == TypeAnnonce.EMPLOI else {"contrat": ""}
-    return champs
+    valeurs = saisie.model_dump()
+    valeurs |= SANS_FORMATION if saisie.type == TypeAnnonce.EMPLOI else {"contrat": ""}
+    return valeurs
 
 
-def _repondre_encore() -> ColumnElement[bool]:
+def repondre_encore() -> ColumnElement[bool]:
     return or_(Annonce.date_limite.is_(None), Annonce.date_limite >= horloge.maintenant().date())
 
 
@@ -86,7 +104,7 @@ async def lister(
         .where(
             Annonce.type == type,
             Annonce.statut == StatutAnnonce.PUBLIEE,
-            _repondre_encore(),
+            repondre_encore(),
         )
         .order_by(
             or_(Annonce.metiers == [], Annonce.metiers.contains([profil.metier])).desc(),
@@ -94,7 +112,67 @@ async def lister(
         )
         .limit(200)
     )
-    return [AnnonceVue.model_validate(a) for a in lignes]
+    gardees = set(
+        await session.scalars(select(Favori.annonce_id).where(Favori.profil_id == profil.id))
+    )
+    return [
+        AnnonceVue.model_validate(a).model_copy(update={"gardee": a.id in gardees}) for a in lignes
+    ]
+
+
+@routeur.get("/annonces/gardees", summary="Les annonces que j'ai gardées de côté")
+async def mes_gardees(
+    profil: Profil = Depends(acces.professionnel_verifie),
+    session: AsyncSession = Depends(session_db),
+) -> list[AnnonceVue]:
+    """Pourvue ou passée, elle reste dans la liste avec son état. Retirée par la gestion, non."""
+    lignes = await session.scalars(
+        select(Annonce)
+        .join(Favori, Favori.annonce_id == Annonce.id)
+        .where(
+            Favori.profil_id == profil.id,
+            Annonce.statut.in_([StatutAnnonce.PUBLIEE, StatutAnnonce.POURVUE]),
+        )
+        .order_by(Favori.cree_le.desc())
+    )
+    return [AnnonceVue.model_validate(a).model_copy(update={"gardee": True}) for a in lignes]
+
+
+@routeur.put(
+    "/annonces/{annonce_id}/garde",
+    status_code=status.HTTP_204_NO_CONTENT,
+    summary="Garder une annonce de côté",
+)
+async def garder(
+    annonce_id: UUID,
+    profil: Profil = Depends(acces.professionnel_verifie),
+    session: AsyncSession = Depends(session_db),
+) -> None:
+    visible = await session.scalar(
+        select(Annonce.id).where(Annonce.id == annonce_id, Annonce.statut == StatutAnnonce.PUBLIEE)
+    )
+    if visible is None:
+        raise acces.introuvable("Annonce")
+    await session.execute(
+        insert(Favori).values(profil_id=profil.id, annonce_id=annonce_id).on_conflict_do_nothing()
+    )
+    await session.commit()
+
+
+@routeur.delete(
+    "/annonces/{annonce_id}/garde",
+    status_code=status.HTTP_204_NO_CONTENT,
+    summary="Ne plus la garder",
+)
+async def ne_plus_garder(
+    annonce_id: UUID,
+    profil: Profil = Depends(acces.professionnel_verifie),
+    session: AsyncSession = Depends(session_db),
+) -> None:
+    await session.execute(
+        delete(Favori).where(Favori.profil_id == profil.id, Favori.annonce_id == annonce_id)
+    )
+    await session.commit()
 
 
 @routeur.get("/annonces/miennes", summary="Les annonces que j'ai proposées")
@@ -105,7 +183,7 @@ async def miennes(
     lignes = await session.scalars(
         select(Annonce).where(Annonce.auteur_id == profil.id).order_by(Annonce.cree_le.desc())
     )
-    return [AnnonceVue.model_validate(a) for a in lignes]
+    return await avec_inscrits(session, [AnnonceVue.model_validate(a) for a in lignes])
 
 
 @routeur.post(
@@ -116,14 +194,47 @@ async def miennes(
 )
 async def proposer(
     saisie: SaisieAnnonce,
+    request: Request,
     profil: Profil = Depends(acces.professionnel_verifie),
     session: AsyncSession = Depends(session_db),
 ) -> AnnonceVue:
-    _verifier(saisie)
-    annonce = Annonce(**_champs(saisie), statut=StatutAnnonce.PROPOSEE, auteur_id=profil.id)
+    verifier(saisie)
+    annonce = Annonce(**champs(saisie), statut=StatutAnnonce.PROPOSEE, auteur_id=profil.id)
     session.add(annonce)
     await session.commit()
+    await demander_relecture(request, session, annonce)
     return AnnonceVue.model_validate(annonce)
+
+
+@routeur.put(
+    "/annonces/{annonce_id}",
+    summary="Corriger mon annonce et la renvoyer à l'équipe",
+    dependencies=[Depends(PROPOSITIONS)],
+)
+async def renvoyer(
+    annonce_id: UUID,
+    saisie: SaisieAnnonce,
+    request: Request,
+    profil: Profil = Depends(acces.professionnel_verifie),
+    session: AsyncSession = Depends(session_db),
+) -> AnnonceVue:
+    annonce = await trouver(session, annonce_id)
+    if annonce.auteur_id != profil.id:
+        raise acces.introuvable("Annonce")
+    await reprendre(request, session, annonce, saisie)
+    return AnnonceVue.model_validate(annonce)
+
+
+@routeur.get("/annonces/{annonce_id}/inscrits", summary="Les personnes inscrites à ma formation")
+async def mes_inscrits(
+    annonce_id: UUID,
+    profil: Profil = Depends(acces.professionnel_verifie),
+    session: AsyncSession = Depends(session_db),
+) -> list[InscritVue]:
+    annonce = await session.get(Annonce, annonce_id)
+    if annonce is None or annonce.auteur_id != profil.id:
+        raise acces.introuvable("Annonce")
+    return await _inscrits(session, annonce_id)
 
 
 @routeur.post("/annonces/{annonce_id}/pourvue", summary="Mon annonce a trouvé : la retirer")
@@ -134,11 +245,72 @@ async def pourvue(
     profil: Profil = Depends(acces.professionnel_verifie),
     session: AsyncSession = Depends(session_db),
 ) -> AnnonceVue:
-    annonce = await _trouver(session, annonce_id)
+    annonce = await trouver(session, annonce_id)
     if annonce.auteur_id != profil.id:
         raise acces.introuvable("Annonce")
-    await _pourvoir(session, request, principal, annonce)
+    await pourvoir(session, request, principal, annonce)
     return AnnonceVue.model_validate(annonce)
+
+
+# --- Partagé avec les employeurs et la gestion --------------------------------------------------
+
+
+async def avec_inscrits[V: AnnonceVue](session: AsyncSession, vues: list[V]) -> list[V]:
+    lignes = await session.execute(
+        select(Inscrit.annonce_id, func.count())
+        .where(Inscrit.annonce_id.in_([v.id for v in vues]))
+        .group_by(Inscrit.annonce_id)
+    )
+    nombres = {annonce: nombre for annonce, nombre in lignes.all()}
+    return [v.model_copy(update={"inscrits": nombres.get(v.id, 0)}) for v in vues]
+
+
+async def _inscrits(session: AsyncSession, annonce_id: UUID) -> list[InscritVue]:
+    lignes = await session.scalars(
+        select(Inscrit).where(Inscrit.annonce_id == annonce_id).order_by(Inscrit.id)
+    )
+    return [InscritVue.model_validate(i) for i in lignes]
+
+
+async def demander_relecture(request: Request, session: AsyncSession, annonce: Annonce) -> None:
+    p = parametres(request)
+    genre = "offre d'emploi" if annonce.type == TypeAnnonce.EMPLOI else "formation"
+    texte = f"Une {genre} est à relire : {annonce.titre}. {p.url_publique}/equipe/annonces"
+    await effectif.prevenir(session, p, RoleMembre.GESTION, texte)
+
+
+async def reprendre(
+    request: Request, session: AsyncSession, annonce: Annonce, saisie: SaisieAnnonce
+) -> None:
+    """Son auteur la corrige, après un refus ou avant la relecture : elle repasse par l'équipe."""
+    if annonce.statut not in (StatutAnnonce.REFUSEE, StatutAnnonce.PROPOSEE):
+        raise HTTPException(
+            status.HTTP_409_CONFLICT, "Cette annonce a été traitée : écrivez à l'équipe"
+        )
+    if saisie.type != annonce.type:
+        raise HTTPException(
+            status.HTTP_422_UNPROCESSABLE_CONTENT, "Le type d'une annonce ne change pas"
+        )
+    verifier(saisie)
+    refusee = annonce.statut == StatutAnnonce.REFUSEE
+    for champ, valeur in champs(saisie).items():
+        setattr(annonce, champ, valeur)
+    annonce.statut = StatutAnnonce.PROPOSEE
+    annonce.motif = ""
+    await session.commit()
+    if refusee:  # sinon la gestion est déjà prévenue
+        await demander_relecture(request, session, annonce)
+
+
+async def _prevenir_auteur(request: Request, annonce: Annonce, suite: str) -> None:
+    """Le motif ne passe pas par Telegram : il se lit sur le site."""
+    compte = annonce.auteur.compte_id if annonce.auteur else annonce.depose_par
+    if compte is None:
+        return
+    p = parametres(request)
+    page = "proposer" if annonce.auteur else "employeurs"
+    texte = f"Votre annonce « {annonce.titre} » {suite} {p.url_publique}/{page}"
+    await annoncer(p, [compte], texte)
 
 
 # --- La gestion ---------------------------------------------------------------------------------
@@ -147,11 +319,12 @@ async def pourvue(
 def _vue_equipe(annonce: Annonce) -> AnnonceEquipe:
     return AnnonceEquipe(
         **AnnonceVue.model_validate(annonce).model_dump(),
-        auteur=annonce.auteur.nom if annonce.auteur else "",
+        auteur=annonce.auteur.nom if annonce.auteur else annonce.depose_par_nom,
+        employeur=annonce.auteur is None and bool(annonce.depose_par_nom),
     )
 
 
-async def _trouver(session: AsyncSession, identifiant: UUID) -> Annonce:
+async def trouver(session: AsyncSession, identifiant: UUID) -> Annonce:
     annonce = await session.scalar(
         select(Annonce)
         .options(selectinload(Annonce.auteur))
@@ -163,18 +336,20 @@ async def _trouver(session: AsyncSession, identifiant: UUID) -> Annonce:
     return annonce
 
 
-async def _pourvoir(
+async def pourvoir(
     session: AsyncSession, request: Request, principal: Principal, annonce: Annonce
 ) -> None:
     if annonce.statut != StatutAnnonce.PUBLIEE:
         raise HTTPException(status.HTTP_409_CONFLICT, "Cette annonce n'est pas en ligne")
     annonce.statut = StatutAnnonce.POURVUE
-    tracer(session, request, principal, "annonce.pourvue", "annonce", annonce.id)
+    tracer(
+        session, request, principal, "annonce.pourvue", "annonce", annonce.id, titre=annonce.titre
+    )
     await session.commit()
 
 
-async def _prevenir(request: Request, session: AsyncSession, annonce: Annonce) -> None:
-    """Les professionnels vérifiés du métier visé qui ont demandé ces alertes."""
+async def comptes_vises(session: AsyncSession, annonce: Annonce) -> list[UUID]:
+    """Les professionnels vérifiés du métier visé qui ont demandé ces alertes, sauf l'auteur."""
     emploi = annonce.type == TypeAnnonce.EMPLOI
     conditions = [
         Profil.statut == StatutProfil.VALIDE,
@@ -182,7 +357,14 @@ async def _prevenir(request: Request, session: AsyncSession, annonce: Annonce) -
     ]
     if annonce.metiers:
         conditions.append(Profil.metier.in_(annonce.metiers))
-    comptes = list(await session.scalars(select(Profil.compte_id).where(*conditions)))
+    if annonce.auteur_id:
+        conditions.append(Profil.id != annonce.auteur_id)
+    return list(await session.scalars(select(Profil.compte_id).where(*conditions)))
+
+
+async def _prevenir(request: Request, session: AsyncSession, annonce: Annonce) -> None:
+    comptes = await comptes_vises(session, annonce)
+    emploi = annonce.type == TypeAnnonce.EMPLOI
     genre = "Nouvelle offre d'emploi" if emploi else "Nouvelle formation"
     p = parametres(request)
     texte = f"{genre} : {annonce.titre}, {annonce.lieu}. {p.url_publique}/annonces"
@@ -191,15 +373,38 @@ async def _prevenir(request: Request, session: AsyncSession, annonce: Annonce) -
 
 @routeur.get("/equipe/annonces", summary="Toutes les annonces, les propositions d'abord")
 async def toutes(
-    _: Principal = Depends(GESTION), session: AsyncSession = Depends(session_db)
+    q: Annotated[str, Query(max_length=80)] = "",
+    type: TypeAnnonce | None = None,
+    statut: StatutAnnonce | None = None,
+    _: Principal = Depends(GESTION),
+    session: AsyncSession = Depends(session_db),
 ) -> list[AnnonceEquipe]:
+    """`q` : dans le titre, la structure, le lieu ou la ville."""
+    conditions: list[ColumnElement[bool]] = []
+    if cherche := q.strip():
+        colonnes = (Annonce.titre, Annonce.structure, Annonce.lieu, Annonce.ville)
+        conditions.append(or_(*(c.icontains(cherche, autoescape=True) for c in colonnes)))
+    if type is not None:
+        conditions.append(Annonce.type == type)
+    if statut is not None:
+        conditions.append(Annonce.statut == statut)
     lignes = await session.scalars(
         select(Annonce)
+        .where(*conditions)
         .options(selectinload(Annonce.auteur))
         .order_by((Annonce.statut == StatutAnnonce.PROPOSEE).desc(), Annonce.cree_le.desc())
         .limit(500)
     )
-    return [_vue_equipe(a) for a in lignes]
+    return await avec_inscrits(session, [_vue_equipe(a) for a in lignes])
+
+
+@routeur.get("/equipe/annonces/{annonce_id}/inscrits", summary="Les personnes inscrites")
+async def inscrits(
+    annonce_id: UUID,
+    _: Principal = Depends(GESTION),
+    session: AsyncSession = Depends(session_db),
+) -> list[InscritVue]:
+    return await _inscrits(session, annonce_id)
 
 
 @routeur.post(
@@ -211,16 +416,18 @@ async def creer(
     principal: Principal = Depends(GESTION),
     session: AsyncSession = Depends(session_db),
 ) -> AnnonceEquipe:
-    _verifier(saisie)
+    verifier(saisie)
     annonce = Annonce(
-        **_champs(saisie),
+        **champs(saisie),
         statut=StatutAnnonce.PUBLIEE,
         publiee_le=horloge.maintenant(),
         auteur=None,
     )
     session.add(annonce)
     await session.flush()
-    tracer(session, request, principal, "annonce.publiee", "annonce", annonce.id)
+    tracer(
+        session, request, principal, "annonce.publiee", "annonce", annonce.id, titre=annonce.titre
+    )
     await session.commit()
     await _prevenir(request, session, annonce)
     return _vue_equipe(annonce)
@@ -234,11 +441,17 @@ async def corriger(
     principal: Principal = Depends(GESTION),
     session: AsyncSession = Depends(session_db),
 ) -> AnnonceEquipe:
-    annonce = await _trouver(session, annonce_id)
-    _verifier(saisie, annonce.date_limite)
-    for champ, valeur in _champs(saisie).items():
+    annonce = await trouver(session, annonce_id)
+    verifier(saisie, annonce.date_limite)
+    if saisie.date_limite != annonce.date_limite:
+        annonce.rappel_envoye_le = None  # une nouvelle date a droit à son rappel
+    if saisie.type == TypeAnnonce.EMPLOI:
+        annonce.mise_en_avant_jusqu_au = None
+    for champ, valeur in champs(saisie).items():
         setattr(annonce, champ, valeur)
-    tracer(session, request, principal, "annonce.corrigee", "annonce", annonce.id)
+    tracer(
+        session, request, principal, "annonce.corrigee", "annonce", annonce.id, titre=annonce.titre
+    )
     await session.commit()
     return _vue_equipe(annonce)
 
@@ -250,7 +463,7 @@ async def publier(
     principal: Principal = Depends(GESTION),
     session: AsyncSession = Depends(session_db),
 ) -> AnnonceEquipe:
-    annonce = await _trouver(session, annonce_id)
+    annonce = await trouver(session, annonce_id)
     if annonce.statut == StatutAnnonce.PUBLIEE:
         raise HTTPException(status.HTTP_409_CONFLICT, "Cette annonce est déjà publiée")
     if annonce.date_limite and annonce.date_limite < horloge.maintenant().date():
@@ -261,10 +474,39 @@ async def publier(
     annonce.statut = StatutAnnonce.PUBLIEE
     annonce.motif = ""
     annonce.publiee_le = horloge.maintenant()
-    tracer(session, request, principal, "annonce.publiee", "annonce", annonce.id)
+    tracer(
+        session, request, principal, "annonce.publiee", "annonce", annonce.id, titre=annonce.titre
+    )
     await session.commit()
     if premiere:  # remise en ligne : personne n'est prévenu deux fois
         await _prevenir(request, session, annonce)
+        await _prevenir_auteur(request, annonce, "est en ligne.")
+    return _vue_equipe(annonce)
+
+
+@routeur.post(
+    "/equipe/annonces/{annonce_id}/mise-en-avant",
+    summary="Placer une formation en tête du catalogue, avec la mention « Annonce payée »",
+)
+async def mettre_en_avant(
+    annonce_id: UUID,
+    saisie: SaisieMiseEnAvant,
+    request: Request,
+    principal: Principal = Depends(GESTION),
+    session: AsyncSession = Depends(session_db),
+) -> AnnonceEquipe:
+    """Le paiement se règle hors de l'outil. Jamais pour un emploi."""
+    annonce = await trouver(session, annonce_id)
+    if annonce.type != TypeAnnonce.FORMATION or not annonce.publique:
+        raise HTTPException(
+            status.HTTP_409_CONFLICT, "Seule une formation du catalogue public se met en avant"
+        )
+    if saisie.jusqu_au and saisie.jusqu_au < horloge.maintenant().date():
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "Cette date est déjà passée")
+    annonce.mise_en_avant_jusqu_au = saisie.jusqu_au
+    action = "annonce.mise_en_avant" if saisie.jusqu_au else "annonce.plus_en_avant"
+    tracer(session, request, principal, action, "annonce", annonce.id, titre=annonce.titre)
+    await session.commit()
     return _vue_equipe(annonce)
 
 
@@ -276,13 +518,16 @@ async def refuser(
     principal: Principal = Depends(GESTION),
     session: AsyncSession = Depends(session_db),
 ) -> AnnonceEquipe:
-    annonce = await _trouver(session, annonce_id)
+    annonce = await trouver(session, annonce_id)
     if annonce.statut != StatutAnnonce.PROPOSEE:
         raise HTTPException(status.HTTP_409_CONFLICT, "Cette annonce a déjà été traitée")
     annonce.statut = StatutAnnonce.REFUSEE
     annonce.motif = refus.motif
-    tracer(session, request, principal, "annonce.refusee", "annonce", annonce.id)
+    tracer(
+        session, request, principal, "annonce.refusee", "annonce", annonce.id, titre=annonce.titre
+    )
     await session.commit()
+    await _prevenir_auteur(request, annonce, "n'est pas publiée. Lisez pourquoi, puis corrigez-la.")
     return _vue_equipe(annonce)
 
 
@@ -293,11 +538,13 @@ async def retirer(
     principal: Principal = Depends(GESTION),
     session: AsyncSession = Depends(session_db),
 ) -> AnnonceEquipe:
-    annonce = await _trouver(session, annonce_id)
+    annonce = await trouver(session, annonce_id)
     if annonce.statut != StatutAnnonce.PUBLIEE:
         raise HTTPException(status.HTTP_409_CONFLICT, "Cette annonce n'est pas en ligne")
     annonce.statut = StatutAnnonce.RETIREE
-    tracer(session, request, principal, "annonce.retiree", "annonce", annonce.id)
+    tracer(
+        session, request, principal, "annonce.retiree", "annonce", annonce.id, titre=annonce.titre
+    )
     await session.commit()
     return _vue_equipe(annonce)
 
@@ -309,6 +556,6 @@ async def marquer_pourvue(
     principal: Principal = Depends(GESTION),
     session: AsyncSession = Depends(session_db),
 ) -> AnnonceEquipe:
-    annonce = await _trouver(session, annonce_id)
-    await _pourvoir(session, request, principal, annonce)
+    annonce = await trouver(session, annonce_id)
+    await pourvoir(session, request, principal, annonce)
     return _vue_equipe(annonce)

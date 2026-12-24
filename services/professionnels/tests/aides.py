@@ -70,7 +70,19 @@ async def en_attente(client: AsyncClient) -> dict[str, Any]:
     return derniere
 
 
+async def ouvrir_photos(
+    client: AsyncClient, profil_id: str, entetes: dict[str, str] = MODERATRICE
+) -> None:
+    chemin = f"/equipe/demandes/{profil_id}"
+    for photo_id in (await lire(client, chemin, entetes))["photos"]:
+        lue = await client.get(f"/api/v1{chemin}/photos/{photo_id}", headers=entetes)
+        assert lue.status_code == 200, lue.text
+
+
 async def decider(client: AsyncClient, profil_id: str, statut: str, attendu: int = 200) -> Any:
+    """Comme à l'écran : la photo s'ouvre avant de valider."""
+    if statut == "valide":
+        await ouvrir_photos(client, profil_id)
     corps = {"statut": statut, "motif": "" if statut == "valide" else "Photo floue"}
     return await envoyer(
         client, f"/equipe/demandes/{profil_id}/decision", corps, MODERATRICE, attendu

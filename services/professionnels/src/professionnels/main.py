@@ -4,7 +4,17 @@ from fastapi import FastAPI
 
 from professionnels.coffre import Coffre, lire_cle
 from professionnels.config import ParametresProfessionnels
-from professionnels.routes import annonces, canal, catalogue, equipe, membre, membres
+from professionnels.routes import (
+    annonces,
+    canal,
+    catalogue,
+    employeurs,
+    equipe,
+    identifiants,
+    membre,
+    membres,
+    tableau,
+)
 from socle.application import creer_application
 
 
@@ -18,10 +28,13 @@ def creer_app(parametres: ParametresProfessionnels | None = None) -> FastAPI:
         parametres=p,
         routeurs=[
             membre.routeur,
+            identifiants.routeur,
             annonces.routeur,
+            employeurs.routeur,
             catalogue.routeur,
             canal.routeur,
             equipe.routeur,
+            tableau.routeur,
             membres.routeur,
         ],
     )

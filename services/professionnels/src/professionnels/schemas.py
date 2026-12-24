@@ -5,7 +5,14 @@ from datetime import date, datetime
 from typing import Annotated, Literal
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict, Field, StringConstraints, field_validator
+from pydantic import (
+    AfterValidator,
+    BaseModel,
+    ConfigDict,
+    Field,
+    StringConstraints,
+    field_validator,
+)
 
 from professionnels.models import (
     EtatFormation,
@@ -15,8 +22,9 @@ from professionnels.models import (
     Theme,
     TypeAnnonce,
 )
+from socle.telephones import NumeroInvalide, normaliser_telephone
 
-NOTICE_VERSION = "2026-12"
+NOTICE_VERSION = "2026-12-24"
 
 
 def _texte(minimum: int, maximum: int) -> StringConstraints:
@@ -35,6 +43,18 @@ LienSite = Annotated[
 ]
 
 
+def _telephone(valeur: str) -> str:
+    try:
+        return normaliser_telephone(valeur)
+    except NumeroInvalide as exc:
+        raise ValueError("Numéro de téléphone invalide") from exc
+
+
+Telephone = Annotated[
+    str, StringConstraints(strip_whitespace=True, max_length=30), AfterValidator(_telephone)
+]
+
+
 class Vue(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
@@ -50,10 +70,23 @@ class SaisieLieu(BaseModel):
     alertes_formation: bool = False
 
 
-class SaisieDemande(SaisieLieu):
+class SaisieDiplome(BaseModel):
     metier: Metier
     specialite: Annotated[str, _texte(0, 120)] = ""
     numero_ordre: Annotated[str, _texte(0, 40)] = ""
+
+
+class SaisieDemande(SaisieLieu, SaisieDiplome):
+    pass
+
+
+class SaisieChangement(SaisieDiplome):
+    nom: Annotated[str, _texte(2, 120)]
+
+
+class SaisieDisponibilite(BaseModel):
+    disponible: bool
+    contact: Telephone | Literal[""] = ""
 
 
 class ProfilVue(Vue):
@@ -70,12 +103,50 @@ class ProfilVue(Vue):
     demande_le: datetime
     alertes_emploi: bool
     alertes_formation: bool
+    disponible_le: datetime | None
+    disponible_contact: str
+
+
+class ChangementVue(Vue):
+    nom: str
+    metier: str
+    specialite: str
+    numero_ordre: str
+    statut: str
+    motif: str
+    demande_le: datetime
 
 
 class MonEspace(BaseModel):
     profil: ProfilVue | None
+    changement: ChangementVue | None = None
     depots_ouverts: bool
     lien_telegram: str = ""
+
+
+class CarteVue(BaseModel):
+    """La carte à montrer. Le code mène à la page de vérification, qui interroge ce service : une
+    carte recopiée après une suspension ne passe plus."""
+
+    identifiant: str
+    nom: str
+    metier: str
+    specialite: str
+    lien: str
+    qr: str  # image SVG, en adresse « data: »
+
+
+class SaisieVerification(BaseModel):
+    numero: Annotated[str, _texte(1, 30)]
+    nom: Annotated[str, _texte(1, 120)]
+
+
+class ResultatVerification(BaseModel):
+    """Le même « non » pour un numéro inconnu, un autre nom ou un accès suspendu : la page ne
+    permet ni de découvrir un nom, ni d'apprendre une suspension."""
+
+    valable: bool
+    metier: str = ""
 
 
 class Notice(BaseModel):
@@ -84,6 +155,10 @@ class Notice(BaseModel):
     depots_ouverts: bool
     photos_jours: int
     refus_jours: int
+    disponible_jours: int
+    inscrits_jours: int
+    employeurs_ouverts: bool
+    offres_en_cours: int  # le nombre seul : les offres restent entre membres
 
 
 # --- Annonces -----------------------------------------------------------------------------------
@@ -109,6 +184,7 @@ class SaisieAnnonce(BaseModel):
     fin_le: date | None = None
     lien: LienSite = ""
     inscriptions_ouvertes: bool = True
+    inscription_ici: bool = False
 
     @field_validator("metiers")
     @classmethod
@@ -137,12 +213,35 @@ class AnnonceVue(Vue):
     fin_le: date | None
     lien: str
     inscriptions_ouvertes: bool
+    inscription_ici: bool
+    mise_en_avant_jusqu_au: date | None
     motif: str
     publiee_le: datetime | None
+    gardee: bool = False  # par le membre qui lit
+    inscrits: int = 0  # pour l'organisateur et la gestion
 
 
 class AnnonceEquipe(AnnonceVue):
-    auteur: str  # nom du professionnel qui l'a proposée ; vide : l'équipe
+    auteur: str  # nom de la personne qui l'a proposée ; vide : l'équipe
+    employeur: bool  # déposée par un employeur, sans diplôme vérifié
+
+
+class SaisieMiseEnAvant(BaseModel):
+    jusqu_au: date | None = None  # vide : l'arrêter
+
+
+class SaisieInscription(BaseModel):
+    nom: Annotated[str, _texte(2, 120)]
+    telephone: Telephone
+    precision: Annotated[str, _texte(0, 300)] = ""
+    accepte: Literal[True]  # donner son nom et son numéro à l'organisateur
+
+
+class InscritVue(Vue):
+    nom: str
+    telephone: str
+    precision: str
+    cree_le: datetime
 
 
 class FormationPublique(BaseModel):
@@ -164,6 +263,8 @@ class FormationPublique(BaseModel):
     fin_le: date | None
     date_limite: date | None
     metiers: list[str]
+    inscription_ici: bool
+    mise_en_avant: bool  # place payée : l'écran le dit
 
 
 class Refus(BaseModel):
@@ -175,6 +276,9 @@ class Refus(BaseModel):
 
 class SaisieMessage(BaseModel):
     texte: Annotated[str, _texte(1, 2000)]
+    sujet: Annotated[str, _texte(0, 120)] = ""
+    salon: Metier | Literal[""] = ""
+    reponse_a: UUID | None = None
 
 
 class MessageVue(BaseModel):
@@ -189,6 +293,13 @@ class MessageVue(BaseModel):
     cree_le: datetime
 
 
+class DiscussionVue(MessageVue):
+    sujet: str
+    salon: str
+    dernier_id: UUID  # à rendre dans « avant » pour lire la suite
+    reponses: list[MessageVue]
+
+
 # --- Équipe -------------------------------------------------------------------------------------
 
 
@@ -201,6 +312,7 @@ class DemandeResume(Vue):
     statut: str
     identifiant: str | None
     demande_le: datetime
+    changement: bool = False  # déjà vérifiée, elle envoie un nouveau diplôme
 
 
 class Antecedent(BaseModel):
@@ -215,7 +327,9 @@ class DemandeEquipe(DemandeResume):
     motif: str
     decide_le: datetime | None
     photos: list[UUID]
+    photos_ouvertes: bool  # toutes, par la personne qui lit : condition pour valider
     antecedents: list[Antecedent]
+    nouveau: ChangementVue | None
 
 
 class Decision(BaseModel):
@@ -223,18 +337,71 @@ class Decision(BaseModel):
     motif: Annotated[str, _texte(0, 300)] = ""
 
 
+class DecisionChangement(BaseModel):
+    accepter: bool
+    motif: Annotated[str, _texte(0, 300)] = ""
+
+
+class Attente(BaseModel):
+    """Ce qui attend, par onglet ; zéro pour ce que la personne ne traite pas."""
+
+    diplomes: int = 0
+    signales: int = 0
+    annonces: int = 0
+
+
+class Regle(BaseModel):
+    texte: str
+
+
+class Disponible(Vue):
+    nom: str
+    metier: str
+    specialite: str
+    ville: str
+    identifiant: str | None
+    disponible_contact: str
+    disponible_le: datetime
+
+
+class Compte(BaseModel):
+    cle: str
+    nombre: int
+
+
+class ChiffresAnnonces(BaseModel):
+    publiees: int  # depuis le début
+    en_ligne: int
+    pourvues: int
+
+
+class Chiffres(BaseModel):
+    membres: int
+    nouveaux_30_jours: int
+    en_attente: int
+    disponibles: int
+    par_metier: list[Compte]
+    par_ville: list[Compte]
+    emplois: ChiffresAnnonces
+    formations: ChiffresAnnonces
+
+
 class ReglagesVue(Vue):
     depots_ouverts: bool = False
     lien_telegram: LienTelegram = ""
     responsable: Annotated[str, _texte(0, 160)] = ""
     contact: Annotated[str, _texte(0, 160)] = ""
+    employeurs_ouverts: bool = False
+    regle_verification: Annotated[str, _texte(0, 6000)] = ""
 
 
 class LigneJournal(BaseModel):
+    id: UUID
     le: datetime
     action: str
     acteur: str
     concerne: str
+    precision: str  # le titre de l'annonce, la décision ou le rôle
 
 
 class NouveauMembre(BaseModel):

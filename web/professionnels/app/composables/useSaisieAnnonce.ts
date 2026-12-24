@@ -6,6 +6,7 @@ export function useSaisieAnnonce() {
     type: 'emploi', titre: '', structure: '', lieu: '', description: '', contact: '', contrat: '',
     cout_fcfa: null, debut_le: null, date_limite: null, metiers: [],
     publique: true, theme: '', ville: '', en_ligne: false, fin_le: null, lien: '', inscriptions_ouvertes: true,
+    inscription_ici: false,
   })
   const saisie = ref<SaisieAnnonce>(vide())
   const reprendre = (a?: SaisieAnnonce) => {

@@ -1,24 +1,28 @@
 """Le canal privé : les professionnels vérifiés échangent, les modérateurs veillent. Rien sur un
 patient : un message qui en parle se retire, et son texte disparaît de la base."""
 
+from typing import Annotated, Literal
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, HTTPException, Request, status
-from sqlalchemy import select
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
+from sqlalchemy import func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
-from professionnels import acces, horloge
-from professionnels.models import Message, Profil
-from professionnels.routes import MODERATION, tracer
-from professionnels.schemas import MessageVue, SaisieMessage
+from professionnels import acces, effectif, horloge
+from professionnels.models import Message, Metier, Profil, RoleMembre
+from professionnels.routes import MODERATION, parametres, tracer
+from professionnels.schemas import DiscussionVue, MessageVue, SaisieMessage
 from socle.db import session_db
+from socle.ids import uuid7
 from socle.limites import LimiteParCompte
 from socle.security import Principal
 
 routeur = APIRouter(prefix="/api/v1", tags=["canal"])
 ENVOIS = LimiteParCompte("message", 30, 3600)
 PAR_PAGE = 50
+Salon = Metier | Literal["general"]
+Recherche = Annotated[str, Query(max_length=80)]
 
 
 def _vue(message: Message, profil: Profil | None) -> MessageVue:
@@ -36,14 +40,86 @@ def _vue(message: Message, profil: Profil | None) -> MessageVue:
     )
 
 
+async def _discussions(
+    session: AsyncSession, racines: list[Message], profil: Profil | None
+) -> list[DiscussionVue]:
+    """Chaque discussion avec toutes ses réponses, dans l'ordre où elles sont venues."""
+    reponses: dict[UUID, list[MessageVue]] = {m.id: [] for m in racines}
+    lignes = await session.scalars(
+        select(Message)
+        .options(selectinload(Message.auteur))
+        .where(Message.reponse_a.in_(reponses))
+        .order_by(Message.id)
+    )
+    for reponse in lignes:
+        if reponse.reponse_a is not None:
+            reponses[reponse.reponse_a].append(_vue(reponse, profil))
+    return [
+        DiscussionVue(
+            **_vue(m, profil).model_dump(),
+            sujet=m.sujet,
+            salon=m.salon,
+            dernier_id=m.dernier_id,
+            reponses=reponses[m.id],
+        )
+        for m in racines
+    ]
+
+
 async def _page(
-    session: AsyncSession, avant: UUID | None, profil: Profil | None
-) -> list[MessageVue]:
-    """Les plus récents d'abord ; les identifiants (UUID v7) suivent l'ordre d'écriture."""
-    requete = select(Message).options(selectinload(Message.auteur)).order_by(Message.id.desc())
+    session: AsyncSession,
+    profil: Profil | None,
+    avant: UUID | None,
+    salon: Salon | None,
+    q: str,
+) -> list[DiscussionVue]:
+    """Les discussions où l'on a écrit le plus récemment d'abord."""
+    requete = (
+        select(Message)
+        .options(selectinload(Message.auteur))
+        .where(Message.reponse_a.is_(None))
+        .order_by(Message.dernier_id.desc())
+    )
     if avant is not None:
-        requete = requete.where(Message.id < avant)
-    return [_vue(m, profil) for m in await session.scalars(requete.limit(PAR_PAGE))]
+        requete = requete.where(Message.dernier_id < avant)
+    if salon is not None:
+        requete = requete.where(Message.salon == ("" if salon == "general" else salon))
+    if cherche := q.strip():
+        trouves = select(func.coalesce(Message.reponse_a, Message.id)).where(
+            or_(
+                Message.texte.icontains(cherche, autoescape=True),
+                Message.sujet.icontains(cherche, autoescape=True),
+            )
+        )
+        requete = requete.where(Message.id.in_(trouves))
+    return await _discussions(session, list(await session.scalars(requete.limit(PAR_PAGE))), profil)
+
+
+async def _ecrire(session: AsyncSession, saisie: SaisieMessage, profil: Profil | None) -> Message:
+    """Un message, ou une réponse. Répondre à une réponse, c'est répondre à la discussion."""
+    identifiant = uuid7()
+    message = Message(
+        id=identifiant,
+        dernier_id=identifiant,
+        texte=saisie.texte,
+        sujet=saisie.sujet,
+        salon=saisie.salon,
+        auteur=profil,
+    )
+    if saisie.reponse_a is not None:
+        cible = await session.get(Message, saisie.reponse_a)
+        if cible is not None and cible.reponse_a is not None:
+            cible = await session.get(Message, cible.reponse_a)
+        if cible is None:
+            raise acces.introuvable("Message")
+        racine = await session.get(Message, cible.id, with_for_update=True)
+        if racine is None:
+            raise acces.introuvable("Message")
+        racine.dernier_id = identifiant
+        message.reponse_a, message.salon, message.sujet = racine.id, racine.salon, ""
+    session.add(message)
+    await session.flush()
+    return message
 
 
 async def _trouver(session: AsyncSession, identifiant: UUID) -> Message:
@@ -54,24 +130,26 @@ async def _trouver(session: AsyncSession, identifiant: UUID) -> Message:
 
 
 def _retirer(message: Message) -> None:
-    message.texte = ""
+    message.texte = message.sujet = ""
     message.signale = False
     message.retire_le = horloge.maintenant()
 
 
-@routeur.get("/canal", summary="Les messages, du plus récent au plus ancien")
+@routeur.get("/canal", summary="Les discussions, la dernière active d'abord")
 async def lire(
     avant: UUID | None = None,
+    salon: Salon | None = None,
+    q: Recherche = "",
     profil: Profil = Depends(acces.professionnel_verifie),
     session: AsyncSession = Depends(session_db),
-) -> list[MessageVue]:
-    return await _page(session, avant, profil)
+) -> list[DiscussionVue]:
+    return await _page(session, profil, avant, salon, q)
 
 
 @routeur.post(
     "/canal",
     status_code=status.HTTP_201_CREATED,
-    summary="Écrire",
+    summary="Ouvrir une discussion, ou répondre",
     dependencies=[Depends(ENVOIS)],
 )
 async def ecrire(
@@ -79,8 +157,7 @@ async def ecrire(
     profil: Profil = Depends(acces.professionnel_verifie),
     session: AsyncSession = Depends(session_db),
 ) -> MessageVue:
-    message = Message(texte=saisie.texte, auteur=profil)
-    session.add(message)
+    message = await _ecrire(session, saisie, profil)
     await session.commit()
     return _vue(message, profil)
 
@@ -92,12 +169,18 @@ async def ecrire(
 )
 async def signaler(
     message_id: UUID,
+    request: Request,
     _: Profil = Depends(acces.professionnel_verifie),
     session: AsyncSession = Depends(session_db),
 ) -> None:
     message = await _trouver(session, message_id)
+    deja = message.signale
     message.signale = True
     await session.commit()
+    if not deja:  # ni l'auteur ni le texte dans Telegram : il parle peut-être d'un patient
+        p = parametres(request)
+        texte = f"Un message du canal est signalé : à lire sans attendre. {p.url_publique}"
+        await effectif.prevenir(session, p, RoleMembre.MODERATION, f"{texte}/equipe/canal")
 
 
 @routeur.delete(
@@ -120,10 +203,12 @@ async def retirer_le_mien(
 @routeur.get("/equipe/canal", summary="Le canal, vu par les modérateurs")
 async def lire_equipe(
     avant: UUID | None = None,
+    salon: Salon | None = None,
+    q: Recherche = "",
     _: Principal = Depends(MODERATION),
     session: AsyncSession = Depends(session_db),
-) -> list[MessageVue]:
-    return await _page(session, avant, None)
+) -> list[DiscussionVue]:
+    return await _page(session, None, avant, salon, q)
 
 
 @routeur.get("/equipe/canal/signales", summary="Les messages signalés, tous âges confondus")
@@ -151,9 +236,7 @@ async def ecrire_equipe(
     principal: Principal = Depends(MODERATION),
     session: AsyncSession = Depends(session_db),
 ) -> MessageVue:
-    message = Message(texte=saisie.texte, auteur=None)
-    session.add(message)
-    await session.flush()
+    message = await _ecrire(session, saisie, None)
     tracer(session, request, principal, "message.equipe", "message", message.id)
     await session.commit()
     return _vue(message, None)
