@@ -34,7 +34,10 @@ watch([verifie, rayon], charger)
     <AccesEquipe>
       <div class="entete-catalogue">
         <h1>Catalogue</h1>
-        <NuxtLink to="/gestion/catalogue/nouveau" class="bouton">Nouveau produit</NuxtLink>
+        <div class="ajouts">
+          <NuxtLink to="/gestion/catalogue/importer" class="bouton bouton-secondaire">Importer depuis Excel</NuxtLink>
+          <NuxtLink to="/gestion/catalogue/nouveau" class="bouton">Nouveau produit</NuxtLink>
+        </div>
       </div>
       <form class="outils" role="search" @submit.prevent="charger">
         <label class="visuellement-cache" for="recherche-catalogue">Nom du produit</label>
@@ -79,7 +82,8 @@ watch([verifie, rayon], charger)
 
 <style scoped>
 .catalogue { padding-top: 20px; }
-.entete-catalogue { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.ajouts { display: flex; flex-wrap: wrap; gap: 8px; }
+.entete-catalogue { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; }
 .entete-catalogue h1 { margin: 0; }
 .outils { display: flex; flex-wrap: wrap; gap: 8px; margin: 16px 0; }
 .outils input, .outils select { min-height: 44px; padding: 0 10px; border: 1.5px solid var(--bordure); border-radius: 10px; font: inherit; background: var(--surface); }

@@ -67,6 +67,8 @@ class ParametresBoutique(ParametresService, ParametresSms):
     # production) et taille maximale d'un envoi.
     dossier_medias: str = "medias"
     taille_max_photo: int = 8 * 1024 * 1024
+    # Fichier Excel des articles, avec ses photos collées (boutique.import_catalogue).
+    taille_max_import: int = 40 * 1024 * 1024
 
     # Paiement mobile en ligne : « aucun » (paiement à la livraison seulement), « cinetpay », ou
     # « simulation » pour les essais (refusée en production).
