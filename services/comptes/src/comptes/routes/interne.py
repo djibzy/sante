@@ -18,7 +18,7 @@ from uuid import UUID
 import httpx
 from fastapi import APIRouter, Depends, Header, HTTPException, Request, status
 from pydantic import BaseModel, Field
-from sqlalchemy import func, select
+from sqlalchemy import func, literal, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from comptes import groupes
@@ -34,6 +34,7 @@ from comptes.routes.auth import _parametres
 from comptes.telegram import ErreurTelegram, client_pour
 from socle.audit import journaliser
 from socle.db import session_db
+from socle.security import ROLE_ADMIN
 from socle.telephones import NumeroInvalide, normaliser_telephone
 
 routeur = APIRouter(prefix="/interne/v1", tags=["entre services"], include_in_schema=False)
@@ -109,6 +110,41 @@ async def ecrire(
         par_sms = await _relayer_par_sms(session, envoi, comptes - relies, p.sms_relais_par_jour)
     await session.commit()
     return BilanEnvoi(relies=nombre, non_relies=len(envoi.messages) - nombre, par_sms=par_sms)
+
+
+class EnvoiEquipe(BaseModel):
+    source: str = Field(pattern=r"^[a-z]{3,30}$")
+    role: str = Field(max_length=40)
+    texte: str = Field(min_length=1, max_length=4000)
+
+
+@routeur.post(
+    "/telegram/equipe",
+    summary="Écrire, par le bot Telegram, à l'équipe du service appelant",
+    dependencies=[Depends(service_reconnu)],
+)
+async def ecrire_a_l_equipe(
+    envoi: EnvoiEquipe, request: Request, session: AsyncSession = Depends(session_db)
+) -> BilanEnvoi:
+    """Les comptes actifs qui ont ce rôle, toujours un rôle du service appelant ; le service
+    n'apprend pas lesquels. Personne n'a le rôle : les administrateurs reçoivent le message."""
+    if not envoi.role.startswith(f"{envoi.source}:"):
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "Ce rôle n'est pas celui de ce service")
+    comptes: list[UUID] = []
+    for role in (envoi.role, ROLE_ADMIN):
+        comptes = list(
+            await session.scalars(
+                select(Utilisateur.id).where(
+                    Utilisateur.est_actif.is_(True), literal(role) == func.any(Utilisateur.roles)
+                )
+            )
+        )
+        if comptes:
+            break
+    if not comptes:
+        return BilanEnvoi(relies=0, non_relies=0)
+    messages = [MessagePourCompte(compte_id=c, texte=envoi.texte) for c in comptes]
+    return await ecrire(EnvoiTelegram(source=envoi.source, messages=messages), request, session)
 
 
 async def _relayer_par_sms(
