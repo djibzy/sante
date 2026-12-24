@@ -81,6 +81,7 @@ EQUIPE = [
     "/gestion/livraisons",
     "/gestion/stock",
     "/gestion/catalogue",
+    "/gestion/catalogue/importer",
     "/gestion/avis",
     "/gestion/contact",
     "/gestion/vitrine",
@@ -581,6 +582,36 @@ def main() -> int:
         lieu.get_by_label("Lien d'itinéraire (Google Maps)").fill("")
         lieu.get_by_role("button", name="Enregistrer l'adresse").click()
         expect(lieu.get_by_role("status")).to_contain_text("Adresse enregistrée")
+
+        # Un fichier importé : un article prêt, une erreur dite, une photo citée par son nom.
+        courante["chemin"] = "/gestion/catalogue/importer (fichier)"
+        page.goto(f"{ADRESSE}/gestion/catalogue/importer", wait_until="networkidle")
+        with page.expect_download() as modele:
+            page.get_by_role("button", name="Télécharger le modèle Excel").click()
+        assert modele.value.suggested_filename == "articles-bibou.xlsx"
+        page.locator("input[accept='.xlsx,.csv']").set_input_files(
+            {
+                "name": "articles.csv",
+                "mimeType": "text/csv",
+                "buffer": (
+                    "Nom;Rayon;Prix;Couleur;Tailles;Photos;En ligne\r\n"
+                    "Tunique d'essai importée;Tuniques médicales;15 000;Bleu roi;S, M;essai.png;non\r\n"
+                    "Article sans rayon;;5000;;;;\r\n"
+                ).encode(),
+            }
+        )
+        expect(page.get_by_text("Ligne 3 : il manque le rayon")).to_be_visible()
+        page.locator(".photos-attendues input").set_input_files(
+            {"name": "essai.png", "mimeType": "image/png", "buffer": logo_png(240)}
+        )
+        expect(page.get_by_text("Toutes les photos sont là")).to_be_visible()
+        erreurs.extend(
+            f"/gestion/catalogue/importer (aperçu) : accessibilité, {d}"
+            for d in accessibilite(page)
+        )
+        page.locator(".valider").get_by_role("button").click()
+        expect(page.locator(".fin")).to_contain_text(re.compile("[01] photo ajoutée"))
+        expect(page.locator(".fin")).to_contain_text("C'est enregistré")
 
         # Une promotion avec son dernier jour, une photo agrandie, puis tout est remis.
         courante["chemin"] = "/gestion/catalogue (promotion et photo)"
