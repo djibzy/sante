@@ -23,6 +23,7 @@ from prestations.schemas import (
     DemandeVue,
     LigneVue,
     PartenaireResume,
+    PartenaireVue,
 )
 from prestations.studio import est_du_studio
 
@@ -38,7 +39,13 @@ def partenaire_resume(partenaire: Partenaire) -> PartenaireResume:
         quartier=partenaire.quartier,
         delai_jours=partenaire.delai_jours,
         pesee_requise=partenaire.mode_tarif == ModeTarif.KG,
+        hygiene_verifiee=partenaire.hygiene_verifiee_le is not None,
     )
+
+
+def partenaire_vue(partenaire: Partenaire) -> PartenaireVue:
+    vue = PartenaireVue.model_validate(partenaire)
+    return vue.model_copy(update={"a_un_lien": partenaire.empreinte_cle is not None})
 
 
 def contrat_resume(contrat: Contrat) -> ContratResume:
@@ -53,6 +60,7 @@ def contrat_resume(contrat: Contrat) -> ContratResume:
         jours_collecte=list(contrat.jours_collecte),
         libelle_jours=calendrier.jours_en_toutes_lettres(list(contrat.jours_collecte)),
         delai_retour_jours=contrat.delai_retour_jours,
+        position_carte=contrat.position_carte,
         partenaire=partenaire_resume(contrat.partenaire) if contrat.partenaire else None,
     )
 
@@ -67,6 +75,8 @@ def contrat_vue(contrat: Contrat, demande_reference: str | None = None) -> Contr
         forfait_mensuel=contrat.forfait_mensuel,
         pieces_incluses=contrat.pieces_incluses,
         prix_piece_supplementaire=contrat.prix_piece_supplementaire,
+        forfait_au_prorata=contrat.forfait_au_prorata,
+        cout_passage=contrat.cout_passage,
         sms_actifs=contrat.sms_actifs,
         debut_le=contrat.debut_le,
         fin_le=contrat.fin_le,
@@ -76,7 +86,9 @@ def contrat_vue(contrat: Contrat, demande_reference: str | None = None) -> Contr
     )
 
 
-def demande_vue(demande: Demande, contrat_reference: str | None = None) -> DemandeVue:
+def demande_vue(
+    demande: Demande, contrat_reference: str | None = None, projet_reference: str | None = None
+) -> DemandeVue:
     return DemandeVue(
         id=demande.id,
         reference=demande.reference,
@@ -100,6 +112,7 @@ def demande_vue(demande: Demande, contrat_reference: str | None = None) -> Deman
         message=demande.message,
         notes_equipe=demande.notes_equipe,
         contrat_reference=contrat_reference,
+        projet_reference=projet_reference,
         cree_le=demande.cree_le,
         modifie_le=demande.modifie_le,
     )
@@ -108,12 +121,14 @@ def demande_vue(demande: Demande, contrat_reference: str | None = None) -> Deman
 def ligne_vue(ligne: LigneCollecte) -> LigneVue:
     rendue = ligne.quantite_rendue
     return LigneVue(
+        id=ligne.id,
         article=Article(ligne.article),
         precision=ligne.precision,
         libelle=libelle(Article(ligne.article), ligne.precision),
         quantite_enlevee=ligne.quantite_enlevee,
         quantite_rendue=rendue,
         ecart=None if rendue is None else rendue - ligne.quantite_enlevee,
+        a_regler=ligne.a_regler,
     )
 
 
@@ -156,4 +171,6 @@ def collecte_vue(collecte: Collecte, jour: date | None = None) -> CollecteVue:
         if rendue
         else None,
         pieces_manquantes=manquantes(collecte.lignes) if rendue else None,
+        pieces_a_regler=sum(ligne.a_regler for ligne in collecte.lignes),
+        signatures=sorted(s.moment for s in collecte.signatures),
     )

@@ -18,6 +18,7 @@ EQUIPE = "+22376000099"
 async def _lien(app: FastAPI, client: AsyncClient) -> tuple[str, str]:
     app.state.parametres.url_publique = "https://prestations.exemple.ml"
     app.state.parametres.telephones_equipe = [EQUIPE]
+    app.state.parametres.sms_fournisseur = "orange"
     ct = await contrat(client)
     reponse = await client.post(
         f"/api/v1/admin/contrats/{ct['reference']}/lien-de-suivi", headers=GESTION

@@ -5,7 +5,7 @@ contiennent des coordonnées."""
 from fastapi import APIRouter, Depends, Path, Request, Response
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from prestations import acces, calendrier, releves
+from prestations import acces, calendrier, reglages, releves
 from prestations.etats import Formule
 from prestations.models import JournalAudit
 from prestations.releve_pdf import releve_pdf
@@ -46,12 +46,17 @@ async def synthese_csv(
     contenu = en_csv(
         [
             "Contrat", "Structure", "Formule", "Collectes", "Pièces rendues",
-            "Pièces manquantes", "Montant dû (FCFA)", "Coût partenaires (FCFA)", "Marge (FCFA)",
-            "Coût incomplet",
+            "Pièces manquantes", "Jours de forfait comptés", "Montant dû (FCFA)",
+            "Coût partenaires (FCFA)", "Marge (FCFA)", "Passages", "Coût tournée (FCFA)",
+            "Marge nette (FCFA)", "Coût incomplet", "Facture", "Payé (FCFA)", "Reste (FCFA)",
         ],
         (
             [c.reference, c.structure, FORMULES[c.formule], c.collectes, c.pieces_rendues,
-             c.pieces_manquantes, c.chiffre, c.cout, c.marge, "oui" if c.cout_incomplet else ""]
+             c.pieces_manquantes, "" if c.jours_dus is None else c.jours_dus, c.chiffre, c.cout,
+             c.marge, c.passages, "" if c.cout_tournee is None else c.cout_tournee,
+             "" if c.marge_nette is None else c.marge_nette, "oui" if c.cout_incomplet else "",
+             c.facture.reference if c.facture else "", c.facture.paye if c.facture else "",
+             c.facture.reste if c.facture else ""]
             for c in synthese.contrats
         ),
     )  # fmt: skip
@@ -83,7 +88,13 @@ async def releve_en_pdf(
 ) -> Response:
     contrat = await acces.contrat(session, reference)
     releve = await releves.releve(session, contrat, mois)
-    contenu = releve_pdf(releve, parametres(request), f"{calendrier.aujourd_hui():%d/%m/%Y}")
+    regles = await reglages.lire(session)
+    contenu = releve_pdf(
+        releve,
+        reglages.emetteur(regles, parametres(request)),
+        f"{calendrier.aujourd_hui():%d/%m/%Y}",
+        reglages.suite_piece_perdue(regles),
+    )
     _tracer(session, request, principal, "pdf", f"{contrat.reference} {mois}")
     await session.commit()
     return Response(

@@ -2,6 +2,7 @@
 aucun linge ne bouge."""
 
 import re
+from collections.abc import Collection
 from datetime import UTC, date, datetime, timedelta
 
 from prestations.linge import JOURS
@@ -21,12 +22,13 @@ def aujourd_hui() -> date:
     return maintenant().date()
 
 
-def date_de_retour(enlevement: date, jours: int) -> date:
-    """Le retour promis : `jours` jours après l'enlèvement, sans compter les dimanches."""
+def date_de_retour(enlevement: date, jours: int, feries: Collection[date] = ()) -> date:
+    """Le retour promis : `jours` jours après l'enlèvement, sans compter les dimanches ni les
+    jours fériés."""
     jour, restants = enlevement, jours
     while restants > 0:
         jour += timedelta(days=1)
-        if jour.isoweekday() != 7:
+        if jour.isoweekday() != 7 and jour not in feries:
             restants -= 1
     return jour
 
@@ -50,9 +52,18 @@ def bornes_du_mois(mois: str) -> tuple[datetime, datetime]:
     return debut, fin
 
 
+def mois_fini(mois: str) -> bool:
+    return bornes_du_mois(mois)[1] <= maintenant()
+
+
 def mois_en_toutes_lettres(mois: str) -> str:
     debut, _ = bornes_du_mois(mois)
     return f"{MOIS[debut.month - 1]} {debut.year}"
+
+
+def date_longue(jour: date) -> str:
+    """« Jeudi 19/11/2026 »."""
+    return f"{JOURS[jour.isoweekday() - 1].capitalize()} {jour:%d/%m/%Y}"
 
 
 def date_courte(jour: date) -> str:

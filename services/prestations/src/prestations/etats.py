@@ -44,6 +44,72 @@ class ModeTarif(StrEnum):
     KG = "kg"
 
 
+class IssueManquant(StrEnum):
+    """Ce qu'est devenue une pièce manquante au retour."""
+
+    RETROUVEE = "retrouvee"  # et rendue à la structure
+    REMPLACEE = "remplacee"
+    REMBOURSEE = "remboursee"
+
+
+LIBELLES_ISSUE: dict[IssueManquant, str] = {
+    IssueManquant.RETROUVEE: "Retrouvée",
+    IssueManquant.REMPLACEE: "Remplacée",
+    IssueManquant.REMBOURSEE: "Remboursée",
+}
+
+
+class MoyenPaiement(StrEnum):
+    ESPECES = "especes"
+    ORANGE_MONEY = "orange_money"
+    MOOV_MONEY = "moov_money"
+    VIREMENT = "virement"
+    CHEQUE = "cheque"
+
+
+LIBELLES_MOYEN: dict[MoyenPaiement, str] = {
+    MoyenPaiement.ESPECES: "Espèces",
+    MoyenPaiement.ORANGE_MONEY: "Orange Money",
+    MoyenPaiement.MOOV_MONEY: "Moov Money",
+    MoyenPaiement.VIREMENT: "Virement",
+    MoyenPaiement.CHEQUE: "Chèque",
+}
+
+
+class StatutProjet(StrEnum):
+    """Un projet du studio : l'offre, puis l'accord daté de la structure."""
+
+    BROUILLON = "brouillon"
+    ENVOYEE = "envoyee"
+    ACCEPTEE = "acceptee"
+    REFUSEE = "refusee"
+    TERMINE = "termine"
+
+
+LIBELLES_PROJET: dict[StatutProjet, str] = {
+    StatutProjet.BROUILLON: "Offre à envoyer",
+    StatutProjet.ENVOYEE: "Offre envoyée",
+    StatutProjet.ACCEPTEE: "Acceptée",
+    StatutProjet.REFUSEE: "Refusée",
+    StatutProjet.TERMINE: "Terminé",
+}
+
+
+class StatutPublication(StrEnum):
+    PROPOSEE = "proposee"  # attend l'accord de la structure
+    A_REVOIR = "a_revoir"
+    VALIDEE = "validee"
+    PUBLIEE = "publiee"
+
+
+LIBELLES_PUBLICATION: dict[StatutPublication, str] = {
+    StatutPublication.PROPOSEE: "À valider",
+    StatutPublication.A_REVOIR: "À revoir",
+    StatutPublication.VALIDEE: "Validée",
+    StatutPublication.PUBLIEE: "Publiée",
+}
+
+
 class StatutCollecte(StrEnum):
     PREVUE = "prevue"  # collecte ponctuelle, demandée hors du calendrier du contrat
     ENLEVEE = "enlevee"  # comptée à la structure, en route vers le partenaire

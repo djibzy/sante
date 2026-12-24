@@ -97,7 +97,7 @@ def collecte_enlevee(nom: str, collecte: Collecte, corrigee: bool) -> str:
     )
 
 
-def collecte_rendue(nom: str, collecte: Collecte) -> str:
+def collecte_rendue(nom: str, collecte: Collecte, corrigee: bool = False) -> str:
     enlevees = sum(ligne.quantite_enlevee for ligne in collecte.lignes)
     rendues = sum(ligne.quantite_rendue or 0 for ligne in collecte.lignes)
     manque = [
@@ -105,15 +105,17 @@ def collecte_rendue(nom: str, collecte: Collecte) -> str:
         for ligne in collecte.lignes
         if (ligne.quantite_rendue or 0) < ligne.quantite_enlevee
     ]
+    correction = " (comptage corrigé)" if corrigee else ""
     if not manque:
         if rendues == 1:
             texte = "votre pièce vous est rendue propre"
         else:
             texte = f"vos {rendues} pièces vous sont rendues propres"
-        return f"{nom} : bon {collecte.reference}, {texte}. Merci de votre confiance !"
+        return f"{nom} : bon {collecte.reference}{correction}, {texte}. Merci de votre confiance !"
     accord = "rendue" if enlevees == 1 else "rendues"
     return (
-        f"{nom} : bon {collecte.reference}, {rendues} sur {_pieces(enlevees)} {accord}. "
+        f"{nom} : bon {collecte.reference}{correction}, "
+        f"{rendues} sur {_pieces(enlevees)} {accord}. "
         f"Manque {_detail(manque)} : nous les recherchons et revenons vers vous."
     )
 

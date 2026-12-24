@@ -4,12 +4,13 @@ Signer une demande crée son contrat. Les jours de collecte se changent à tout 
 tournée se lit dans le calendrier, il n'y a rien à replanifier.
 """
 
-from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response, status
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from prestations import acces, calendrier, messagerie
+from prestations import acces, calendrier, contrats, messagerie
 from prestations.etats import StatutContrat, StatutDemande
+from prestations.etiquettes import etiquettes_pdf
 from prestations.linge import Service
 from prestations.models import Contrat, Demande, JournalAudit
 from prestations.routes import GESTION, adresse_ip
@@ -87,13 +88,15 @@ async def creer(
         if est_du_studio(Service(demande.service)):
             raise HTTPException(
                 status.HTTP_409_CONFLICT,
-                "Le contrat d'un service du studio ne se signe pas encore ici : notez l'accord "
-                "dans la demande.",
+                "Un service du studio ne se signe pas comme le linge : préparez son offre depuis "
+                "la demande.",
             )
     valeurs = donnees.model_dump(exclude={"demande_id"})
     valeurs["telephone"] = acces.telephone(donnees.telephone)
     valeurs["tarifs"] = {article.value: prix for article, prix in donnees.tarifs.items()}
-    contrat = Contrat(**valeurs, statut=StatutContrat.ACTIF)
+    contrat = Contrat(
+        **valeurs, statut=StatutContrat.ACTIF, calendrier_depuis=calendrier.aujourd_hui()
+    )
     await _partenaire_actif(session, contrat)
     session.add(contrat)
     await session.flush()
@@ -143,7 +146,7 @@ async def modifier(
     for requis in (
         "statut", "structure", "type_structure", "contact", "telephone", "adresse",
         "jours_collecte", "delai_retour_jours", "formule", "tarifs", "sms_actifs", "debut_le",
-        "notes",
+        "notes", "forfait_au_prorata", "position_carte",
     ):  # fmt: skip
         if requis in changements and changements[requis] is None:
             del changements[requis]
@@ -151,8 +154,13 @@ async def modifier(
         changements["telephone"] = acces.telephone(changements["telephone"])
     if "tarifs" in changements:
         changements["tarifs"] = {str(a): prix for a, prix in changements["tarifs"].items()}
+    jours = changements.get("jours_collecte")
+    if jours is not None and jours != list(contrat.jours_collecte):
+        contrat.calendrier_depuis = calendrier.aujourd_hui()
     for champ, valeur in changements.items():
         setattr(contrat, champ, valeur)
+    if "statut" in changements:
+        await contrats.suivre_le_statut(session, contrat)
     if changements.get("statut") == StatutContrat.TERMINE and contrat.fin_le is None:
         contrat.fin_le = max(calendrier.aujourd_hui(), contrat.debut_le)
     try:
@@ -173,3 +181,22 @@ async def modifier(
     )
     await session.commit()
     return await _vue(session, contrat)
+
+
+@routeur.get(
+    "/{reference}/etiquettes.pdf",
+    summary="Étiquettes à coudre ou à coller sur le linge et les sacs",
+)
+async def etiquettes(
+    reference: str,
+    _: Principal = Depends(GESTION),
+    session: AsyncSession = Depends(session_db),
+) -> Response:
+    contrat = await acces.contrat(session, reference)
+    return Response(
+        content=etiquettes_pdf(contrat.reference, contrat.structure),
+        media_type="application/pdf",
+        headers={
+            "Content-Disposition": f'attachment; filename="etiquettes-{contrat.reference}.pdf"'
+        },
+    )

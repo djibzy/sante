@@ -208,6 +208,11 @@ services:
       PRESTATIONS_MENTIONS_LEGALES: ${PRESTATIONS_MENTIONS_LEGALES:-}
       PRESTATIONS_TELEPHONES_EQUIPE: ${PRESTATIONS_TELEPHONES_EQUIPE:-[]}
       PRESTATIONS_URL_PUBLIQUE: https://prestations.${DOMAINE}
+      # Rôles de l'équipe donnés à l'écran (« Réglages »), par le service Comptes.
+      PRESTATIONS_URL_COMPTES: http://comptes:8000
+      PRESTATIONS_CLE_SERVICES: ${CLE_SERVICES:-}
+      # L'écran dit si les SMS partent vraiment (« journal » : aucun compte SMS réglé).
+      PRESTATIONS_SMS_FOURNISSEUR: ${SMS_FOURNISSEUR:-journal}
     depends_on:
       postgres: { condition: service_healthy }
 

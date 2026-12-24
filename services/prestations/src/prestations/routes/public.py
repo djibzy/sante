@@ -93,7 +93,7 @@ async def demander(
     )
     if doublon is not None:
         response.status_code = status.HTTP_200_OK
-        return DemandeRecue(reference=doublon.reference, message=merci)
+        return DemandeRecue(reference=doublon.reference, message=merci, sms=regle.sms_branches)
     recentes = await session.scalar(
         select(func.count(Demande.id)).where(
             Demande.telephone == telephone, Demande.cree_le > maintenant - timedelta(hours=24)
@@ -139,4 +139,4 @@ async def demander(
             session, "demande", demande.id, numero, notifications.demande_pour_l_equipe(demande)
         )
     await session.commit()
-    return DemandeRecue(reference=demande.reference, message=merci)
+    return DemandeRecue(reference=demande.reference, message=merci, sms=regle.sms_branches)

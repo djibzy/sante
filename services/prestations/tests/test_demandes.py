@@ -46,6 +46,7 @@ async def test_une_structure_demande_et_l_equipe_est_prevenue(
     assert reponse.json() == {
         "reference": "DE-101",
         "message": "Merci ! Nous vous rappelons pour convenir d'une visite.",
+        "sms": False,  # aucun compte SMS réglé : la page ne promet rien
     }
     messages = [(n.destinataire, n.message) for n in await sms(app)]
     assert messages == [
