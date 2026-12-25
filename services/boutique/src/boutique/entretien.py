@@ -16,6 +16,8 @@
 - Tentatives de paiement en ligne jamais abouties : effacées après 90 jours.
 - Photos jointes aux demandes de tenue (on y voit souvent une personne) : effacées 30 jours après
   le traitement de la demande, et au plus tard 6 mois après leur envoi ; la demande reste.
+- Codes de parrainage : le téléphone et le compte sont retirés 3 ans après la fin du code. Cartes
+  cadeaux : les noms sont retirés 10 ans après la vente, comme pour les factures.
 - Adresses IP du journal d'audit : effacées après un an ; l'action reste tracée.
 """
 
@@ -34,6 +36,8 @@ from boutique.messagerie.etats import EtatProposition
 from boutique.models import (
     Avis,
     AvisEquipe,
+    CarteCadeau,
+    CodePromo,
     Commande,
     DemandeContact,
     EvenementCommande,
@@ -241,6 +245,16 @@ async def entretenir(
                 )
                 .values(adresse_ip=None)
             )
+        )
+        await session.execute(
+            update(CodePromo)
+            .where(CodePromo.fin < (maintenant - 3 * ANS).date(), CodePromo.telephone.is_not(None))
+            .values(telephone=None, client_id=None)
+        )
+        await session.execute(
+            update(CarteCadeau)
+            .where(CarteCadeau.cree_le < maintenant - 10 * ANS, CarteCadeau.acheteur != ANONYME)
+            .values(acheteur=ANONYME, beneficiaire="")
         )
         photos_finies = await _retirer_photos_demandes(session, maintenant)
         bilan.photos_demandes = len(photos_finies)

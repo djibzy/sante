@@ -13,6 +13,7 @@ const disponible = (taille: string) => !props.disponibles || props.disponibles.i
   <details class="trouver-taille">
     <summary>{{ pointure ? 'Quelle pointure choisir ?' : 'Quelle taille choisir ?' }}</summary>
     <p class="aide">Mesurez-vous avec un mètre ruban, sans serrer. <NuxtLink to="/guide-des-tailles">Comment se mesurer</NuxtLink></p>
+    <MessageVocal v-if="!pointure && !informatif" place="taille" />
     <div class="mesures">
       <template v-if="pointure">
         <label class="champ"><span>Longueur du pied (cm)</span><input v-model.number="mesures.pied" type="number" inputmode="decimal" min="15" max="35" step="0.1"></label>

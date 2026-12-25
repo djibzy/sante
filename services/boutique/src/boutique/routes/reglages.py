@@ -12,11 +12,13 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from pydantic import BaseModel, Field
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from boutique import catalogue_essai, reglages_vente
+from boutique import catalogue_essai, messages_vocaux, reglages_vente
 from boutique import coordonnees as lieu
 from boutique import reseaux as liens_reseaux
 from boutique.equipe.autorisations import exiger_proprietaire
+from boutique.messages_vocaux import Place
 from boutique.models import JournalAudit, ReglageBoutique
+from boutique.promotions import parrainage
 from socle.audit import journaliser
 from socle.db import session_db
 from socle.security import Principal
@@ -46,6 +48,12 @@ class Reglages(BaseModel):
     coordonnees: lieu.Coordonnees = Field(
         default_factory=lieu.Coordonnees, description="Adresse, horaires et itinéraire"
     )
+    messages_vocaux: dict[Place, str] = Field(
+        {}, description="Messages vocaux enregistrés par l'équipe : adresse du son, par place"
+    )
+    parrainage_pourcent: int | None = Field(
+        None, description="Réduction du parrainage, pour chacun ; vide : pas de parrainage"
+    )
 
 
 class NouveauxReglages(BaseModel):
@@ -67,6 +75,8 @@ async def _lire(session: AsyncSession) -> Reglages:
         echange_jours=vente.echange_jours,
         reseaux=await liens_reseaux.lire(session),
         coordonnees=await lieu.lire(session),
+        messages_vocaux=await messages_vocaux.lire(session),
+        parrainage_pourcent=await parrainage.pourcent(session),
     )
 
 

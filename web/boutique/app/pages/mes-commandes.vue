@@ -75,6 +75,7 @@ onMounted(charger)
           </li>
         </ul>
       </template>
+      <MonParrainage v-if="utilisateur" />
       <p v-if="!commandes.length && !autres.length" class="aide">Aucune commande pour le moment.</p>
     </template>
   </section>

@@ -31,10 +31,10 @@ class ParametresBoutique(ParametresService, ParametresSms):
 
     # Acompte des articles faits à la demande, en pourcentage de leur prix, arrondi à la centaine
     # de FCFA ; 0 : pas d'acompte. Non remboursable. Sont faits à la demande les articles des
-    # postes listés (brodés, imprimés : ils ne se revendent pas) et tout article personnalisé ;
-    # les kits, assemblés à partir du stock, n'en demandent pas.
+    # postes listés (brodés, imprimés, cousus : ils ne se revendent pas) et tout article
+    # personnalisé ; les kits, assemblés à partir du stock, n'en demandent pas.
     acompte_pourcent: int = Field(50, ge=0, le=100)
-    acompte_postes: list[str] = ["broderie", "impression"]
+    acompte_postes: list[str] = ["broderie", "impression", "couture"]
     # Rappels SMS, envoyés entre 9 h et 19 h (heure de Bamako) : acompte attendu depuis 2 puis
     # 7 jours ; devis sans réponse qui expire dans 3 jours ou moins ; commande prête, pas encore
     # retirée à la boutique, depuis 3 puis 7 jours.

@@ -5,11 +5,16 @@
  */
 export const CLE_REGLAGES = 'reglages-boutique'
 
+/** Où un message vocal peut être écouté. */
+export type PlaceVocale = 'accueil' | 'taille' | 'commande'
+
 export interface ReglagesBoutique {
   whatsapp: string | null
   livraison_offerte_des?: number | null // vide : pas de livraison offerte
   echange_jours?: number | null // 0 : pas d'échange ; vide : règle pas encore fixée
   reseaux?: Reseaux
+  messages_vocaux?: Partial<Record<PlaceVocale, string>> // aides en bambara enregistrées par l'équipe
+  parrainage_pourcent?: number | null // vide : pas de parrainage
   coordonnees?: { adresse: string | null, horaires: string | null, itineraire: string | null }
 }
 

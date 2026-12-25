@@ -64,6 +64,7 @@ watch(verifie, charger)
           <li v-for="l in c.lignes" :key="l.id">
             <p class="quoi"><span class="quantite">{{ l.quantite }} ×</span> {{ l.libelle }}</p>
             <p v-if="l.personnalisation" class="texte-a-broder">« {{ l.personnalisation }} »</p>
+            <p v-if="l.finition" class="finition">{{ l.finition }}</p>
             <EnTeteImprime :en-tete="l.en_tete" :debut="l.numero_debut" :fin="l.numero_fin" />
             <div v-if="l.logo" class="logo-a-broder">
               <ImageDuFil :chemin="`/api/v1/partenaire/commandes/${c.reference}/lignes/${l.id}/logo`" :description="`Logo du client, ${l.logo}`" class="image-logo" />
@@ -94,6 +95,7 @@ watch(verifie, charger)
 </template>
 
 <style scoped>
+.lignes .finition { margin: 0; font-weight: 650; }
 .partenaire { padding-top: 20px; }
 .vide { font-size: 1.1rem; color: var(--texte-doux); }
 .commande { padding: 16px; margin-bottom: 14px; display: grid; gap: 8px; }

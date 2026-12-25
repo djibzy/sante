@@ -86,6 +86,7 @@ export interface LignePartenaire {
   libelle: string
   quantite: number
   personnalisation: string | null
+  finition?: string | null // « fil doré, écriture cursive », choisis par le client
   logo: string | null // emplacement du logo (« dos »)
   en_tete?: import('~/types/catalogue').EnTete | null // papeterie : ce qui s'imprime en haut des feuilles
   numero_debut?: number | null

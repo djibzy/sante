@@ -132,6 +132,7 @@ jobs:
       COMPTES_URL_FORMATION: http://localhost:8005
       PRESTATIONS_URL_PUBLIQUE: http://localhost:3001
       BOUTIQUE_PAIEMENT_MOBILE: simulation
+      BOUTIQUE_URL_PUBLIQUE: http://localhost:3000
       NUXT_PUBLIC_WHATSAPP: "22376000000"
     steps:
       - uses: actions/checkout@v4
@@ -241,6 +242,8 @@ jobs:
         run: uvx --from playwright==1.49.1 playwright install --with-deps chromium
       - name: Balayage des pages et gestes essentiels
         run: uv run --with playwright==1.49.1 python web/boutique/essais/balayage.py
+      - name: Réglages de la boutique et offres (zones, cartes cadeaux, textes, marge)
+        run: uv run --with playwright==1.49.1 python web/boutique/essais/reglages_et_offres.py
       - name: Bibou ouverte depuis Telegram (compte relié reconnu)
         run: uv run --with playwright==1.49.1 python web/boutique/essais/telegram.py
       - name: Entretien du linge de bout en bout
@@ -278,6 +281,12 @@ jobs:
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
+      - name: Caddy sur la seule adresse locale de cette machine
+        # Certaines machines de GitHub occupent déjà 127.0.0.2:443 : Caddy ne peut alors pas prendre
+        # toutes les adresses. Sur un serveur, il les prend (infra/docker-compose.yml).
+        run: |
+          printf 'services:\n  caddy:\n    ports: !override ["127.0.0.1:80:80", "127.0.0.1:443:443"]\n' \
+            > infra/docker-compose.override.yml
       - name: Installation d'une seule commande (images, bases, Caddy, HTTPS, catalogue d'essai)
         run: sudo bash infra/installer.sh --domaine essai.localhost --demo
       - name: La relancer met à jour sans changer les mots de passe ni la clé
