@@ -20,6 +20,14 @@ from socle.sms import Expediteur, expediteur_pour
 journal = logging.getLogger("comptes.codes")
 
 
+def sms_en_place(app: FastAPI) -> bool:
+    """Un SMS part-il vraiment ? Sinon aucun texte ne doit en promettre."""
+    return bool(
+        app.state.parametres.sms_fournisseur != "journal"
+        or getattr(app.state, "expediteur_sms", None)
+    )
+
+
 def _empreinte(code_id: object, code: str) -> str:
     return hashlib.sha256(f"{code_id}:{code}".encode()).hexdigest()
 
@@ -32,6 +40,7 @@ async def creer(
     *,
     validite_minutes: int | None = None,
     sans_limite: bool = False,
+    telephone: str | None = None,
 ) -> str | None:
     """Nouveau code (les précédents ne valent plus), ou rien si la limite horaire est atteinte.
 
@@ -66,6 +75,7 @@ async def creer(
             utilisateur_id=utilisateur.id,
             objet=objet,
             empreinte=_empreinte(identifiant, code),
+            telephone=telephone,
             expire_le=maintenant
             + timedelta(minutes=validite_minutes or parametres.code_validite_minutes),
         )

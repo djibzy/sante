@@ -47,6 +47,7 @@ async def test_la_boutique_donne_et_retire_ses_roles(app: FastAPI, client: Async
         "nom": "Awa Traoré",
         "telephone": "+22376123456",
         "roles": ["boutique:partenaire"],
+        "numero_verifie": False,
     }
     assert (await changer(client, "boutique:partenaire")).json()["roles"] == [
         "boutique:partenaire"
@@ -161,6 +162,7 @@ async def test_lister_l_equipe_d_un_service(app: FastAPI, client: AsyncClient) -
             "nom": "Awa Traoré",
             "telephone": "+22376123456",
             "roles": ["boutique:atelier"],
+            "numero_verifie": False,
         }
     ]
     inconnu = await client.get("/interne/v1/roles?source=ailleurs", headers=entetes)

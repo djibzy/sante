@@ -23,7 +23,8 @@ const annee = new Date().getFullYear()
       <div class="conteneur">
         <img src="/marque/yasal-sante-blanc.png" alt="Yasal Santé" width="108" height="32">
         <p><strong>L'annuaire des centres de santé</strong> de Bamako.</p>
-        <p>Ordre alphabétique, sans note ni place payante. Votre recherche n'est pas enregistrée.</p>
+        <p>Ordre alphabétique, sans note ni place payante. Les mots que vous tapez et votre position ne sont pas enregistrés ; nous comptons seulement les besoins cherchés, sans savoir par qui.</p>
+        <CharteOutils ici="annuaire" />
         <p v-if="!utilisateur"><NuxtLink to="/equipe">Espace de l'équipe</NuxtLink></p>
         <p>© {{ annee }} Yasal Santé</p>
       </div>

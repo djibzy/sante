@@ -15,11 +15,18 @@ const REVISION = [
   { titre: 'Examens blancs', texte: 'Toute la copie, en temps limité.' },
   { titre: 'Classement', texte: 'Entre étudiants de la même promotion.' },
 ]
+// Quelle porte sert le plus ? Un nombre par jour et par porte, rien sur la personne.
+const { compterPassage } = usePassages()
+onMounted(() => compterPassage('page', 'accueil'))
+function compter(evenement: MouseEvent) {
+  const porte = (evenement.target as Element).closest<HTMLElement>('[data-porte]')?.dataset.porte
+  if (porte) compterPassage('porte', porte)
+}
 const annee = new Date().getFullYear()
 </script>
 
 <template>
-  <div>
+  <div @click.capture="compter">
     <CharteBandeauEssai />
     <EnTete />
     <main>
@@ -36,7 +43,7 @@ const annee = new Date().getFullYear()
           <div>
             <h2 id="titre-formation">Réviser avec sa promotion, avant les examens</h2>
             <p>L'espace Formation est ouvert aux étudiants des écoles de santé. Les formations pour soignants et les webinaires arrivent ensuite.</p>
-            <a :href="formation()" class="bouton bouton-banco">Entrer dans Formation</a>
+            <a :href="formation()" class="bouton bouton-banco" data-porte="former">Entrer dans Formation</a>
           </div>
           <ul>
             <li v-for="r in REVISION" :key="r.titre"><strong>{{ r.titre }}</strong>{{ r.texte }}</li>

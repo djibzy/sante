@@ -33,6 +33,7 @@ class EtatTelegram(BaseModel):
     relie: bool = False
     nom_telegram: str | None = None
     relie_le: datetime | None = None
+    sms: bool = False  # un code peut-il partir par SMS ? Sinon l'écran ne le promet pas
 
 
 class MiniApp(BaseModel):
@@ -80,6 +81,7 @@ async def etat(
         relie=liaison is not None,
         nom_telegram=liaison.nom_telegram if liaison else None,
         relie_le=liaison.relie_le if liaison else None,
+        sms=codes.sms_en_place(request.app),
     )
 
 

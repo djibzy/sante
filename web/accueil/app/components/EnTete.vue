@@ -1,11 +1,15 @@
 <script setup lang="ts">
 const { boutique } = useEspaces()
 const ouvert = ref(false)
+const { sessionOuverte, utilisateur } = useSession()
+const reconnu = ref(false)
+const connecte = computed(() => reconnu.value || !!utilisateur.value)
+onMounted(async () => { reconnu.value = await sessionOuverte() })
 const LIENS = [
-  { nom: 'Trouver un soin', ancre: '#annuaire' },
-  { nom: 'Se former', ancre: '#formation' },
-  { nom: 'S\'informer', ancre: '#informer' },
-  { nom: 'Nos services', ancre: '#services' },
+  { nom: 'Trouver un soin', ancre: '/#annuaire' },
+  { nom: 'Se former', ancre: '/#formation' },
+  { nom: 'S\'informer', ancre: '/#informer' },
+  { nom: 'Nos services', ancre: '/#services' },
 ]
 </script>
 
@@ -16,7 +20,7 @@ const LIENS = [
       <nav id="menu" :class="{ ouvert }" aria-label="Navigation principale" @keydown.esc="ouvert = false">
         <a v-for="l in LIENS" :key="l.ancre" :href="l.ancre" @click="ouvert = false">{{ l.nom }}</a>
       </nav>
-      <a :href="boutique('/connexion?retour=/mon-compte')" class="bouton bouton-secondaire connexion">Se connecter</a>
+      <a :href="boutique(connecte ? '/mon-compte' : '/connexion?retour=/mon-compte')" class="bouton bouton-secondaire connexion" data-porte="compte">{{ connecte ? 'Mon compte' : 'Se connecter' }}</a>
       <button type="button" class="menu" :aria-expanded="ouvert" aria-controls="menu" :aria-label="ouvert ? 'Fermer le menu' : 'Ouvrir le menu'" @click="ouvert = !ouvert">
         <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path :d="ouvert ? 'M6 6l12 12M18 6L6 18' : 'M4 8h16M4 16h16'" /></svg>
       </button>

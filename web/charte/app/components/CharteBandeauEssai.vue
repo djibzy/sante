@@ -1,4 +1,5 @@
 <script setup lang="ts">
+// En haut de chaque page de chaque site : ce que la personne doit savoir avant le reste.
 // Site d'essai (réglage SITE_ESSAI du serveur) : toute personne qui l'ouvre doit savoir, sur
 // chaque page, que rien n'y est définitif. Absent du vrai site.
 const essai = computed(() => String(useRuntimeConfig().public.siteEssai ?? '') === 'true')
@@ -8,6 +9,7 @@ const essai = computed(() => String(useRuntimeConfig().public.siteEssai ?? '') =
   <p v-if="essai" class="bandeau-essai" role="note">
     <strong>Site d'essai.</strong> Ce que vous saisissez ici sert aux essais et sera effacé avant l'ouverture.
   </p>
+  <CharteNumeroDemande />
 </template>
 
 <style scoped>

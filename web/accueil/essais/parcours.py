@@ -4,27 +4,53 @@ graves et critiques), la largeur de l'écran, aucune erreur dans la console. Cha
 à une page qui existe : la page ne vaut que par les espaces qu'elle ouvre.
 
 Les autres interfaces doivent tourner (voir .github/workflows/ci.yml) ; ACCUEIL_SANS_LIENS=1 essaie
-la page seule.
+la page seule. L'annuaire décide lui-même de sa porte : ouverte quand il a assez de centres.
+
+Puis l'écran « Aider une personne » : second code activé sur place, compte trouvé, code donné et
+utilisé pour de bon.
 
     python essais/parcours.py        # ACCUEIL_ADRESSE=http://localhost:3006 par défaut
 """
 
+import base64
+import hashlib
+import hmac
 import os
+import re
+import struct
 import sys
+import time
 from pathlib import Path
 
-from playwright.sync_api import Page, expect, sync_playwright
+from playwright.sync_api import Browser, Page, expect, sync_playwright
 
 ADRESSE = os.environ.get("ACCUEIL_ADRESSE", "http://localhost:3006")
 SANS_LIENS = os.environ.get("ACCUEIL_SANS_LIENS") == "1"
 CAPTURES = os.environ.get("ACCUEIL_CAPTURES")  # dossier où garder une image de la page
 AXE = (Path(__file__).resolve().parents[1] / "node_modules" / "axe-core" / "axe.min.js").read_text()
 REGLES = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]
-PORTES = {
-    "Trouver un soin": (True, "Inscrire mon centre"),
-    "Se former": (False, "Commencer à réviser"),
-    "S'informer": (True, "Voir nos affiches"),
-}
+AIDE = os.environ.get("ACCUEIL_AIDE_TELEPHONE", "70 00 00 60")
+MOT_DE_PASSE_AIDE = os.environ.get("ACCUEIL_AIDE_MOT_DE_PASSE", "comptes-equipe-2026")
+BLOQUEE = os.environ.get("ACCUEIL_BLOQUEE_TELEPHONE", "70 00 00 61")
+API_COMPTES = os.environ.get("ACCUEIL_API_COMPTES", "http://localhost:8001")
+
+
+def portes(annuaire_ouvert: bool) -> dict[str, tuple[bool, str]]:
+    soin = (False, "Chercher un centre") if annuaire_ouvert else (True, "Inscrire mon centre")
+    return {
+        "Trouver un soin": soin,
+        "Se former": (False, "Commencer à réviser"),
+        "S'informer": (True, "Voir nos affiches"),
+    }
+
+
+def code_du_moment(cle: str) -> str:
+    """Ce qu'afficherait l'application d'authentification (RFC 6238)."""
+    secret = base64.b32decode(cle + "=" * (-len(cle) % 8))
+    empreinte = hmac.new(secret, struct.pack(">Q", int(time.time()) // 30), hashlib.sha1).digest()
+    debut = empreinte[-1] & 0x0F
+    nombre = struct.unpack(">I", empreinte[debut : debut + 4])[0] & 0x7FFFFFFF
+    return f"{nombre % 1_000_000:06d}"
 
 
 def controler(page: Page, etape: str, erreurs: list[str]) -> None:
@@ -46,11 +72,49 @@ def liens(page: Page) -> set[str]:
     return set(page.eval_on_selector_all("a[href]", "tous => tous.map(a => a.href)"))
 
 
+def aider(navigateur: Browser, erreurs: list[str]) -> None:
+    contexte = navigateur.new_context(viewport={"width": 390, "height": 844}, locale="fr-FR")
+    page = contexte.new_page()
+    page.on("pageerror", lambda x: erreurs.append(f"aide aux comptes : exception {x}"))
+    page.goto(f"{ADRESSE}/aide-comptes", wait_until="networkidle")
+    controler(page, "aide aux comptes, connexion", erreurs)
+    page.get_by_label("Votre numéro de téléphone").fill(AIDE)
+    page.get_by_label("Votre mot de passe").fill(MOT_DE_PASSE_AIDE)
+    page.get_by_role("button", name="Se connecter").click()
+    # Sans second code, l'écran ne s'ouvre pas : il propose de l'activer.
+    expect(page.get_by_role("heading", name="Second code de connexion").first).to_be_visible()
+    page.get_by_label("Votre mot de passe").fill(MOT_DE_PASSE_AIDE)
+    page.get_by_role("button", name="Préparer le second code").click()
+    cle = re.sub(r"\s", "", page.locator(".cle").inner_text())
+    page.get_by_label("Code de votre application").fill(code_du_moment(cle))
+    page.get_by_role("button", name="Activer le second code").click()
+
+    page.get_by_label("Numéro du compte").fill(BLOQUEE)
+    page.get_by_role("button", name="Chercher").click()
+    fiche = page.get_by_role("region", name="Personne Bloquée")
+    donner = fiche.get_by_role("button", name="Donner un code de secours")
+    expect(donner).to_be_disabled()
+    fiche.get_by_label("Je l'ai rappelée à son numéro").check()
+    donner.click()
+    code = re.sub(r"\s", "", fiche.locator(".code").inner_text())
+    controler(page, "aide aux comptes, code donné", erreurs)
+    if CAPTURES:
+        page.screenshot(path=f"{CAPTURES}/aide-comptes.png", full_page=True)
+    reponse = contexte.request.post(
+        f"{API_COMPTES}/api/v1/auth/reinitialisation",
+        data={"telephone": BLOQUEE, "code": code, "mot_de_passe": "retrouvee-2026-ok"},
+    )
+    if not reponse.ok:
+        erreurs.append(f"aide aux comptes : le code donné est refusé ({reponse.status})")
+    contexte.close()
+
+
 def main() -> int:
     erreurs: list[str] = []
     adresses: set[str] = set()
     with sync_playwright() as p:
-        navigateur = p.chromium.launch()
+        navigateur = p.chromium.launch(executable_path=os.environ.get("CHROMIUM") or None)
+        ouvert = p.request.new_context().get(f"{ADRESSE}/_yasal/annuaire").json()["ouvert"]
         for etape, largeur in (("petit téléphone", 340), ("téléphone", 390), ("ordinateur", 1280)):
             page = navigateur.new_page(viewport={"width": largeur, "height": 844}, locale="fr-FR")
             page.on(
@@ -85,13 +149,16 @@ def main() -> int:
                 menu.get_by_role("link", name="Nos services").click()
             expect(page).to_have_url(f"{ADRESSE}/#services")
 
-            for nom, (bientot, action) in PORTES.items():
+            for nom, (bientot, action) in portes(ouvert).items():
                 porte = page.locator(".porte").filter(has=page.get_by_role("heading", name=nom))
                 expect(porte.get_by_role("link", name=action)).to_be_visible()
                 # Une porte qui ne mène pas encore à son espace le dit, et elle seule.
                 expect(porte.get_by_text("Bientôt")).to_have_count(1 if bientot else 0)
-            # Pas de recherche tant que l'annuaire est vide : elle ne trouverait rien.
-            expect(page.get_by_role("searchbox")).to_have_count(0)
+            # La bulle montre les vrais boutons du bot ; un soin, seulement si l'annuaire est ouvert.
+            boutons_du_bot = page.locator(".touches a")
+            expect(boutons_du_bot.filter(has_text="Tenues et broderie")).to_have_count(1)
+            soin = boutons_du_bot.filter(has_text="Trouver un soin")
+            expect(soin).to_have_count(1 if ouvert else 0)
 
             page.get_by_role("button", name="Voir les affiches").click()
             affiches = page.locator("#affiches img")
@@ -100,6 +167,7 @@ def main() -> int:
                 affiche.scroll_into_view_if_needed()
                 expect(affiche).to_be_visible()
                 assert affiche.get_attribute("alt")
+            expect(page.get_by_role("button", name="Partager : ")).to_have_count(4)
             controler(page, f"{etape}, affiches ouvertes", erreurs)
             page.get_by_role("button", name="Replier les affiches").click()
             expect(affiches.first).to_be_hidden()
@@ -107,6 +175,7 @@ def main() -> int:
             page.close()
 
         if not SANS_LIENS:
+            aider(navigateur, erreurs)
             requetes = p.request.new_context()
             # Les contacts (WhatsApp, Telegram) sont hors de nos sites : on ne les appelle pas.
             for adresse in sorted(a for a in adresses if "wa.me" not in a and "t.me/" not in a):

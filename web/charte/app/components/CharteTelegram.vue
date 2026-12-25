@@ -1,6 +1,6 @@
 <script setup lang="ts">
 // « Mon compte » : relier son compte au bot Telegram de Yasal Santé. Les codes « mot de passe
-// oublié » y arrivent alors, gratuitement, au lieu d'un SMS ; les produits peuvent y envoyer des
+// oublié » y arrivent alors, gratuitement ; les produits peuvent y envoyer des
 // rappels et des annonces. Le site donne un lien t.me valable quelques minutes ; Telegram l'ouvre,
 // la personne appuie sur « Démarrer », et le bot relie la conversation au compte.
 interface EtatTelegram {
@@ -9,6 +9,7 @@ interface EtatTelegram {
   relie: boolean
   nom_telegram: string | null
   relie_le: string | null
+  sms: boolean
 }
 
 const config = useRuntimeConfig()
@@ -52,7 +53,7 @@ async function verifier() {
 const delier = () => agir(async () => {
   await appeler('/api/v1/auth/telegram', { method: 'DELETE' })
   etat.value = await appeler<EtatTelegram>('/api/v1/auth/telegram')
-  message.value = 'Votre compte n\'est plus relié à Telegram. Vos codes partiront par SMS.'
+  message.value = `Votre compte n'est plus relié à Telegram. ${etat.value.sms ? 'Vos codes partiront par SMS.' : 'Mot de passe oublié ? Demandez un code à l\'équipe.'}`
 })
 
 const depuis = computed(() => etat.value?.relie_le

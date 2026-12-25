@@ -66,6 +66,7 @@ useSeoMeta({ title: 'Politique de confidentialité', description: 'Les données 
       <li>Messages et images échangés avec la boutique sur une commande ou un devis : effacés 3 ans après la fin du dossier (sauf les propositions acceptées, gardées avec la commande). N'y écrivez aucune information de santé.</li>
       <li>Avis refusés : effacés 30 jours après la décision.</li>
       <li>Photo jointe à une demande de tenue : effacée 30 jours après notre réponse, et au plus tard six mois après l'envoi.</li>
+      <li>Appareils connectés : leur nom (« Chrome sur Android ») et leur dernière visite, visibles dans « Mon compte », effacés avec la session.</li>
       <li>Codes reçus par SMS : effacés le lendemain ; sessions de connexion fermées : après 30 jours.</li>
       <li>Adresses IP du journal de sécurité : effacées après un an.</li>
       <li>Compte : jusqu'à ce que vous le supprimiez.</li>

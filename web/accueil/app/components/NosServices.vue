@@ -27,12 +27,12 @@ const fondMetier = (hex: string) => (hex === '#ffffff' ? '#dcd9fa' : meler(hex, 
           </div>
           <div>
             <p>Choisissez votre métier, Bibou vous montre les tenues faites pour vous.</p>
-            <a :href="boutique()" class="bouton bouton-orange">Entrer dans la boutique</a>
+            <a :href="boutique()" class="bouton bouton-orange" data-porte="bibou">Entrer dans la boutique</a>
           </div>
         </div>
         <ul>
           <li v-for="m in METIERS" :key="m.slug">
-            <a :href="boutique(`/metiers/${m.slug}`)">
+            <a :href="boutique(`/metiers/${m.slug}`)" data-porte="bibou">
               <span class="tuile" :style="{ background: fondMetier(m.hex) }"><svg viewBox="8 8 84 112" aria-hidden="true"><TenueDessinee :forme="m.forme" :hex="m.hex" /></svg></span>
               {{ m.nom }}
             </a>
@@ -48,7 +48,7 @@ const fondMetier = (hex: string) => (hex === '#ffffff' ? '#dcd9fa' : meler(hex, 
           </svg>
           <h3>Campagnes de sensibilisation</h3>
           <p>Pour les ONG et les associations : les messages, les bénévoles et le bilan, au même endroit.</p>
-          <a :href="parlerCampagne" class="bouton bouton-rouge">Parler de ma campagne</a>
+          <a :href="parlerCampagne" class="bouton bouton-rouge" data-porte="campagnes">Parler de ma campagne</a>
         </div>
         <div class="service linge">
           <svg viewBox="0 0 300 150" aria-hidden="true">
@@ -59,7 +59,7 @@ const fondMetier = (hex: string) => (hex === '#ffffff' ? '#dcd9fa' : meler(hex, 
           </svg>
           <h3>Linge et studio</h3>
           <p>Pour les cliniques et les cabinets : le linge collecté et rendu compté, le logo et les affiches.</p>
-          <a :href="prestations()" class="bouton">Voir les prestations</a>
+          <a :href="prestations()" class="bouton" data-porte="prestations">Voir les prestations</a>
         </div>
       </div>
       <!-- Le marché attend ses vendeurs, Professionnels l'avis du juriste (D63). -->

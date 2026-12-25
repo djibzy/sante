@@ -11,7 +11,8 @@ campagnes, puis orientation médicale) sur un socle commun. Références :
 - `socle/` : paquet Python partagé (base, UUID v7, jetons, journaux, audit, fabrique d'application)
 - `services/comptes/` : compte unique, connexion par téléphone, second code de connexion
   (application d'authentification), organisations, bot Telegram (liaison du compte, codes ;
-  service `comptes-telegram`, `docs/telegram.md`) (port 8001)
+  service `comptes-telegram`, `docs/telegram.md`), numéro confirmé, appareils, aide aux comptes
+  (rôle `comptes:aide`, écran `/aide-comptes` de `web/accueil/`) (port 8001)
 - `services/boutique/` : catalogue (saisi dans la gestion ou importé d'un fichier Excel :
   `import_catalogue/`, une colonne du fichier = une ligne de `colonnes.py`), puis commandes et
   atelier (port 8002)
@@ -100,7 +101,9 @@ avec `COMPTES_TEST_DATABASE_URL`, `BOUTIQUE_TEST_DATABASE_URL`, `PRESTATIONS_TES
   pas de photo dans le canal.
 - **Annuaire** : des centres, jamais une personne (ni nom ni numéro d'un soignant) tant que le juriste
   et l'APDP n'ont pas répondu ; aucune note, aucune place payante, ordre alphabétique ; aucune fiche
-  inventée ; une fiche ne paraît qu'après la confirmation de ses six points.
+  inventée ; une fiche ne paraît qu'après la confirmation de ses six points. Les autres sites ne montrent
+  l'annuaire que lorsqu'il a assez de centres (`useAnnuaireOuvert`) ; les visites se comptent par jour,
+  sans rien garder sur la personne.
 - **Asynchrone** : relations SQLAlchemy en `lazy="raise"`, chargées explicitement
   (`selectinload`, `contains_eager`).
 - **Chaque changement arrive avec ses tests** ; ruff, mypy et pytest doivent passer.

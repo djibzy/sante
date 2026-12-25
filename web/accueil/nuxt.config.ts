@@ -12,6 +12,9 @@ export default defineNuxtConfig({
       // « true » sur un site d'essai : un bandeau le dit (CharteBandeauEssai).
       siteEssai: '',
       apiComptes: 'http://localhost:8001',
+      // Compte les portes ouvertes, sans suivre personne (usePassages). Vide : rien n'est compté.
+      apiAnnuaire: 'http://localhost:8008',
+      siteAnnuaire: 'http://localhost:3007',
       // Adresse publique de cette page, pour l'image des liens partagés (vide : pas d'image).
       siteAccueil: '',
       siteBoutique: 'http://localhost:3000',

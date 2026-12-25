@@ -41,7 +41,7 @@ cd "$ici"
 PRODUITS="comptes boutique prestations campagnes formation professionnels marche annuaire"
 # Une image par ligne de construction ; les services jumeaux (envoi, entretien) la réutilisent.
 IMAGES="comptes boutique prestations campagnes formation professionnels marche annuaire web-boutique web-prestations web-campagnes web-formation web-professionnels web-marche web-annuaire web-accueil sauvegarde"
-ROLES_EQUIPE="boutique:admin prestations:admin campagnes:proprietaire formation:admin professionnels:admin marche:admin annuaire:admin"
+ROLES_EQUIPE="boutique:admin prestations:admin campagnes:proprietaire formation:admin professionnels:admin marche:admin annuaire:admin comptes:aide"
 
 domaine="" email="" telephone="" action="installer" demo="" marque="" memoire_d_appoint="oui" telegram=""
 utilisateur=""
