@@ -29,6 +29,7 @@ EXEMPLES: list[dict[str, Any]] = [
     {
         "nom": "Tunique Aïcha",
         "prix": 15000,
+        "cout": 9000,
         "couleur": "Bleu roi",
         "tailles": "S, M, L, XL",
         "stock": "5, 10, 8, 3",
@@ -97,7 +98,7 @@ def construire(rayons: list[str], postes: list[str]) -> bytes:
             cellule.border = _CADRE
             if colonne.cle in textes:
                 cellule.number_format = "@"
-            elif colonne.cle.startswith("prix"):
+            elif colonne.cle.startswith(("prix", "cout")):
                 cellule.number_format = "#,##0"
     articles.freeze_panes = "B2"
 
