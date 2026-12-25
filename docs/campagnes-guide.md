@@ -28,19 +28,19 @@ Le propriétaire est le seul rôle donné depuis le serveur. Tous les autres se 
 | Étape | Où | Ce que l'outil exige |
 |---|---|---|
 | Ouvrir la campagne | Campagnes → Ouvrir une campagne | Le nom suffit ; elle naît en brouillon, invisible des bénévoles. Pour une date d'appui : menu **Journées mondiales** (prochaine date, campagnes déjà faites, journées retenues par la direction), puis « Créer une campagne pour cette journée », qui reprend la journée comme thème |
-| Cadrer | Préparer → Cadrage et identité | Objectif et public, dates, lieux (terrain), canaux (digital) ; la situation de départ et ses sources se notent ici |
-| Planifier | Préparer → Plan d'action | Rien d'exigé : « Proposer un plan type » donne dix-sept actions à corriger (section 3) |
-| Planifier le terrain | Équipe → Activités | Au moins une activité avec son lieu ; pour chacune, l'autorisation du lieu, le matériel à emporter et le repli |
-| Consigner les accords | Préparer → Accords obtenus | L'accord de la direction, la relecture par un professionnel nommé si les messages parlent de santé, la référence écrite de ces décisions |
-| Écrire les messages | Préparer → Textes | Un texte de 200 caractères au plus, puis « Valider cette version » (direction, relecteur, référence) ; le visuel ou l'audio se joint dans **Fichiers** |
-| Lancer | Préparer → Déclarer la campagne prête, puis Lancer | Tous les points de « Avant le lancement » cochés |
+| Cadrer | Cadrage → Cadrage et identité | Objectif et public, dates, lieux (terrain), canaux (digital) ; la situation de départ et ses sources se notent ici |
+| Planifier | Cadrage → Plan d'action | Rien d'exigé : « Proposer un plan type » donne dix-sept actions à corriger (section 3) |
+| Planifier le terrain | Bénévoles → Activités | Au moins une activité avec son lieu ; pour chacune, l'autorisation du lieu, le matériel à emporter et le repli |
+| Consigner les accords | Cadrage → Accords obtenus | L'accord de la direction, la relecture par un professionnel nommé si les messages parlent de santé, la référence écrite de ces décisions |
+| Écrire les messages | Cadrage → Textes | Un texte de 200 caractères au plus, puis « Valider cette version » (direction, relecteur, référence) ; le visuel ou l'audio se joint dans **Fichiers** |
+| Lancer | Cadrage → Déclarer la campagne prête, puis Lancer | Tous les points de « Avant le lancement » cochés |
 
 Corriger un texte déjà validé crée une nouvelle version : elle n'est plus remise aux bénévoles
 tant qu'elle n'est pas validée de nouveau.
 
 ## 3. Piloter : plan, calendrier, indicateurs
 
-**Le plan d'action** (**Préparer → Plan d'action**) range les actions par étape : analyse de la situation,
+**Le plan d'action** (**Cadrage → Plan d'action**) range les actions par étape : analyse de la situation,
 stratégie, création et pré-test, mise en œuvre et suivi, évaluation. Chaque action a un
 responsable, une échéance, l'action qu'elle attend, et un état. « Faite » exige une **preuve**
 (un compte rendu, un document, une date de réunion) ; « Bloquée » exige de dire ce qui bloque.
@@ -68,7 +68,7 @@ totaux qu'un partenaire de santé vous transmet (personnes orientées, dépistag
 une décision de la direction et du juriste : aucun n'est proposé d'office. Un indicateur
 « partagé » montre son total aux partenaires, dans leur espace.
 
-**Les moyens** (**Préparer → Argent et partenaires**, réservé au propriétaire et à la direction). Le **budget** :
+**Les moyens** (espace **Budget**, réservé au propriétaire et à la direction). Le **budget** :
 un poste par dépense, avec son montant prévu, engagé (commandé) et payé, en FCFA. Les
 **partenariats** : pour chaque structure, ce qui est demandé, promis, reçu, la prochaine action
 et sa date, et ce que la campagne lui doit en retour (son logo, un rapport). En tête : ce que le
@@ -80,7 +80,7 @@ un accès voit sa propre ligne dans son espace, jamais le budget ni les autres p
 **Pour les bénévoles** : `docs/campagnes-benevole-en-bref.md` tient sur une page, à imprimer ou à
 envoyer en photo. Le reste de ce guide est pour l'équipe.
 
-**Les fichiers** (**Préparer → Fichiers**). Supports à diffuser, scripts, quiz, logos, preuves en
+**Les fichiers** (**Cadrage → Fichiers**). Supports à diffuser, scripts, quiz, logos, preuves en
 totaux : image, PDF, audio (une version enregistrée en bambara, par exemple) ou vidéo MP4,
 20 Mo au plus par fichier (200 Mo pour une vidéo), 2 Go par campagne. Seuls le propriétaire et la direction déposent,
 en attestant que les personnes qu'on y voit ont accepté d'y apparaître et qu'il ne contient
@@ -185,13 +185,11 @@ Un accès se modifie, reçoit une échéance ou se retire dans **Accès → Acc�
 par nom). Personne ne décide de sa propre demande ni ne modifie son propre accès.
 
 **Double casquette : l'équipe publie aussi.** Un membre de la direction ou un responsable des
-bénévoles qui veut publier et rendre ses missions comme un bénévole n'a pas besoin d'un second
-compte. Le responsable de l'annuaire crée sa fiche (approuvée), puis, dans **Accès → Accès
-donnés**, celui qui gère les accès modifie son accès et choisit « Sa fiche de bénévole ». La
-personne garde son rôle et voit en plus **Mes missions de bénévole** dans le menu **Plus** : elle y choisit ses
-publications, les déclare, joint ses captures et répond à ses missions de terrain. Elle compte
-dans l'écran du jour et les rappels, comme les autres bénévoles. Le propriétaire, lui, n'a pas
-cette casquette : pour publier, il demande un accès de bénévole avec un autre compte.
+bénévoles peut prendre des missions sans second compte : l'onglet **Missions** (téléphone) ou
+**Mon espace** (ordinateur) ouvre l'écran du bénévole, et sa fiche se crée à son premier passage.
+C'est facultatif. Il garde son rôle et compte dans les rappels comme les autres bénévoles. Le
+propriétaire, lui, n'a pas cette casquette : pour publier, il demande un accès de bénévole avec un
+autre compte.
 
 **Voir comme un bénévole ou un partenaire.** Sur la vue d'ensemble d'une campagne, le
 propriétaire et la direction ont « Voir comme un bénévole » et « Voir comme un partenaire ».
@@ -208,24 +206,39 @@ serveur lui lit un code de secours (`docs/exploitation.md`) : elle choisit « J'
 
 ## 5. Pendant la campagne
 
-**Cinq pages.** Une campagne s'ouvre sur cinq pages, les mêmes pour toute l'équipe. Le reste est
-une rubrique de l'une d'elles, ouverte d'un geste, avec un lien pour revenir à la page.
+**Cinq espaces.** Une campagne est rangée par métier. Chacun n'ouvre que ses espaces : ce qui ne le
+concerne pas ne s'affiche pas, et le serveur le refuse aussi.
 
-| Page | Ce qu'on y fait | Rubriques |
+| Espace | Ce qu'on y fait | Rubriques |
 | --- | --- | --- |
-| **Aujourd'hui** | Valider ce qui attend, voir ce qui reste à faire et où en sont les bénévoles | Envoyer un texte déjà prêt, Chiffres déclarés, Signalements |
-| **Publier** | Écrire une publication et l'envoyer ou la programmer ; voir celles qui sont ouvertes ou prévues | Calendrier et cibles |
-| **Équipe** | Voir qui a publié, relancer sur WhatsApp, ouvrir le recrutement | Bénévoles par niveau, Activités, Missions de terrain, Équipe et présences |
+| **Cadrage** | Suivre les étapes avant le lancement, consigner les accords, lancer | Cadrage et identité, Plan d'action, Textes, Fichiers, Bibliothèque |
+| **Publications** | Écrire une publication et l'envoyer ou la programmer ; voir celles qui sont ouvertes ou prévues | Envoyer un texte déjà prêt, Calendrier et cibles, Chiffres déclarés |
+| **Bénévoles** | Voir qui a publié, relancer sur WhatsApp, ouvrir le recrutement, tenir le terrain | Bénévoles par niveau, Activités, Missions de terrain, Équipe et présences, Signalements |
+| **Budget** | Noter les dépenses, suivre les partenaires | |
 | **Résultats** | Lire les chiffres et préparer le rapport | Indicateurs, Statistiques des chaînes, Bilan détaillé |
-| **Préparer** | Suivre les étapes avant le lancement, consigner les accords, lancer | Cadrage et identité, Plan d'action, Textes, Fichiers, Bibliothèque, Argent et partenaires |
 
-Tant que la campagne n'est pas lancée, **Aujourd'hui** renvoie vers **Préparer**. Chacun ne voit que
-les rubriques de son rôle. Les adresses des anciens écrans mènent à la bonne rubrique.
+Chaque espace commence par **À faire** : ce qui y attend, avec le bouton qui le règle. En haut, un
+lien ramène d'où l'on vient. Au bas d'une rubrique, **Voir aussi** mène à celles qui la complètent.
+
+**Qui voit quoi.**
+
+| Personne | Ce qu'elle ouvre |
+| --- | --- |
+| Propriétaire | Tout. Sa vue d'ensemble montre d'abord ce qui attend sa décision, puis une porte par espace : son état et le nombre de points à traiter |
+| Direction | Tous les espaces de ses campagnes, ou seulement ceux choisis dans son accès |
+| Trésorier | Le budget, directement. Il peut prendre des missions s'il le veut (onglet **Missions**) |
+| Responsable des bénévoles | L'espace Bénévoles, et le cadrage en lecture |
+| Bénévole | Ses missions, ses messages et sa page |
+| Partenaire | Ce que la direction partage avec sa structure |
+
+Pour limiter un membre de la direction : **Accès → Accès donnés → Modifier**, puis « Ce que cette
+personne voit » (Direction : tout, Trésorier, Chargé des publications, Chargé du cadrage, ou à la
+carte). Un membre limité ne donne pas d'accès. Les adresses des anciens écrans mènent au bon espace.
 
 Le bénévole a trois pages : **Aujourd'hui** (ce qu'il a à faire), **Messages** et **Moi** (son
 attestation, ses réseaux, ses publications, les textes et fichiers, signaler un problème).
 
-**Nouvelle publication** (page Publier, propriétaire et direction) tient sur un écran : le texte
+**Nouvelle publication** (espace Publications, propriétaire et direction) tient sur un écran : le texte
 (nouveau ou déjà validé), un visuel, une vidéo ou un son si l'on veut (avec l'attestation), les
 réseaux (ceux de la dernière fois sont cochés), puis **Envoyer maintenant**, que les bénévoles
 voient tout de suite, ou **Programmer**, qui l'ouvre seule au jour et à l'heure choisis. Le texte
@@ -248,7 +261,7 @@ bénévole, n'importe quel jour de sa période.
 La direction aussi, sauf si l'organisation qui porte la campagne demande l'accord du propriétaire
 (**Structures**, case « Les missions publiées par la direction de ses campagnes attendent mon
 accord », que seul le propriétaire coche). Ses missions qui portent un texte nouveau ou modifié
-passent alors « À valider » : le propriétaire les trouve sous **À valider**, en haut d'**Aujourd'hui**, ou dans
+passent alors « À valider » : le propriétaire les trouve sous **À valider**, en haut de la vue d'ensemble, ou dans
 **Calendrier et cibles**, et les publie ou les renvoie en brouillon. Une mission faite d'un texte déjà
 validé, à sa version validée, s'ouvre sans nouvel accord.
 
@@ -256,7 +269,7 @@ validé, à sa version validée, s'ouvre sans nouvel accord.
 trois endroits : un message de santé avant sa première publication (et après toute
 modification), un relevé déclaré par un bénévole avant qu'il compte dans les chiffres, la fiche
 d'un nouveau bénévole. Les prérequis et les accords du lancement se font une fois : ils
-restent sur la page **Préparer**, que l'équipe n'ouvre plus chaque jour. Quand la campagne exige la relecture d'un professionnel de santé,
+restent dans l'espace **Cadrage**, que l'équipe n'ouvre plus chaque jour. Quand la campagne exige la relecture d'un professionnel de santé,
 l'auteur la coche et nomme le professionnel dans l'écran de publication.
 
 **Les chaînes.** Chaque structure partenaire qui a un accès à la campagne a sa chaîne, comme un
@@ -264,26 +277,31 @@ vidéaste a la sienne ; YASAL a la sienne aussi. Dans son espace, le partenaire 
 une mission sur ma chaîne » : le même écran. Sa mission attend toujours l'accord
 du propriétaire, qui veille à ce qu'un message de santé soit juste.
 
-**La Bibliothèque** (Préparer → Bibliothèque ; pour un bénévole, dans **Moi** ;
+**La Bibliothèque** (Cadrage → Bibliothèque ; pour un bénévole, dans **Moi** ;
 pour un partenaire, dans son espace) : les textes publiés et leurs visuels, vidéos et sons,
 rangés par chaîne. Chacun les lit, copie le texte et télécharge les fichiers qui lui sont remis,
 sans prendre de mission. Celui qui a déposé un texte le retire ; le propriétaire peut tout
 retirer, et remettre. Un texte retiré n'est plus remis à personne et ses missions ne sont plus
 proposées ; les preuves déjà reçues restent comptées. Les versions, la validation et le
-calendrier des textes sont dans **Préparer → Textes**.
+calendrier des textes sont dans **Cadrage → Textes**.
 
 **Trois natures d'activité.** Une activité est une **séance de terrain** (causerie, stand), une
 **formation des bénévoles** ou un **direct en ligne** (le canal se note comme lieu). Le bilan les
 compte à part : un bénévole formé ou une vue en direct n'est pas une participation de proximité.
 Un bénévole noté présent à une formation compte comme formé.
 
-**Sur le terrain.** Dans **Équipe → Missions de terrain**, « Confier une mission » : un bénévole, une activité, ce
+**Laisser les bénévoles s'inscrire.** Dans une activité, « Bénévoles cherchés » dit combien de places
+sont à prendre. Les bénévoles de la campagne la voient sous **Missions à prendre** et touchent
+« Je participe » : ils sont inscrits et confirmés, jusqu'à la dernière place. Sans nombre, l'activité
+ne leur est pas proposée.
+
+**Sur le terrain.** Dans **Bénévoles → Missions de terrain**, « Confier une mission » : un bénévole, une activité, ce
 qu'il fait, le jour, l'heure, le référent. Le bénévole la voit dans **Aujourd'hui** et confirme
 ou décline. Changer le jour, l'heure ou l'activité lui redemande sa confirmation. Après
 l'activité : « Modifier, noter la présence » (réalisée, présent, heures), et dans **Activités**,
 le comptage observé avec sa preuve (la feuille de comptage, pas une liste de noms).
 
-**En équipe.** Dans **Équipe → Équipe et présences** (ou « Équipe et présences » sur une
+**En équipe.** Dans **Bénévoles → Équipe et présences** (ou « Équipe et présences » sur une
 activité) :
 
 - **confier la même mission à une équipe**, à une zone, ou à tous les bénévoles dont l'accès
@@ -297,7 +315,7 @@ activité) :
 
 **Signalements.** Un bénévole signale un danger, un comportement déplacé, un souci de matériel
 ou d'organisation depuis **Signaler un problème** (200 caractères, jamais d'information de
-santé). Seuls le propriétaire et la direction le lisent, dans **Aujourd'hui → Signalements** de la
+santé). Seuls le propriétaire et la direction le lisent, dans **Bénévoles → Signalements** de la
 campagne : le référent du bénévole peut être concerné. Répondez, puis clôturez : la personne lit
 la réponse dans son espace. Ce n'est pas un numéro d'urgence, et l'écran le dit.
 
@@ -311,15 +329,15 @@ application fermée et sans réseau. Une mission digitale commence à l'ouvertur
 à 10 h. Le rappel d'une preuve dit jusqu'à quand elle est acceptée (« avant demain 10:00 ») et
 disparaît quand les rapports sont fermés.
 
-**Ce qui reste à faire.** Dans **Aujourd'hui**, toute la coordination (direction
-et responsable des bénévoles) voit ce qui attend une action, chaque ligne avec son bouton :
+**Ce qui reste à faire.** En haut de chaque espace, l'équipe voit ce qui y attend une action,
+chaque ligne avec son bouton :
 demandes d'accès, publications sans preuve sur sept jours, bénévoles à relancer, relevés à relire
-(pilotage), présences à noter, jours de la semaine sans publication prévue. En dessous : l'état
-des publications du jour et celles programmées, les activités de terrain des trois prochains
+(pilotage), présences à noter, jours de la semaine sans publication prévue. La vue
+d'ensemble compte ces points par espace. Elle montre aussi l'état des publications du jour et celles programmées, les activités de terrain des trois prochains
 jours avec le nombre de bénévoles confiés (en rouge s'il n'y en a aucun), et le nombre de
 bénévoles. Aucun nom sur ce tableau : ils sont un clic plus loin.
 
-**Bénévoles par niveau.** Dans **Équipe → Bénévoles par niveau**, chaque bénévole de la
+**Bénévoles par niveau.** Dans **Bénévoles → Bénévoles par niveau**, chaque bénévole de la
 campagne a un niveau calculé à partir de ce qu'il a fait : Nouveau (aucune mission), À démarrer,
 Débutant, Actif, Pilier. Barème : présence notée 3 points, publication relue 3, déclarée pas
 encore relue 1, absence −2, publication passée sans preuve −1. La fiabilité est la part des
@@ -328,7 +346,7 @@ ou moins de la moitié de leurs missions tenues ; un bouton prépare le message 
 classement se filtre par activité (terrain, digital), par zone ou équipe. Rien n'est écrit sur la
 fiche : le niveau disparaît avec les missions à la fin de la conservation.
 
-**Sur les réseaux.** Dans **Publier → Calendrier et cibles**, « Composer un plan » pour un jour : une offre par réseau
+**Sur les réseaux.** Dans **Publications → Calendrier et cibles**, « Composer un plan » pour un jour : une offre par réseau
 et par format, chacune avec un contenu validé ; un bénévole prend une offre, ou plusieurs si vous
 le permettez. « Publié » ouvre le choix, « Fermé » l'arrête. **Programmer** : donnez au plan une
 heure d'ouverture et une heure de fermeture (heure du Mali) ; publié à l'avance, il reste
@@ -436,7 +454,7 @@ donner. Elle s'écrit pendant la campagne ou après sa clôture. **Clôturer** a
 les missions et les relevés ; le plan, les risques, les valeurs des indicateurs et l'évaluation
 se complètent encore, jusqu'à l'**archivage**, qui fige tout.
 
-**L'identité de la campagne.** Dans **Préparer → Cadrage et identité**, rubrique « Identité et
+**L'identité de la campagne.** Dans **Cadrage → Cadrage et identité**, rubrique « Identité et
 attestations » : le logo (une image déposée, ou les initiales de la campagne), la couleur (une
 teinte assez foncée pour qu'un texte blanc se lise dessus), le slogan ou le mot-dièse, et la
 fonction et le nom de la personne qui signe les attestations. Ils apparaissent en tête des pages

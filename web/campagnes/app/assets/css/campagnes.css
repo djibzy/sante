@@ -88,7 +88,7 @@ legend { font-weight: 600; font-size: 0.95rem; padding: 0; margin-bottom: 4px; }
 .ligne p { margin: 0; }
 .ligne .boutons { margin-top: 6px; }
 
-.tableau-defilant { overflow-x: auto; }
+.tableau-defilant { position: relative; overflow-x: auto; }
 .tableau { width: 100%; border-collapse: collapse; font-size: 0.95rem; }
 .tableau th, .tableau td { padding: 8px 6px; border-bottom: 1px solid var(--bordure); text-align: left; vertical-align: top; }
 .tableau thead th { font-size: 0.85rem; color: var(--texte-doux); }
@@ -100,6 +100,12 @@ legend { font-weight: 600; font-size: 0.95rem; padding: 0; margin-bottom: 4px; }
 
 .tuiles { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr)); margin-bottom: 20px; }
 .tuile { padding: 16px; display: grid; gap: 4px; text-decoration: none; color: var(--texte); align-content: start; }
+/* Sur un téléphone, deux tuiles par ligne : les chiffres tiennent sur un écran. */
+@media (max-width: 560px) {
+  .tuiles { grid-template-columns: repeat(auto-fit, minmax(min(100%, 8.5rem), 1fr)); gap: 8px; margin-bottom: 14px; }
+  .tuile { padding: 12px; font-size: 0.95rem; }
+  .tuile .chiffre { font-size: 1.3rem; }
+}
 a.tuile:hover { border-color: var(--primaire); }
 .chiffre { font-size: 1.9rem; line-height: 1.05; color: var(--primaire-fonce); }
 

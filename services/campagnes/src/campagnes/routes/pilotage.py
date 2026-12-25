@@ -11,7 +11,7 @@ from fastapi import APIRouter, Depends, Request, status
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from campagnes import acces, horloge, journees, pilotage, vues
+from campagnes import acces, droits, horloge, journees, pilotage, vues
 from campagnes.acces import Contexte
 from campagnes.models import Action, Campagne, Risque
 from campagnes.referentiel import (
@@ -77,7 +77,13 @@ async def point_du_jour(
     session: AsyncSession = Depends(session_db),
 ) -> dict[str, Any]:
     campagne = await acces.campagne(session, ctx, reference)
-    return await pilotage.a_traiter(session, campagne)
+    point = await pilotage.a_traiter(session, campagne)
+    # Chacun ne reçoit que ce que ses espaces traitent.
+    return {
+        ligne: valeur
+        for ligne, valeur in point.items()
+        if any(ctx.ouvre(e) for e in droits.LIGNES_DU_JOUR[ligne])
+    }
 
 
 @routeur.put("/campagnes/{reference}/evaluation", summary="Consigner les leçons et les suites")

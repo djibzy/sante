@@ -269,6 +269,7 @@ def activite(a: Activite) -> dict[str, Any]:
         "lieu": a.lieu,
         "responsable": a.responsable,
         "prevu": a.prevu,
+        "places": a.places,
         "observe": composer(a.observe, a.observe_petit),
         "preuve": a.preuve,
         "statut": a.statut,
@@ -279,6 +280,23 @@ def activite(a: Activite) -> dict[str, Any]:
         "materiel": a.materiel,
         "secours": a.secours,
         "revision": a.revision,
+    }
+
+
+def activite_a_prendre(a: Activite, c: Campagne, libres: int) -> dict[str, Any]:
+    """Pour un bénévole qui peut s'y inscrire : où, quand, avec qui, et les places qui restent."""
+    return {
+        "id": a.id,
+        "campagne": c.reference,
+        "nom_campagne": c.nom,
+        "titre": a.titre,
+        "libelle_nature": LIBELLES_NATURE[NatureActivite(a.nature)],
+        "jour": a.jour,
+        "heure_debut": a.heure_debut,
+        "heure_fin": a.heure_fin,
+        "lieu": a.lieu,
+        "referent": a.responsable,
+        "libres": libres,
     }
 
 
@@ -466,6 +484,7 @@ def membre(m: Membre) -> dict[str, Any]:
         "campagnes": sorted(c.reference for c in m.campagnes),
         "structure": {"id": m.structure.id, "nom": m.structure.nom} if m.structure else None,
         "profil_id": m.profil_id,
+        "espaces": m.espaces,
         "statut": m.statut,
         "expire_le": m.expire_le,
         "expire": bool(m.expire_le and m.expire_le <= horloge.maintenant()),

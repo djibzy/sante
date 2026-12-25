@@ -1,14 +1,15 @@
 <script setup lang="ts">
-import type { Role } from '~/types/campagnes'
+import type { Espace, Role } from '~/types/campagnes'
 
 // Enveloppe des écrans protégés : attend la session et mon rôle, puis affiche le contenu ou dit
 // pourquoi il ne s'affiche pas. Ce n'est qu'un guide : l'API refuse elle-même ce qui n'est pas permis.
-const props = defineProps<{ roles: Role[] }>()
+// `espaces` : un membre de l'équipe limité à d'autres espaces n'ouvre pas cet écran.
+const props = defineProps<{ roles: Role[]; espaces?: Espace[] }>()
 const route = useRoute()
-const { moi, pret, erreurMoi, charger, utilisateur } = useMoi()
+const { moi, pret, erreurMoi, charger, utilisateur, ouvreUnDe } = useMoi()
 onMounted(() => charger())
 // Un membre de l'équipe lié à sa propre fiche ouvre aussi les écrans du bénévole.
-const permis = computed(() => !!moi.value?.role && (
+const permis = computed(() => !!moi.value?.role && ouvreUnDe(props.espaces) && (
   props.roles.includes(moi.value.role) || (props.roles.includes('benevole') && moi.value.casquette_benevole)
 ))
 </script>

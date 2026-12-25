@@ -1,12 +1,12 @@
 <script setup lang="ts">
 import type { BenevoleDuJour, PublicationsDuJour } from '~/types/campagnes'
 
-// L'équipe : chaque bénévole, où il en est aujourd'hui, et un message WhatsApp prêt à partir ;
+// L'espace Bénévoles : ce qui attend, chaque bénévole, où il en est aujourd'hui, et un message WhatsApp prêt à partir ;
 // puis le terrain (activités, missions, présences) et le lien pour recruter.
 const { reference, campagne, chargerCampagne } = useCampagne()
-useSeoMeta({ title: 'Équipe' })
+useSeoMeta({ title: 'Bénévoles' })
 const { appeler } = useApiCampagnes()
-const { quandPret, pilote } = useMoi()
+const { quandPret, pilote, moi } = useMoi()
 const jour = ref<PublicationsDuJour | null>(null)
 const erreur = ref('')
 const voirPublies = ref(false)
@@ -21,6 +21,10 @@ async function charger() {
 }
 
 const aRelancer = computed(() => (jour.value?.benevoles ?? []).filter(b => b.etat !== 'publie'))
+// Une équipe de cent personnes ne se déroule pas d'un coup sur un téléphone.
+const AU_PLUS = 5
+const toutesLesRelances = ref(false)
+const relancesVues = computed(() => toutesLesRelances.value ? aRelancer.value : aRelancer.value.slice(0, AU_PLUS))
 const publies = computed(() => (jour.value?.benevoles ?? []).filter(b => b.etat === 'publie'))
 const total = computed(() => jour.value?.benevoles.length ?? 0)
 const part = computed(() => total.value ? Math.round(100 * (jour.value?.publie ?? 0) / total.value) : 0)
@@ -38,13 +42,6 @@ function relance(b: BenevoleDuJour): string {
 
 const heure = (iso: string | null) => iso ? new Date(iso).toISOString().slice(11, 16).replace(':', ' h ') : ''
 
-const liens = computed(() => ([
-  { cle: 'niveaux', aide: 'Les plus actifs, les nouveaux, qui relancer.' },
-  { cle: 'activites', aide: 'Causeries, formations et directs.' },
-  { cle: 'missions', aide: 'Qui fait quoi sur le terrain, les attestations.' },
-  { cle: 'presences', aide: 'Confier une activité à tous et noter qui est venu.' },
-] as { cle: Rubrique; aide: string }[]))
-
 quandPret(async () => {
   await chargerCampagne()
   await charger()
@@ -56,6 +53,8 @@ quandPret(async () => {
     <AccesRole :roles="COORDINATION">
       <div v-if="erreur" class="alerte alerte-erreur" role="alert">{{ erreur }}</div>
       <p v-if="!jour && !erreur && campagne?.mode !== 'physique'" class="aide" role="status">Chargement…</p>
+
+      <ATraiter espace="benevoles" />
 
       <template v-if="jour">
         <h2>Aujourd'hui, {{ jourLong(jour.jour) }}</h2>
@@ -75,7 +74,7 @@ quandPret(async () => {
         <template v-if="jour.plan_publie && aRelancer.length">
           <h3>À relancer ({{ aRelancer.length }})</h3>
           <ul class="liste">
-            <li v-for="b in aRelancer" :key="b.id" class="carte ligne">
+            <li v-for="b in relancesVues" :key="b.id" class="carte ligne">
               <div>
                 <strong>{{ b.nom }}</strong>
                 <span class="aide">
@@ -85,6 +84,7 @@ quandPret(async () => {
               <a v-if="b.telephone" :href="relance(b)" target="_blank" rel="noopener noreferrer" class="bouton bouton-secondaire bouton-petit">Relancer sur WhatsApp</a>
             </li>
           </ul>
+          <button v-if="aRelancer.length > AU_PLUS" type="button" class="bouton bouton-discret" :aria-expanded="toutesLesRelances" @click="toutesLesRelances = !toutesLesRelances">{{ toutesLesRelances ? 'Montrer moins' : `Voir les ${aRelancer.length - AU_PLUS} autres` }}</button>
         </template>
         <p v-else-if="jour.plan_publie && total" class="alerte alerte-succes" role="status">Tout le monde a publié aujourd'hui. Bravo à l'équipe !</p>
         <p v-if="!total" class="aide">Aucun bénévole n'a encore accès à cette campagne.</p>
@@ -102,10 +102,15 @@ quandPret(async () => {
 
       </template>
 
-      <h2 class="autres">Terrain et suivi</h2>
-      <ul class="liens-rubriques">
-        <li v-for="l in liens" :key="l.cle"><NuxtLink :to="adresseRubrique(reference, l.cle)" class="carte"><strong>{{ RUBRIQUES[l.cle].nom }}</strong><span class="aide">{{ l.aide }}</span></NuxtLink></li>
-      </ul>
+      <h2 class="autres">Tout pour les bénévoles</h2>
+      <RubriquesEspace espace="benevoles">
+        <li v-if="moi?.gere_les_acces"><NuxtLink :to="{ path: '/acces', query: { onglet: 'demandes', campagne: reference } }" class="carte"><strong>Demandes</strong><span class="aide">Accepter ceux qui veulent rejoindre la campagne.</span></NuxtLink></li>
+        <li><NuxtLink :to="{ path: '/annuaire', query: { campagne: reference } }" class="carte"><strong>Annuaire</strong><span class="aide">Les fiches de coordination, à jour.</span></NuxtLink></li>
+      </RubriquesEspace>
+      <details v-if="campagne && !pilote" class="carte volet">
+        <summary>Le cadrage en bref</summary>
+        <CadrageEnBref :campagne="campagne" />
+      </details>
       <RecrutementCampagne v-if="pilote && campagne?.ouverte && campagne.prerequis" />
     </AccesRole>
   </div>

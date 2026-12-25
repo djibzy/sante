@@ -47,6 +47,9 @@ export interface Demande {
   note_decision: string
 }
 
+/** Les espaces de travail d'une campagne (décision D80). */
+export type Espace = 'cadrage' | 'publications' | 'benevoles' | 'budget' | 'resultats'
+
 export interface Moi {
   /** Mon compte : sert à reconnaître ma propre demande dans la file d'examen. */
   compte_id: string
@@ -56,6 +59,8 @@ export interface Moi {
   toutes_campagnes: boolean
   campagnes: string[]
   gere_les_acces: boolean
+  /** Les espaces qui s'ouvrent à moi dans une campagne : tous, ou ceux qu'on m'a donnés. */
+  espaces: Espace[]
   /** Membre de l'équipe lié à sa propre fiche : il a aussi l'espace du bénévole. */
   casquette_benevole: boolean
   editeur_annuaire: boolean
@@ -134,6 +139,8 @@ export interface Membre {
   campagnes: string[]
   structure: { id: string; nom: string } | null
   profil_id: string | null
+  /** Direction limitée à ces espaces ; vide : tous. */
+  espaces: Espace[]
   statut: 'actif' | 'retire'
   expire_le: string | null
   expire: boolean
@@ -150,6 +157,7 @@ export interface Habilitation {
   structure_id: string | null
   profil_id: string | null
   expire_le: string | null
+  espaces: Espace[]
 }
 
 export interface NouvelleFiche { prenom: string; nom: string; telephone: string; zone: string }
@@ -299,6 +307,8 @@ export interface Activite {
   lieu: string
   responsable: string
   prevu: number | null
+  /** Bénévoles qui peuvent s'inscrire d'eux-mêmes ; vide : l'équipe confie les missions. */
+  places: number | null
   observe: Comptage
   preuve: string
   statut: 'a_preparer' | 'confirmee' | 'realisee' | 'reportee' | 'annulee'
@@ -642,7 +652,23 @@ export interface EspaceBenevole {
   }
   campagnes: { reference: string; nom: string; ouverte: boolean; identite: IdentiteCampagne }[]
   missions: Mission[]
+  a_prendre: ActiviteAPrendre[]
   avertissement: string
+}
+
+/** Une activité de terrain qui cherche encore des bénévoles. */
+export interface ActiviteAPrendre {
+  id: string
+  campagne: string
+  nom_campagne: string
+  titre: string
+  libelle_nature: string
+  jour: string
+  heure_debut: string | null
+  heure_fin: string | null
+  lieu: string
+  referent: string
+  libres: number
 }
 
 export interface MissionDigitale {
@@ -931,15 +957,16 @@ export interface TableauIndicateurs {
 }
 
 /** Le point du jour : ce qui est en retard, bloqué ou attend une décision. */
+/** Chacun n'en reçoit que les lignes de ses espaces. */
 export interface PointDuJour {
-  actions: { nombre: number; faites: number; en_retard: Action[]; nombre_en_retard: number; bloquees: Action[] }
-  activites: { a_preparer: Activite[]; sans_autorisation: Activite[] }
-  contenus: { a_valider: number; en_retard: number }
-  signalements: number
-  demandes: number
-  releves: number
-  risques: number
-  moyens: { partenaires_a_relancer: number; contreparties_dues: number; postes_depasses: number }
+  actions?: { nombre: number; faites: number; en_retard: Action[]; nombre_en_retard: number; bloquees: Action[] }
+  activites?: { a_preparer: Activite[]; sans_autorisation: Activite[] }
+  contenus?: { a_valider: number; en_retard: number }
+  signalements?: number
+  demandes?: number
+  releves?: number
+  risques?: number
+  moyens?: { partenaires_a_relancer: number; contreparties_dues: number; postes_depasses: number }
 }
 
 /** Une journée mondiale : `jour` est vide pour une semaine ou un mois ; `prochaine` sert au compte à rebours. */

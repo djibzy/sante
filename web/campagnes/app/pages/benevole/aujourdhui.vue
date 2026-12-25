@@ -2,8 +2,8 @@
 import type { ApercuBenevole, EspaceBenevole, EspaceDigital, MissionDigitale, Offre, Plan, Role, SupportMission, SupportsBenevole } from '~/types/campagnes'
 
 // « Aujourd'hui » : tout ce qu'un bénévole a à faire, sur un écran (décision D74). Dans l'ordre :
-// ce qu'il publie (un bouton par réseau), le soir ses vues, puis ses rendez-vous de terrain (ceux du
-// jour passent en tête).
+// ce qu'il publie (un bouton par réseau), le soir ses vues, ses rendez-vous de terrain (ceux du
+// jour passent en tête), puis les missions de terrain qui cherchent encore du monde.
 // L'historique, l'attestation, la bibliothèque et le signalement sont dans « Moi ».
 useSeoMeta({ title: 'Aujourd\'hui', robots: 'noindex' })
 const { appeler } = useApiCampagnes()
@@ -83,7 +83,7 @@ const aVenir = computed(() => ouvertes.value.flatMap(c => c.plans)
   .sort((a, b) => a.jour.localeCompare(b.jour))
   .slice(0, 5)
   .map(p => ({ cle: p.id, jour: p.jour, titre: p.offres[0]!.titre, reseaux: [...new Set(p.offres.map(o => o.nom_reseau))].join(', ') })))
-const rien = computed(() => !!espace.value && !rendezVous.value.length && ouvertes.value.every(c => !groupes(c).length))
+const rien = computed(() => !!espace.value && !rendezVous.value.length && !terrain.value?.a_prendre.length && ouvertes.value.every(c => !groupes(c).length))
 /** Le premier jour : trois écrans courts, tant que la question des réseaux n'a pas de réponse. */
 const accueil = computed(() => !apercu.value && lus.value && mesReseaux.value === null && !!espace.value?.campagnes.length)
 
@@ -214,6 +214,13 @@ quandPret(async () => {
         </template>
         <MissionTerrain v-for="m in rendezVous.filter(x => x.jour !== jour)" :key="m.id" :mission="m" @repondu="charger" />
 
+        <section v-if="terrain?.a_prendre.length" class="missions-a-prendre" aria-labelledby="titre-a-prendre">
+          <h2 id="titre-a-prendre">Missions à prendre</h2>
+          <ul>
+            <MissionAPrendre v-for="a in terrain.a_prendre" :key="a.id" :activite="a" :plusieurs="terrain.campagnes.length > 1" @prise="charger" />
+          </ul>
+        </section>
+
         <section v-if="aVenir.length" class="a-venir" aria-labelledby="titre-a-venir">
           <h2 id="titre-a-venir">Bientôt à publier</h2>
           <ul>
@@ -247,4 +254,7 @@ h3 { font-size: 1.05rem; margin: 0.2rem 0 0.4rem; }
 .a-venir ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
 .a-venir .aide { display: block; }
 .plus { margin-top: 24px; }
+.missions-a-prendre { margin: 22px 0; }
+.missions-a-prendre h2 { margin: 0 0 8px; font-size: 1.25rem; }
+.missions-a-prendre ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
 </style>

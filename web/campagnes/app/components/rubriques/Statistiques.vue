@@ -13,7 +13,6 @@ quandPret(async () => {
 <template>
   <div class="rubrique">
     <AccesRole :roles="PILOTAGE">
-      <h2>Statistiques des chaînes</h2>
       <p class="aide">Ce que les missions de chaque chaîne ont produit : vues, réactions, publications, bénévoles. Le partenaire voit les mêmes chiffres pour sa chaîne.</p>
       <StatistiquesChaine v-if="pret" :reference="reference" />
     </AccesRole>

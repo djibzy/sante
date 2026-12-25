@@ -19,6 +19,7 @@ from campagnes.referentiel import (
     CategorieFichier,
     Cycle,
     Disponibilite,
+    Espace,
     Gravite,
     Mode,
     ModeChoix,
@@ -202,6 +203,8 @@ class Habilitation(Entree):
     structure_id: UUID | None = None
     profil_id: UUID | None = None
     expire_le: datetime | None = None
+    # Direction seulement : ses espaces. Vide : tous.
+    espaces: list[Espace] = Field(default_factory=list, max_length=len(Espace))
 
 
 class DecisionEntree(Entree):
@@ -382,6 +385,7 @@ class ActiviteEntree(Entree):
     lieu: Court = ""
     responsable: Nom = ""
     prevu: Annotated[int, Field(ge=0, le=1_000_000)] | None = None
+    places: Annotated[int, Field(ge=1, le=500)] | None = None
     observe: Comptage = None
     preuve: Court = ""
     statut: StatutActivite = StatutActivite.A_PREPARER
@@ -472,6 +476,11 @@ class AffectationEntree(Entree):
 
 
 class AnnulationEntree(Entree):
+    revision_attendue: Revision
+
+
+class RecrutementEntree(Entree):
+    ouvert: bool
     revision_attendue: Revision
 
 

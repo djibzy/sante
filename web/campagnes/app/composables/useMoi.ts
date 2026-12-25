@@ -1,4 +1,4 @@
-import type { Moi, Role } from '~/types/campagnes'
+import type { Espace, Moi, Role } from '~/types/campagnes'
 
 /**
  * Mon rôle et mon périmètre dans Campagnes. Le compte vient du service Comptes ; le rôle, lui,
@@ -62,20 +62,32 @@ export function useMoi() {
   }
 
   /** À l'affichage d'une page : attend mon contexte, puis lance le chargement si j'ai un rôle admis. */
-  function quandPret(action: () => unknown, roles?: Role[]) {
+  function quandPret(action: () => unknown, roles?: Role[], pourEspaces?: Espace[]) {
     onMounted(async () => {
       await charger()
       const role = moi.value?.role
       // Un membre de l'équipe lié à sa fiche ouvre aussi les écrans du bénévole (voir AccesRole).
       const admis = !roles || (!!role && roles.includes(role)) || (roles.includes('benevole') && !!moi.value?.casquette_benevole)
       // Sans le second code exigé de mon rôle, l'API refuserait tout : rien ne se charge.
-      if (role && admis && !moi.value?.second_facteur_manquant) await action()
+      if (role && admis && ouvreUnDe(pourEspaces) && !moi.value?.second_facteur_manquant) await action()
     })
   }
 
   const a = (...roles: Role[]) => !!moi.value?.role && roles.includes(moi.value.role)
   const pilote = computed(() => a(...PILOTAGE))
   const coordonne = computed(() => a(...COORDINATION))
+  /** Mes espaces dans une campagne, dans l'ordre des écrans. */
+  const espaces = computed<Espace[]>(() => moi.value?.espaces ?? [])
+  const ouvre = (espace: Espace) => espaces.value.includes(espace)
+  /** Un de ces espaces au moins est-il à moi ? Sans liste, l'écran n'en demande aucun. */
+  const ouvreUnDe = (liste?: Espace[]) => !liste || liste.some(ouvre)
+  /** Cette rubrique est-elle à moi ? Par son espace, par un espace voisin, ou en lecture. */
+  function ouvreRubrique(r: Rubrique): boolean {
+    const f = ficheRubrique(r)
+    if (moi.value?.role === 'responsable_benevoles')
+      return (f.page === 'benevoles' && !DE_LA_DIRECTION.includes(r)) || LUES_PAR_LE_RESPONSABLE.includes(r)
+    return ouvre(f.page) || (!!f.aussi && ouvre(f.aussi))
+  }
 
-  return { moi, pret, erreurMoi, charger, quandPret, a, pilote, coordonne, utilisateur }
+  return { espaces, ouvre, ouvreUnDe, ouvreRubrique, moi, pret, erreurMoi, charger, quandPret, a, pilote, coordonne, utilisateur }
 }

@@ -8,11 +8,11 @@ from typing import Any
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, Request, status
-from sqlalchemy import or_, select
+from sqlalchemy import func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
-from campagnes import acces, bilans, diffusion, digital, horloge, indicateurs, vues
+from campagnes import acces, bilans, capacite, diffusion, digital, horloge, indicateurs, vues
 from campagnes.acces import Contexte
 from campagnes.models import (
     Activite,
@@ -23,6 +23,7 @@ from campagnes.models import (
     OffreDigitale,
     Partenariat,
     PlanDigital,
+    Profil,
     Structure,
 )
 from campagnes.referentiel import (
@@ -30,7 +31,9 @@ from campagnes.referentiel import (
     LIBELLES_MISSION,
     Cycle,
     Genre,
+    Presence,
     Reponse,
+    StatutActivite,
     StatutMission,
     StatutPartenariat,
     StatutPlan,
@@ -61,7 +64,9 @@ RECENT = timedelta(days=7)
 
 @routeur.get("/espace-benevole", summary="Ma fiche et mes missions de terrain")
 async def espace_benevole(
-    ctx: Contexte = Depends(BENEVOLE), session: AsyncSession = Depends(session_db)
+    request: Request,
+    ctx: Contexte = Depends(BENEVOLE),
+    session: AsyncSession = Depends(session_db),
 ) -> dict[str, Any]:
     profil = await fiche_benevole(session, ctx)
     campagnes = {c.id: c for c in await campagnes_nommees(session, ctx)}
@@ -90,6 +95,8 @@ async def espace_benevole(
         "missions": [
             vues.mission(a, campagnes[a.campagne_id], lieu, nature) for a, lieu, nature in lignes
         ],
+        # Celles qui cherchent encore des bénévoles : il s'inscrit d'un geste.
+        "a_prendre": await _a_prendre(session, request, profil, campagnes),
         "avertissement": AVERTISSEMENT,
     }
 
@@ -141,6 +148,130 @@ async def repondre(
     )  # fmt: skip
     await session.commit()
     return vues.mission(mission, campagne, lieu, nature)
+
+
+# Une activité où l'on s'inscrit : l'équipe a donné un nombre de places, et elle aura bien lieu.
+OUVERTES = (StatutActivite.A_PREPARER, StatutActivite.CONFIRMEE)
+PLUS_OUVERTE = "Cette mission ne prend plus d'inscription."
+
+
+def _prises() -> Any:
+    """Les places déjà prises d'une activité, missions annulées exclues."""
+    return (
+        select(func.count())
+        .select_from(Affectation)
+        .where(Affectation.activite_id == Activite.id, Affectation.statut != StatutMission.ANNULEE)
+        .correlate(Activite)
+        .scalar_subquery()
+    )
+
+
+async def _a_prendre(
+    session: AsyncSession, request: Request, profil: Profil, campagnes: dict[UUID, Campagne]
+) -> list[dict[str, Any]]:
+    """Les missions de terrain à prendre : campagnes en cours, jours à venir, places libres, et
+    aucune déjà à lui."""
+    en_cours = []
+    for c in campagnes.values():
+        fin = acces.fin_de_conservation(c, parametres(request))
+        if c.cycle == Cycle.EN_COURS and c.fin_le and fin and fin >= horloge.aujourd_hui():
+            en_cours.append(c.id)
+    if not en_cours:
+        return []
+    prises = _prises()
+    miennes = select(Affectation.activite_id).where(
+        Affectation.profil_id == profil.id,
+        Affectation.genre == Genre.PHYSIQUE,
+        Affectation.statut != StatutMission.ANNULEE,
+    )
+    lignes = await session.execute(
+        select(Activite, prises)
+        .where(
+            Activite.campagne_id.in_(en_cours),
+            Activite.places.is_not(None),
+            Activite.jour >= horloge.aujourd_hui(),
+            Activite.statut.in_(OUVERTES),
+            Activite.places > prises,
+            Activite.id.not_in(miennes),
+        )
+        .order_by(Activite.jour, Activite.heure_debut.nulls_last(), Activite.id)
+        .limit(20)
+    )
+    return [
+        vues.activite_a_prendre(a, campagnes[a.campagne_id], (a.places or 0) - nombre)
+        for a, nombre in lignes
+    ]
+
+
+@routeur.post(
+    "/espace-benevole/activites/{activite_id}/participation",
+    status_code=status.HTTP_201_CREATED,
+    summary="Prendre une mission de terrain qui cherche des bénévoles",
+    dependencies=[LIMITE_SAISIES],
+)
+async def participer(
+    activite_id: UUID,
+    request: Request,
+    ctx: Contexte = Depends(BENEVOLE),
+    session: AsyncSession = Depends(session_db),
+) -> dict[str, Any]:
+    """La mission naît acceptée. L'activité est verrouillée : deux personnes au même instant ne
+    prennent pas la dernière place. « Je ne peux pas » la rend."""
+    profil = await fiche_benevole(session, ctx)
+    activite = await session.get(Activite, activite_id, with_for_update=True)
+    if activite is None or not ctx.couvre(activite.campagne_id) or activite.places is None:
+        raise introuvable("Mission inconnue")
+    campagne = await acces.campagne_par_id(session, ctx, activite.campagne_id)
+    mission = await session.scalar(
+        select(Affectation)
+        .where(
+            Affectation.activite_id == activite.id,
+            Affectation.profil_id == profil.id,
+            Affectation.statut != StatutMission.ANNULEE,
+        )
+        .limit(1)
+    )
+    if mission is not None:  # un second appui : la mission est déjà à lui
+        return vues.mission(mission, campagne, activite.lieu, activite.nature)
+    acces.ouverte(campagne)
+    acces.active(campagne)
+    acces.datee(campagne)
+    acces.nominatif_ouvert(campagne, parametres(request))
+    passee = activite.jour is None or activite.jour < horloge.aujourd_hui()
+    if campagne.cycle != Cycle.EN_COURS or activite.statut not in OUVERTES or passee:
+        raise conflit(PLUS_OUVERTE)
+    prises = await session.scalar(select(_prises()).where(Activite.id == activite.id))
+    if (prises or 0) >= activite.places:
+        raise conflit("Toutes les places viennent d'être prises. Merci d'avoir voulu aider.")
+    await capacite.reserver(
+        session, "affectations", parametres(request).affectations_max,
+        "Le nombre maximal de missions est atteint.",
+    )  # fmt: skip
+    mission = Affectation(
+        campagne_id=campagne.id,
+        profil_id=profil.id,
+        genre=Genre.PHYSIQUE,
+        activite_id=activite.id,
+        titre=activite.titre,
+        jour=activite.jour,
+        heure_debut=activite.heure_debut,
+        heure_fin=activite.heure_fin,
+        referent=activite.responsable,
+        statut=StatutMission.ACCEPTEE,
+        presence=Presence.A_CONFIRMER,
+        reponse=Reponse.ACCEPTEE,
+        repondu_le=horloge.maintenant(),
+        cree_par=ctx.compte_id,
+        revision=1,
+    )
+    session.add(mission)
+    await session.flush()
+    acces.tracer(
+        session, ctx, request, "affectation.inscription", "affectation", mission.id,
+        {"campagne": campagne.reference, "activite": str(activite.id)},
+    )  # fmt: skip
+    await session.commit()
+    return vues.mission(mission, campagne, activite.lieu, activite.nature)
 
 
 async def _supports(session: AsyncSession, contenus: set[UUID]) -> dict[UUID, list[dict[str, Any]]]:

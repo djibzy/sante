@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type {
-  CampagneResume, Demande, Habilitation, NouvelleFiche, PageProfils, Profil, Structure,
+  CampagneResume, Demande, Espace, Habilitation, NouvelleFiche, PageProfils, Profil, Structure,
 } from '~/types/campagnes'
 
 // Donner un accès : un rôle, des campagnes, et le rattachement qui va avec (la fiche de
@@ -33,6 +33,21 @@ const fiche = reactive({
   structure_id: props.initial.structure_id ?? '',
   profil_id: props.initial.profil_id ?? '',
   echeance: props.initial.expire_le?.slice(0, 10) ?? '',
+  espaces: props.initial.espaces.length ? [...props.initial.espaces] : [...CLES_ESPACES],
+})
+// Ce que cette personne fait, en un choix ; « À la carte » coche espace par espace.
+const POSTES: { cle: string; nom: string; aide: string; espaces: Espace[] }[] = [
+  { cle: 'tout', nom: 'Direction : tout', aide: 'Tous les espaces, et les accès si toutes les campagnes sont cochées.', espaces: CLES_ESPACES },
+  { cle: 'tresorier', nom: 'Trésorier', aide: 'Le budget seulement. Peut prendre des missions s\'il le veut.', espaces: ['budget'] },
+  { cle: 'publications', nom: 'Chargé des publications', aide: 'Publier, le calendrier, les textes et les chiffres.', espaces: ['publications'] },
+  { cle: 'cadrage', nom: 'Chargé du cadrage', aide: 'Objectif, plan, textes, fichiers et accords.', espaces: ['cadrage'] },
+  { cle: 'carte', nom: 'À la carte', aide: 'Cochez les espaces ci-dessous.', espaces: [] },
+]
+const memes = (a: Espace[], b: Espace[]) => a.length === b.length && a.every(e => b.includes(e))
+const poste = ref(POSTES.find(p => memes(p.espaces, fiche.espaces))?.cle ?? 'carte')
+watch(poste, (cle) => {
+  const choisi = POSTES.find(p => p.cle === cle)
+  if (choisi?.espaces.length) fiche.espaces = [...choisi.espaces]
 })
 const morceaux = props.nom.trim().split(/\s+/)
 const nouvelle = reactive<NouvelleFiche>({
@@ -95,6 +110,11 @@ onMounted(async () => {
 })
 
 function envoyer() {
+  erreur.value = ''
+  if (fiche.role === 'direction' && !fiche.espaces.length) {
+    erreur.value = 'Choisissez au moins un espace.'
+    return
+  }
   const benevole = fiche.role === 'benevole'
   const saFiche = casquette.value ? fiche.profil_id || null : null
   emit('valider', {
@@ -106,6 +126,8 @@ function envoyer() {
       ? saFiche
       : mode.value === 'trouvee' ? trouvee!.id : mode.value === 'existante' ? fiche.profil_id || null : null,
     expire_le: fiche.echeance ? `${fiche.echeance}T23:59:59Z` : null,
+    // Les cinq espaces : une direction entière, sans limite.
+    espaces: fiche.role === 'direction' && fiche.espaces.length < CLES_ESPACES.length ? [...fiche.espaces] : [],
   }, benevole && mode.value === 'nouvelle' ? { ...nouvelle } : null, benevole && mode.value === 'demande')
 }
 </script>
@@ -124,8 +146,8 @@ function envoyer() {
         </select>
         <span class="aide">
           <template v-if="fiche.role === 'benevole'">Voit sa fiche et ses missions, rien d'autre.</template>
-          <template v-else-if="fiche.role === 'responsable_benevoles'">Lit le cadrage, tient les activités et les missions, lit l'annuaire de ses campagnes.</template>
-          <template v-else-if="fiche.role === 'direction'">Cadre, valide les contenus, compose les plans, relit les relevés, lit le bilan.</template>
+          <template v-else-if="fiche.role === 'responsable_benevoles'">Tient l'espace Bénévoles : activités, missions, présences, annuaire de ses campagnes.</template>
+          <template v-else-if="fiche.role === 'direction'">Conduit la campagne : tous les espaces, ou seulement ceux que vous choisissez.</template>
           <template v-else>Voit seulement ce qui est partagé avec sa structure.</template>
         </span>
       </div>
@@ -133,6 +155,22 @@ function envoyer() {
         <label :for="id('echeance')">Échéance de l'accès (facultatif)</label>
         <ChampDate :id="id('echeance')" v-model="fiche.echeance" :min="aujourdHui()" />
       </div>
+    </div>
+
+    <div v-if="fiche.role === 'direction'" class="espaces">
+      <div class="champ">
+        <label :for="id('poste')">Ce que cette personne voit</label>
+        <select :id="id('poste')" v-model="poste">
+          <option v-for="p in POSTES" :key="p.cle" :value="p.cle">{{ p.nom }}</option>
+        </select>
+        <span class="aide">{{ POSTES.find(p => p.cle === poste)?.aide }}</span>
+      </div>
+      <fieldset v-if="poste === 'carte'">
+        <legend>Espaces</legend>
+        <div class="choix">
+          <label v-for="e in CLES_ESPACES" :key="e"><input v-model="fiche.espaces" type="checkbox" :value="e"> {{ ESPACES[e].nom }}</label>
+        </div>
+      </fieldset>
     </div>
 
     <fieldset>

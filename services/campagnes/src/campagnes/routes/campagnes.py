@@ -37,6 +37,7 @@ from campagnes.schemas import (
     CampagneEntree,
     ContenuEntree,
     CycleEntree,
+    RecrutementEntree,
     RegleDePublication,
     StructureEntree,
     ValidationContenu,
@@ -72,7 +73,7 @@ A_COPIER = (
     "relecture_clinique_requise", "objectif_partenaire", "slogan", "couleur",
     "attestation_jours_requis", "attestation_ouverture", "remuneree",
 )  # fmt: skip
-ACTIVITE_A_COPIER = ("titre", "nature", "lieu", "prevu", "materiel", "secours")
+ACTIVITE_A_COPIER = ("titre", "nature", "lieu", "prevu", "places", "materiel", "secours")
 CONTENU_A_COPIER = (
     "titre", "format", "canal", "texte_publication", "mots_cles", "legendes", "comptes",
     "liens_comptes",
@@ -314,6 +315,28 @@ async def modifier_une_campagne(
     return await _detail(session, ctx, request, campagne)
 
 
+@routeur.put("/campagnes/{reference}/recrutement", summary="Ouvrir ou fermer le recrutement")
+async def regler_le_recrutement(
+    reference: str,
+    donnees: RecrutementEntree,
+    request: Request,
+    ctx: Contexte = Depends(PILOTE),
+    session: AsyncSession = Depends(session_db),
+) -> dict[str, Any]:
+    """À part du cadrage : qui tient l'espace Bénévoles recrute sans pouvoir changer le reste."""
+    campagne = await acces.campagne(session, ctx, reference, verrou=True)
+    acces.verifier_revision(campagne, donnees.revision_attendue)
+    acces.ouverte(campagne)
+    campagne.recrutement_ouvert = donnees.ouvert
+    campagne.revision += 1
+    acces.tracer(
+        session, ctx, request, "campagne.recrutement", "campagne", campagne.reference,
+        {"ouvert": donnees.ouvert},
+    )  # fmt: skip
+    await session.commit()
+    return await _detail(session, ctx, request, campagne)
+
+
 @routeur.put("/campagnes/{reference}/validations", summary="Consigner les accords obtenus")
 async def consigner_les_validations(
     reference: str,
@@ -417,7 +440,7 @@ def _controler_activite(donnees: ActiviteEntree) -> None:
 def _remplir_activite(activite: Activite, donnees: ActiviteEntree, ctx: Contexte) -> None:
     for champ in (
         "titre", "nature", "jour", "heure_debut", "heure_fin", "lieu", "responsable", "prevu",
-        "preuve", "statut", "autorisation", "materiel", "secours",
+        "places", "preuve", "statut", "autorisation", "materiel", "secours",
     ):  # fmt: skip
         setattr(activite, champ, getattr(donnees, champ))
     activite.observe, activite.observe_petit = decomposer(donnees.observe)

@@ -129,7 +129,6 @@ quandPret(() => Promise.all([chargerCampagne(), charger()]), COORDINATION)
   <div class="rubrique">
     <AccesRole :roles="COORDINATION">
       <div class="entete-page">
-        <h2>Indicateurs</h2>
         <button v-if="definissable && edite !== 'nouveau'" type="button" class="bouton" @click="editer(null)">Ajouter un indicateur</button>
       </div>
       <div v-if="erreur" class="alerte alerte-erreur" role="alert">{{ erreur }}</div>

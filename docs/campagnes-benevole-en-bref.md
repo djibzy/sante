@@ -18,6 +18,8 @@ l'équipe.
    propose l'application. Collez le texte, sans le changer, et publiez sur votre compte.
 3. Revenez et touchez **Oui, c'est publié**. C'est tout.
 4. Le soir, le même écran vous demande combien de vues : un chiffre suffit.
+5. **Missions à prendre** : une activité près de chez vous vous intéresse ? Touchez **Je participe**.
+   Si vous ne pouvez plus venir, dites-le sur la mission : la place se libère.
 
 ## Les règles
 

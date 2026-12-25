@@ -1,8 +1,8 @@
 <script setup lang="ts">
 // Barre d'onglets du téléphone, à portée de pouce, pour qui a un rôle dans Campagnes. Absente sur
-// un grand écran, où l'en-tête suffit. Le reste (accès, journal, déconnexion) est dans l'en-tête.
+// un grand écran, où l'en-tête suffit. Le reste (accès, journal, déconnexion) est dans « Mon compte ».
 const route = useRoute()
-const { moi, coordonne } = useMoi()
+const { moi, coordonne, ouvre } = useMoi()
 const { nonLus } = useMessagerie()
 
 const TRACES = {
@@ -18,7 +18,9 @@ const onglets = computed(() => {
   const premiers = coordonne.value
     ? [
         { nom: 'Campagnes', lien: '/campagnes', trace: TRACES.campagnes },
-        { nom: 'Bénévoles', lien: '/annuaire', trace: TRACES.benevoles },
+        ...(ouvre('benevoles') ? [{ nom: 'Bénévoles', lien: '/annuaire', trace: TRACES.benevoles }] : []),
+        // L'équipe prend aussi des missions, si elle le veut.
+        ...(moi.value?.casquette_benevole ? [{ nom: 'Missions', lien: '/benevole/aujourdhui', trace: TRACES.jour }] : []),
       ]
     : role === 'benevole'
       ? [{ nom: 'Aujourd\'hui', lien: '/benevole/aujourdhui', trace: TRACES.jour }]

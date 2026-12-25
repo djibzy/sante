@@ -88,12 +88,12 @@ async function basculer(j: Journee) {
   }
 }
 
-quandPret(() => charger(), COORDINATION)
+quandPret(() => charger(), COORDINATION, ['cadrage', 'publications', 'benevoles'])
 </script>
 
 <template>
   <section class="conteneur">
-    <AccesRole :roles="COORDINATION">
+    <AccesRole :roles="COORDINATION" :espaces="['cadrage', 'publications', 'benevoles']">
       <div class="entete-page"><h1>Journées mondiales de la santé</h1></div>
       <p class="rappel">
         Les dates à ne pas manquer. Choisissez une journée pour voir quand elle revient, ce que l'équipe y a déjà fait,

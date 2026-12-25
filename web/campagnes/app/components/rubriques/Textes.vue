@@ -135,7 +135,6 @@ quandPret(() => Promise.all([chargerCampagne(), charger()]), PILOTAGE)
   <div class="rubrique">
     <AccesRole :roles="PILOTAGE">
       <div class="entete-page">
-        <h2>Textes</h2>
         <button v-if="campagne?.ouverte && edite !== 'nouveau'" type="button" class="bouton" @click="editer(null)">Ajouter un contenu</button>
       </div>
       <p class="rappel">Un bénévole ne reçoit que le texte d'une version validée. Les supports (visuel, vidéo) se partagent par un lien public. Les contenus sont rangés dans l'ordre de leur jour prévu : c'est le calendrier des publications.</p>

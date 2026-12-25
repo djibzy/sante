@@ -36,7 +36,7 @@ from sqlalchemy import (
     text,
     true,
 )
-from sqlalchemy.dialects.postgresql import JSONB
+from sqlalchemy.dialects.postgresql import ARRAY, JSONB
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
 
 from campagnes.referentiel import (
@@ -260,6 +260,8 @@ class Activite(IdMixin, HorodatageMixin, Base):
     lieu: Mapped[str] = mapped_column(String(TEXTE), nullable=False, default="")
     responsable: Mapped[str] = mapped_column(String(NOM), nullable=False, default="")
     prevu: Mapped[int | None] = mapped_column(Integer)
+    # Combien de bénévoles peuvent s'inscrire d'eux-mêmes. Vide : l'équipe confie les missions.
+    places: Mapped[int | None] = mapped_column(Integer)
     observe: Mapped[int | None] = mapped_column(Integer)
     observe_petit: Mapped[bool] = mapped_column(
         nullable=False, default=False, server_default=false()
@@ -429,6 +431,10 @@ class Membre(IdMixin, HorodatageMixin, Base):
     profil_id: Mapped[UUID | None] = mapped_column(ForeignKey("profils.id", ondelete="RESTRICT"))
     statut: Mapped[str] = mapped_column(String(8), nullable=False, default=StatutMembre.ACTIF)
     expire_le: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # Direction seulement : les espaces donnés (`Espace`). Vide : tous.
+    espaces: Mapped[list[str]] = mapped_column(
+        ARRAY(String(16)), nullable=False, default=list, server_default="{}"
+    )
     cree_par: Mapped[UUID | None] = mapped_column(Uuid)
 
     campagnes: Mapped[list[Campagne]] = relationship(secondary=membres_campagnes, lazy="raise")

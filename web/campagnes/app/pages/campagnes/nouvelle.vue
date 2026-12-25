@@ -36,7 +36,7 @@ async function creer(cadrage: Cadrage) {
   try {
     const creee = await appeler<Campagne>('/api/v1/campagnes', { method: 'POST', body: corpsCadrage(cadrage) })
     oublier(REPRISE)
-    await navigateTo(adressePage(creee.reference, 'preparation'))
+    await navigateTo(adressePage(creee.reference, 'cadrage'))
   } catch (e) {
     initial.value = cadrage
     erreur.value = messageApi(e)

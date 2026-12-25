@@ -7,18 +7,22 @@ import {
   LazyRubriquesReleves, LazyRubriquesSignalements, LazyRubriquesStatistiques, LazyRubriquesTextes,
 } from '#components'
 
-// Une des cinq pages d'une campagne : l'en-tête et ses onglets, puis l'essentiel de la page, ou la
-// rubrique demandée (`?voir=releves`) avec un retour. Une rubrique ne se charge qu'à l'ouverture.
+// Un espace d'une campagne (ou sa vue d'ensemble) : l'en-tête et son retour, puis l'essentiel de
+// l'espace, ou la rubrique demandée (`?voir=releves`) et ce qui la complète. Qui n'a qu'un espace y
+// arrive directement. Une rubrique ne se charge qu'à l'ouverture.
 const props = defineProps<{ page: PageEquipe }>()
 const route = useRoute()
 const { reference, campagne, erreurCampagne } = useCampagne()
 
+const { espaces, ouvre, ouvreRubrique, moi } = useMoi()
+
 const ACCUEILS: Record<PageEquipe, Component> = {
   '': LazyRubriquesAccueilJour,
-  'publier': LazyRubriquesAccueilPublier,
-  'equipe': LazyRubriquesAccueilEquipe,
+  'cadrage': LazyRubriquesAccueilPreparation,
+  'publications': LazyRubriquesAccueilPublier,
+  'benevoles': LazyRubriquesAccueilEquipe,
+  'budget': LazyRubriquesMoyens,
   'resultats': LazyRubriquesAccueilResultats,
-  'preparation': LazyRubriquesAccueilPreparation,
 }
 const COMPOSANTS: Record<Rubrique, Component> = {
   journee: LazyRubriquesJournee,
@@ -37,23 +41,40 @@ const COMPOSANTS: Record<Rubrique, Component> = {
   textes: LazyRubriquesTextes,
   bibliotheque: LazyRubriquesBibliotheque,
   fichiers: LazyRubriquesFichiers,
-  moyens: LazyRubriquesMoyens,
 }
-const rubrique = computed(() => rubriqueDe(props.page, route.query.voir))
+const rubrique = computed(() => {
+  const voir = route.query.voir
+  return estRubrique(voir) && RUBRIQUES[voir].page === props.page ? voir : null
+})
+const permis = computed(() => rubrique.value ? ouvreRubrique(rubrique.value) : !props.page || ouvre(props.page))
+
+// Un seul espace : la vue d'ensemble ne lui apprendrait rien, il entre droit dans le sien.
+watch([() => props.page, () => moi.value?.role, espaces], () => {
+  const seul = espaces.value.length === 1 ? espaces.value[0] : undefined
+  if (!props.page && seul && !moi.value?.second_facteur_manquant)
+    navigateTo({ path: adressePage(reference.value, seul), query: route.query }, { replace: true })
+}, { immediate: import.meta.client })
 useHead({ meta: [{ name: 'robots', content: 'noindex' }] })
 </script>
 
 <template>
   <section class="conteneur">
     <AccesRole :roles="COORDINATION">
-      <EnteteCampagne :campagne="campagne" :reference="reference" :erreur="erreurCampagne" :page="page" />
-      <p v-if="rubrique" class="fil-retour"><NuxtLink :to="adressePage(reference, page)">← {{ PAGES_EQUIPE[page] }}</NuxtLink></p>
-      <component :is="rubrique ? COMPOSANTS[rubrique] : ACCUEILS[page]" :key="`${reference}-${rubrique ?? page}`" />
+      <EnteteCampagne :campagne="campagne" :reference="reference" :erreur="erreurCampagne" :page="page" :rubrique="rubrique" />
+      <template v-if="permis">
+        <component :is="rubrique ? COMPOSANTS[rubrique] : ACCUEILS[page]" v-if="page || espaces.length > 1" :key="`${reference}-${rubrique ?? page}`" />
+        <VoirAussi v-if="rubrique" :rubrique="rubrique" />
+      </template>
+      <div v-else class="carte ferme">
+        <h2>Écran réservé</h2>
+        <p>Votre accès ouvre : {{ espaces.map(e => ESPACES[e].nom).join(', ') }}. Pour en avoir un autre, demandez au propriétaire de la campagne.</p>
+        <NuxtLink :to="adressePage(reference)" class="bouton">Retour à mon espace</NuxtLink>
+      </div>
     </AccesRole>
   </section>
 </template>
 
 <style scoped>
-.fil-retour { margin: 0 0 10px; font-weight: 600; }
-.fil-retour a { display: inline-flex; align-items: center; min-height: 40px; }
+.ferme { max-width: 540px; display: grid; justify-items: start; gap: 8px; }
+.ferme h2, .ferme p { margin: 0; }
 </style>

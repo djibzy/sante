@@ -54,7 +54,6 @@ quandPret(() => Promise.all([chargerCampagne().then(chargerPrioritaires), charge
 <template>
   <div class="rubrique">
     <AccesRole :roles="COORDINATION">
-      <h2>Bénévoles par niveau</h2>
       <p class="rappel">
         Le niveau se calcule à partir de ce que chacun a fait dans cette campagne : présences, publications et preuves.
         Il change tout seul et n'est jamais écrit sur la fiche. {{ classement?.bareme }}

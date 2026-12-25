@@ -150,12 +150,13 @@ async function effacer(p: Profil) {
   }
 }
 
-quandPret(() => lister(), COORDINATION)
+quandPret(() => lister(), COORDINATION, ['benevoles'])
 </script>
 
 <template>
   <section class="conteneur">
-    <AccesRole :roles="COORDINATION">
+    <AccesRole :roles="COORDINATION" :espaces="['benevoles']">
+      <RetourCampagne espace="benevoles" />
       <div class="entete-page">
         <h1>Bénévoles</h1>
         <div v-if="page?.editeur" class="boutons">

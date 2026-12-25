@@ -359,7 +359,6 @@ quandPret(() => Promise.all([chargerCampagne(), charger()]), COORDINATION)
 <template>
   <div class="rubrique">
     <AccesRole :roles="COORDINATION">
-      <h2>Fichiers</h2>
       <p class="rappel">
         Supports à diffuser, scripts, quiz, logos, preuves en totaux. Un fichier n'a pas d'adresse publique : il se télécharge ici, selon le rôle.
         <template v-if="liste"> {{ liste.place.fichiers }} fichier{{ liste.place.fichiers > 1 ? 's' : '' }}, {{ poids(liste.place.octets) }} sur {{ poids(liste.place.octets_max) }}.</template>

@@ -91,7 +91,8 @@ avec `COMPTES_TEST_DATABASE_URL`, `BOUTIQUE_TEST_DATABASE_URL`, `PRESTATIONS_TES
   vendu en ligne ni affiché avec un prix ; il passe par le pharmacien partenaire.
 - **Campagnes** : aucune donnée de santé, même pour un bénévole ; une fiche de bénévole a huit
   champs de coordination ; un comptage de 0 à 4 s'écrit « moins de 5 » ; tout droit se vérifie
-  sur le serveur, par rôle et par campagne (`campagnes.acces`) ; une réponse d'API est une
+  sur le serveur, par rôle, par campagne (`campagnes.acces`) et par espace de travail (une nouvelle
+  route s'ajoute à la table de `campagnes.droits`) ; une réponse d'API est une
   projection écrite à la main (`campagnes.vues`) ; un fichier déposé n'a jamais d'adresse
   publique ; chaque action journalisée a son libellé (`referentiel.LIBELLES_JOURNAL`). Voir
   `docs/campagnes-reprise.md`.

@@ -168,7 +168,6 @@ quandPret(async () => {
   <div class="rubrique">
     <AccesRole :roles="COORDINATION">
       <div class="entete-page">
-        <h2>Missions</h2>
         <div class="boutons">
           <NuxtLink class="bouton bouton-secondaire" :to="adresseRubrique(reference, 'presences')">Équipe et présences</NuxtLink>
           <button type="button" class="bouton bouton-secondaire" :disabled="enLot" @click="attestationsEnLot">{{ enLot ? 'Préparation…' : 'Toutes les attestations (PDF)' }}</button>
