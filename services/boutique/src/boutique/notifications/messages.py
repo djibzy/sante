@@ -4,6 +4,8 @@ Les SMS restent dans l'alphabet GSM (voir socle.sms.gsm), sans quoi chaque SMS c
 à trois fois plus.
 """
 
+from datetime import date
+
 from boutique.commandes import acompte
 from boutique.commandes.cycle import ModeLivraison, Statut
 from boutique.models import Commande
@@ -48,8 +50,9 @@ def changement(commande: Commande, statut: Statut) -> str | None:
         )
         + (f", prête vers le {date}." if date else ".")
         + (
-            f" Cadeau : {reste} à régler avant la livraison."
-            if commande.cadeau and not retrait and commande.reste_a_payer
+            f" {'Cadeau' if commande.cadeau else 'Transport'} : {reste} à régler avant la "
+            "livraison."
+            if _paye_avant_le_depart(commande) and commande.reste_a_payer
             else ""
         ),
         Statut.PRETE: f"Bibou : commande {ref} prête. Venez la retirer à la boutique. "
@@ -62,14 +65,21 @@ def changement(commande: Commande, statut: Statut) -> str | None:
             if commande.livreur
             else ""
         )
-        # Un cadeau part entièrement payé : rien n'est réclamé à la livraison.
-        + ("." if commande.cadeau else f". A payer : {reste}."),
+        # Un cadeau, ou un colis pour une région, part entièrement payé : rien à réclamer.
+        + ("." if _paye_avant_le_depart(commande) else f". A payer : {reste}."),
         Statut.LIVREE: f"Bibou : {_objet(commande)} {ref} remise. Merci de votre confiance ! "
         "Donnez votre avis depuis votre lien de suivi.",
         Statut.ANNULEE: _annulation(commande),
     }
     texte = textes.get(statut)
     return gsm(texte) if texte else None
+
+
+def _paye_avant_le_depart(commande: Commande) -> bool:
+    """Cadeau à livrer, ou zone payée d'avance (la zone est chargée avec la commande)."""
+    if commande.mode_livraison == ModeLivraison.RETRAIT:
+        return False
+    return bool(commande.cadeau) or (commande.zone is not None and commande.zone.payee_d_avance)
 
 
 def _objet(commande: Commande) -> str:
@@ -133,6 +143,14 @@ def remboursement(commande: Commande, montant: int, moyen: str) -> str:
     return gsm(
         f"Bibou : {_fcfa(montant)} vous ont été rendus ({moyen}) pour la commande "
         f"{commande.reference}."
+    )
+
+
+def parrainage(code: str, pourcent: int, fin: date) -> str:
+    """À la marraine, sans dire qui a commandé."""
+    return gsm(
+        f"Bibou : une collègue a commandé avec votre code, merci ! {pourcent} % pour vous avec le "
+        f"code {code}, jusqu'au {fin:%d/%m/%Y}."
     )
 
 

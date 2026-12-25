@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import type { PageAvis } from '~/types/avis'
 import { formaterNote } from '~/types/avis'
+import type { CouleurFil, Ecriture } from '~/utils/broderie'
 import type { EnTete, EnTeteGarde, Metier, PageProduits, ProduitDetail, ProduitResume } from '~/types/catalogue'
 import type { LogoChoisi } from '~/utils/logos'
 
@@ -56,6 +57,10 @@ const paliers = computed(() => (produit.value?.paliers ?? []).map(p => ({
 const metiersDuProduit = computed(() => (metiers.value ?? []).filter(m => produit.value?.metiers.includes(m.slug)))
 const quantite = ref(1)
 const personnalisation = ref('')
+const fil = ref<CouleurFil | null>(null)
+const ecriture = ref<Ecriture | null>(null)
+// Un badge se grave : le texte le dit, et il n'y a ni fil ni écriture à choisir.
+const grave = computed(() => seGrave(produit.value!.rayon_slug, produit.value!.slug))
 const logo = ref<LogoChoisi | null>(null)
 const ajoute = ref(false)
 const erreur = ref('')
@@ -211,7 +216,7 @@ watch([logo, personnalisation], ([nouveauLogo, texte], [ancienLogo, ancien]) => 
 })
 const libellePorte = computed(() => {
   const p = produit.value!
-  const brode = [personnalisation.value.trim() && `brodé « ${personnalisation.value.trim()} »`, logo.value && `avec votre logo (${libelleEmplacement(logo.value.emplacement)})`].filter(Boolean)
+  const brode = [personnalisation.value.trim() && `${grave.value ? 'gravé' : 'brodé'} « ${personnalisation.value.trim()} »`, logo.value && `avec votre logo (${libelleEmplacement(logo.value.emplacement)})`].filter(Boolean)
   return [`${p.nom}, ${couleur.value}, sur mannequin`, ...brode].join(', ')
 })
 const dessinVisible = computed(() => !!forme.value && !!teinte.value && (!produit.value?.images[photo.value] || photoAbsente.value))
@@ -254,6 +259,10 @@ function ajouterAuPanier() {
     variante_id: variante.value?.id ?? null,
     quantite: Math.max(1, Math.min(500, Math.round(quantite.value) || 1)),
     personnalisation: p.personnalisable ? personnalisation.value.trim() || null : null,
+    fil: grave.value ? null : fil.value,
+    ecriture: grave.value ? null : ecriture.value,
+    couleur: couleur.value,
+    couleur_hex: teinte.value,
     logo: p.personnalisable ? logo.value?.jeton ?? null : null,
     emplacement_logo: p.personnalisable && logo.value ? logo.value.emplacement : null,
     logo_vignette: p.personnalisable ? logo.value?.vignette ?? null : null,
@@ -269,7 +278,7 @@ function ajouterAuPanier() {
   ajoute.value = true
   ouvrirTiroir({ slug: p.slug, nom: p.nom, variante: variante.value?.libelle ?? null, quantite: Math.max(1, Math.round(quantite.value) || 1) })
 }
-watch([couleur, taille, quantite, personnalisation, logo, enTete, premierNumero], () => {
+watch([couleur, taille, quantite, personnalisation, fil, ecriture, logo, enTete, premierNumero], () => {
   ajoute.value = false
   erreur.value = ''
 })
@@ -324,7 +333,7 @@ const lienRetourEnStock = computed(() => {
 })
 const delai = computed(() => {
   const p = produit.value!
-  if (p.fabrique_sur_commande) return `${p.personnalisable ? 'Brodé' : 'Fabriqué'} pour vous à Bamako : comptez ${p.delai_jours} jours. La date exacte vous est donnée à la commande.`
+  if (p.fabrique_sur_commande) return `${grave.value ? 'Gravé' : p.personnalisable ? 'Brodé' : 'Fabriqué'} pour vous à Bamako : comptez ${p.delai_jours} jours. La date exacte vous est donnée à la commande.`
   if (phraseStock.value) return 'La date exacte de votre commande vous est donnée dans le panier.'
   return `En stock, ou sous ${p.delai_jours} jours. La date exacte vous est donnée dans le panier.`
 })
@@ -391,7 +400,7 @@ useHead(() => {
         </button>
         <template v-else-if="porte">
           <Mannequin
-            v-bind="porte" :genre="modele" :cadrage="cadrage" :libelle="libellePorte" :nom="produit.personnalisable ? personnalisation : null"
+            v-bind="porte" :genre="modele" :cadrage="cadrage" :libelle="libellePorte" :nom="produit.personnalisable ? personnalisation : null" :fil="fil" :ecriture="ecriture"
             :logo="produit.personnalisable ? logo?.apercu : null" :emplacement="logo?.emplacement"
           />
           <ChoixGenre v-if="!modele" class="genre" />
@@ -497,12 +506,10 @@ useHead(() => {
             :disponibles="produit.tailles.filter(tailleDisponible)" @choisir="(t: string) => (taille = t)"
           />
 
-          <div v-if="produit.personnalisable" class="champ">
-            <label for="personnalisation">Texte à broder (facultatif)</label>
-            <input id="personnalisation" v-model="personnalisation" maxlength="60" placeholder="Aminata Traoré, sage-femme">
-            <span v-if="nomRepris && personnalisation === nomBrode" class="aide">Repris de l'accueil. Effacez-le si vous ne voulez pas de broderie.</span>
-            <span class="aide">Nom et fonction, affichés sur le mannequin. Nous vérifions l'orthographe avec vous avant de broder. <NuxtLink to="/broderie">En savoir plus</NuxtLink></span>
-          </div>
+          <TexteABroder v-if="produit.personnalisable" v-model:texte="personnalisation" v-model:fil="fil" v-model:ecriture="ecriture" prefixe="texte" :tissu="teinte" :grave="grave">
+            <p v-if="nomRepris && personnalisation === nomBrode" class="aide">Repris de l'accueil. Effacez-le si vous ne voulez pas de {{ grave ? 'gravure' : 'broderie' }}.</p>
+            <p class="aide">Nous vérifions l'orthographe avec vous avant de {{ grave ? 'graver' : 'broder' }}. <NuxtLink to="/broderie">En savoir plus</NuxtLink></p>
+          </TexteABroder>
           <ChoixLogo v-if="produit.personnalisable" v-model="logo" :dessin="dessinVisible" />
 
           <div v-if="produit.en_tete && enTetesGardes.length" class="en-tetes-gardes">

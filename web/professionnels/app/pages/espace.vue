@@ -68,6 +68,11 @@ async function enregistrer() {
           <a v-if="espace?.lien_telegram" :href="espace.lien_telegram" target="_blank" rel="noopener" class="carte"><strong>Groupe Telegram</strong><span class="aide">Ce lien est pour vous : ne le partagez pas</span></a>
         </nav>
 
+        <template v-if="profil.statut === 'valide'">
+          <MaCarte :key="profil.nom + profil.metier" />
+          <JeChercheUnPoste :profil="profil" :agir="agir" :envoi="envoi" />
+        </template>
+
         <section v-if="profil.statut === 'valide'" class="carte bloc" aria-labelledby="titre-prix">
           <h2 id="titre-prix">Le prix professionnel chez Bibou</h2>
           <template v-if="prixPro">
@@ -91,7 +96,12 @@ async function enregistrer() {
             <p class="aide">
               Alertes : {{ [profil.alertes_emploi ? 'emplois' : '', profil.alertes_formation ? 'formations' : ''].filter(Boolean).join(' et ') || 'aucune' }}.
             </p>
-            <button type="button" class="bouton bouton-secondaire" @click="modifie = true">Modifier ma fiche</button>
+            <p v-if="espace?.changement?.statut === 'en_attente'" class="alerte alerte-info">Votre nouveau diplôme ({{ nomMetier(espace.changement.metier) }}) est en cours de vérification.</p>
+            <p v-else-if="espace?.changement" class="alerte alerte-info">Votre nouveau diplôme n'a pas été accepté : {{ espace.changement.motif }}</p>
+            <div class="boutons">
+              <button type="button" class="bouton bouton-secondaire" @click="modifie = true">Modifier ma fiche</button>
+              <NuxtLink v-if="profil.statut === 'valide' && espace?.depots_ouverts" to="/demande" class="bouton bouton-discret">Changer de métier ou de nom</NuxtLink>
+            </div>
           </template>
           <form v-else @submit.prevent="enregistrer">
             <div class="champ"><label for="lieu">Lieu de travail</label><input id="lieu" v-model="lieu.lieu_travail" required minlength="2" maxlength="160"></div>

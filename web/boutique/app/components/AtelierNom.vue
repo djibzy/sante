@@ -65,11 +65,11 @@ onMounted(() => {
       <div class="champs">
         <div>
           <label for="atelier-nom">Votre nom</label>
-          <input id="atelier-nom" v-model="ecrit.nom" type="text" :maxlength="NOM_MAX" autocomplete="name" placeholder="Aminata Traoré">
+          <input id="atelier-nom" v-model="ecrit.nom" type="text" :maxlength="SIGNES_PAR_LIGNE" autocomplete="name" placeholder="Aminata Traoré">
         </div>
         <div>
           <label for="atelier-fonction">Votre fonction</label>
-          <input id="atelier-fonction" v-model="ecrit.fonction" type="text" :maxlength="FONCTION_MAX" autocomplete="organization-title" placeholder="Sage-femme">
+          <input id="atelier-fonction" v-model="ecrit.fonction" type="text" :maxlength="SIGNES_PAR_LIGNE" autocomplete="organization-title" placeholder="Sage-femme">
         </div>
       </div>
       <div v-if="choisie" class="options">

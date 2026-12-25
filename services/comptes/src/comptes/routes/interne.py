@@ -18,7 +18,7 @@ from uuid import UUID
 import httpx
 from fastapi import APIRouter, Depends, Header, HTTPException, Request, status
 from pydantic import BaseModel, Field
-from sqlalchemy import func, select
+from sqlalchemy import any_, func, literal, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from comptes import groupes
@@ -279,6 +279,38 @@ async def changer_role(
         telephone=utilisateur.telephone,
         roles=list(utilisateur.roles),
     )
+
+
+@routeur.get(
+    "/roles",
+    summary="Les comptes qui portent les rôles d'équipe du service appelant",
+    dependencies=[Depends(service_reconnu)],
+)
+async def lister_roles(
+    source: str, session: AsyncSession = Depends(session_db)
+) -> list[CompteEquipe]:
+    """Y compris les personnes nommées par une commande du serveur. Seulement les rôles de ce
+    service : ni « admin », ni ceux d'un autre produit."""
+    delegues = ROLES_DELEGUES.get(source, frozenset())
+    if not delegues:
+        return []
+    comptes = await session.scalars(
+        select(Utilisateur)
+        .where(
+            or_(*(literal(role) == any_(Utilisateur.roles) for role in sorted(delegues))),
+            Utilisateur.est_actif.is_(True),
+        )
+        .order_by(Utilisateur.id)
+    )
+    return [
+        CompteEquipe(
+            compte_id=c.id,
+            nom=c.nom,
+            telephone=c.telephone,
+            roles=[r for r in c.roles if r in delegues],
+        )
+        for c in comptes
+    ]
 
 
 class PrixProfessionnel(BaseModel):

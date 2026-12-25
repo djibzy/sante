@@ -16,6 +16,7 @@ const debut = computed(() => props.formation.debut_le && jourEtMois(props.format
     </div>
     <div class="cote">
       <EtatFormation :etat="formation.etat" />
+      <span v-if="formation.mise_en_avant" class="payee">Annonce payée</span>
       <strong v-if="nomCout(formation.cout_fcfa)">{{ nomCout(formation.cout_fcfa) }}</strong>
       <span v-if="precision(formation)" class="aide">{{ precision(formation) }}</span>
     </div>
@@ -33,6 +34,7 @@ h3 { margin: 0 0 4px; font-size: 1.3rem; line-height: 1.2; overflow-wrap: anywhe
 h3 a { color: var(--texte); text-decoration-color: #c9b896; text-underline-offset: 4px; }
 h3 a:hover { color: var(--primaire-fonce); }
 .cote { grid-column: 2; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; }
+.payee { padding: 2px 10px; border: 1.5px solid var(--texte-doux); border-radius: 999px; font-size: 0.85rem; font-weight: 650; }
 .cote strong { font-size: 1.1rem; }
 @media (min-width: 760px) {
   .ligne { grid-template-columns: 92px minmax(0, 1fr) 250px; gap: 8px 28px; padding: 26px 0; }

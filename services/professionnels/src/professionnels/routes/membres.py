@@ -8,7 +8,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request, status
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from professionnels import acces
+from professionnels import acces, effectif
 from professionnels.models import MembreEquipe
 from professionnels.routes import GESTION, parametres, tracer
 from professionnels.schemas import MembreVue, NouveauMembre
@@ -63,8 +63,12 @@ def _refuser_soi_meme(telephone: str, principal: Principal) -> None:
 
 @routeur.get("", summary="Les personnes de l'équipe")
 async def lister(
-    _: Principal = Depends(GESTION), session: AsyncSession = Depends(session_db)
+    request: Request,
+    _: Principal = Depends(GESTION),
+    session: AsyncSession = Depends(session_db),
 ) -> list[MembreVue]:
+    """Y compris celles nommées par une commande du serveur : la liste se relit dans Comptes."""
+    await effectif.actualiser(session, parametres(request))
     lignes = await session.scalars(
         select(MembreEquipe).order_by(MembreEquipe.role, MembreEquipe.nom, MembreEquipe.id)
     )

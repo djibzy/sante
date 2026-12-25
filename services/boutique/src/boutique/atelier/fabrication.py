@@ -30,6 +30,8 @@ async def creer_ordres(
                 poste=produit.poste_atelier,
                 libelle=ligne.libelle,
                 personnalisation=ligne.personnalisation,
+                fil=ligne.fil,
+                ecriture=ligne.ecriture,
                 logo=ligne.logo,
                 emplacement_logo=ligne.emplacement_logo,
                 quantite=ligne.quantite,

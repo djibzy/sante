@@ -16,6 +16,7 @@ class OrdreVue(BaseModel):
     poste: str
     libelle: str
     personnalisation: str | None
+    finition: str | None = Field(None, description="Fil et écriture choisis par le client")
     logo: str | None = Field(
         None, description="Emplacement du logo du client, s'il y en a un (image : …/logo)"
     )

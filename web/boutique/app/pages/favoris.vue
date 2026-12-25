@@ -3,6 +3,7 @@ import type { PageProduits } from '~/types/catalogue'
 
 useSeoMeta({ title: 'Mes favoris', robots: 'noindex' })
 const { slugs } = useFavoris()
+const { utilisateur } = useSession()
 const { appeler } = useApiBoutique()
 const page = ref<PageProduits | null>(null)
 const monte = ref(false)
@@ -26,7 +27,10 @@ const produits = computed(() => {
 
 <template>
   <section class="conteneur">
-    <EnteteListe titre="Mes favoris" description="Gardés sur cet appareil, pour comparer ou commander plus tard." />
+    <EnteteListe titre="Mes favoris" :description="monte && utilisateur ? 'Gardés avec votre compte : vous les retrouvez sur tous vos appareils.' : 'Gardés sur cet appareil, pour comparer ou commander plus tard.'" />
+    <p v-if="monte && !utilisateur && slugs.length" class="aide">
+      <NuxtLink :to="{ path: '/connexion', query: { retour: '/favoris' } }">Connectez-vous</NuxtLink> pour les retrouver sur vos autres appareils.
+    </p>
     <p v-if="!monte" class="aide">Chargement…</p>
     <div v-else-if="!slugs.length" class="carte vide">
       <p>Touchez le cœur d'une tenue pour la retrouver ici.</p>

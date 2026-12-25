@@ -2,6 +2,8 @@
 import type { SaisieAnnonce } from '~/types/professionnels'
 
 // Le formulaire d'une annonce, pour un professionnel qui propose et pour la gestion qui publie.
+// `typeFixe` : une annonce déjà envoyée, ou celle d'un employeur, garde son type.
+defineProps<{ typeFixe?: boolean }>()
 const annonce = defineModel<SaisieAnnonce>({ required: true })
 const emploi = computed(() => annonce.value.type === 'emploi')
 const limiteRequise = computed(() => emploi.value || annonce.value.inscriptions_ouvertes)
@@ -14,7 +16,7 @@ const pasOuvertes = computed({
 <template>
   <div>
     <div class="grille-champs">
-      <div class="champ">
+      <div v-if="!typeFixe" class="champ">
         <label for="type">Type d'annonce</label>
         <select id="type" v-model="annonce.type">
           <option value="emploi">Offre d'emploi</option>
@@ -45,6 +47,7 @@ const pasOuvertes = computed({
       <label class="case"><input v-model="annonce.en_ligne" type="checkbox"> <span>On peut la suivre en ligne</span></label>
       <label class="case"><input v-model="pasOuvertes" type="checkbox"> <span>Les inscriptions ne sont pas encore ouvertes<br><span class="aide">Elle paraîtra avec la mention « Bientôt ».</span></span></label>
       <label class="case"><input v-model="annonce.publique" type="checkbox"> <span>La montrer à tout le monde, dans le catalogue public<br><span class="aide">Le contact écrit plus bas sera visible de tous. Décochée, seuls les professionnels vérifiés la voient.</span></span></label>
+      <label v-if="annonce.publique" class="case"><input v-model="annonce.inscription_ici" type="checkbox"> <span>Recevoir les inscriptions sur ce site<br><span class="aide">Un court formulaire demande le nom et le numéro. Vous lisez la liste ici.</span></span></label>
     </template>
     <div class="champ"><label for="description">Description</label><textarea id="description" v-model="annonce.description" rows="6" required minlength="10" maxlength="4000" /></div>
     <div class="champ"><label for="contact">Comment répondre</label><input id="contact" v-model="annonce.contact" required minlength="4" maxlength="200" placeholder="Téléphone, adresse électronique ou lieu de dépôt"></div>

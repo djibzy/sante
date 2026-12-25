@@ -17,6 +17,7 @@ interface Code {
   est_actif: boolean
   utilisations: number
   remises: number
+  origine: 'equipe' | 'parrainage' | 'recompense' // équipe, code de parrainage d'un client, ou son remerciement
 }
 
 const { appeler } = useApiBoutique()
@@ -77,6 +78,17 @@ async function basculer(code: Code) {
   }
 }
 
+// Une date à venir : le formulaire est rempli, il reste à vérifier et à créer.
+function preparer(offre: { code: string, libelle: string, debut: string, fin: string }) {
+  Object.assign(nouveau, vierge(), offre)
+  message.value = ''
+  document.getElementById('code')?.focus()
+}
+const ORIGINES: Record<string, string> = { parrainage: 'Code d\'un client qui parraine', recompense: 'Remerciement d\'un parrain' }
+const avecParrainage = ref(false)
+const affiches = computed(() => codes.value.filter(c => avecParrainage.value || !ORIGINES[c.origine]))
+const deParrainage = computed(() => codes.value.filter(c => ORIGINES[c.origine]).length)
+
 const reduction = (c: Pick<Code, 'nature' | 'valeur'>) => (c.nature === 'pourcentage' ? `${c.valeur} %` : formaterFcfa(c.valeur))
 function etat(c: Code): { texte: string, classe: string } {
   const aujourdHui = new Date().toISOString().slice(0, 10)
@@ -98,6 +110,8 @@ watch(verifie, () => { if (autorise.value) void charger() }, { immediate: true }
         Le client saisit le code au panier : la réduction porte sur les articles, jamais sur la livraison. Une commande
         annulée rend le code.
       </p>
+
+      <DatesAVenir @preparer="preparer" />
 
       <form class="carte creation" @submit.prevent="creer">
         <h2>Nouveau code</h2>
@@ -147,13 +161,15 @@ watch(verifie, () => { if (autorise.value) void charger() }, { immediate: true }
       </form>
 
       <p v-if="erreur" class="alerte alerte-erreur" role="alert">{{ erreur }}</p>
+      <label v-if="deParrainage" class="case"><input v-model="avecParrainage" type="checkbox"> Montrer aussi les {{ deParrainage }} codes de parrainage</label>
       <ul class="liste">
-        <li v-for="c in codes" :key="c.id" class="carte code">
+        <li v-for="c in affiches" :key="c.id" class="carte code">
           <div class="tete">
             <strong class="valeur-code">{{ c.code }}</strong>
             <span :class="etat(c).classe">{{ etat(c).texte }}</span>
           </div>
           <p>{{ c.libelle }}</p>
+          <p v-if="ORIGINES[c.origine]" class="aide">{{ ORIGINES[c.origine] }}</p>
           <p class="aide">
             {{ reduction(c) }} sur les articles<template v-if="c.minimum"> dès {{ formaterFcfa(c.minimum) }}</template>
             · du {{ formaterDate(c.debut) }}<template v-if="c.fin"> au {{ formaterDate(c.fin) }}</template>

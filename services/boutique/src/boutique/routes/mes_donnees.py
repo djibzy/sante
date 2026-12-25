@@ -21,7 +21,16 @@ from boutique.commandes.cycle import Statut
 from boutique.commandes.vues import vue_client
 from boutique.entretien import anonymiser, effacer_messages, supprimer_images
 from boutique.messagerie.etats import Auteur
-from boutique.models import Avis, Commande, Facture, JournalAudit, Message, Produit
+from boutique.models import (
+    Avis,
+    CodePromo,
+    Commande,
+    Facture,
+    Favori,
+    JournalAudit,
+    Message,
+    Produit,
+)
 from socle.audit import journaliser
 from socle.db import session_db
 from socle.limites import LimiteDebit
@@ -79,6 +88,13 @@ async def mes_donnees(
         .where(Message.commande_id.in_(references), Message.retire_le.is_(None))
         .order_by(Message.cree_le)
     )
+    favoris = await session.scalars(
+        select(Produit.nom)
+        .join(Favori, Favori.produit_id == Produit.id)
+        .where(Favori.client_id == principal.id)
+        .order_by(Favori.rang)
+    )
+    codes = await session.scalars(select(CodePromo).where(CodePromo.client_id == principal.id))
     return {
         "service": "boutique",
         "exporte_le": datetime.now(UTC).isoformat(),
@@ -95,6 +111,8 @@ async def mes_donnees(
             }
             for m in messages
         ],
+        "favoris": list(favoris),
+        "parrainage": [{"code": c.code, "origine": c.origine} for c in codes],
         "avis": [
             {
                 "produit": nom,
@@ -154,6 +172,13 @@ async def oublier(
         # les propositions acceptées, qui font partie de la commande.
         _, autres = await effacer_messages(session, facturees, garder_les_accords=True)
         fichiers += autres
+    await session.execute(delete(Favori).where(Favori.client_id == principal.id))
+    # Ses codes de parrainage s'arrêtent, sans plus rien qui le désigne.
+    await session.execute(
+        update(CodePromo)
+        .where(CodePromo.client_id == principal.id)
+        .values(client_id=None, telephone=None, est_actif=False)
+    )
     bilan = BilanOubli(
         commandes_anonymisees=len(toutes) - len(facturees),
         commandes_detachees=len(facturees),

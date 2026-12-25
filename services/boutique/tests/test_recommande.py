@@ -44,6 +44,8 @@ async def test_les_articles_reviennent_au_panier(client: AsyncClient) -> None:
             "variante_id": m["id"],
             "quantite": 1,
             "personnalisation": "Awa T. Infirmière",  # même broderie
+            "fil": None,
+            "ecriture": None,
             "slug": "blouse-medicale-brodee",
             "nom": blouse["nom"],
             "variante": m["libelle"],
@@ -57,6 +59,8 @@ async def test_les_articles_reviennent_au_panier(client: AsyncClient) -> None:
             "variante_id": None,
             "quantite": 2,
             "personnalisation": None,
+            "fil": None,
+            "ecriture": None,
             "slug": "kit-hygiene",
             "nom": kit["nom"],
             "variante": None,

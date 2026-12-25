@@ -17,6 +17,7 @@ defineProps<{ annonce: Annonce }>()
       <template v-if="annonce.fin_le"><dt>Fin</dt><dd>{{ formaterDate(annonce.fin_le) }}</dd></template>
       <template v-if="annonce.date_limite"><dt>Répondre avant le</dt><dd>{{ formaterDate(annonce.date_limite) }}</dd></template>
       <template v-if="!annonce.inscriptions_ouvertes"><dt>Inscriptions</dt><dd>Pas encore ouvertes</dd></template>
+      <template v-if="annonce.inscription_ici && annonce.publique"><dt>S'inscrire</dt><dd><NuxtLink :to="`/formations/${annonce.id}`">Par le formulaire du catalogue</NuxtLink></dd></template>
       <template v-if="annonce.lien"><dt>Site</dt><dd class="texte-libre"><a :href="annonce.lien" target="_blank" rel="noopener">{{ annonce.lien }}</a></dd></template>
       <dt>Contact</dt><dd class="texte-libre">{{ annonce.contact }}</dd>
       <template v-if="annonce.metiers.length"><dt>Pour</dt><dd>{{ annonce.metiers.map(nomMetier).join(' ; ') }}</dd></template>

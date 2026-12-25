@@ -2,7 +2,7 @@ import type { Chiffrage, Zone } from '~/types/commandes'
 
 /** Prix du panier recalculés par le serveur à chaque changement (panier ou livraison). */
 export function useChiffrage() {
-  const { demande, livraison, codePromo } = usePanier()
+  const { demande, livraison, codePromo, carteCadeau } = usePanier()
   const { appeler } = useApiBoutique()
   const { requete } = useApercu()
   const chiffrage = ref<Chiffrage | null>(null)
@@ -25,6 +25,7 @@ export function useChiffrage() {
           lignes: demande.value,
           livraison: { mode: livraison.value.mode, zone_id: livraison.value.zone_id },
           code_promo: codePromo.value || null,
+          carte_cadeau: carteCadeau.value || null,
         },
       })
       erreur.value = ''
@@ -41,7 +42,7 @@ export function useChiffrage() {
     } catch {
       zones.value = []
     }
-    watch([demande, () => livraison.value.mode, () => livraison.value.zone_id, codePromo], () => {
+    watch([demande, () => livraison.value.mode, () => livraison.value.zone_id, codePromo, carteCadeau], () => {
       clearTimeout(minuterie)
       minuterie = setTimeout(recalculer, 250)
     }, { immediate: true, deep: true })
