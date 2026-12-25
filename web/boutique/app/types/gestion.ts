@@ -55,3 +55,43 @@ export interface RayonGestion {
   position: number
   est_actif: boolean
 }
+
+/** Un article du fichier Excel importé, tel qu'il sera enregistré. */
+export interface ArticleApercu {
+  nom: string
+  lignes: number[]
+  action: 'nouveau' | 'modifie' | 'inchange' | 'erreur'
+  rayon: string | null
+  prix: number | null
+  couleurs: string[]
+  tailles: string[]
+  changements: string[]
+  erreurs: string[]
+  alertes: string[]
+  vignettes: string[]
+  fichiers: string[]
+  liens: number
+}
+
+export interface ApercuImport {
+  import_id: string
+  articles: ArticleApercu[]
+  erreurs: string[]
+}
+
+export interface PhotoAEnvoyer {
+  produit_id: string
+  nom: string
+  couleur: string | null
+  fichier: string | null
+  lien: string | null
+}
+
+export interface ResultatImport {
+  crees: number
+  modifies: number
+  laisses: number
+  photos: number
+  alertes: string[]
+  a_envoyer: PhotoAEnvoyer[]
+}
