@@ -4,6 +4,8 @@ import type { Zone } from '~/types/commandes'
 // Retrait gratuit à la boutique, ou livraison dans une zone desservie (frais affichés).
 const props = defineProps<{ zones: Zone[]; adresseRequise?: boolean, cadeau?: boolean }>()
 const { livraison } = usePanier()
+const choisie = computed(() => props.zones.find(z => z.id === livraison.value.zone_id) ?? null)
+const enRegion = computed(() => props.zones.some(z => z.payee_d_avance))
 const { adresse, horaires } = useRuntimeConfig().public
 watch(() => livraison.value.mode, (mode) => {
   if (mode === 'livraison' && !livraison.value.zone_id) livraison.value.zone_id = props.zones[0]?.id ?? null
@@ -22,7 +24,7 @@ watch(() => livraison.value.mode, (mode) => {
     </label>
     <label class="option" :class="{ actif: livraison.mode === 'livraison' }">
       <input v-model="livraison.mode" type="radio" value="livraison" :disabled="!zones.length">
-      <span><strong>Livraison</strong><small>Bamako et environs</small></span>
+      <span><strong>Livraison</strong><small>{{ enRegion ? 'Bamako, environs et régions' : 'Bamako et environs' }}</small></span>
     </label>
     <template v-if="livraison.mode === 'livraison'">
       <div class="champ">
@@ -32,6 +34,10 @@ watch(() => livraison.value.mode, (mode) => {
             {{ z.nom }} – {{ formaterFcfa(z.frais) }}
           </option>
         </select>
+        <p v-if="choisie && (choisie.payee_d_avance || choisie.precisions)" class="aide regle-zone">
+          {{ choisie.precisions }}
+          <template v-if="choisie.payee_d_avance">Le colis part une fois la commande payée : en ligne, par transfert ou à la boutique.</template>
+        </p>
       </div>
       <div v-if="adresseRequise" class="champ">
         <label for="adresse">{{ cadeau ? 'Adresse où remettre le cadeau' : 'Adresse' }}</label>
@@ -53,4 +59,5 @@ legend { font-weight: 700; margin-bottom: 8px; }
 .option strong, .option small { display: block; }
 .option small { color: var(--texte-doux); }
 .champ { margin: 4px 0 0; }
+.regle-zone { margin: 6px 0 0; }
 </style>

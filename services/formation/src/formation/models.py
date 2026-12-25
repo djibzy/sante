@@ -17,6 +17,7 @@ from sqlalchemy import (
     Identity,
     Index,
     Integer,
+    LargeBinary,
     MetaData,
     SmallInteger,
     String,
@@ -73,6 +74,18 @@ class StatutProposition(StrEnum):
     EN_ATTENTE = "en_attente"
     RETENUE = "retenue"
     REFUSEE = "refusee"
+
+
+class StatutDeclaration(StrEnum):
+    EN_ATTENTE = "en_attente"
+    CONFIRMEE = "confirmee"
+    REFUSEE = "refusee"
+
+
+class StatutFiche(StrEnum):
+    BROUILLON = "brouillon"
+    RELUE = "relue"
+    PUBLIEE = "publiee"
 
 
 class GenreStaff(StrEnum):
@@ -188,12 +201,18 @@ class Promotion(IdMixin, HorodatageMixin, Base):
     abonnement_id: Mapped[UUID | None] = mapped_column(
         ForeignKey("abonnements.id", ondelete="RESTRICT"), index=True
     )
+    # Fin d'année : la classe quitte la liste de l'équipe, ses étudiants peuvent encore réviser.
+    archivee_le: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     # Pour un pack seulement.
     titre: Mapped[str] = mapped_column(String(120), nullable=False, default="", server_default="")
     description: Mapped[str] = mapped_column(Text, nullable=False, default="", server_default="")
     prix_fcfa: Mapped[int | None] = mapped_column(Integer)
     duree_jours: Mapped[int | None] = mapped_column(Integer)
     comment_payer: Mapped[str] = mapped_column(Text, nullable=False, default="", server_default="")
+    # Jours offerts à chacun des deux quand un filleul paie. 0 : pas de parrainage.
+    jours_parrainage: Mapped[int] = mapped_column(
+        SmallInteger, nullable=False, default=0, server_default="0"
+    )
 
     abonnement: Mapped[Abonnement | None] = relationship(lazy="raise")
 
@@ -222,6 +241,17 @@ class Inscription(IdMixin, HorodatageMixin, Base):
     expire_le: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     notice_version: Mapped[str] = mapped_column(String(20), nullable=False)
     notice_acceptee_le: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    # Pack payant : les conditions de vente lues avant la demande.
+    conditions_acceptees_le: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # Dernière réponse envoyée : sert à relancer doucement les absents, sauf s'ils ont dit non.
+    active_le: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    relances: Mapped[bool] = mapped_column(nullable=False, default=True, server_default=true())
+    # Pack : le code que l'étudiant donne à un ami, et qui l'a invité.
+    code_parrain: Mapped[str | None] = mapped_column(String(12), unique=True)
+    parrain_id: Mapped[UUID | None] = mapped_column(
+        ForeignKey("inscriptions.id", ondelete="SET NULL"), index=True
+    )
+    parrainage_compte_le: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
     promotion: Mapped[Promotion] = relationship(lazy="raise")
 
@@ -271,6 +301,94 @@ class Paiement(IdMixin, Base):
     jours: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default="0")
     enregistre_le: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
     annule_le: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class DeclarationPaiement(IdMixin, Base):
+    """« J'ai payé » : l'étudiant donne la référence de son envoi ; l'équipe la compare à l'argent
+    reçu, puis confirme. Rien ne s'ouvre avant."""
+
+    __tablename__ = "declarations_paiement"
+    __table_args__ = (
+        CheckConstraint(f"moyen IN ({_valeurs(MoyenPaiement)})", name="moyen_valide"),
+        CheckConstraint(f"statut IN ({_valeurs(StatutDeclaration)})", name="statut_valide"),
+        Index(
+            "uq_declarations_paiement_en_attente",
+            "inscription_id",
+            unique=True,
+            postgresql_where=text("statut = 'en_attente'"),
+        ),
+    )
+
+    inscription_id: Mapped[UUID] = mapped_column(
+        ForeignKey("inscriptions.id", ondelete="CASCADE"), index=True, nullable=False
+    )
+    moyen: Mapped[str] = mapped_column(String(20), nullable=False)
+    reference: Mapped[str] = mapped_column(String(80), nullable=False)
+    statut: Mapped[str] = mapped_column(
+        String(20), nullable=False, default=StatutDeclaration.EN_ATTENTE
+    )
+    motif: Mapped[str] = mapped_column(String(300), nullable=False, default="", server_default="")
+    declaree_le: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+
+    inscription: Mapped[Inscription] = relationship(lazy="raise")
+
+
+class Facture(IdMixin, Base):
+    """Une facture remise à une école : son numéro et ses montants ne changent plus, même si
+    l'abonnement est modifié ensuite."""
+
+    __tablename__ = "factures"
+    __table_args__ = (UniqueConstraint("annee", "rang", name="uq_factures_numero"),)
+
+    abonnement_id: Mapped[UUID] = mapped_column(
+        ForeignKey("abonnements.id", ondelete="RESTRICT"), index=True, nullable=False
+    )
+    annee: Mapped[int] = mapped_column(SmallInteger, nullable=False)
+    rang: Mapped[int] = mapped_column(Integer, nullable=False)
+    emise_le: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    emetteur: Mapped[str] = mapped_column(Text, nullable=False)
+    ecole: Mapped[str] = mapped_column(String(160), nullable=False)
+    places: Mapped[int] = mapped_column(Integer, nullable=False)
+    prix_par_etudiant_fcfa: Mapped[int] = mapped_column(Integer, nullable=False)
+    fin: Mapped[date] = mapped_column(Date, nullable=False)
+
+    @property
+    def numero(self) -> str:
+        return f"YSF-{self.annee}-{self.rang:04d}"
+
+
+class Media(IdMixin, Base):
+    """Une image de question ou une explication parlée, réduites et sans métadonnée. Elles restent
+    dans la base : quelques dizaines de kilo-octets chacune, sauvegardées avec le reste."""
+
+    __tablename__ = "medias"
+
+    type_mime: Mapped[str] = mapped_column(String(40), nullable=False)
+    contenu: Mapped[bytes] = mapped_column(LargeBinary, nullable=False)
+    cree_le: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+
+
+class Fiche(IdMixin, HorodatageMixin, Base):
+    """Une fiche de cours courte. Comme les questions, elle ne paraît qu'une fois relue."""
+
+    __tablename__ = "fiches"
+    __table_args__ = (
+        CheckConstraint(f"statut IN ({_valeurs(StatutFiche)})", name="statut_valide"),
+    )
+
+    promotion_id: Mapped[UUID] = mapped_column(
+        ForeignKey("promotions.id", ondelete="CASCADE"), index=True, nullable=False
+    )
+    titre: Mapped[str] = mapped_column(String(160), nullable=False)
+    contenu: Mapped[str] = mapped_column(Text, nullable=False)
+    statut: Mapped[str] = mapped_column(String(20), nullable=False, default=StatutFiche.BROUILLON)
+    remarque: Mapped[str] = mapped_column(
+        String(500), nullable=False, default="", server_default=""
+    )
+    relue_par: Mapped[str] = mapped_column(
+        String(120), nullable=False, default="", server_default=""
+    )
+    relue_le: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 
 class Serie(IdMixin, HorodatageMixin, Base):
@@ -336,6 +454,36 @@ class Question(IdMixin, Base):
     # Positions des bonnes réponses dans « choix » ; il les faut toutes, et rien d'autre.
     bonnes: Mapped[list[int]] = mapped_column(ARRAY(SmallInteger), nullable=False)
     explication: Mapped[str] = mapped_column(Text, nullable=False, default="", server_default="")
+    # Pour la retrouver dans la réserve : « paludisme ».
+    theme: Mapped[str] = mapped_column(String(80), nullable=False, default="", server_default="")
+    # Cas pratique : les questions voisines qui ont le même texte en sont les étapes.
+    cas: Mapped[str] = mapped_column(Text, nullable=False, default="", server_default="")
+    image_id: Mapped[UUID | None] = mapped_column(
+        ForeignKey("medias.id", ondelete="SET NULL"), index=True
+    )
+    image_description: Mapped[str] = mapped_column(
+        String(300), nullable=False, default="", server_default=""
+    )
+    audio_id: Mapped[UUID | None] = mapped_column(  # l'explication dite en français
+        ForeignKey("medias.id", ondelete="SET NULL"), index=True
+    )
+    audio_bambara_id: Mapped[UUID | None] = mapped_column(
+        ForeignKey("medias.id", ondelete="SET NULL"), index=True
+    )
+    fiche_id: Mapped[UUID | None] = mapped_column(
+        ForeignKey("fiches.id", ondelete="SET NULL"), index=True
+    )
+    # Ce que le professionnel de santé demande de corriger, sur un brouillon.
+    remarque: Mapped[str] = mapped_column(
+        String(500), nullable=False, default="", server_default=""
+    )
+    # Retirée après publication : elle ne se pose plus et ne compte plus dans aucune note.
+    retiree_le: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    motif_retrait: Mapped[str] = mapped_column(
+        String(300), nullable=False, default="", server_default=""
+    )
+
+    fiche: Mapped[Fiche | None] = relationship(lazy="raise")
 
 
 class Tentative(IdMixin, Base):
@@ -364,6 +512,8 @@ class Tentative(IdMixin, Base):
     # Gardé quand la série est refaite. Vide tant qu'aucun passage n'est terminé.
     meilleur_score: Mapped[int | None] = mapped_column(Integer)
     duree_ms: Mapped[int] = mapped_column(nullable=False, default=0, server_default="0")
+    # Faite sans réseau : le même envoi reçu deux fois ne compte qu'une fois.
+    envoi_id: Mapped[UUID | None] = mapped_column(Uuid)
 
     reponses: Mapped[list["Reponse"]] = relationship(
         lazy="raise",
@@ -436,6 +586,9 @@ class Expose(IdMixin, HorodatageMixin, Base):
 
 class Orateur(Base):
     __tablename__ = "orateurs"
+    __table_args__ = (
+        CheckConstraint("note IS NULL OR note BETWEEN 0 AND 20", name="note_sur_vingt"),
+    )
 
     expose_id: Mapped[UUID] = mapped_column(
         ForeignKey("exposes.id", ondelete="CASCADE"), primary_key=True
@@ -443,6 +596,9 @@ class Orateur(Base):
     inscription_id: Mapped[UUID] = mapped_column(
         ForeignKey("inscriptions.id", ondelete="CASCADE"), primary_key=True, index=True
     )
+    # À chacun la sienne ; vide, la note de l'exposé vaut pour lui.
+    note: Mapped[int | None] = mapped_column(SmallInteger)
+    appreciation: Mapped[str] = mapped_column(Text, nullable=False, default="", server_default="")
 
     inscription: Mapped[Inscription] = relationship(lazy="raise")
 
@@ -636,6 +792,39 @@ class RappelEnvoye(Base):
 
     cle: Mapped[str] = mapped_column(String(120), primary_key=True)
     envoye_le: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+
+
+class Activite(Base):
+    """Les semaines (leur lundi) où un étudiant a travaillé : rien sur ce qu'il a fait. On y lit
+    combien reviennent la troisième semaine."""
+
+    __tablename__ = "activites"
+
+    inscription_id: Mapped[UUID] = mapped_column(
+        ForeignKey("inscriptions.id", ondelete="CASCADE"), primary_key=True
+    )
+    semaine: Mapped[date] = mapped_column(Date, primary_key=True, index=True)
+
+
+class Reglages(Base):
+    """Ce que l'équipe écrit elle-même, sans toucher au code. Une seule ligne."""
+
+    __tablename__ = "reglages"
+    __table_args__ = (CheckConstraint("id = 1", name="une_seule_ligne"),)
+
+    id: Mapped[int] = mapped_column(SmallInteger, primary_key=True, autoincrement=False, default=1)
+    # Page « Vos données ».
+    responsable: Mapped[str] = mapped_column(Text, nullable=False, default="", server_default="")
+    contact: Mapped[str] = mapped_column(Text, nullable=False, default="", server_default="")
+    conservation: Mapped[str] = mapped_column(Text, nullable=False, default="", server_default="")
+    # Sans elles, aucun pack payant ne se met en vente.
+    conditions_vente: Mapped[str] = mapped_column(
+        Text, nullable=False, default="", server_default=""
+    )
+    # En tête des devis et des factures : nom, adresse, numéros officiels.
+    emetteur: Mapped[str] = mapped_column(Text, nullable=False, default="", server_default="")
+    # Le programme des rappels écrit ici à chaque passage : arrêté, cela se voit.
+    rappels_passes_le: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 
 class JournalAudit(JournalAuditMixin, Base):

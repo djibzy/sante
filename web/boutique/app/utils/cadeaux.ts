@@ -30,6 +30,18 @@ export const COFFRETS: Coffret[] = [
   { cle: 'grand-coffret', nom: 'Le grand coffret', texte: 'Tout ce qui sert chaque jour : calot brodé, montre, trousse et badge.', teinte: 'lilas', articles: ['calot-brode', 'montre-infirmiere', 'trousse-du-soignant', 'badge-porte-nom'] },
 ]
 
+/** Ce que l'équipe a écrit dans la gestion : une clé remplace un coffret du site, ou le cache. */
+export interface CoffretEcrit extends Omit<Coffret, 'cle'> { id: string, cle: string | null, position: number, est_visible: boolean }
+export interface CoffretsEcrits { coffrets: CoffretEcrit[], masques: string[] }
+export function coffretsAOffrir(ecrits: CoffretsEcrits | null | undefined): Coffret[] {
+  const liste = ecrits?.coffrets ?? []
+  const duSite = COFFRETS.filter(c => !ecrits?.masques.includes(c.cle)).map((c) => {
+    const nouveau = liste.find(e => e.cle === c.cle)
+    return nouveau ? { ...nouveau, cle: c.cle } : c
+  })
+  return [...duSite, ...liste.filter(e => !COFFRETS.some(c => c.cle === e.cle)).map(e => ({ ...e, cle: e.cle ?? e.id }))]
+}
+
 export interface FamilleCadeau { cle: string, nom: string, formes: string[], teinte: string }
 export const FAMILLES_CADEAUX: FamilleCadeau[] = [
   { cle: 'calots', nom: 'Calots', formes: ['calot'], teinte: 'rose' },

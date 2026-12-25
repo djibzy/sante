@@ -17,7 +17,7 @@ from formation.models import (
     TypeSerie,
 )
 
-NOTICE_VERSION = "2026-12-3"
+NOTICE_VERSION = "2026-12-4"
 
 
 def _texte(minimum: int, maximum: int) -> StringConstraints:
@@ -64,12 +64,20 @@ class ModificationPack(BaseModel):
     prix_fcfa: Fcfa | None = None
     duree_jours: int | None = Field(default=None, ge=1, le=730)
     comment_payer: Annotated[str, _texte(0, 1000)] | None = None
+    jours_parrainage: int | None = Field(default=None, ge=0, le=90)
     est_ouverte: bool | None = None
 
 
 class ModificationPromotion(BaseModel):
+    """École, filière, année et classe : pour une classe seulement."""
+
+    ecole: Annotated[str, _texte(2, 160)] | None = None
+    filiere: Annotated[str, _texte(2, 120)] | None = None
+    annee: int | None = Field(default=None, ge=1, le=3)
+    classe: Annotated[str, _texte(0, 60)] | None = None
     lien_telegram: LienTelegram | None = None
     est_ouverte: bool | None = None
+    archivee: bool | None = None
 
 
 class PromotionVue(Vue):
@@ -92,6 +100,7 @@ class PackVue(Vue):
     description: str
     prix_fcfa: int
     duree_jours: int
+    jours_parrainage: int
     examens: int = 0
     questions: int = 0
     extraits: int = 0
@@ -102,12 +111,15 @@ class PromotionEquipe(PromotionVue):
     prix_fcfa: int | None
     duree_jours: int | None
     comment_payer: str
+    jours_parrainage: int
     abonnement_id: UUID | None
+    archivee_le: datetime | None
     code: str
     lien_telegram: str
     est_ouverte: bool
     en_attente: int = 0
     acceptes: int = 0
+    declarations: int = 0  # paiements déclarés, à vérifier
 
 
 class DemandeInscription(BaseModel):
@@ -119,6 +131,45 @@ class DemandeInscription(BaseModel):
 class DemandePack(BaseModel):
     pseudonyme: Annotated[str, _texte(2, 40)]
     accepte_notice: bool
+    accepte_conditions: bool = False
+    code_parrain: Annotated[str, _texte(0, 20)] = ""
+
+
+MoyenDistance = Literal["orange_money", "moov_money", "wave", "virement"]
+
+
+class SaisieDeclaration(BaseModel):
+    moyen: MoyenDistance
+    reference: Annotated[str, _texte(4, 80)]
+
+
+class DeclarationVue(Vue):
+    id: UUID
+    moyen: str
+    reference: str
+    statut: str
+    motif: str
+    declaree_le: datetime
+
+
+class DeclarationEquipe(DeclarationVue):
+    inscription_id: UUID
+    nom: str
+
+
+class DecisionDeclaration(BaseModel):
+    confirmee: bool
+    motif: Annotated[str, _texte(0, 300)] = ""
+
+    @model_validator(mode="after")
+    def _expliquee(self) -> Self:
+        if not self.confirmee and len(self.motif) < 3:
+            raise ValueError("Dites à l'étudiant pourquoi")
+        return self
+
+
+class PreferencesInscription(BaseModel):
+    relances: bool
 
 
 class InscriptionVue(BaseModel):
@@ -132,6 +183,11 @@ class InscriptionVue(BaseModel):
     expire_le: datetime | None
     prix_fcfa: int | None
     comment_payer: str
+    relances: bool
+    archivee: bool  # une année terminée : on y révise encore
+    code_parrain: str  # vide sans parrainage, ou avant le premier paiement
+    jours_parrainage: int
+    declaration: DeclarationVue | None = None  # la dernière
 
 
 class InscriptionEquipe(Vue):
@@ -148,6 +204,29 @@ class InscriptionEquipe(Vue):
 
 class DecisionInscription(BaseModel):
     statut: StatutInscription
+
+
+class ListeClasse(BaseModel):
+    """La liste donnée par l'école. Elle sert à comparer, puis s'oublie : rien n'est enregistré."""
+
+    noms: list[Annotated[str, _texte(0, 200)]] = Field(max_length=1000)
+
+
+class Rapprochement(BaseModel):
+    inscription_id: UUID
+    nom: str
+    pseudonyme: str
+    trouve: str  # le nom de la liste, vide si personne ne ressemble
+    accord: Literal["exact", "proche", "absent"]
+
+
+class ResultatRapprochement(BaseModel):
+    demandes: list[Rapprochement]
+    sans_demande: list[str]
+
+
+class AcceptationGroupee(BaseModel):
+    inscriptions: list[UUID] = Field(min_length=1, max_length=1000)
 
 
 class NouveauPaiement(BaseModel):
@@ -187,6 +266,14 @@ class ResponsableVue(Vue):
     cree_le: datetime
 
 
+class FactureVue(Vue):
+    id: UUID
+    numero: str
+    emise_le: datetime
+    places: int
+    prix_par_etudiant_fcfa: int
+
+
 class AbonnementVue(BaseModel):
     id: UUID
     ecole: str
@@ -202,6 +289,7 @@ class AbonnementVue(BaseModel):
     promotions: list[PromotionVue]
     responsables: list[ResponsableVue]
     paiements: list[PaiementVue]
+    factures: list[FactureVue]
 
 
 class RattachementClasse(BaseModel):
@@ -244,6 +332,26 @@ class QuestionSaisie(BaseModel):
         return self
 
 
+class QuestionSerie(QuestionSaisie):
+    """Une question écrite par l'équipe : elle peut porter un thème, un cas, une image, un son."""
+
+    theme: Annotated[str, _texte(0, 80)] = ""
+    cas: Annotated[str, _texte(0, 2000)] = ""
+    image_id: UUID | None = None
+    image_description: Annotated[str, _texte(0, 300)] = ""
+    audio_id: UUID | None = None
+    audio_bambara_id: UUID | None = None
+    fiche_id: UUID | None = None
+
+    @model_validator(mode="after")
+    def _image_decrite(self) -> Self:
+        if self.image_id is None:
+            self.image_description = ""
+        elif len(self.image_description) < 3:
+            raise ValueError("Décrivez l'image pour qui ne la voit pas")
+        return self
+
+
 class SaisieSerie(BaseModel):
     type: TypeSerie
     titre: Annotated[str, _texte(3, 160)]
@@ -254,7 +362,7 @@ class SaisieSerie(BaseModel):
     duree_minutes: int | None = Field(default=None, ge=5, le=300)
     est_mensuelle: bool = False
     est_libre: bool = False
-    questions: list[QuestionSaisie] = Field(default=[], max_length=100)
+    questions: list[QuestionSerie] = Field(default=[], max_length=100)
 
     @model_validator(mode="after")
     def _coherente(self) -> Self:
@@ -279,6 +387,25 @@ class QuestionEquipe(Vue):
     choix: list[str]
     bonnes: list[int]
     explication: str
+    theme: str
+    cas: str
+    image_id: UUID | None
+    image_description: str
+    audio_id: UUID | None
+    audio_bambara_id: UUID | None
+    fiche_id: UUID | None
+    remarque: str
+    retiree_le: datetime | None
+    motif_retrait: str
+
+
+class QuestionReserve(QuestionEquipe):
+    """Une question déjà relue, à reprendre dans un nouvel exercice."""
+
+    serie: str
+    promotion: PromotionVue
+    reponses: int
+    reussite: int | None  # en pour cent
 
 
 class SerieResume(Vue):
@@ -307,6 +434,29 @@ class Publication(BaseModel):
     prevenus_par_telegram: int
 
 
+class RemarqueQuestion(BaseModel):
+    question_id: UUID
+    texte: Annotated[str, _texte(3, 500)]
+
+
+class RemarquesSerie(BaseModel):
+    remarques: list[RemarqueQuestion] = Field(min_length=1, max_length=100)
+
+
+class RetraitQuestion(BaseModel):
+    """Le motif est lu par les étudiants."""
+
+    motif: Annotated[str, _texte(3, 300)]
+    corriger: bool = False  # recopier la question dans un brouillon, à corriger puis à relire
+
+
+class Retrait(BaseModel):
+    serie: SerieEquipe
+    brouillon: SerieEquipe | None
+    notes_recalculees: int
+    prevenus_par_telegram: int
+
+
 class SerieEtudiant(SerieResume):
     nombre_questions: int
     etat: str  # a_venir | ouverte | commencee | terminee | fermee | verrouillee
@@ -314,21 +464,43 @@ class SerieEtudiant(SerieResume):
     meilleur_score: int | None = None
 
 
-class QuestionServie(BaseModel):
+class QuestionPosee(BaseModel):
+    """Ce que voit l'étudiant avant de répondre : jamais la bonne réponse."""
+
     id: UUID
-    rang: int
     enonce: str
     choix: list[str]
     plusieurs: bool
+    cas: str
+    image_id: UUID | None
+    image_description: str
+
+
+class QuestionServie(QuestionPosee):
+    rang: int
     secondes_restantes: float | None
 
 
-class Correction(BaseModel):
+class FicheLien(Vue):
+    id: UUID
+    titre: str
+
+
+class CorrigeQuestion(BaseModel):
     question_id: UUID
     enonce: str
     choix: list[str]
     bonnes: list[int]
     explication: str
+    cas: str
+    image_id: UUID | None
+    image_description: str
+    audio_id: UUID | None
+    audio_bambara_id: UUID | None
+    fiche: FicheLien | None
+
+
+class Correction(CorrigeQuestion):
     votre_choix: list[int]
     correcte: bool
     hors_delai: bool
@@ -351,11 +523,24 @@ class EnvoiReponse(BaseModel):
     choix: list[int] = Field(max_length=6)
 
 
-class QuestionExamen(BaseModel):
-    id: UUID
-    enonce: str
-    choix: list[str]
-    plusieurs: bool
+class QuestionHorsLigne(CorrigeQuestion):
+    image: str  # l'image elle-même (data:…) : il n'y aura pas de réseau pour la lire
+
+
+class PaquetHorsLigne(BaseModel):
+    """Un exercice entier avec ses corrections, gardé sur le téléphone."""
+
+    serie: SerieResume
+    promotion_id: UUID
+    questions: list[QuestionHorsLigne]
+
+
+class EnvoiHorsLigne(BaseModel):
+    envoi_id: UUID  # tiré par le téléphone : un second envoi ne compte pas deux fois
+    reponses: list[EnvoiReponse] = Field(min_length=1, max_length=100)
+
+
+class QuestionExamen(QuestionPosee):
     choisis: list[int]
 
 
@@ -372,20 +557,13 @@ class CopieExamen(BaseModel):
     se_refait: bool
 
 
-class QuestionRevision(BaseModel):
-    id: UUID
-    enonce: str
-    choix: list[str]
-    plusieurs: bool
-
-
 class EtatRevision(BaseModel):
     a_revoir: int  # dues maintenant
     nouvelles: int  # jamais vues en révision
     acquises: int  # justes au moins trois fois de suite
     total: int
     prochaine_le: datetime | None  # quand il n'y a plus rien à faire
-    question: QuestionRevision | None
+    question: QuestionPosee | None
 
 
 class CorrectionRevision(BaseModel):
@@ -393,11 +571,17 @@ class CorrectionRevision(BaseModel):
     revoir_le: datetime
 
 
+class QuestionRetiree(Vue):
+    enonce: str
+    motif_retrait: str
+
+
 class Resultat(BaseModel):
     serie: SerieResume
     total: int
     score: int
     corrections: list[Correction]
+    retirees: list[QuestionRetiree]
 
 
 class LigneClassement(BaseModel):
@@ -412,6 +596,8 @@ class LigneClassement(BaseModel):
 class Classement(BaseModel):
     quiz_comptes: int
     lignes: list[LigneClassement]
+    mois: str  # « 2027-01 », vide pour toute l'année
+    mois_disponibles: list[str]
 
 
 class CopieSerie(BaseModel):
@@ -429,15 +615,26 @@ class SaisieExpose(BaseModel):
     orateurs: list[UUID] = Field(default=[], max_length=10)  # inscriptions
 
 
-class NoteExpose(BaseModel):
+class NoteOrateur(BaseModel):
+    inscription_id: UUID
     note: int | None = Field(ge=0, le=20)
     appreciation: Annotated[str, _texte(0, 1000)] = ""
+
+
+class NoteExpose(BaseModel):
+    """La note de l'exposé, et s'il le faut une note à part pour certains orateurs."""
+
+    note: int | None = Field(ge=0, le=20)
+    appreciation: Annotated[str, _texte(0, 1000)] = ""
+    orateurs: list[NoteOrateur] = Field(default=[], max_length=10)
 
 
 class OrateurVue(BaseModel):
     inscription_id: UUID
     pseudonyme: str
-    nom: str = ""  # rempli pour la gestion seulement
+    nom: str = ""  # rempli, comme sa note, pour la gestion seulement
+    note: int | None = None
+    appreciation: str = ""
 
 
 class ExposeVue(BaseModel):
@@ -505,6 +702,98 @@ class ProgressionEtudiant(Progression):
     matricule: str
     nom: str
     pseudonyme: str
+
+
+class SaisieFiche(BaseModel):
+    titre: Annotated[str, _texte(3, 160)]
+    contenu: Annotated[str, _texte(20, 6000)]
+
+
+class RemarqueFiche(BaseModel):
+    texte: Annotated[str, _texte(3, 500)]
+
+
+class FicheResume(Vue):
+    id: UUID
+    titre: str
+
+
+class FicheEtudiant(FicheResume):
+    promotion_id: UUID
+    contenu: str
+    relue_par: str
+
+
+class FicheEquipe(FicheEtudiant):
+    statut: str
+    remarque: str
+    relue_le: datetime | None
+
+
+class MediaVue(Vue):
+    id: UUID
+    type_mime: str
+
+
+class ReglagesPublics(Vue):
+    responsable: str = ""
+    contact: str = ""
+    conservation: str = ""
+    conditions_vente: str = ""
+
+
+class SaisieReglages(BaseModel):
+    responsable: Annotated[str, _texte(0, 500)] = ""
+    contact: Annotated[str, _texte(0, 500)] = ""
+    conservation: Annotated[str, _texte(0, 1500)] = ""
+    conditions_vente: Annotated[str, _texte(0, 4000)] = ""
+    emetteur: Annotated[str, _texte(0, 800)] = ""
+
+
+class EtatBot(BaseModel):
+    """Ce qui empêche les messages de partir, dit en clair."""
+
+    regle: bool
+    joignable: bool
+    nom: str
+    rappels_passes_le: datetime | None
+    rappels_en_marche: bool
+
+
+class ReglagesEquipe(ReglagesPublics):
+    emetteur: str = ""
+    bot: EtatBot
+
+
+class EssaiBot(BaseModel):
+    recu: bool
+    message: str
+
+
+class SuiviPromotion(BaseModel):
+    promotion: PromotionVue
+    acceptes: int
+    actifs: int  # ont répondu dans les sept derniers jours
+    # Des étudiants dont la troisième semaine est finie, combien ont travaillé cette semaine-là.
+    troisieme_semaine: int
+    concernes: int
+
+
+class QuestionDifficile(BaseModel):
+    question_id: UUID
+    enonce: str
+    serie: str
+    promotion_id: UUID
+    reponses: int
+    reussite: int  # en pour cent
+
+
+class TableauDeBord(BaseModel):
+    promotions: list[SuiviPromotion]
+    questions_difficiles: list[QuestionDifficile]
+    demandes: int
+    declarations: int
+    a_relire: int
 
 
 class NouveauMembre(BaseModel):
@@ -675,6 +964,7 @@ class StaffEquipe(StaffVue):
     expose_id: UUID | None
     note: int | None
     appreciation: str
+    orateurs: list[OrateurVue]
     presents: int
     resultats: list[ResultatStaff]
 

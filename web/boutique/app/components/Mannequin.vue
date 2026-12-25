@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import type { CouleurFil, Ecriture } from '~/utils/broderie'
 import type { PieceHabillee } from '~/utils/formes'
 import type { Emplacement } from '~/utils/logos'
 import type { Cadrage, Genre } from '~/utils/mannequin'
@@ -18,6 +19,8 @@ const props = defineProps<{
   logo?: string | null
   emplacement?: Emplacement
   nom?: string | null
+  fil?: CouleurFil | null // sans lui, le plus lisible sur le tissu
+  ecriture?: Ecriture | null
   cadrage?: Cadrage // ce que la photo montre
 }>()
 const { genre: choisi } = useGenre()
@@ -67,15 +70,14 @@ const broderie = computed(() => {
   const repere = repereNom(porteur.value.forme, !!props.logo && (props.emplacement ?? 'poitrine') === 'poitrine')
   if (!repere) return null
   // Deux lignes au plus : le nom, puis ce qui suit la virgule (la fonction). Un nom long rapetisse.
-  const virgule = texte.indexOf(',')
-  const lignes = virgule > 0 ? [texte.slice(0, virgule).trim(), texte.slice(virgule + 1).trim()].filter(Boolean) : [texte]
+  const lignes = lignesBrodees(texte).filter(Boolean)
   const longueur = Math.max(...lignes.map((l, i) => l.length * (i ? 0.82 : 1)))
   return {
     lignes,
     x: repere.x,
     y: repere.y,
     taille: Math.min(1.75, repere.largeur / (0.52 * Math.max(longueur, 1))),
-    fil: estClaire(porteur.value.hex) ? '#1b1a4a' : '#ffffff',
+    fil: teinteDuFil(props.fil, porteur.value.hex),
   }
 })
 </script>
@@ -87,7 +89,7 @@ const broderie = computed(() => {
       <span v-for="p in fonds" :key="`${p.cle}-fond`" class="fond" :style="{ backgroundImage: `url('${dossier}/${p.forme}-fond.webp')` }" />
       <span v-for="p in pieces" :key="p.cle" class="vetement" :class="p.cle" :style="p.style" />
       <img v-if="styleLogo" :src="logo!" alt="" class="logo" :style="styleLogo">
-      <svg v-if="broderie" class="nom" viewBox="0 0 100 200" aria-hidden="true">
+      <svg v-if="broderie" class="nom" :class="`ecriture-${ecriture ?? 'classique'}`" viewBox="0 0 100 200" aria-hidden="true">
         <text
           v-for="(l, i) in broderie.lignes" :key="i" :x="broderie.x" :y="broderie.y * 2 + 0.6 + i * broderie.taille * 1.15"
           text-anchor="middle" :font-size="broderie.taille * (i ? 0.82 : 1)" :fill="broderie.fil"
@@ -108,7 +110,7 @@ const broderie = computed(() => {
 /* Sous une blouse ou un gilet ouvert, on ne voit du haut que le milieu, et ce qui dépasse en bas. */
 .superpose .haut { clip-path: polygon(43.5% 0, 56.5% 0, 58% 19.5%, 63% 25%, 63% 45%, 100% 45%, 100% 100%, 0 100%, 0 45%, 37% 45%, 37% 25%, 42% 19.5%); }
 .corps > .logo { object-fit: contain; }
-.nom { inset: 0; width: 100%; height: 100%; overflow: visible; font-family: Georgia, 'Times New Roman', serif; font-style: italic; }
+.nom { inset: 0; width: 100%; height: 100%; overflow: visible; }
 /* Le mur et le sol de la photo se prolongent quand le cadre est plus large qu'elle. */
 .mur-femme { background: linear-gradient(#cecac7, #cfcbc8 25%, #cecac6 50%, #ccc8c5 67%, #cac6c3 79%, #e0dcd9); }
 .mur-homme { background: linear-gradient(#cfc7bd, #ded5cd 25%, #e0d6ce 50%, #d8cfc7 67%, #dbd2c9 79%, #e3dbd4); }

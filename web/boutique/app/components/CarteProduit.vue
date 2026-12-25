@@ -14,7 +14,7 @@ const teinte = computed(() => props.produit.couleurs.find(c => c.hex)?.hex ?? TE
 const delai = computed(() => {
   const p = props.produit
   if (!p.vendable_en_ligne) return 'Par notre pharmacien partenaire'
-  if (p.fabrique_sur_commande) return p.personnalisable ? `Brodé pour vous en ${p.delai_jours} jours` : `Fabriqué en ${p.delai_jours} jours`
+  if (p.fabrique_sur_commande) return p.personnalisable ? `${seGrave(p.rayon_slug, p.slug) ? 'Gravé' : 'Brodé'} pour vous en ${p.delai_jours} jours` : `Fabriqué en ${p.delai_jours} jours`
   return `En stock, ou sous ${p.delai_jours} jours`
 })
 </script>

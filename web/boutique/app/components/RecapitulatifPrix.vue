@@ -1,11 +1,16 @@
 <script setup lang="ts">
-import type { Chiffrage } from '~/types/commandes'
+import type { Chiffrage, Zone } from '~/types/commandes'
 
-defineProps<{ chiffrage: Chiffrage | null; enCours?: boolean }>()
+// `zone` : hors de Bamako, le colis part une fois payé.
+const props = defineProps<{ chiffrage: Chiffrage | null; enCours?: boolean, zone?: Zone | null }>()
 const { livraison } = usePanier()
 // Un cadeau livré se règle avant son départ : la personne qui le reçoit n'a rien à payer.
 const { cadeau } = useCadeau()
-const quand = computed(() => (cadeau.value.actif && livraison.value.mode === 'livraison' ? 'avant la livraison' : 'à la livraison'))
+const quand = computed(() => ((cadeau.value.actif || props.zone?.payee_d_avance) && livraison.value.mode === 'livraison' ? 'avant la livraison' : 'à la livraison'))
+// La carte cadeau règle d'abord l'acompte, puis le reste.
+const carte = computed(() => props.chiffrage?.carte_cadeau ?? 0)
+const acompte = computed(() => Math.max(0, (props.chiffrage?.acompte ?? 0) - carte.value))
+const reste = computed(() => Math.max(0, (props.chiffrage?.total ?? 0) - carte.value - acompte.value))
 </script>
 
 <template>
@@ -27,18 +32,17 @@ const quand = computed(() => (cadeau.value.actif && livraison.value.mode === 'li
         <dt>Réduction {{ chiffrage.code_promo }}</dt><dd>− {{ formaterFcfa(chiffrage.remise) }}</dd>
       </div>
       <div class="total">
-        <dt>{{ chiffrage.acompte ? 'Total' : `Total à payer ${quand}` }}</dt><dd>{{ formaterFcfa(chiffrage.total) }}</dd>
+        <dt>{{ chiffrage.acompte || carte ? 'Total' : `Total à payer ${quand}` }}</dt><dd>{{ formaterFcfa(chiffrage.total) }}</dd>
       </div>
-      <template v-if="chiffrage.acompte">
-        <div class="acompte">
-          <dt>Acompte à la confirmation <small>non remboursable</small></dt><dd>{{ formaterFcfa(chiffrage.acompte) }}</dd>
-        </div>
-        <div><dt>Reste {{ quand }}</dt><dd>{{ formaterFcfa(chiffrage.total - chiffrage.acompte) }}</dd></div>
-      </template>
+      <div v-if="carte" class="remise"><dt>Payé par la carte cadeau</dt><dd>− {{ formaterFcfa(carte) }}</dd></div>
+      <div v-if="acompte" class="acompte">
+        <dt>Acompte à la confirmation <small>non remboursable</small></dt><dd>{{ formaterFcfa(acompte) }}</dd>
+      </div>
+      <div v-if="chiffrage.acompte || carte"><dt>Reste {{ quand }}</dt><dd>{{ formaterFcfa(reste) }}</dd></div>
     </dl>
     <p class="aide">
       {{ livraison.mode === 'livraison' ? 'Livraison prévue vers le' : 'Prêt à retirer vers le' }}
-      {{ formaterDate(chiffrage.date_estimee) }}, confirmé par téléphone{{ chiffrage.acompte ? ", si l'acompte est réglé dès notre appel" : '' }}.
+      {{ formaterDate(chiffrage.date_estimee) }}, confirmé par téléphone{{ acompte ? ", si l'acompte est réglé dès notre appel" : '' }}.
     </p>
   </div>
 </template>

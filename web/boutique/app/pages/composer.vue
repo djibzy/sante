@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import type { CouleurFil, Ecriture } from '~/utils/broderie'
 import type { Couleur, PageProduits, ProduitDetail, ProduitResume } from '~/types/catalogue'
 import type { TenueGestion, TenueProposee } from '~/types/tenues'
 import type { PieceHabillee } from '~/utils/formes'
@@ -136,6 +137,10 @@ const vignette = (r: Rubrique, p: ProduitResume) => {
 
 const tailles = reactive<Record<Cle, string>>({ haut: '', bas: '', dessus: '', chaussures: '', calot: '' })
 const broderie = ref('')
+const fil = ref<CouleurFil | null>(null)
+const ecriture = ref<Ecriture | null>(null)
+// Le tissu qui porte le nom sur le mannequin : la blouse ou le gilet, sinon le haut.
+const tissuBrode = computed(() => piece('dessus')?.hex ?? piece('haut')?.hex ?? null)
 const brodable = computed(() => RUBRIQUES.some(r => choisis.value[r.cle]?.produit.personnalisable))
 const envoi = ref(false)
 const erreur = ref('')
@@ -169,6 +174,10 @@ async function ajouterTenue() {
         variante_id: variante?.id ?? null,
         quantite: 1,
         personnalisation: fiche.personnalisable ? broderie.value.trim() || null : null,
+        fil: fiche.personnalisable ? fil.value : null,
+        ecriture: fiche.personnalisable ? ecriture.value : null,
+        couleur: choisi.couleur?.nom ?? null,
+        couleur_hex: choisi.couleur?.hex ?? null,
         slug: fiche.slug,
         nom: fiche.nom,
         variante: variante?.libelle ?? null,
@@ -245,7 +254,7 @@ const partage = computed(() => {
     <div class="colonnes">
       <div class="apercu carte">
         <ChoixGenre class="genre" />
-        <Mannequin v-bind="habits" :libelle="description" :nom="brodable ? broderie : null" />
+        <Mannequin v-bind="habits" :libelle="description" :nom="brodable ? broderie : null" :fil="fil" :ecriture="ecriture" />
         <p v-if="photosADemander.length" class="aide discret">Vos photos restent sur votre appareil.</p>
         <p class="total">
           <span>{{ resume.length }} pièce{{ resume.length > 1 ? 's' : '' }}</span>
@@ -336,10 +345,10 @@ const partage = computed(() => {
           </template>
         </fieldset>
 
-        <div v-if="brodable" class="champ broderie carte">
-          <label for="broderie">Texte à broder (facultatif)</label>
-          <input id="broderie" v-model="broderie" maxlength="60" placeholder="Aminata Traoré, sage-femme">
-          <span class="aide">Brodé sur les pièces qui s'y prêtent. Un article brodé est fait pour vous : un acompte est demandé à la confirmation.</span>
+        <div v-if="brodable" class="broderie carte">
+          <TexteABroder v-model:texte="broderie" v-model:fil="fil" v-model:ecriture="ecriture" prefixe="broderie" :tissu="tissuBrode" class="sans-marge">
+            <p class="aide">Brodé sur les pièces qui s'y prêtent. Un article brodé est fait pour vous : un acompte est demandé à la confirmation.</p>
+          </TexteABroder>
         </div>
 
         <div class="fin carte">
@@ -446,6 +455,7 @@ const partage = computed(() => {
 .etiquette { font-size: 0.85rem; font-weight: 650; margin-right: 4px; }
 .taille { min-width: 46px; justify-content: center; }
 .broderie { padding: 14px; margin: 0; }
+.broderie .sans-marge { margin: 0; }
 .idees { position: relative; display: flex; gap: 8px; align-items: center; overflow-x: auto; padding: 2px 2px 10px; margin-bottom: 4px; scrollbar-width: thin; }
 .idees .etiquette { flex: none; }
 .idee {

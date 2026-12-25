@@ -24,9 +24,11 @@ campagnes, puis orientation médicale) sur un socle commun. Références :
   `essais/charge/`)
 - `services/formation/` : pilote étudiants (promotions, inscriptions, exercices et quiz relus par un
   professionnel de santé, classement, examens blancs, révision, packs payants, abonnements
-  d'écoles, staffs conduits par le bot dans des groupes Telegram ; `docs/formation.md` ; port 8005)
+  d'écoles, staffs conduits par le bot dans des groupes Telegram, fiches de cours, exercices hors ligne ;
+  `docs/formation.md` ; port 8005)
 - `services/professionnels/` : professionnels de santé (diplôme vérifié par un modérateur, canal privé,
-  emplois, formations continues ; photos chiffrées ; `docs/professionnels.md` ; port 8006)
+  emplois et offres d'employeurs, formations continues avec inscription, carte
+  professionnelle vérifiable ; photos chiffrées ; `docs/professionnels.md` ; port 8006)
 - `services/marche/` : boutique de la communauté, plusieurs vendeurs dont Bibou (`docs/marche.md` ;
   port 8007)
 - `services/annuaire/` : annuaire des centres de santé (fiches vérifiées par l'équipe, recherche
@@ -94,7 +96,8 @@ avec `COMPTES_TEST_DATABASE_URL`, `BOUTIQUE_TEST_DATABASE_URL`, `PRESTATIONS_TES
   `docs/campagnes-reprise.md`.
 - **Professionnels** : la photo d'un diplôme ne se lit que par un `professionnels:moderateur` en
   propre ; l'ouverture est journalisée et validée en base avant l'envoi ; jamais dans un journal, un
-  message ou une adresse publique.
+  message ou une adresse publique ; pas de validation avant que ce modérateur ait ouvert chaque photo ;
+  pas de photo dans le canal.
 - **Annuaire** : des centres, jamais une personne (ni nom ni numéro d'un soignant) tant que le juriste
   et l'APDP n'ont pas répondu ; aucune note, aucune place payante, ordre alphabétique ; aucune fiche
   inventée ; une fiche ne paraît qu'après la confirmation de ses six points.

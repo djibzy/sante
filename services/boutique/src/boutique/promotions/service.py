@@ -49,6 +49,16 @@ async def utilisations(session: AsyncSession, code: str) -> int:
     return int(nombre or 0)
 
 
+async def _a_deja_commande(session: AsyncSession, telephone: str) -> bool:
+    return bool(
+        await session.scalar(
+            select(
+                exists().where(Commande.telephone == telephone, Commande.statut.not_in(SANS_EFFET))
+            )
+        )
+    )
+
+
 async def evaluer(
     session: AsyncSession,
     saisi: str,
@@ -63,6 +73,13 @@ async def evaluer(
     code = await session.scalar(requete)
     if code is None or not code.est_actif:
         raise CodeRefuse("Ce code n'existe pas.")
+    if telephone and code.origine == "recompense" and telephone != code.telephone:
+        raise CodeRefuse("Ce code est réservé à la personne qui l'a reçu.")
+    if telephone and code.origine == "parrainage":
+        if telephone == code.telephone:
+            raise CodeRefuse("C'est votre propre code : donnez-le à une collègue.")
+        if await _a_deja_commande(session, telephone):
+            raise CodeRefuse("Un code de parrainage sert à la première commande.")
     if aujourd_hui < code.debut:
         raise CodeRefuse(f"Ce code est valable à partir du {code.debut:%d/%m/%Y}.")
     if code.fin is not None and aujourd_hui > code.fin:

@@ -17,11 +17,11 @@ const whatsapp = computed(() => `https://wa.me/${numeroWhatsapp.value}?text=${en
       <div class="explication">
         <h2>Ce que nous brodons</h2>
         <ul>
-          <li><strong>Votre nom et votre fonction</strong>, sur la poitrine, jusqu'à 30 caractères par ligne.</li>
+          <li><strong>Votre nom et votre fonction</strong>, sur la poitrine, jusqu'à {{ SIGNES_PAR_LIGNE }} signes par ligne, espaces compris.</li>
           <li><strong>Le logo de votre structure</strong> : centre de santé, clinique, pharmacie, école.</li>
-          <li>En fil bleu, blanc, noir ou aux couleurs de votre logo.</li>
+          <li><strong>Le fil et l'écriture de votre choix</strong> : {{ FILS.map(f => f.nom.toLowerCase()).join(', ') }} ; écriture classique, bâton ou cursive.</li>
         </ul>
-        <p>Indiquez le texte sur la fiche du produit, dans « Texte à broder ». Nous vous montrons un aperçu avant de broder.</p>
+        <p>Écrivez votre nom et votre fonction sur la fiche du produit, dans « Texte à broder » : vous voyez le résultat tout de suite. Sans fil ni écriture choisis, l'atelier prend ce qui se lit le mieux sur le tissu.</p>
         <p>Pour une structure : <NuxtLink to="/a-vos-couleurs">voyez votre équipe à vos couleurs, avec votre logo</NuxtLink>.</p>
       </div>
     </div>

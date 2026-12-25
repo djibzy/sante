@@ -1,15 +1,19 @@
 """L'étudiant : entrer dans sa promotion, voir ses inscriptions, effacer ses données."""
 
 from typing import Any
+from uuid import UUID
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
 from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
-from formation import acces, passage
+from formation import acces, documents, passage, reglages, staffs
+from formation.messager import annoncer
 from formation.models import (
     Abonnement,
+    Activite,
+    DeclarationPaiement,
     Exposant,
     Expose,
     GenrePromotion,
@@ -26,17 +30,22 @@ from formation.models import (
     Revision,
     Serie,
     Staff,
+    StatutDeclaration,
     StatutInscription,
     StatutStaff,
     Tentative,
 )
+from formation.routes import adresse_ip, parametres
 from formation.schemas import (
     NOTICE_VERSION,
+    DeclarationVue,
     DemandeInscription,
     InscriptionVue,
     PaiementVue,
+    PreferencesInscription,
     PromotionVue,
     PropositionVue,
+    SaisieDeclaration,
 )
 from socle.audit import journaliser
 from socle.db import session_db
@@ -48,7 +57,9 @@ routeur = APIRouter(prefix="/api/v1", tags=["étudiant"])
 ESSAIS_CODE = LimiteParCompte("inscription", 10, 3600)
 
 
-def vue_inscription(inscription: Inscription) -> InscriptionVue:
+def vue_inscription(
+    inscription: Inscription, declaration: DeclarationPaiement | None = None
+) -> InscriptionVue:
     acceptee = inscription.statut == StatutInscription.ACCEPTEE
     return InscriptionVue(
         id=inscription.id,
@@ -61,6 +72,13 @@ def vue_inscription(inscription: Inscription) -> InscriptionVue:
         expire_le=inscription.expire_le,
         prix_fcfa=inscription.promotion.prix_fcfa,
         comment_payer=inscription.promotion.comment_payer,
+        relances=inscription.relances,
+        archivee=inscription.promotion.archivee_le is not None,
+        code_parrain=(inscription.code_parrain or "")
+        if acceptee and inscription.promotion.jours_parrainage
+        else "",
+        jours_parrainage=inscription.promotion.jours_parrainage,
+        declaration=DeclarationVue.model_validate(declaration) if declaration else None,
     )
 
 
@@ -86,7 +104,135 @@ def exiger_notice(acceptee: bool) -> None:
 async def mes_inscriptions(
     principal: Principal = Depends(principal_requis), session: AsyncSession = Depends(session_db)
 ) -> list[InscriptionVue]:
-    return [vue_inscription(i) for i in await _les_miennes(session, principal)]
+    miennes = await _les_miennes(session, principal)
+    dernieres = {
+        d.inscription_id: d  # la plus récente écrase les autres
+        for d in await session.scalars(
+            select(DeclarationPaiement)
+            .where(DeclarationPaiement.inscription_id.in_([i.id for i in miennes]))
+            .order_by(DeclarationPaiement.declaree_le)
+        )
+    }
+    return [vue_inscription(i, dernieres.get(i.id)) for i in miennes]
+
+
+async def _la_mienne(session: AsyncSession, inscription_id: UUID, compte_id: UUID) -> Inscription:
+    trouvee = await session.scalar(
+        select(Inscription)
+        .options(selectinload(Inscription.promotion).selectinload(Promotion.abonnement))
+        .where(Inscription.id == inscription_id, Inscription.compte_id == compte_id)
+        .with_for_update(of=Inscription)
+    )
+    if trouvee is None:
+        raise acces.introuvable("Inscription")
+    return trouvee
+
+
+@routeur.patch("/inscriptions/{inscription_id}", summary="Recevoir ou non les relances")
+async def preferer(
+    inscription_id: UUID,
+    choix: PreferencesInscription,
+    principal: Principal = Depends(principal_requis),
+    session: AsyncSession = Depends(session_db),
+) -> InscriptionVue:
+    inscription = await _la_mienne(session, inscription_id, principal.id)
+    inscription.relances = choix.relances
+    await session.commit()
+    return vue_inscription(inscription)
+
+
+@routeur.post(
+    "/inscriptions/{inscription_id}/declaration",
+    status_code=status.HTTP_201_CREATED,
+    summary="« J'ai payé » : donner la référence de son envoi",
+)
+async def declarer(
+    inscription_id: UUID,
+    saisie: SaisieDeclaration,
+    request: Request,
+    principal: Principal = Depends(principal_requis),
+    session: AsyncSession = Depends(session_db),
+) -> InscriptionVue:
+    inscription = await _la_mienne(session, inscription_id, principal.id)
+    pack = inscription.promotion
+    if pack.genre != GenrePromotion.PACK or not pack.prix_fcfa:
+        raise HTTPException(status.HTTP_409_CONFLICT, "Il n'y a rien à payer ici")
+    if inscription.statut == StatutInscription.REFUSEE:
+        raise HTTPException(status.HTTP_409_CONFLICT, "Cette demande est refusée")
+    en_attente = await session.scalar(
+        select(DeclarationPaiement.id).where(
+            DeclarationPaiement.inscription_id == inscription.id,
+            DeclarationPaiement.statut == StatutDeclaration.EN_ATTENTE,
+        )
+    )
+    if en_attente is not None:
+        raise HTTPException(
+            status.HTTP_409_CONFLICT, "Votre paiement est déjà déclaré : l'équipe le vérifie"
+        )
+    declaration = DeclarationPaiement(
+        inscription_id=inscription.id,
+        moyen=saisie.moyen,
+        reference=saisie.reference,
+        statut=StatutDeclaration.EN_ATTENTE,
+        declaree_le=passage.maintenant(),
+    )
+    session.add(declaration)
+    await session.commit()
+    service = parametres(request)
+    await annoncer(
+        service,
+        await staffs.gestion(session),
+        f"Un paiement est déclaré pour « {pack.titre} » : vérifiez l'argent reçu. "
+        f"{service.url_publique}/equipe/promotions/{pack.id}",
+    )
+    return vue_inscription(inscription, declaration)
+
+
+@routeur.get(
+    "/promotions/{promotion_id}/attestation.pdf", summary="Mon attestation de participation"
+)
+async def attestation(
+    promotion_id: UUID,
+    request: Request,
+    principal: Principal = Depends(principal_requis),
+    session: AsyncSession = Depends(session_db),
+) -> Response:
+    """Ce que l'étudiant a présenté et suivi, rien d'autre : ce n'est pas un diplôme."""
+    moi = await acces.membre(session, promotion_id, principal.id)
+    tenus = (Staff.promotion_id == promotion_id, Staff.statut == StatutStaff.TERMINE)
+    presentes = await session.scalars(
+        select(Staff)
+        .join(Exposant, Exposant.staff_id == Staff.id)
+        .where(*tenus, Exposant.inscription_id == moi.id)
+        .order_by(Staff.prevu_le)
+    )
+    suivis = await session.scalars(
+        select(Staff)
+        .join(Presence, Presence.staff_id == Staff.id)
+        .where(*tenus, Presence.inscription_id == moi.id)
+        .order_by(Staff.prevu_le)
+    )
+    les_presentes = list(presentes)
+    les_suivis = [s for s in suivis if s not in les_presentes]
+    if not (les_presentes or les_suivis):
+        raise HTTPException(
+            status.HTTP_409_CONFLICT, "L'attestation s'ouvre après votre premier staff"
+        )
+    responsable = (await reglages.lire(session)).responsable
+    contenu = documents.attestation(
+        moi, les_presentes, les_suivis, responsable, passage.maintenant()
+    )
+    journaliser(
+        session,
+        JournalAudit,
+        action="attestation.telechargee",
+        acteur_id=principal.id,
+        objet_type="inscription",
+        objet_id=moi.id,
+        adresse_ip=adresse_ip(request),
+    )
+    await session.commit()
+    return documents.reponse(contenu, "attestation.pdf")
 
 
 @routeur.post(
@@ -157,6 +303,11 @@ async def mes_donnees(
                 "filiere": i.filiere,
                 "demandee_le": i.cree_le.isoformat(),
                 "notice_version": i.notice_version,
+                "conditions_acceptees_le": i.conditions_acceptees_le.isoformat()
+                if i.conditions_acceptees_le
+                else None,
+                "derniere_reponse_le": i.active_le.isoformat() if i.active_le else None,
+                "invite_par_un_ami": i.parrain_id is not None,
             }
             for i in inscriptions
         ],
@@ -166,6 +317,22 @@ async def mes_donnees(
                 select(Paiement)
                 .where(Paiement.inscription_id.in_([i.id for i in inscriptions]))
                 .order_by(Paiement.enregistre_le)
+            )
+        ],
+        "paiements_declares": [
+            DeclarationVue.model_validate(d).model_dump(mode="json")
+            for d in await session.scalars(
+                select(DeclarationPaiement)
+                .where(DeclarationPaiement.inscription_id.in_([i.id for i in inscriptions]))
+                .order_by(DeclarationPaiement.declaree_le)
+            )
+        ],
+        "semaines_de_travail": [
+            jour.isoformat()
+            for jour in await session.scalars(
+                select(Activite.semaine)
+                .where(Activite.inscription_id.in_([i.id for i in inscriptions]))
+                .order_by(Activite.semaine)
             )
         ],
         "ecoles_suivies": list(
@@ -190,15 +357,17 @@ async def mes_donnees(
             {
                 "titre": e.titre,
                 "prevu_le": e.prevu_le.isoformat(),
-                "note": e.note,
-                "appreciation": e.appreciation,
+                "note": e.note if o.note is None else o.note,
+                "appreciation": o.appreciation or e.appreciation,
             }
-            for e in await session.scalars(
-                select(Expose)
-                .join(Orateur, Orateur.expose_id == Expose.id)
-                .where(Orateur.inscription_id.in_([i.id for i in inscriptions]))
-                .order_by(Expose.prevu_le)
-            )
+            for e, o in (
+                await session.execute(
+                    select(Expose, Orateur)
+                    .join(Orateur, Orateur.expose_id == Expose.id)
+                    .where(Orateur.inscription_id.in_([i.id for i in inscriptions]))
+                    .order_by(Expose.prevu_le)
+                )
+            ).all()
         ],
         "staffs_proposes": [
             {

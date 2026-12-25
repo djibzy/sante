@@ -21,9 +21,17 @@ routeur = APIRouter(prefix="/api/v1", tags=["exposés"])
 ORATEURS = selectinload(Expose.orateurs).selectinload(Orateur.inscription)
 
 
+def avis(expose: Expose, orateur: Orateur) -> tuple[int | None, str]:
+    """Ce que lit cet orateur : sa note à lui, sinon celle de l'exposé ; les deux appréciations."""
+    textes = [t for t in (orateur.appreciation, expose.appreciation) if t]
+    return expose.note if orateur.note is None else orateur.note, "\n".join(textes)
+
+
 def _vue(expose: Expose, *, moi: UUID | None = None, gestion: bool = False) -> ExposeVue:
-    est_orateur = any(o.inscription_id == moi for o in expose.orateurs)
-    voit_la_note = gestion or est_orateur
+    ma_place = next((o for o in expose.orateurs if o.inscription_id == moi), None)
+    note, appreciation = avis(expose, ma_place) if ma_place else (None, "")
+    if gestion:
+        note, appreciation = expose.note, expose.appreciation
     return ExposeVue(
         id=expose.id,
         titre=expose.titre,
@@ -36,12 +44,14 @@ def _vue(expose: Expose, *, moi: UUID | None = None, gestion: bool = False) -> E
                 inscription_id=o.inscription_id,
                 pseudonyme=o.inscription.pseudonyme,
                 nom=o.inscription.nom if gestion else "",
+                note=o.note if gestion else None,
+                appreciation=o.appreciation if gestion else "",
             )
             for o in sorted(expose.orateurs, key=lambda o: o.inscription.numero)
         ],
-        est_orateur=est_orateur,
-        note=expose.note if voit_la_note else None,
-        appreciation=expose.appreciation if voit_la_note else "",
+        est_orateur=ma_place is not None,
+        note=note,
+        appreciation=appreciation,
     )
 
 
@@ -180,7 +190,15 @@ async def noter(
     expose = await _expose(session, expose_id)
     if expose.prevu_le > passage.maintenant():
         raise HTTPException(status.HTTP_409_CONFLICT, "Cet exposé n'a pas encore eu lieu")
+    orateurs = {o.inscription_id: o for o in expose.orateurs}
+    if {o.inscription_id for o in saisie.orateurs} - set(orateurs):
+        raise HTTPException(
+            status.HTTP_422_UNPROCESSABLE_CONTENT, "Un orateur n'est pas dans cet exposé"
+        )
     expose.note, expose.appreciation = saisie.note, saisie.appreciation
+    for ligne in saisie.orateurs:
+        orateur = orateurs[ligne.inscription_id]
+        orateur.note, orateur.appreciation = ligne.note, ligne.appreciation
     _tracer(session, request, principal, "expose.note", expose)
     await session.commit()
     reglages = parametres(request)

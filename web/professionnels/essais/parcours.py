@@ -1,10 +1,12 @@
 """Parcours de contrôle des Professionnels, dans un vrai navigateur : la gestion ouvre les demandes ;
 une infirmière envoie la photo de son diplôme ; la modératrice la refuse, puis valide le second
-envoi ; l'espace s'ouvre (annonces, canal, groupe Telegram). L'infirmière propose une formation, que
-la gestion publie et que tout le monde trouve dans le catalogue ; un message signalé est retiré ;
-l'accès est suspendu puis rétabli ; le journal montre qui a ouvert le diplôme ; tout s'efface.
-Chaque écran passe les règles WCAG 2.1 A et AA d'axe-core (défauts graves et critiques), n'écrit
-aucune erreur dans la console et tient sur un téléphone.
+envoi, qu'elle doit ouvrir d'abord ; l'espace s'ouvre (annonces, canal, groupe Telegram, carte).
+Un passant vérifie l'identifiant. L'infirmière propose une formation et la corrige après un refus ;
+tout le monde la trouve dans le catalogue et s'y inscrit ; elle est mise en avant. Un employeur
+dépose une offre. Un message reçoit une réponse, un autre est signalé. Un nouveau diplôme change le
+métier ; l'accès est suspendu puis rétabli ; le journal montre qui a ouvert le diplôme ; tout
+s'efface. Chaque écran passe les règles WCAG 2.1 A et AA d'axe-core (défauts graves et critiques),
+n'écrit aucune erreur dans la console et tient sur un téléphone.
 
 Les services Comptes et Professionnels, l'interface et deux comptes de l'équipe doivent exister (voir
 .github/workflows/ci.yml).
@@ -17,6 +19,7 @@ import random
 import sys
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
+from urllib.parse import quote
 
 from playwright.sync_api import Browser, Page, expect, sync_playwright
 
@@ -71,6 +74,7 @@ class Controle:
         if page.evaluate("document.documentElement.scrollWidth") > largeur + 1:
             self.erreurs.append(f"{etape} : la page déborde de l'écran")
         if CAPTURES:
+            page.evaluate("window.scrollTo(0, 0)")  # l'en-tête suit le défilement
             page.screenshot(path=f"{CAPTURES}/{self.rang:02d}-{etape}.png", full_page=True)
 
 
@@ -113,8 +117,9 @@ def ouvrir_demande(page: Page, nom: str, statut: str = "À vérifier") -> None:
     page.wait_for_url("**/equipe/demandes/**")
 
 
-def remplir_annonce(page: Page, type_: str, titre: str) -> None:
-    page.get_by_label("Type d'annonce").select_option(type_)
+def remplir_annonce(page: Page, type_: str, titre: str, choisir: bool = True) -> None:
+    if choisir:
+        page.get_by_label("Type d'annonce").select_option(type_)
     page.get_by_label("Titre").fill(titre)
     page.get_by_label("Employeur" if type_ == "emploi" else "Organisateur").fill("Clinique d'essai")
     page.get_by_label("Lieu", exact=True).fill("Bamako")
@@ -126,10 +131,65 @@ def remplir_annonce(page: Page, type_: str, titre: str) -> None:
         page.get_by_label("Ville").fill("Bamako")
         page.get_by_label("Début").fill(f"{debut_formation():%Y-%m-%d}")
         expect(page.get_by_label("La montrer à tout le monde")).to_be_checked()
+        page.get_by_label("Recevoir les inscriptions sur ce site").check()
 
 
 def debut_formation() -> datetime:
     return datetime.now(UTC) + timedelta(days=30)
+
+
+def ouvrir_photo(page: Page) -> None:
+    page.get_by_role("button", name="Voir le diplôme").click()
+    photo = page.get_by_alt_text("Diplôme, photo 1")
+    expect(photo).to_be_visible()
+    if not photo.evaluate("async i => { await i.decode(); return i.naturalWidth > 100 }"):
+        raise AssertionError("la photo du diplôme ne s'affiche pas")
+
+
+def creer_compte(page: Page, nom: str, mot_de_passe: str, retour: str) -> None:
+    page.get_by_label("Prénom et nom").fill(nom)
+    page.get_by_label("Numéro de téléphone").fill(f"6{random.randint(0, 9_999_999):07d}")
+    page.get_by_label("Mot de passe").fill(mot_de_passe)
+    page.get_by_role("checkbox").check()
+    page.get_by_role("button", name="Créer mon compte").click()
+    page.wait_for_url(f"**{retour}")
+
+
+def verifier_identifiant(controle: Controle, lien: str, nom: str) -> None:
+    """Le code de la carte ouvre une page qui répond seule ; un autre nom n'apprend rien."""
+    controle.etape = "verifier"
+    passant = controle.page()
+    passant.goto(lien, wait_until="networkidle")
+    expect(passant.get_by_role("heading", name="Oui, il est valable")).to_be_visible()
+    expect(passant.get_by_role("status").get_by_text(nom)).to_be_visible()
+    controle.verifier(passant, "verifier")
+    passant.get_by_label("Prénom et nom").fill("Quelqu'un d'autre")
+    passant.get_by_role("button", name="Vérifier").click()
+    expect(passant.get_by_text("Nous ne pouvons pas le confirmer")).to_be_visible()
+    passant.context.close()
+
+
+def employeur(controle: Controle, gestion: Page) -> None:
+    controle.etape = "employeurs"
+    clinique = controle.page()
+    aller(clinique, "/employeurs")
+    controle.verifier(clinique, "employeurs")
+    clinique.get_by_role("link", name="Créer mon compte").click()
+    creer_compte(clinique, "Clinique Essai", "clinique-2026", "/employeurs")
+    offre = f"Sage-femme de garde {random.randint(1000, 9999)}"
+    remplir_annonce(clinique, "emploi", offre, choisir=False)
+    controle.verifier(clinique, "employeurs-offre")
+    clinique.get_by_role("button", name="Envoyer à l'équipe").click()
+    expect(clinique.get_by_text("L'équipe la relit")).to_be_visible()
+    aller(gestion, "/equipe/annonces")
+    fiche = ligne(gestion, offre, "article")
+    expect(fiche.get_by_text("employeur, sans diplôme vérifié")).to_be_visible()
+    fiche.get_by_role("button", name="Publier").click()
+    expect(gestion.get_by_text(f"« {offre} » : en ligne.")).to_be_visible()
+    aller(clinique, "/employeurs")
+    clinique.get_by_role("button", name="Le poste est pourvu").click()
+    expect(clinique.get_by_text("ne se voit plus")).to_be_visible()
+    clinique.context.close()
 
 
 def catalogue_public(controle: Controle, titre: str) -> None:
@@ -164,6 +224,11 @@ def catalogue_public(controle: Controle, titre: str) -> None:
         expect(passant.get_by_role("heading", name=titre)).to_be_visible()
         expect(passant.get_by_text("70 00 00 00")).to_be_visible()
         controle.verifier(passant, f"formation-{ecran}")
+        passant.get_by_label("Prénom et nom").fill("Moussa Essai")
+        passant.get_by_label("Numéro de téléphone").fill(f"70 11 00 {largeur % 90 + 10}")
+        passant.get_by_role("checkbox", name="J'accepte que mon nom").check()
+        passant.get_by_role("button", name="Demander ma place").click()
+        expect(passant.get_by_text("L'organisateur vous rappelle")).to_be_visible()
         passant.context.close()
 
 
@@ -180,6 +245,11 @@ def parcours(controle: Controle) -> None:
     if not gestion.get_by_label("Recevoir des diplômes").is_checked():
         gestion.get_by_label("Recevoir des diplômes").check()
         gestion.get_by_label("La déclaration à l'APDP est faite").check()
+    if not gestion.get_by_label("Laisser un employeur").is_checked():
+        gestion.get_by_label("Laisser un employeur").check()
+        gestion.get_by_label("nous pouvons relayer").check()
+    if gestion.get_by_role("button", name="Partir du modèle").count():
+        gestion.get_by_role("button", name="Partir du modèle").click()
     controle.verifier(gestion, "equipe-reglages")
     gestion.get_by_role("button", name="Enregistrer").click()
     expect(gestion.get_by_text("Réglages enregistrés")).to_be_visible()
@@ -195,14 +265,11 @@ def parcours(controle: Controle) -> None:
     aller(awa, "/confidentialite")
     expect(awa.get_by_text("Yasal Santé (essai)")).to_be_visible()
     controle.verifier(awa, "confidentialite")
+    aller(awa, "/bienvenue")
+    controle.verifier(awa, "bienvenue")
     aller(awa, "/")
     awa.get_by_role("link", name="Créer mon compte").first.click()
-    awa.get_by_label("Prénom et nom").fill(nom)
-    awa.get_by_label("Numéro de téléphone").fill(f"6{random.randint(0, 9_999_999):07d}")
-    awa.get_by_label("Mot de passe").fill("infirmiere-2026")
-    awa.get_by_role("checkbox").check()
-    awa.get_by_role("button", name="Créer mon compte").click()
-    awa.wait_for_url("**/demande")
+    creer_compte(awa, nom, "infirmiere-2026", "/demande")
 
     controle.etape = "demande"
     awa.get_by_label("Métier", exact=True).select_option("infirmier")
@@ -221,11 +288,7 @@ def parcours(controle: Controle) -> None:
     expect(moderatrice.get_by_role("link", name=f"Ouvrir la demande de {nom}")).to_be_visible()
     controle.verifier(moderatrice, "equipe-demandes")
     ouvrir_demande(moderatrice, nom)
-    moderatrice.get_by_role("button", name="Voir le diplôme").click()
-    photo = moderatrice.get_by_alt_text("Diplôme, photo 1")
-    expect(photo).to_be_visible()
-    if not photo.evaluate("async i => { await i.decode(); return i.naturalWidth > 100 }"):
-        controle.noter("la photo du diplôme ne s'affiche pas")
+    ouvrir_photo(moderatrice)
     controle.verifier(moderatrice, "equipe-demande")
     moderatrice.get_by_role("button", name="Refuser").click()
     moderatrice.get_by_label("Pourquoi").fill("La photo est floue")
@@ -243,7 +306,11 @@ def parcours(controle: Controle) -> None:
     expect(awa.get_by_text("Votre demande est envoyée")).to_be_visible()
     ouvrir_demande(moderatrice, nom)
     expect(moderatrice.get_by_text("Décisions passées")).to_be_visible()
-    moderatrice.get_by_role("button", name="Valider ce diplôme").click()
+    valider = moderatrice.get_by_role("button", name="Valider ce diplôme")
+    expect(valider).to_be_disabled()  # la photo du second envoi n'a pas été ouverte
+    controle.verifier(moderatrice, "equipe-demande-avant-ouverture")
+    ouvrir_photo(moderatrice)
+    valider.click()
     expect(moderatrice.get_by_text("son espace est ouvert")).to_be_visible()
 
     controle.etape = "annonces"
@@ -257,9 +324,21 @@ def parcours(controle: Controle) -> None:
     aller(awa, "/espace")
     expect(awa.get_by_role("link", name="Groupe Telegram")).to_be_visible()
     controle.verifier(awa, "espace")
+    awa.get_by_role("button", name="Montrer ma carte").click()
+    expect(awa.get_by_alt_text("Code à scanner")).to_be_visible()
+    awa.get_by_role("button", name="Je cherche un poste").click()
+    awa.get_by_role("button", name="J'accepte, je cherche un poste").click()
+    expect(awa.get_by_text("L'équipe peut vous appeler")).to_be_visible()
+    controle.verifier(awa, "espace-carte")
+    numero = awa.locator(".pro .numero").inner_text()
+    verifier_identifiant(controle, f"{ADRESSE}/verifier#numero={numero}&nom={quote(nom)}", nom)
+    controle.etape = "annonces"
     awa.get_by_role("link", name="Offres d'emploi").click()
     expect(awa.get_by_role("heading", name=offre)).to_be_visible()
+    awa.get_by_role("button", name="Garder", exact=True).first.click()
     controle.verifier(awa, "annonces")
+    awa.get_by_role("button", name="Gardées").click()
+    expect(awa.get_by_role("button", name="Gardée", exact=True)).to_be_visible()
     awa.get_by_role("link", name="Proposer une annonce").click()
     awa.wait_for_url("**/proposer")
     soins = f"Soins des plaies {random.randint(1000, 9999)}"
@@ -270,12 +349,41 @@ def parcours(controle: Controle) -> None:
     controle.verifier(awa, "proposer")
     aller(gestion, "/equipe/annonces")
     controle.verifier(gestion, "equipe-annonces")
-    ligne(gestion, soins, "article").get_by_role("button", name="Publier").click()
+    fiche = ligne(gestion, soins, "article")
+    fiche.get_by_role("button", name="Refuser").click()
+    gestion.get_by_label("Pourquoi").fill("Précisez le programme")
+    gestion.get_by_role("button", name="Refuser l'annonce").click()
+    aller(awa, "/proposer")
+    expect(awa.get_by_text("Précisez le programme")).to_be_visible()
+    awa.get_by_role("button", name=f"Corriger « {soins} »").click()
+    awa.get_by_label("Description").fill("Programme : pansements simples, puis complexes.")
+    awa.get_by_role("button", name="Corriger et renvoyer", exact=True).click()
+    expect(awa.get_by_text("Annonce corrigée et renvoyée")).to_be_visible()
+    aller(gestion, "/equipe/annonces")
+    fiche.get_by_role("button", name="Publier").click()
     expect(gestion.get_by_text(f"« {soins} » : en ligne.")).to_be_visible()
     aller(awa, "/annonces?type=emploi")
     awa.get_by_role("button", name="Formations", exact=True).click()
     expect(awa.get_by_role("heading", name=soins)).to_be_visible()
     catalogue_public(controle, soins)
+    controle.etape = "inscrits"
+    aller(awa, "/proposer")
+    awa.get_by_role("button", name="Voir les 2 inscrits").click()
+    expect(awa.get_by_text("Moussa Essai").first).to_be_visible()
+    aller(gestion, "/equipe/annonces")
+    gestion.get_by_label("Chercher").fill(soins)
+    gestion.get_by_label("Chercher").press("Enter")
+    expect(gestion.locator("article")).to_have_count(1)
+    fiche.get_by_role("button", name="Mettre en avant").click()
+    fiche.get_by_label("En tête du catalogue").fill(
+        f"{datetime.now(UTC) + timedelta(days=7):%Y-%m-%d}"
+    )
+    fiche.get_by_role("button", name="Mettre en avant").click()
+    expect(gestion.get_by_text("est en tête du catalogue")).to_be_visible()
+    controle.verifier(gestion, "equipe-annonces-filtrees")
+    aller(awa, "/formations")
+    expect(awa.get_by_text("Annonce payée").first).to_be_visible()
+    employeur(controle, gestion)
 
     controle.etape = "canal"
     aller(moderatrice, "/equipe/canal")
@@ -287,15 +395,51 @@ def parcours(controle: Controle) -> None:
     awa.get_by_label("Votre message").fill("Qui connaît une bonne formation sur les plaies ?")
     awa.get_by_role("button", name="Envoyer").click()
     expect(awa.locator("li").filter(has_text=nom).first).to_be_visible()
-    ligne(awa, bienvenue).get_by_role("button", name="Signaler").click()
+    # Répondre range la réponse sous le message, et la discussion remonte.
+    ligne(awa, bienvenue).get_by_role("button", name="Répondre").click()
+    awa.get_by_label("Votre réponse").fill("Merci, contente d'être ici.")
+    awa.get_by_role("button", name="Répondre").and_(awa.locator("[type=submit]")).click()
+    reponses = ligne(awa, bienvenue).get_by_role("list", name="Réponses")
+    expect(reponses.get_by_text("contente d'être ici")).to_be_visible()
+    awa.get_by_label("Votre message").fill("Quel antiseptique avez-vous en stock ?")
+    awa.get_by_label("Sujet").fill("Matériel")
+    awa.get_by_label("Pour qui").select_option("infirmier")
+    awa.get_by_role("button", name="Envoyer").click()
+    awa.get_by_label("Salon").select_option("infirmier")
+    expect(ligne(awa, "Quel antiseptique")).to_be_visible()
+    expect(ligne(awa, bienvenue)).to_have_count(0)
+    awa.get_by_label("Salon").select_option("")
+    ligne(awa, bienvenue).get_by_role("button", name="Signaler").first.click()
     awa.get_by_role("button", name="Oui").click()
-    expect(awa.get_by_text("Les modérateurs vont le lire")).to_be_visible()
+    expect(awa.get_by_text("Les modérateurs sont prévenus")).to_be_visible()
     controle.verifier(awa, "canal")
     aller(moderatrice, "/equipe/canal")
     controle.verifier(moderatrice, "equipe-canal")
     signales = moderatrice.get_by_role("region", name="Messages signalés")
     ligne(signales, bienvenue).get_by_role("button", name="Le garder").click()
     expect(moderatrice.get_by_text("Message gardé")).to_be_visible()
+
+    controle.etape = "nouveau-diplome"
+    aller(awa, "/espace")
+    awa.get_by_role("link", name="Changer de métier ou de nom").click()
+    awa.wait_for_url("**/demande")
+    awa.get_by_label("Métier", exact=True).select_option("sage_femme")
+    envoyer_diplome(awa, diplome)
+    controle.verifier(awa, "nouveau-diplome")
+    awa.get_by_role("button", name="Envoyer ma demande").click()
+    expect(awa.get_by_text("est en cours de vérification")).to_be_visible()
+    ouvrir_demande(moderatrice, nom)
+    expect(moderatrice.get_by_role("button", name="Valider ce nouveau diplôme")).to_be_disabled()
+    ouvrir_photo(moderatrice)
+    controle.verifier(moderatrice, "equipe-nouveau-diplome")
+    moderatrice.get_by_role("button", name="Valider ce nouveau diplôme").click()
+    expect(moderatrice.get_by_text("la fiche est à jour")).to_be_visible()
+
+    controle.etape = "chiffres"
+    aller(gestion, "/equipe/chiffres")
+    expect(gestion.get_by_role("heading", name="Ils cherchent un poste")).to_be_visible()
+    expect(gestion.get_by_text(nom)).to_be_visible()
+    controle.verifier(gestion, "equipe-chiffres")
 
     controle.etape = "suspension"
     ouvrir_demande(moderatrice, nom, "Vérifié")

@@ -11,7 +11,7 @@ from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from boutique import logos, papeterie, reglages_vente
+from boutique import cartes_cadeaux, logos, papeterie, reglages_vente
 from boutique.atelier import delais, fabrication, stock
 from boutique.atelier.etats import EtatOrdre
 from boutique.commandes import acces, acompte, factures
@@ -44,6 +44,7 @@ from boutique.models import (
     ZoneLivraison,
 )
 from boutique.notifications import boite
+from boutique.promotions import parrainage
 from boutique.promotions import service as promotions
 from socle.audit import journaliser
 from socle.security import Principal
@@ -92,6 +93,8 @@ def demandes(lignes: Sequence[LigneDemandee]) -> list[Demande]:
             ligne.emplacement_logo,
             ligne.en_tete,
             ligne.numero_debut,
+            ligne.fil,
+            ligne.ecriture,
         )
         for ligne in lignes
     ]
@@ -179,9 +182,21 @@ async def appliquer_statut(
     elif statut == Statut.ANNULEE:
         await fabrication.annuler_ordres(session, commande.id)
         await stock.restituer(session, commande, acteur_id)
-        commande.acompte_garde = acompte.a_garder(commande) if garder_acompte else 0
+        garde = acompte.a_garder(commande) if garder_acompte else 0
+        if depart == Statut.EN_ATTENTE:
+            # Rien n'était confirmé : ce qu'une carte cadeau avait payé d'avance lui revient.
+            par_carte = sum(cartes_cadeaux.paye_par_carte(commande).values())
+            garde = min(garde, commande.montant_paye - par_carte)
+        commande.acompte_garde = garde
+        remis = await cartes_cadeaux.rendre_sur_la_carte(
+            session, commande, acompte.a_rendre(commande), acteur_id
+        )
+        if remis:
+            texte = f"{_fcfa(remis)} remis sur la carte cadeau"
+            note = f"{note}. {texte}" if note else texte
     elif statut == Statut.LIVREE:
         await factures.emettre(session, commande, acteur_id)
+        await parrainage.recompenser(session, commande)
     if statut == Statut.CONFIRMEE and depart == Statut.ACOMPTE_ATTENDU and not note:
         note = "Fabrication lancée sans attendre l'acompte"
     evenement(commande, statut, acteur_id, note, visible_client)
@@ -271,6 +286,7 @@ async def creer(
     etablissement: str | None = None,
     email: str | None = None,
     code_promo: str | None = None,
+    carte_cadeau: str | None = None,
     cadeau: CadeauDemande | None = None,
 ) -> Nouvelle:
     cle = cle or acces.nouvelle_cle()
@@ -363,7 +379,10 @@ async def creer(
             quantite=ligne.quantite,
             prix_unitaire=ligne.prix_unitaire or 0,
             montant=ligne.montant,
+            cout_unitaire=ligne.cout_unitaire,
             personnalisation=ligne.personnalisation,
+            fil=ligne.fil,
+            ecriture=ligne.ecriture,
             logo=ligne.logo,
             emplacement_logo=ligne.emplacement_logo,
             en_tete=ligne.en_tete,
@@ -374,6 +393,15 @@ async def creer(
         for position, ligne in enumerate(tarifees)
     ]
     commande.evenements = [EvenementCommande(statut=statut, acteur_id=acteur)]
+    if carte_cadeau and carte_cadeau.strip():
+        try:
+            carte = await cartes_cadeaux.trouver(
+                session, carte_cadeau, aujourd_hui(), verrouiller=True
+            )
+        except cartes_cadeaux.CarteRefusee as exc:
+            raise HTTPException(_422, str(exc)) from exc
+        if commande.total:
+            commande.paiements = [cartes_cadeaux.payer(commande, carte, commande.total, None)]
     session.add(commande)
     try:
         await session.flush()

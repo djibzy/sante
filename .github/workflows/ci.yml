@@ -134,6 +134,7 @@ jobs:
       COMPTES_URL_FORMATION: http://localhost:8005
       PRESTATIONS_URL_PUBLIQUE: http://localhost:3001
       BOUTIQUE_PAIEMENT_MOBILE: simulation
+      BOUTIQUE_URL_PUBLIQUE: http://localhost:3000
       NUXT_PUBLIC_WHATSAPP: "22376000000"
     steps:
       - uses: actions/checkout@v4
@@ -243,6 +244,8 @@ jobs:
         run: uvx --from playwright==1.49.1 playwright install --with-deps chromium
       - name: Balayage des pages et gestes essentiels
         run: uv run --with playwright==1.49.1 python web/boutique/essais/balayage.py
+      - name: Réglages de la boutique et offres (zones, cartes cadeaux, textes, marge)
+        run: uv run --with playwright==1.49.1 python web/boutique/essais/reglages_et_offres.py
       - name: Bibou ouverte depuis Telegram (compte relié reconnu)
         run: uv run --with playwright==1.49.1 python web/boutique/essais/telegram.py
       - name: Entretien du linge de bout en bout
@@ -251,6 +254,8 @@ jobs:
         run: uv run --with playwright==1.49.1 python web/campagnes/essais/parcours.py
       - name: Formation de bout en bout (promotion, relecture, exercice, quiz, classement)
         run: uv run --with playwright==1.49.1 python web/formation/essais/parcours.py
+      - name: Autour des exercices (fiche, cas, hors ligne, retrait, paiement déclaré, factures)
+        run: uv run --with playwright==1.49.1 python web/formation/essais/complements.py
       - name: Un staff de bout en bout (groupes, candidature, séance conduite par le bot, note)
         run: uv run --with playwright==1.49.1 python web/formation/essais/staffs.py
       - name: Professionnels de bout en bout (diplôme, vérification, annonces, canal)

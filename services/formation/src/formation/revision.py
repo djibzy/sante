@@ -9,11 +9,13 @@ ne doit pas donner les réponses d'un quiz ouvert ou d'un examen blanc pas encor
 """
 
 from datetime import datetime, timedelta
+from typing import Any
 from uuid import UUID
 
 from sqlalchemy import ColumnElement, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from formation import passage
 from formation.models import (
     Question,
     Reponse,
@@ -23,15 +25,15 @@ from formation.models import (
     Tentative,
     TypeSerie,
 )
-from formation.schemas import EtatRevision, QuestionRevision
+from formation.schemas import EtatRevision
 
 ERREUR = timedelta(minutes=10)
 DELAIS = [timedelta(days=j) for j in (1, 3, 7, 14, 30)]  # après 1, 2, 3… bonnes réponses de suite
 ACQUISE = 3
 
 
-def permises(promotion_id: UUID, inscription_id: UUID, instant: datetime) -> ColumnElement[bool]:
-    """Condition sur Serie (jointe à Question)."""
+def permises(promotion_id: Any, inscription_id: Any, instant: datetime) -> ColumnElement[bool]:
+    """Condition sur Serie (jointe à Question), pour des identifiants ou des colonnes."""
     en_cours = (
         select(Tentative.id)
         .where(
@@ -52,6 +54,7 @@ def permises(promotion_id: UUID, inscription_id: UUID, instant: datetime) -> Col
     )
     return (
         (Serie.promotion_id == promotion_id)
+        & Question.retiree_le.is_(None)
         & (Serie.statut == StatutSerie.PUBLIEE)
         & (Serie.ouvre_le <= instant)
         & (
@@ -114,14 +117,7 @@ async def etat(
         acquises=acquises,
         total=total,
         prochaine_le=None if question else prochaine,
-        question=QuestionRevision(
-            id=question.id,
-            enonce=question.enonce,
-            choix=question.choix,
-            plusieurs=len(question.bonnes) > 1,
-        )
-        if question
-        else None,
+        question=passage.posee(question) if question else None,
     )
 
 

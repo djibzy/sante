@@ -37,6 +37,10 @@ async def lire(
     return await envoyer(client, chemin, None, entetes, attendu, "GET")
 
 
+async def regler(client: AsyncClient, **champs: str) -> Any:
+    return await envoyer(client, "/equipe/reglages", champs, methode="PUT")
+
+
 async def promotion(client: AsyncClient, **autres: Any) -> dict[str, Any]:
     corps = {"ecole": "INFSS Bamako", "filiere": "Soins infirmiers", "annee": 1,
              "lien_telegram": "https://t.me/+AbCdEf123", **autres}  # fmt: skip

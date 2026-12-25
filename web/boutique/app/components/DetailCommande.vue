@@ -17,7 +17,7 @@ defineProps<{ commande: Commande, base?: string }>()
         <tr v-for="ligne in commande.lignes" :key="ligne.id">
           <td>
             {{ ligne.libelle }}
-            <span v-if="ligne.personnalisation" class="aide">Texte : « {{ ligne.personnalisation }} »</span>
+            <span v-if="ligne.personnalisation" class="aide">Texte : « {{ ligne.personnalisation }} »<template v-if="finition(ligne.fil, ligne.ecriture)">, {{ finition(ligne.fil, ligne.ecriture) }}</template></span>
             <span v-if="ligne.logo" class="aide">Logo : {{ libelleEmplacement(ligne.emplacement_logo) }}</span>
             <EnTeteImprime :en-tete="ligne.en_tete" :debut="ligne.numero_debut" :fin="ligne.numero_fin" />
             <ImageDuFil v-if="ligne.logo && base" :chemin="`${base}/lignes/${ligne.id}/logo`" :description="`Logo du client, ${libelleEmplacement(ligne.emplacement_logo)}`" class="logo-client" />
@@ -40,9 +40,10 @@ defineProps<{ commande: Commande, base?: string }>()
         <dt>Dont acompte, non remboursable</dt><dd>{{ formaterFcfa(commande.acompte) }}</dd>
       </div>
       <div v-if="commande.acompte_garde"><dt>Acompte gardé (non remboursable)</dt><dd>{{ formaterFcfa(commande.acompte_garde) }}</dd></div>
-      <div v-if="commande.montant_paye"><dt>Déjà payé</dt><dd>{{ formaterFcfa(commande.montant_paye) }}</dd></div>
+      <div v-if="commande.montant_paye"><dt>{{ commande.du_au_client && commande.statut === 'annulee' ? 'Payé avant l\'annulation' : 'Déjà payé' }}</dt><dd>{{ formaterFcfa(commande.montant_paye) }}</dd></div>
       <div v-if="commande.rembourse"><dt>Remboursé</dt><dd>{{ formaterFcfa(commande.rembourse) }}</dd></div>
-      <div v-if="commande.montant_paye && commande.reste_a_payer"><dt>Reste à payer</dt><dd>{{ formaterFcfa(commande.reste_a_payer) }}</dd></div>
+      <div v-if="commande.du_au_client" class="total"><dt>{{ base ? 'À rendre au client' : 'Nous vous devons' }}</dt><dd>{{ formaterFcfa(commande.du_au_client) }}</dd></div>
+      <div v-if="commande.montant_paye && commande.reste_a_payer && commande.statut !== 'annulee'"><dt>Reste à payer</dt><dd>{{ formaterFcfa(commande.reste_a_payer) }}</dd></div>
     </dl>
     <p v-if="commande.mode_livraison === 'livraison' && commande.adresse" class="aide">Adresse : {{ commande.adresse }}</p>
   </div>

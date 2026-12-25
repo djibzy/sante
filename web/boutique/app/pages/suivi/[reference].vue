@@ -5,7 +5,8 @@ import { classeStatut } from '~/types/commandes'
 const route = useRoute()
 const reference = String(route.params.reference).toUpperCase()
 const cle = ref(typeof route.query.cle === 'string' ? route.query.cle : '')
-const nouvelle = route.query.nouvelle === '1'
+// Le même lien, gardé, sert encore après une annulation : plus de « Merci ».
+const nouvelle = computed(() => route.query.nouvelle === '1' && commande.value?.statut !== 'annulee')
 const retourPaiement = route.query.paiement === 'retour'
 useSeoMeta({ title: `Suivi ${reference}`, robots: 'noindex' })
 
@@ -19,6 +20,15 @@ const relue = ref(false) // le client coche qu'il a relu l'épreuve
 const confirmerAnnulation = ref(false)
 const copie = ref(false)
 const { ajouter, reprise } = usePanier()
+// La carte de droite n'a rien à dire d'une commande annulée sans devis, facture ni cadeau : elle
+// disparaît au lieu de rester vide.
+const aCote = computed(() => {
+  const c = commande.value
+  if (!c) return false
+  return !!(c.cadeau || c.epreuve || c.devis_disponible || c.facture || c.peut_annuler)
+    || (c.statut === 'en_livraison' && !!c.livreur_nom)
+    || !['annulee', 'devis_refuse', 'livree'].includes(c.statut)
+})
 const retrait = useRuntimeConfig().public // adresse et horaires de la boutique, s'ils sont connus
 const reprendre = ref(false)
 
@@ -135,15 +145,15 @@ onMounted(charger)
         <h1 v-if="commande.est_devis">Demande de devis {{ commande.reference }} envoyée</h1>
         <h1 v-else>Merci, commande {{ commande.reference }} enregistrée</h1>
         <p v-if="commande.est_devis">Nous préparons votre devis et vous appelons au {{ formaterTelephone(commande.telephone) }}.</p>
-        <p v-else-if="commande.acompte">
+        <p v-else-if="commande.acompte_restant">
           Nous vous appelons au {{ formaterTelephone(commande.telephone) }} pour la confirmer. Ensuite, un acompte de
-          {{ formaterFcfa(commande.acompte) }} (non remboursable) lance la fabrication de vos articles faits à la demande.
+          {{ formaterFcfa(commande.acompte_restant) }} (non remboursable) lance la fabrication de vos articles faits à la demande.
         </p>
         <p v-else-if="commande.cadeau && commande.mode_livraison === 'livraison'">
           Nous vous appelons au {{ formaterTelephone(commande.telephone) }} pour la confirmer. Vous réglez ensuite, puis le cadeau
           part : {{ commande.cadeau.destinataire }} n'aura rien à payer.
         </p>
-        <p v-else>Nous vous appelons au {{ formaterTelephone(commande.telephone) }} pour la confirmer. Rien à payer avant la livraison.</p>
+        <p v-else>Nous vous appelons au {{ formaterTelephone(commande.telephone) }} pour la confirmer. {{ commande.zone_payee_d_avance ? 'Vous réglez ensuite, puis le colis part.' : 'Rien à payer avant la livraison.' }}</p>
         <template v-if="cle">
           <p class="aide">Ce lien permet de suivre votre commande. Gardez-le, ou envoyez-le-vous sur WhatsApp.</p>
           <div class="partage">
@@ -171,7 +181,21 @@ onMounted(charger)
       </p>
       <div v-if="erreur" class="alerte alerte-erreur" role="alert">{{ erreur }}</div>
 
-      <div class="colonnes">
+      <!-- Annulée après un paiement : ce que la boutique doit, dit d'emblée. -->
+      <p v-if="commande.du_au_client" class="alerte alerte-info" role="status">
+        <strong>Nous vous devons {{ formaterFcfa(commande.du_au_client) }}.</strong>
+        <template v-if="commande.acompte_garde">
+          Vous aviez payé {{ formaterFcfa(commande.montant_paye) }} ; l'acompte de {{ formaterFcfa(commande.acompte_garde) }}
+          reste acquis, l'article étant fait pour vous.
+        </template>
+        Nous vous appelons au {{ formaterTelephone(commande.telephone) }} pour vous les rendre. Vous pouvez aussi nous écrire dans
+        les messages ci-dessous.
+      </p>
+      <p v-else-if="commande.statut === 'annulee' && commande.rembourse" class="alerte alerte-succes">
+        {{ formaterFcfa(commande.rembourse) }} vous ont été rendus.
+      </p>
+
+      <div class="colonnes" :class="{ seule: !aCote }">
         <div class="carte bloc">
           <h2>Articles</h2>
           <DetailCommande :commande="commande" />
@@ -182,7 +206,7 @@ onMounted(charger)
             {{ reprendre ? 'Préparation du panier…' : 'Commander à nouveau' }}
           </button>
         </div>
-        <aside class="carte bloc">
+        <aside v-if="aCote" class="carte bloc">
           <div v-if="commande.cadeau" class="cadeau-suivi">
             <h2>Votre cadeau pour {{ commande.cadeau.destinataire }}</h2>
             <CarteCadeau :carte="commande.cadeau.carte" />
@@ -255,7 +279,7 @@ onMounted(charger)
 
 <style scoped>
 .suivi { padding-top: 24px; }
-.bloc { padding: 20px; display: grid; gap: 12px; align-content: start; }
+.bloc { padding: 20px; display: grid; gap: 12px; align-content: start; grid-template-columns: minmax(0, 1fr); }
 .bloc h2 { margin: 0; font-size: 1.1rem; }
 .merci { padding: 20px; margin-bottom: 20px; border-color: var(--primaire); }
 .merci h1 { font-size: 1.5rem; }
@@ -264,12 +288,16 @@ onMounted(charger)
 .entete-suivi h1 { margin: 0; }
 .promesse { font-weight: 650; }
 .livreur { padding: 10px 12px; border-radius: 10px; background: var(--primaire-clair); display: grid; gap: 2px; }
-.colonnes { display: grid; gap: 20px; }
+/* minmax(0, 1fr) : une carte au format fixe (le cadeau) prend la largeur de sa colonne au lieu
+   de l'élargir et de faire déborder la page. */
+.colonnes { display: grid; gap: 20px; grid-template-columns: minmax(0, 1fr); }
 .epreuve { display: grid; gap: 10px; padding-bottom: 12px; border-bottom: 1px solid var(--bordure); }
 .epreuve .alerte { margin: 0; }
 .relue { display: flex; gap: 8px; align-items: flex-start; font-size: .95rem; }
 .relue input { margin-top: 3px; }
 .fil-suivi { margin-top: 20px; }
-@media (min-width: 900px) { .colonnes { grid-template-columns: minmax(0, 1fr) 360px; align-items: start; } }
-.cadeau-suivi { display: grid; gap: 12px; }
+@media (min-width: 900px) { .colonnes { grid-template-columns: minmax(0, 1fr) 360px; align-items: start; }
+  .colonnes.seule { grid-template-columns: minmax(0, 1fr); } }
+.cadeau-suivi { display: grid; gap: 12px; grid-template-columns: minmax(0, 1fr); }
+.cadeau-suivi > * { width: 100%; max-width: 380px; }
 </style>
