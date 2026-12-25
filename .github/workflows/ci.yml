@@ -119,7 +119,6 @@ jobs:
       # Formation, Professionnels, l'annuaire et les prestations donnent les rôles de leur équipe à travers Comptes. Clé d'essai, sans valeur.
       MARCHE_URL_COMPTES: http://localhost:8001
       MARCHE_CLE_SERVICES: cle-des-parcours-de-l-integration-continue
-      # Formation, Professionnels et l'annuaire donnent les rôles de leur équipe à travers Comptes. Clé d'essai, sans valeur.
       COMPTES_CLE_SERVICES: cle-des-parcours-de-l-integration-continue
       FORMATION_CLE_SERVICES: cle-des-parcours-de-l-integration-continue
       FORMATION_URL_COMPTES: http://localhost:8001
