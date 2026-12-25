@@ -1,6 +1,6 @@
 # Professionnels de santé : diplômes vérifiés, canal privé, emplois, formations
 
-Décision D57. Deuxième temps du dossier d'architecture, après les étudiants : `services/professionnels`
+Décisions D57, D65 (catalogue) et D78 (améliorations du guide). Deuxième temps du dossier d'architecture, après les étudiants : `services/professionnels`
 (port 8006), `web/professionnels` (port 3004), base `professionnels`, adresse
 `professionnels.<domaine>`.
 
@@ -9,12 +9,45 @@ Décision D57. Deuxième temps du dossier d'architecture, après les étudiants 
 1. Le professionnel ouvre un compte Yasal, indique son métier et son lieu de travail, et envoie une à
    trois photos de son diplôme.
 2. Un modérateur (`professionnels:moderateur`) ouvre la photo, puis valide ou refuse avec un motif.
+   Le serveur refuse une validation si lui-même n'a pas ouvert chaque photo de cet envoi.
    Refusée, la personne corrige et renvoie. Validée, elle reçoit un identifiant (`YP-26-0001`).
 3. Son espace s'ouvre : offres d'emploi, formations continues, canal privé, lien du groupe Telegram.
 4. Elle peut proposer une annonce ; la gestion (`professionnels:admin`) la relit et la publie. Les
    professionnels du métier visé qui l'ont demandé sont prévenus par le bot.
 
 Un modérateur peut suspendre un accès, puis le rétablir. Il traite les messages signalés du canal.
+
+## La vie d'un membre
+
+- **Carte professionnelle** : nom, métier, identifiant et code à scanner. Le code ouvre `/verifier`, où
+  toute personne peut demander si un identifiant et un nom vont ensemble (`POST /api/v1/verification`).
+  La réponse est « oui » et le métier, ou un même « non » pour un numéro inconnu, un autre nom ou un accès
+  suspendu. Dans le lien, le nom est après le « # » : il n'arrive dans aucun journal de serveur.
+- **Nouveau diplôme** : un membre qui change de métier ou de nom l'envoie depuis sa fiche. Son espace
+  reste ouvert ; la fiche ne change qu'une fois le diplôme validé.
+- **Je cherche un poste** : un accord à part, retiré d'un geste, qui s'éteint après 90 jours. La gestion
+  voit la liste (« Membres ») ; elle appelle la personne avant de la nommer à un employeur.
+- **Annonces** : les garder, être rappelé trois jours avant la date limite, corriger puis renvoyer une
+  annonce refusée.
+- **Canal** : des discussions avec réponses et sujet, rangées par métier, avec une recherche. Un salon
+  de métier range, il ne cache rien : tout membre vérifié peut le lire. Pas de photo : celle d'une plaie
+  est une donnée de santé, interdite ici.
+
+## L'équipe
+
+- Chaque onglet montre ce qui attend. Les modérateurs reçoivent un message Telegram pour une nouvelle
+  demande et un message signalé, la gestion pour une annonce proposée. Aucun nom dans ces messages.
+- « Membres » donne les nombres par métier et par ville, et les emplois pourvus.
+- Le journal remonte au-delà des 200 dernières lignes et précise chaque décision.
+- La règle de vérification s'écrit dans « Réglages » et s'affiche à côté de chaque diplôme.
+- L'écran « Équipe » lit les rôles dans Comptes (`GET /interne/v1/roles`) : un rôle donné en ligne de
+  commande y paraît aussi.
+
+## Les employeurs
+
+`/employeurs` : une clinique ou une pharmacie dépose une offre avec un simple compte, sans diplôme. Elle
+la suit, la corrige et la ferme. La gestion relit tout. **Fermé à l'installation** : à ouvrir dans
+« Réglages » quand le juriste a confirmé que relayer des offres d'emploi est permis.
 
 ## Le catalogue public des formations
 
@@ -33,8 +66,13 @@ Les annonces écrites avant le catalogue restent entre membres : leur contact n'
 
 L'état se calcule à la lecture (`professionnels.routes.catalogue`), rien n'est à changer à la main,
 sauf pour ouvrir les inscriptions. Les filtres (état, mois, thème, métier, ville, prix) sont dans
-l'adresse, qui se partage. Pas d'inscription ni de paiement ici : le contact ou le lien de
-l'organisateur. Le bouton « Proposer une formation » attend l'ouverture des demandes.
+l'adresse, qui se partage. Aucun paiement ici. Le bouton « Proposer une formation » attend l'ouverture des demandes.
+
+**S'inscrire ici** : si l'organisateur coche la case, la fiche porte un court formulaire (nom, numéro, un
+mot), sans compte. Lui et la gestion lisent la liste ; elle est effacée 60 jours après la formation.
+
+**Mise en avant** : la gestion place une formation publique en tête jusqu'à une date, avec la mention
+« Annonce payée ». L'argent se règle hors du site. Jamais un emploi, jamais une place pour un membre.
 
 ## La photo du diplôme
 
@@ -66,6 +104,11 @@ Sur le serveur, `installer.sh --equipe` donne la gestion ; elle désigne ensuite
 l'écran (« Équipe »). Messages Telegram : `PROFESSIONNELS_URL_COMPTES`, `PROFESSIONNELS_CLE_SERVICES`
 (la même clé que `COMPTES_CLE_SERVICES`) et `PROFESSIONNELS_URL_PUBLIQUE`. Vides, rien n'est envoyé.
 
+La réponse à une demande de vérification part aussi par SMS à qui n'a pas relié Telegram, si le relais SMS
+de Comptes est ouvert (`SMS_RELAIS=true`, `docs/telegram.md`) : un SMS se paie, il est fermé par défaut.
+Les autres messages restent sur Telegram. Les rappels partent avec l'entretien, au lancement du conteneur
+puis toutes les 24 heures : le lancer dans la journée évite un rappel de nuit.
+
 ## Avant de recevoir le premier vrai diplôme
 
 Les demandes sont **fermées** à l'installation. La gestion les ouvre dans « Réglages », une fois le
@@ -74,7 +117,9 @@ responsable des données et son contact renseignés.
 - [ ] Faire confirmer par un juriste la collecte de diplômes et la notice
   (`web/professionnels/app/pages/confidentialite.vue`), et faire la déclaration à l'APDP
   (loi n° 2013-015).
-- [ ] Faire confirmer par le juriste que relayer des offres d'emploi est permis sans autorisation.
+- [ ] Faire confirmer par le juriste que relayer des offres d'emploi est permis sans autorisation, puis
+  ouvrir le dépôt aux employeurs.
+- [ ] Écrire la règle de vérification dans « Réglages » (un modèle est proposé, à adapter).
 - [ ] Désigner au moins deux modérateurs, professionnels de santé, et les engager à la discrétion.
 - [ ] Exiger le second code de l'équipe (`installer.sh --exiger-second-code`).
 - [ ] Créer l'enregistrement `professionnels` chez le vendeur du nom de domaine, puis mettre à jour.

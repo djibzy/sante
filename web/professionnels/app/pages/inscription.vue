@@ -12,6 +12,8 @@ const formulaire = reactive({
   langue: 'fr',
   accepte_conditions: false,
 })
+// Un employeur dépose une offre : aucun diplôme ne lui est demandé.
+const employeur = computed(() => route.query.retour === '/employeurs')
 const erreur = ref('')
 const envoi = ref(false)
 
@@ -33,13 +35,13 @@ async function valider() {
   <section class="conteneur page-compte">
     <div class="carte">
       <h1>Créer un compte</h1>
-      <p class="aide">Un seul compte Yasal pour tous nos services. Vous enverrez ensuite la photo de votre diplôme.</p>
+      <p class="aide">Un seul compte Yasal pour tous nos services. {{ employeur ? 'Vous déposerez ensuite votre offre d\'emploi.' : 'Vous enverrez ensuite la photo de votre diplôme.' }}</p>
       <div v-if="erreur" class="alerte alerte-erreur" role="alert">{{ erreur }}</div>
       <form @submit.prevent="valider">
         <div class="champ">
           <label for="nom">Prénom et nom</label>
           <input id="nom" v-model="formulaire.nom" autocomplete="name" required minlength="2">
-          <span class="aide">Le nom écrit sur votre diplôme.</span>
+          <span v-if="!employeur" class="aide">Le nom écrit sur votre diplôme.</span>
         </div>
         <div class="champ">
           <label for="telephone">Numéro de téléphone</label>

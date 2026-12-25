@@ -16,10 +16,33 @@ export interface Profil {
   demande_le: string
   alertes_emploi: boolean
   alertes_formation: boolean
+  disponible_le: string | null
+  disponible_contact: string
+}
+
+/** Un nouveau diplôme envoyé par une personne déjà vérifiée. */
+export interface Changement {
+  nom: string
+  metier: string
+  specialite: string
+  numero_ordre: string
+  statut: 'en_attente' | 'refuse'
+  motif: string
+  demande_le: string
+}
+
+export interface CartePro {
+  identifiant: string
+  nom: string
+  metier: string
+  specialite: string
+  lien: string
+  qr: string
 }
 
 export interface MonEspace {
   profil: Profil | null
+  changement: Changement | null
   depots_ouverts: boolean
   lien_telegram: string
 }
@@ -30,6 +53,10 @@ export interface Notice {
   depots_ouverts: boolean
   photos_jours: number
   refus_jours: number
+  disponible_jours: number
+  inscrits_jours: number
+  employeurs_ouverts: boolean
+  offres_en_cours: number
 }
 
 export interface SaisieAnnonce {
@@ -52,6 +79,7 @@ export interface SaisieAnnonce {
   fin_le: string | null
   lien: string
   inscriptions_ouvertes: boolean
+  inscription_ici: boolean
 }
 
 export type EtatFormation = 'ouvert' | 'bientot' | 'clos' | 'en_cours' | 'termine'
@@ -74,6 +102,15 @@ export interface Formation {
   fin_le: string | null
   date_limite: string | null
   metiers: string[]
+  inscription_ici: boolean
+  mise_en_avant: boolean
+}
+
+export interface Inscrit {
+  nom: string
+  telephone: string
+  precision: string
+  cree_le: string
 }
 
 export interface Annonce extends SaisieAnnonce {
@@ -81,10 +118,14 @@ export interface Annonce extends SaisieAnnonce {
   statut: 'proposee' | 'publiee' | 'refusee' | 'retiree' | 'pourvue'
   motif: string
   publiee_le: string | null
+  mise_en_avant_jusqu_au: string | null
+  gardee: boolean
+  inscrits: number
 }
 
 export interface AnnonceEquipe extends Annonce {
   auteur: string
+  employeur: boolean
 }
 
 export interface Message {
@@ -99,6 +140,13 @@ export interface Message {
   cree_le: string
 }
 
+export interface Discussion extends Message {
+  sujet: string
+  salon: string
+  dernier_id: string
+  reponses: Message[]
+}
+
 export interface DemandeResume {
   id: string
   nom: string
@@ -108,6 +156,7 @@ export interface DemandeResume {
   statut: Statut
   identifiant: string | null
   demande_le: string
+  changement: boolean
 }
 
 export interface Demande extends DemandeResume {
@@ -117,6 +166,8 @@ export interface Demande extends DemandeResume {
   motif: string
   decide_le: string | null
   photos: string[]
+  photos_ouvertes: boolean
+  nouveau: Changement | null
   antecedents: { statut: Statut, le: string }[]
 }
 
@@ -125,13 +176,53 @@ export interface Reglages {
   lien_telegram: string
   responsable: string
   contact: string
+  employeurs_ouverts: boolean
+  regle_verification: string
+}
+
+export interface Attente {
+  diplomes: number
+  signales: number
+  annonces: number
+}
+
+interface Compte {
+  cle: string
+  nombre: number
+}
+interface ChiffresAnnonces {
+  publiees: number
+  en_ligne: number
+  pourvues: number
+}
+export interface Chiffres {
+  membres: number
+  nouveaux_30_jours: number
+  en_attente: number
+  disponibles: number
+  par_metier: Compte[]
+  par_ville: Compte[]
+  emplois: ChiffresAnnonces
+  formations: ChiffresAnnonces
+}
+
+export interface Disponible {
+  nom: string
+  metier: string
+  specialite: string
+  ville: string
+  identifiant: string | null
+  disponible_contact: string
+  disponible_le: string
 }
 
 export interface LigneJournal {
+  id: string
   le: string
   action: string
   acteur: string
   concerne: string
+  precision: string
 }
 
 export interface Membre {
