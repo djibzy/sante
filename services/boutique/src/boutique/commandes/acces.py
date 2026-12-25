@@ -34,7 +34,12 @@ def empreinte(cle: str) -> str:
 
 
 def cle_valide(commande: Commande, cle: str | None) -> bool:
-    return bool(cle) and hmac.compare_digest(commande.empreinte_cle_suivi, empreinte(cle or ""))
+    """La clé reçue à la commande, ou celle d'un lien envoyé ensuite par l'équipe (WhatsApp)."""
+    if not cle:
+        return False
+    donnee = empreinte(cle)
+    valables = [commande.empreinte_cle_suivi, *commande.empreintes_partage]
+    return any([hmac.compare_digest(valable, donnee) for valable in valables])
 
 
 def cle_de_paiement_valide(commande: Commande, cle: str | None) -> bool:

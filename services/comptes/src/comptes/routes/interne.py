@@ -18,10 +18,10 @@ from uuid import UUID
 import httpx
 from fastapi import APIRouter, Depends, Header, HTTPException, Request, status
 from pydantic import BaseModel, Field
-from sqlalchemy import func, select
+from sqlalchemy import any_, func, literal, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from comptes import groupes
+from comptes import groupes, numero
 from comptes.models import (
     GroupeTelegram,
     JournalAudit,
@@ -34,6 +34,7 @@ from comptes.routes.auth import _parametres
 from comptes.telegram import ErreurTelegram, client_pour
 from socle.audit import journaliser
 from socle.db import session_db
+from socle.security import ROLE_ADMIN
 from socle.telephones import NumeroInvalide, normaliser_telephone
 
 routeur = APIRouter(prefix="/interne/v1", tags=["entre services"], include_in_schema=False)
@@ -109,6 +110,41 @@ async def ecrire(
         par_sms = await _relayer_par_sms(session, envoi, comptes - relies, p.sms_relais_par_jour)
     await session.commit()
     return BilanEnvoi(relies=nombre, non_relies=len(envoi.messages) - nombre, par_sms=par_sms)
+
+
+class EnvoiEquipe(BaseModel):
+    source: str = Field(pattern=r"^[a-z]{3,30}$")
+    role: str = Field(max_length=40)
+    texte: str = Field(min_length=1, max_length=4000)
+
+
+@routeur.post(
+    "/telegram/equipe",
+    summary="Écrire, par le bot Telegram, à l'équipe du service appelant",
+    dependencies=[Depends(service_reconnu)],
+)
+async def ecrire_a_l_equipe(
+    envoi: EnvoiEquipe, request: Request, session: AsyncSession = Depends(session_db)
+) -> BilanEnvoi:
+    """Les comptes actifs qui ont ce rôle, toujours un rôle du service appelant ; le service
+    n'apprend pas lesquels. Personne n'a le rôle : les administrateurs reçoivent le message."""
+    if not envoi.role.startswith(f"{envoi.source}:"):
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "Ce rôle n'est pas celui de ce service")
+    comptes: list[UUID] = []
+    for role in (envoi.role, ROLE_ADMIN):
+        comptes = list(
+            await session.scalars(
+                select(Utilisateur.id).where(
+                    Utilisateur.est_actif.is_(True), literal(role) == func.any(Utilisateur.roles)
+                )
+            )
+        )
+        if comptes:
+            break
+    if not comptes:
+        return BilanEnvoi(relies=0, non_relies=0)
+    messages = [MessagePourCompte(compte_id=c, texte=envoi.texte) for c in comptes]
+    return await ecrire(EnvoiTelegram(source=envoi.source, messages=messages), request, session)
 
 
 async def _relayer_par_sms(
@@ -224,6 +260,12 @@ SANS_COMPTE = (
 )
 
 
+NUMERO_NON_CONFIRME = (
+    "Cette personne n'a pas encore confirmé son numéro : elle le fait dans « Mon compte », puis "
+    "vous l'ajoutez"
+)
+
+
 class ChangementRole(BaseModel):
     source: str = Field(pattern=r"^[a-z]{3,30}$")
     telephone: str = Field(min_length=6, max_length=30)
@@ -237,6 +279,7 @@ class CompteEquipe(BaseModel):
     nom: str
     telephone: str
     roles: list[str]
+    numero_verifie: bool = False
 
 
 @routeur.post(
@@ -258,8 +301,17 @@ async def changer_role(
     utilisateur = await session.scalar(
         select(Utilisateur).where(Utilisateur.telephone == telephone).with_for_update()
     )
+    if demande.retirer and (utilisateur is None or demande.role not in utilisateur.roles):
+        # Le service garde parfois le numéro d'avant : on retrouve la personne qui l'a quitté.
+        utilisateur = await numero.ancien_titulaire(session, telephone, demande.role) or utilisateur
     if utilisateur is None or not utilisateur.est_actif:
         raise HTTPException(status.HTTP_404_NOT_FOUND, SANS_COMPTE)
+    if (
+        _parametres(request).numero_exige
+        and not demande.retirer
+        and not utilisateur.telephone_verifie
+    ):
+        raise HTTPException(status.HTTP_409_CONFLICT, NUMERO_NON_CONFIRME)
     avait = demande.role in utilisateur.roles
     autres = [r for r in utilisateur.roles if r != demande.role]
     utilisateur.roles = autres if demande.retirer else [*autres, demande.role]
@@ -279,7 +331,40 @@ async def changer_role(
         nom=utilisateur.nom,
         telephone=utilisateur.telephone,
         roles=list(utilisateur.roles),
+        numero_verifie=utilisateur.telephone_verifie,
     )
+
+
+@routeur.get(
+    "/roles",
+    summary="Les comptes qui portent les rôles d'équipe du service appelant",
+    dependencies=[Depends(service_reconnu)],
+)
+async def lister_roles(
+    source: str, session: AsyncSession = Depends(session_db)
+) -> list[CompteEquipe]:
+    """Y compris les personnes nommées par une commande du serveur. Seulement les rôles de ce
+    service : ni « admin », ni ceux d'un autre produit."""
+    delegues = ROLES_DELEGUES.get(source, frozenset())
+    if not delegues:
+        return []
+    comptes = await session.scalars(
+        select(Utilisateur)
+        .where(
+            or_(*(literal(role) == any_(Utilisateur.roles) for role in sorted(delegues))),
+            Utilisateur.est_actif.is_(True),
+        )
+        .order_by(Utilisateur.id)
+    )
+    return [
+        CompteEquipe(
+            compte_id=c.id,
+            nom=c.nom,
+            telephone=c.telephone,
+            roles=[r for r in c.roles if r in delegues],
+        )
+        for c in comptes
+    ]
 
 
 class PrixProfessionnel(BaseModel):

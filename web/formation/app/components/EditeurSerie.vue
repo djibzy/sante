@@ -1,8 +1,9 @@
 <script setup lang="ts">
-import type { QuestionSaisie, SerieEquipe, TypeSerie } from '~/types/formation'
+import type { FicheEquipe, QuestionReserve, QuestionSerie, SerieEquipe, TypeSerie } from '~/types/formation'
 
 // Écrire ou reprendre un brouillon. Les heures sont celles de Bamako. Enregistrer remet la série
-// à relire : une question changée n'a plus été vérifiée par personne.
+// à relire : une question changée n'a plus été vérifiée par personne. Tant qu'elle n'est pas
+// enregistrée, la saisie est gardée dans ce navigateur : une page fermée par erreur ne perd rien.
 const props = defineProps<{ promotion: string, serie: SerieEquipe | null, pack?: boolean }>()
 const emit = defineEmits<{ enregistree: [], fermer: [] }>()
 const { appeler } = useApiFormation()
@@ -18,9 +19,83 @@ const fiche = reactive({
   est_mensuelle: s?.est_mensuelle ?? false,
   est_libre: s?.est_libre ?? false,
 })
-const questions = ref<QuestionSaisie[]>(s?.questions.map(q => ({
-  enonce: q.enonce, choix: [...q.choix], bonnes: [...q.bonnes], explication: q.explication,
-})) ?? [questionVierge()])
+// La clé suit la question quand on en ajoute ou en enlève ; la remarque est celle du relecteur.
+interface Editee { cle: number, q: QuestionSerie, remarque: string }
+let suivante = 0
+const editer = (q?: Partial<QuestionSerie>, remarque = ''): Editee => ({ cle: suivante++, q: questionSerie(q), remarque })
+const questions = ref<Editee[]>(s?.questions.map(q => editer(q, q.remarque)) ?? [editer()])
+const themes = ref<string[]>([])
+const fiches = ref<FicheEquipe[]>([])
+
+const CLE = `formation-saisie:${s?.id ?? `nouvelle:${props.promotion}`}`
+interface Saisie { le: string, fiche: typeof fiche, questions: { q: QuestionSerie, remarque: string }[] }
+const contenu = () => JSON.stringify({ fiche, questions: questions.value.map(({ q, remarque }) => ({ q, remarque })) })
+let depart = contenu()
+const retrouvee = ref<Saisie | null>(null)
+const abandon = ref(false)
+let attente: ReturnType<typeof setTimeout> | undefined
+function garder() {
+  clearTimeout(attente)
+  const actuel = contenu()
+  if (actuel === depart) return
+  try {
+    localStorage.setItem(CLE, JSON.stringify({ le: new Date().toISOString(), ...JSON.parse(actuel) }))
+  } catch { /* navigation privée ou mémoire pleine : la saisie reste à l'écran */ }
+}
+function oublier() {
+  clearTimeout(attente)
+  depart = contenu()
+  try { localStorage.removeItem(CLE) } catch { /* rien n'était gardé */ }
+}
+function reprendre() {
+  const gardee = retrouvee.value!
+  Object.assign(fiche, gardee.fiche)
+  questions.value = gardee.questions.map(({ q, remarque }) => editer(q, remarque))
+  retrouvee.value = null
+}
+function fermer() {
+  if (contenu() !== depart && !abandon.value) {
+    abandon.value = true
+    return
+  }
+  oublier()
+  emit('fermer')
+}
+onMounted(async () => {
+  try {
+    const gardee = JSON.parse(localStorage.getItem(CLE) ?? 'null') as Saisie | null
+    if (gardee?.fiche && Array.isArray(gardee.questions)) retrouvee.value = gardee
+  } catch { /* saisie illisible : on repart de la série */ }
+  watch([fiche, questions], () => {
+    if (retrouvee.value) return // tant qu'on n'a pas choisi, l'ancienne saisie n'est pas remplacée
+    clearTimeout(attente)
+    attente = setTimeout(garder, 800)
+  }, { deep: true })
+  window.addEventListener('pagehide', garder)
+  // Sans ces deux listes, on écrit quand même.
+  const [desThemes, desFiches] = await Promise.allSettled([
+    appeler<string[]>('/api/v1/equipe/themes'), appeler<FicheEquipe[]>(`/api/v1/equipe/promotions/${props.promotion}/fiches`),
+  ])
+  if (desThemes.status === 'fulfilled') themes.value = desThemes.value
+  if (desFiches.status === 'fulfilled') fiches.value = desFiches.value
+})
+onBeforeUnmount(() => {
+  window.removeEventListener('pagehide', garder)
+  if (!retrouvee.value) garder()
+})
+
+/** Une étape de plus : même cas, même thème, juste après. */
+function ajouterEtape(n: number) {
+  const { cas, theme } = questions.value[n]!.q
+  questions.value.splice(n + 1, 0, editer({ cas, theme }))
+}
+/** Une fiche de cours appartient à sa promotion : la question reprise ailleurs la laisse. */
+function prendre(reprise: QuestionReserve) {
+  const ici = reprise.promotion.id === props.promotion
+  const ecrites = questions.value.filter(({ q }) => q.enonce.trim() || q.choix.some(c => c.trim()))
+  questions.value = [...ecrites, editer({ ...reprise, fiche_id: ici ? reprise.fiche_id : null })]
+}
+
 const erreur = ref('')
 const envoi = ref(false)
 
@@ -30,7 +105,7 @@ const REGLES: Record<TypeSerie, string> = {
   examen: 'Toutes les questions ensemble, une durée pour le tout.',
 }
 
-function probleme(liste: QuestionSaisie[]): string {
+function probleme(liste: QuestionSerie[]): string {
   for (const [n, q] of liste.entries()) {
     const manque = problemeQuestion(q)
     if (manque) return `Question ${n + 1} : ${manque}`
@@ -49,17 +124,17 @@ async function importer(evenement: Event) {
   importees.value = ''
   const { questions: lues, problemes } = lireQuestions(await lireFichierTexte(fichier))
   champ.value = '' // le même fichier, corrigé, peut être repris
-  const ecrites = questions.value.filter(q => q.enonce.trim() || q.choix.some(c => c.trim()))
+  const ecrites = questions.value.filter(({ q }) => q.enonce.trim() || q.choix.some(c => c.trim()))
   const place = 100 - ecrites.length
   refusees.value = lues.length > place ? [...problemes, 'Une série compte 100 questions au plus : la suite n\'a pas été prise.'] : problemes
   const prises = lues.slice(0, place)
   if (!prises.length) return
-  questions.value = [...ecrites, ...prises]
+  questions.value = [...ecrites, ...prises.map(q => editer(q))]
   importees.value = `${prises.length} question${prises.length > 1 ? 's ajoutées' : ' ajoutée'}. Relisez-les avant d'enregistrer.`
 }
 
 async function enregistrer() {
-  const liste = questions.value.map(nettoyerQuestion)
+  const liste = questions.value.map(({ q }) => nettoyerQuestion(q))
   erreur.value = probleme(liste)
   if (!erreur.value) {
     envoi.value = true
@@ -71,6 +146,7 @@ async function enregistrer() {
     try {
       if (s) await appeler(`/api/v1/equipe/series/${s.id}`, { method: 'PUT', body })
       else await appeler(`/api/v1/equipe/promotions/${props.promotion}/series`, { method: 'POST', body })
+      oublier()
       emit('enregistree')
     } catch (e) {
       erreur.value = messageErreur(e)
@@ -87,6 +163,13 @@ async function enregistrer() {
 
 <template>
   <form @submit.prevent="enregistrer">
+    <div v-if="retrouvee" class="alerte alerte-info" role="status">
+      <p>Une saisie du {{ formaterDateHeure(retrouvee.le) }} n'a pas été enregistrée ({{ compter(retrouvee.questions.length, 'question') }}).</p>
+      <div class="boutons">
+        <button type="button" class="bouton" @click="reprendre">La reprendre</button>
+        <button type="button" class="bouton bouton-discret" @click="retrouvee = null; oublier()">L'oublier</button>
+      </div>
+    </div>
     <div class="carte bloc">
       <h2>{{ s ? 'Modifier la série' : 'Nouvelle série' }}</h2>
       <div class="grille-champs">
@@ -120,20 +203,31 @@ async function enregistrer() {
       </div>
     </div>
 
-    <fieldset v-for="(q, n) in questions" :key="n" class="carte bloc">
+    <ReserveQuestions :themes="themes" :complet="questions.length >= 100" @prendre="prendre" />
+
+    <fieldset v-for="({ q, cle, remarque }, n) in questions" :key="cle" class="carte bloc">
       <legend class="visuellement-cache">Question {{ n + 1 }}</legend>
       <div class="entete-page">
         <h3 aria-hidden="true">Question {{ n + 1 }}</h3>
         <button v-if="questions.length > 1" type="button" class="bouton bouton-discret danger" :aria-label="`Enlever la question ${n + 1}`" @click="questions.splice(n, 1)">Enlever</button>
       </div>
-      <ChampsQuestion v-model="questions[n]!" :n="n" />
+      <p v-if="remarque" class="alerte alerte-erreur">Remarque du relecteur : {{ remarque }}</p>
+      <ChampsQuestion :model-value="q" :n="n" />
+      <ComplementsQuestion :model-value="q" :n="n" :themes="themes" :fiches="fiches" @etape="ajouterEtape(n)" />
     </fieldset>
 
     <div v-if="erreur" id="erreur-serie" class="alerte alerte-erreur" role="alert" tabindex="-1">{{ erreur }}</div>
-    <div class="boutons">
-      <button type="button" class="bouton bouton-secondaire" :disabled="questions.length >= 100" @click="questions.push(questionVierge())">Ajouter une question</button>
+    <div v-if="abandon" class="alerte alerte-erreur" role="alert">
+      <p>Ce que vous venez d'écrire sera perdu. Fermer quand même ?</p>
+      <div class="boutons">
+        <button type="button" class="bouton" @click="fermer">Oui, tout abandonner</button>
+        <button type="button" class="bouton bouton-discret" @click="abandon = false">Continuer à écrire</button>
+      </div>
+    </div>
+    <div v-else class="boutons">
+      <button type="button" class="bouton bouton-secondaire" :disabled="questions.length >= 100" @click="questions.push(editer())">Ajouter une question</button>
       <button type="submit" class="bouton" :disabled="envoi">Enregistrer le brouillon</button>
-      <button type="button" class="bouton bouton-discret" @click="emit('fermer')">Fermer sans enregistrer</button>
+      <button type="button" class="bouton bouton-discret" @click="fermer">Fermer sans enregistrer</button>
     </div>
   </form>
 </template>

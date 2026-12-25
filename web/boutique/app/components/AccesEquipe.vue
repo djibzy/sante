@@ -19,6 +19,8 @@ const TOUS_LES_GROUPES: { nom: string, liens: Lien[] }[] = [
     liens: [
       { nom: 'Commandes', lien: '/gestion', droits: ['commandes.voir'] },
       { nom: 'Livraisons', lien: '/gestion/livraisons', droits: ['livraisons'] },
+      { nom: 'Zones et frais', lien: '/gestion/zones', droits: ['livraisons'] },
+      { nom: 'Cartes cadeaux', lien: '/gestion/cartes-cadeaux', droits: ['paiements'] },
       { nom: 'Messages du site', lien: '/gestion/contact', droits: ['clients', 'commandes.voir'] },
       { nom: 'Atelier', lien: '/atelier' },
     ],
@@ -33,6 +35,7 @@ const TOUS_LES_GROUPES: { nom: string, liens: Lien[] }[] = [
       { nom: 'Avis', lien: '/gestion/avis', droits: ['clients'] },
       { nom: 'Vitrine', lien: '/gestion/vitrine', droits: ['catalogue'] },
       { nom: 'Conseils', lien: '/gestion/conseils', droits: ['catalogue'] },
+      { nom: 'Textes du site', lien: '/gestion/contenus', droits: ['catalogue'] },
     ],
   },
   {
@@ -68,6 +71,11 @@ const groupe = computed(() => {
         <nav v-if="groupe && groupe.liens.length > 1" class="sous-navigation" :aria-label="groupe.nom">
           <NuxtLink v-for="l in groupe.liens" :key="l.lien" :to="l.lien">{{ l.nom }}</NuxtLink>
         </nav>
+        <!-- Conseillé tant que le serveur ne l'exige pas : un mot de passe volé n'ouvre alors rien. -->
+        <p v-if="utilisateur && !utilisateur.second_facteur_actif" class="alerte alerte-info rappel-code">
+          <span><strong>Protégez cet accès.</strong> Votre compte ouvre les commandes et les numéros des clients avec un simple mot de passe.</span>
+          <NuxtLink to="/mon-compte#second-code">Activer le second code</NuxtLink>
+        </p>
       </template>
       <slot />
     </template>
@@ -81,6 +89,7 @@ const groupe = computed(() => {
 </template>
 
 <style scoped>
+.rappel-code { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 16px; margin: 0 0 16px; }
 .refus { padding: 24px; max-width: 520px; display: grid; justify-items: start; gap: 4px; }
 .navigation-equipe { display: flex; gap: 4px; margin-bottom: 16px; border-bottom: 1px solid var(--bordure); overflow-x: auto; }
 .navigation-equipe a {

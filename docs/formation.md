@@ -23,6 +23,27 @@ reviennent s'entraîner.
 - **Progression** : la sienne pour l'étudiant, celle de la promotion pour la gestion (CSV).
 - **Tableau de questions** (CSV) : modèle dans l'éditeur ; une ligne incomplète est signalée.
 - **Copie** d'une série vers une autre promotion : un brouillon, à relire de nouveau.
+- **Question fausse déjà publiée** : la gestion ou le relecteur la retire (« Lire les questions »).
+  Elle ne se pose plus, les notes déjà données sont refaites sans elle, les étudiants touchés sont
+  prévenus et lisent le motif. Une copie à corriger attend dans un brouillon.
+- **Remarques du relecteur** : question par question, montrées dans l'éditeur de la gestion.
+- **Saisie gardée** : un brouillon pas encore enregistré reste dans le navigateur de la gestion.
+- **Une question peut porter** un thème, un cas pratique (ses étapes se suivent toujours), une image
+  (décrite), une explication parlée en français et en bambara, une fiche de cours. Rien d'un vrai
+  patient. **Réserve** : les questions déjà relues se cherchent et se reprennent.
+- **Fiches de cours** : relues comme les questions, ouvertes depuis la correction.
+- **Liste de la classe** : collée, comparée aux demandes, jamais gardée ; acceptation groupée.
+- **Fin d'année** : une classe s'archive. Ses places se libèrent, ses étudiants révisent encore.
+- **Note par orateur**, pour un exposé comme pour un staff.
+- **Classement** de l'année ou d'un mois. **Attestation** de participation aux staffs (PDF).
+- **Relance** : un message du bot après sept jours sans exercice, une fois ; se coupe dans le compte.
+- **Hors ligne** (`/hors-ligne`) : un exercice se garde sur le téléphone avec son corrigé ; les
+  réponses partent au retour du réseau, la note se calcule sur le serveur. Jamais un quiz ni un
+  examen. L'application ne s'installe (`web/formation/sw/modele.js`) qu'au premier exercice gardé.
+- **Tableau de bord** (`/equipe`) : ce qui attend, qui travaille, combien reviennent en troisième
+  semaine, les questions ratées par plus de la moitié.
+- **Réglages** (`/equipe/reglages`) : état du bot et message d'essai, responsable des données,
+  contact, conservation, conditions de vente, en-tête des factures.
 - **Équipe** (`/equipe/membres`) : la gestion donne les deux rôles, par Comptes ; personne ne change
   les siens. Le premier rôle se donne en ligne de commande.
 
@@ -67,11 +88,19 @@ Décision D56. Les prix proposés (5 000 et 2 000 FCFA) sont à tester ; tout se
 2. Elle écrit « Comment payer », puis met le pack en vente : il paraît sur `/packs`.
 3. L'étudiant fait sa demande et paie hors du site. L'argent arrivé, la gestion note le paiement avec
    sa référence : l'accès s'ouvre pour la durée du pack. Payer de nouveau prolonge.
+   L'étudiant peut aussi toucher « J'ai payé » et donner la référence du transfert : la gestion la
+   vérifie, puis confirme ou répond. Rien ne s'ouvre sur sa seule parole.
 4. Le bot prévient à l'ouverture, puis sept jours avant la fin.
+5. Parrainage, si la gestion offre des jours : le code d'un étudiant qui a payé en donne à lui et à
+   son ami, au premier vrai paiement de l'ami.
+
+Un pack payant ne se met pas en vente sans conditions de vente ; l'étudiant les accepte avant sa
+demande.
 
 **Un abonnement** (`/equipe/abonnements`) se vend à une école : nombre de places, prix par étudiant,
 dernier jour. On y rattache des classes ; les places se comptent sur l'ensemble. Le code remis à la
-personne désignée par l'école ne sert qu'une fois ; elle voit ses classes sur `/ecole`.
+personne désignée par l'école ne sert qu'une fois ; elle voit ses classes sur `/ecole`. Devis et factures se
+téléchargent en PDF ; une facture émise garde son numéro (`YSF-2027-0001`) et ses montants.
 
 **Examen blanc** : toute la copie, une durée. Sans date de fermeture, chacun le passe quand il veut et
 peut le refaire (la meilleure note reste). Avec une fermeture, un seul essai, correction pour tous à
@@ -122,11 +151,11 @@ bot la commande `/etudiants`. Vide, le bot ne change pas. Voir [telegram.md](tel
   prochaine mise à jour du serveur met Formation en ligne avec le reste.
 - [ ] Essai avec le vrai bot : seules des données signées comme les siennes ont été essayées.
 - [x] Supprimer son compte Yasal depuis Bibou ou Campagnes efface aussi les données de Formation.
-- [ ] La notice (`web/formation/app/pages/confidentialite.vue`) : la faire relire, et y ajouter le
-  responsable du traitement, son contact et la durée de conservation.
+- [ ] La notice (`web/formation/app/pages/confidentialite.vue`) : la faire relire par un juriste, et
+  écrire dans les réglages le responsable du traitement, son contact et la durée de conservation.
 - [ ] Staffs : mettre cette version en ligne **avant** d'ajouter le bot à un groupe (l'ancienne y
   répondrait à chaque message). Commencer par une année et quatre exposés, avec un vrai groupe :
   seul un Telegram imité a été essayé.
 - [ ] Avant de vendre un pack : assez de questions relues, le numéro où payer, et les conditions de
-  vente (remboursement, durée).
+  vente (remboursement, durée) dans les réglages.
 - [ ] Une école, un professionnel de santé relecteur et les premières questions.

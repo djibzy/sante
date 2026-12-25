@@ -5,7 +5,7 @@ import logging
 from fastapi import FastAPI
 
 from annuaire.config import ParametresAnnuaire
-from annuaire.routes import equipe, membres, public
+from annuaire.routes import equipe, frequentation, imports, interne, membres, public, reglages
 from socle.application import creer_application
 
 
@@ -24,5 +24,13 @@ def creer_app(parametres: ParametresAnnuaire | None = None) -> FastAPI:
         service="annuaire",
         titre="Annuaire : centres de santé vérifiés, recherche publique",
         parametres=parametres or ParametresAnnuaire(),
-        routeurs=[public.routeur, equipe.routeur, membres.routeur],
+        routeurs=[
+            public.routeur,
+            frequentation.routeur,
+            equipe.routeur,
+            imports.routeur,
+            reglages.routeur,
+            membres.routeur,
+            interne.routeur,
+        ],
     )

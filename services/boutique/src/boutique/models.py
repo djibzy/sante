@@ -93,6 +93,7 @@ class Produit(IdMixin, HorodatageMixin, Base):
             name="prix_requis",
         ),
         CheckConstraint("prix_public IS NULL OR prix_public >= 0", name="prix_positif"),
+        CheckConstraint("prix_revient IS NULL OR prix_revient >= 0", name="revient_positif"),
         CheckConstraint(
             "prix_avant_promo IS NULL OR prix_avant_promo > prix_public", name="promo_coherente"
         ),
@@ -128,6 +129,9 @@ class Produit(IdMixin, HorodatageMixin, Base):
     personnalisable: Mapped[bool] = mapped_column(nullable=False, default=False)
     prix_public: Mapped[int | None] = mapped_column()  # en FCFA, hors taxes
     prix_pro: Mapped[int | None] = mapped_column()  # prix professionnel, si différent
+    # Ce que la pièce coûte à la boutique (tissu, couture, broderie), pour suivre la marge :
+    # lu par l'équipe seulement, jamais par le site public.
+    prix_revient: Mapped[int | None] = mapped_column()
     delai_jours: Mapped[int] = mapped_column(nullable=False, default=7, server_default="7")
     est_actif: Mapped[bool] = mapped_column(nullable=False, default=True, server_default=true())
     # Produit d'essai : vu par le seul propriétaire en mode aperçu, toujours inactif (donc
@@ -232,6 +236,15 @@ class ZoneLivraison(IdMixin, HorodatageMixin, Base):
     nom: Mapped[str] = mapped_column(String(120), nullable=False)
     frais: Mapped[int] = mapped_column(nullable=False)
     delai_jours: Mapped[int] = mapped_column(nullable=False, default=1, server_default="1")
+    # Hors de Bamako, le colis voyage par une compagnie de transport : il part une fois payé en
+    # entier, personne n'encaisse à l'arrivée.
+    payee_d_avance: Mapped[bool] = mapped_column(
+        nullable=False, default=False, server_default=false()
+    )
+    # Dit au client où et comment le colis arrive (« à retirer à la gare de Kayes »).
+    precisions: Mapped[str] = mapped_column(
+        String(200), nullable=False, default="", server_default=""
+    )
     position: Mapped[int] = mapped_column(nullable=False, default=0, server_default="0")
     est_active: Mapped[bool] = mapped_column(nullable=False, default=True, server_default=true())
 
@@ -396,6 +409,11 @@ class Commande(IdMixin, HorodatageMixin, Base):
     # null, "carte": …, "message": …, "signature": …} ; vide : achat pour soi.
     cadeau: Mapped[dict[str, Any] | None] = mapped_column(JSONB(none_as_null=True))
     # Lien « payer pour un proche » : ne permet que de voir le montant dû et de payer en ligne.
+    # Liens de suivi envoyés par l'équipe (« Prévenir sur WhatsApp ») : empreintes de leurs clés,
+    # en plus de celle du client ; les dernières seulement (boutique.commandes.whatsapp).
+    empreintes_partage: Mapped[list[str]] = mapped_column(
+        ARRAY(String(64)), nullable=False, default=list, server_default="{}"
+    )
     empreinte_cle_paiement: Mapped[str | None] = mapped_column(String(64), unique=True)
     livreur_id: Mapped[UUID | None] = mapped_column(ForeignKey("livreurs.id"), index=True)
     # Personne (partenaire ou membre de l'équipe) à qui la commande est confiée.
@@ -458,7 +476,11 @@ class LigneCommande(IdMixin, Base):
     quantite: Mapped[int] = mapped_column(nullable=False)
     prix_unitaire: Mapped[int] = mapped_column(nullable=False)
     montant: Mapped[int] = mapped_column(nullable=False)
+    # Prix de revient de la pièce le jour de la commande ; vide : pas encore renseigné.
+    cout_unitaire: Mapped[int | None] = mapped_column()
     personnalisation: Mapped[str | None] = mapped_column(String(200))  # texte à broder
+    fil: Mapped[str | None] = mapped_column(String(20))  # couleur du fil (boutique.broderie)
+    ecriture: Mapped[str | None] = mapped_column(String(20))  # écriture brodée
     # Logo du client à broder ou imprimer (boutique.logos) : nom du fichier privé, emplacement.
     logo: Mapped[str | None] = mapped_column(String(60))
     emplacement_logo: Mapped[str | None] = mapped_column(String(20))
@@ -571,6 +593,8 @@ class OrdreFabrication(IdMixin, HorodatageMixin, Base):
     poste: Mapped[str] = mapped_column(ForeignKey("postes_atelier.code"), nullable=False)
     libelle: Mapped[str] = mapped_column(String(250), nullable=False)
     personnalisation: Mapped[str | None] = mapped_column(String(200))
+    fil: Mapped[str | None] = mapped_column(String(20))  # couleur du fil (boutique.broderie)
+    ecriture: Mapped[str | None] = mapped_column(String(20))  # écriture brodée
     logo: Mapped[str | None] = mapped_column(String(60))
     emplacement_logo: Mapped[str | None] = mapped_column(String(20))
     quantite: Mapped[int] = mapped_column(nullable=False)
@@ -736,6 +760,7 @@ class CodePromo(IdMixin, HorodatageMixin, Base):
         ),
         CheckConstraint("fin IS NULL OR fin >= debut", name="periode_valide"),
         CheckConstraint("code = upper(code)", name="code_majuscules"),
+        CheckConstraint("origine IN ('equipe', 'parrainage', 'recompense')", name="origine_valide"),
     )
 
     code: Mapped[str] = mapped_column(String(30), unique=True, nullable=False)
@@ -750,6 +775,99 @@ class CodePromo(IdMixin, HorodatageMixin, Base):
         nullable=False, default=True, server_default=true()
     )
     est_actif: Mapped[bool] = mapped_column(nullable=False, default=True, server_default=true())
+    # « equipe » : créé dans la gestion. « parrainage » : le code personnel d'une cliente, pour la
+    # première commande d'une collègue. « recompense » : son remerciement, qu'elle seule utilise
+    # (boutique.promotions.parrainage).
+    origine: Mapped[str] = mapped_column(
+        String(12), nullable=False, default="equipe", server_default="equipe"
+    )
+    # Parrainage : la personne à qui est le code (compte et téléphone E.164).
+    client_id: Mapped[UUID | None] = mapped_column(Uuid, index=True)
+    telephone: Mapped[str | None] = mapped_column(String(20))
+    # Récompense : la commande qui l'a fait gagner, une seule fois.
+    filleul_commande_id: Mapped[UUID | None] = mapped_column(
+        ForeignKey("commandes.id", ondelete="SET NULL"), unique=True
+    )
+
+
+class CarteCadeau(IdMixin, HorodatageMixin, Base):
+    """Carte cadeau d'un montant libre, vendue par l'équipe une fois payée. Son code se saisit au
+    moment de commander ; ce qui n'est pas dépensé reste sur la carte. L'argent entre en caisse à
+    la vente : payer avec la carte n'est pas un nouvel encaissement."""
+
+    __tablename__ = "cartes_cadeaux"
+    __table_args__ = (
+        CheckConstraint("montant > 0", name="montant_positif"),
+        CheckConstraint("solde >= 0 AND solde <= montant", name="solde_valide"),
+        CheckConstraint(f"moyen IN ({valeurs_sql(Moyen)})", name="moyen_valide"),
+        CheckConstraint("code = upper(code)", name="code_majuscules"),
+    )
+
+    code: Mapped[str] = mapped_column(String(20), unique=True, nullable=False)
+    montant: Mapped[int] = mapped_column(nullable=False)
+    solde: Mapped[int] = mapped_column(nullable=False)
+    acheteur: Mapped[str] = mapped_column(String(120), nullable=False)
+    beneficiaire: Mapped[str] = mapped_column(
+        String(120), nullable=False, default="", server_default=""
+    )
+    moyen: Mapped[str] = mapped_column(String(20), nullable=False)  # comment elle a été payée
+    reference: Mapped[str | None] = mapped_column(String(80))
+    expire_le: Mapped[date | None] = mapped_column(Date)
+    est_active: Mapped[bool] = mapped_column(nullable=False, default=True, server_default=true())
+    vendue_par: Mapped[UUID | None] = mapped_column(Uuid)
+
+
+class Favori(Base):
+    """Article gardé en favori par un compte : il le retrouve sur un autre téléphone."""
+
+    __tablename__ = "favoris"
+
+    client_id: Mapped[UUID] = mapped_column(Uuid, primary_key=True)
+    produit_id: Mapped[UUID] = mapped_column(
+        ForeignKey("produits.id", ondelete="CASCADE"), primary_key=True
+    )
+    rang: Mapped[int] = mapped_column(nullable=False, default=0, server_default="0")
+
+
+class QuestionBoutique(IdMixin, HorodatageMixin, Base):
+    """Question fréquente écrite ou corrigée par l'équipe. Avec une clé, elle remplace la question
+    livrée avec le site (ou la cache) ; sans clé, elle s'ajoute aux autres."""
+
+    __tablename__ = "questions_boutique"
+
+    cle: Mapped[str | None] = mapped_column(String(60), unique=True)
+    groupe: Mapped[str] = mapped_column(String(60), nullable=False)
+    question: Mapped[str] = mapped_column(String(200), nullable=False)
+    reponse: Mapped[str] = mapped_column(Text, nullable=False)
+    position: Mapped[int] = mapped_column(nullable=False, default=0, server_default="0")
+    est_visible: Mapped[bool] = mapped_column(nullable=False, default=True, server_default=true())
+
+
+class CoffretBoutique(IdMixin, HorodatageMixin, Base):
+    """Coffret de l'espace « Offrir ». Avec une clé, il remplace le coffret livré avec le site (ou
+    le cache) ; sans clé, il s'ajoute. Son prix reste la somme des prix de ses articles."""
+
+    __tablename__ = "coffrets_boutique"
+
+    cle: Mapped[str | None] = mapped_column(String(60), unique=True)
+    nom: Mapped[str] = mapped_column(String(80), nullable=False)
+    texte: Mapped[str] = mapped_column(String(200), nullable=False)
+    teinte: Mapped[str] = mapped_column(String(20), nullable=False)
+    articles: Mapped[list[str]] = mapped_column(ARRAY(String(120)), nullable=False)  # slugs
+    position: Mapped[int] = mapped_column(nullable=False, default=0, server_default="0")
+    est_visible: Mapped[bool] = mapped_column(nullable=False, default=True, server_default=true())
+
+
+class VisitesJour(Base):
+    """Visites du site additionnées par jour et par page : des nombres, rien sur personne (ni
+    adresse IP, ni appareil, ni compte). Voir boutique.frequentation."""
+
+    __tablename__ = "visites_jour"
+
+    jour: Mapped[date] = mapped_column(Date, primary_key=True)
+    page: Mapped[str] = mapped_column(String(140), primary_key=True)
+    vues: Mapped[int] = mapped_column(nullable=False, default=0, server_default="0")
+    sorties: Mapped[int] = mapped_column(nullable=False, default=0, server_default="0")
 
 
 class TenueProposee(IdMixin, HorodatageMixin, Base):

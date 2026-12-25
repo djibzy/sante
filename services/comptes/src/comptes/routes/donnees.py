@@ -18,6 +18,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import delete, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from comptes import annuaire, numero
 from comptes.models import (
     Adhesion,
     CodeVerification,
@@ -108,6 +109,9 @@ async def mes_donnees(
             if u.derniere_connexion
             else None,
             # Le secret partagé avec l'application d'authentification n'est jamais exporté.
+            "telephone_verifie_le": u.telephone_verifie_le.isoformat()
+            if u.telephone_verifie_le
+            else None,
             "second_facteur_actif_le": u.second_facteur_actif_le.isoformat()
             if u.second_facteur_actif_le
             else None,
@@ -202,6 +206,15 @@ async def supprimer(
     u = await _compte(session, principal)
     if not await asyncio.to_thread(_mot_de_passe_valide, u.mot_de_passe_hash, donnees.mot_de_passe):
         raise HTTPException(status.HTTP_400_BAD_REQUEST, "Mot de passe incorrect")
+    # L'annuaire garde le nom et le numéro de son équipe : il les efface d'abord. S'il ne répond
+    # pas, rien n'est supprimé et la personne recommence.
+    if await annuaire.connait(session, u) and not await annuaire.oublier(
+        _parametres(request), u.id
+    ):
+        raise HTTPException(
+            status.HTTP_503_SERVICE_UNAVAILABLE,
+            "La suppression ne peut pas se faire maintenant. Réessayez dans quelques minutes.",
+        )
     maintenant = datetime.now(UTC)
     u.nom = NOM_SUPPRIME
     u.telephone = f"supprime-{u.id.hex[:11]}"  # le numéro peut servir à un nouveau compte
@@ -209,6 +222,8 @@ async def supprimer(
     u.roles = []
     u.est_actif = False
     u.second_facteur_secret = u.second_facteur_actif_le = u.second_facteur_pas = None
+    u.telephone_verifie_le = None
+    await numero.oublier_anciens(session, u.id)
     for modele in (
         Consentement,
         Adhesion,

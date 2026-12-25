@@ -52,6 +52,7 @@ function prendre() {
   if (!p || surLaFiche.value || (variantes.value.length && !variante.value)) return
   ajouter({
     produit_id: p.id, variante_id: variante.value?.id ?? null, quantite: 1, personnalisation: null,
+    couleur: variante.value?.couleur ?? null, couleur_hex: variante.value?.couleur_hex ?? null,
     slug: p.slug, nom: p.nom, variante: variante.value?.libelle ?? null, rayon_slug: p.rayon_slug, prix_indicatif: prix.value,
   })
   ajoute.value = true

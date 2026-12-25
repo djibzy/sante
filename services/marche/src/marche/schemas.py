@@ -1,11 +1,19 @@
-from datetime import datetime
-from typing import Annotated, Literal
+from datetime import date, datetime
+from typing import Annotated, Literal, Self
 from uuid import UUID
 
-from pydantic import AfterValidator, BaseModel, ConfigDict, Field, StringConstraints
+from pydantic import (
+    AfterValidator,
+    BaseModel,
+    ConfigDict,
+    Field,
+    StringConstraints,
+    field_validator,
+    model_validator,
+)
 
 from marche.models import ModeRemise, StatutBoutique, StatutCommande
-from marche.referentiel import CATEGORIES, MOYENS_PAIEMENT, TYPES_BOUTIQUE
+from marche.referentiel import CATEGORIES, MOTIFS_SIGNALEMENT, MOYENS_PAIEMENT, TYPES_BOUTIQUE
 from socle.telephones import normaliser_telephone
 
 
@@ -44,6 +52,11 @@ class CategorieVue(BaseModel):
     photo: str
 
 
+class ZoneLivraison(BaseModel):
+    nom: Annotated[str, _texte(2, 60)]
+    prix: int = Field(ge=0, le=50_000)
+
+
 class BoutiqueVue(_Lu):
     id: UUID
     slug: str
@@ -53,14 +66,21 @@ class BoutiqueVue(_Lu):
     quartier: str
     adresse: str
     horaires: str
+    ouvre_a: str
+    ferme_a: str
+    jours_fermes: list[int]
     latitude: float | None
     longitude: float | None
     photo: str
     livre: bool
     retrait: bool
     frais_livraison: int
+    zones_livraison: list[ZoneLivraison]
     delai_livraison: str
     est_verifiee: bool
+    ouverte_maintenant: bool | None  # vide : heures inconnues
+    note: float | None  # vide : pas encore assez d'avis
+    notes_nombre: int
 
 
 class Choix(BaseModel):
@@ -88,6 +108,9 @@ class PageProduits(BaseModel):
     total: int
     page: int
     par_page: int
+    # Rien n'a exactement ces mots : ce sont les noms les plus proches.
+    approchant: bool = False
+    medicament: bool = False  # la recherche nomme un médicament : le site dit où aller
 
 
 class ProduitDetail(ProduitVue):
@@ -106,6 +129,9 @@ class LigneDemandee(BaseModel):
 class PanierDemande(BaseModel):
     lignes: list[LigneDemandee] = Field(min_length=1, max_length=40)
     mode: ModeRemise = ModeRemise.LIVRAISON
+    # Par boutique : un autre mode que celui du panier, et la zone de livraison choisie.
+    modes: dict[UUID, ModeRemise] = Field(default={}, max_length=40)
+    zones: dict[UUID, Annotated[str, _texte(0, 60)]] = Field(default={}, max_length=40)
 
 
 class LigneChiffree(BaseModel):
@@ -122,6 +148,8 @@ class LigneChiffree(BaseModel):
 class PartChiffree(BaseModel):
     boutique: BoutiqueVue
     lignes: list[LigneChiffree]
+    mode: ModeRemise
+    zone: str
     produits: int
     livraison: int
     probleme: str = ""
@@ -147,6 +175,10 @@ class NouvelleCommande(PanierDemande):
 
 
 class LigneVue(_Lu):
+    id: UUID
+    produit_id: UUID | None  # pour commander de nouveau
+    cle_choix: str
+    retiree: bool
     nom: str
     choix: str
     prix_unitaire: int
@@ -160,6 +192,9 @@ class BoutiqueSuivi(_Lu):
     quartier: str
     adresse: str
     horaires: str
+    ouvre_a: str
+    ferme_a: str
+    jours_fermes: list[int]
     delai_livraison: str
 
 
@@ -167,6 +202,9 @@ class PartVue(_Lu):
     id: UUID
     statut: StatutCommande
     motif: str
+    mode: ModeRemise
+    zone: str
+    note: int | None
     frais_livraison: int
     total_produits: int
     boutique: BoutiqueSuivi
@@ -184,7 +222,18 @@ class CommandeVue(_Lu):
     total: int = 0
 
 
+class NoteDonnee(BaseModel):
+    note: int = Field(ge=1, le=5)
+
+
+class NouveauSignalement(BaseModel):
+    motif: Annotated[str, _parmi(MOTIFS_SIGNALEMENT)]
+
+
 # --- Vendeur ----------------------------------------------------------------------------------
+
+
+Heure = Annotated[str, StringConstraints(pattern=r"^(([01]\d|2[0-3]):[0-5]\d)?$")]
 
 
 class FicheBoutique(BaseModel):
@@ -200,7 +249,25 @@ class FicheBoutique(BaseModel):
     livre: bool = True
     retrait: bool = True
     frais_livraison: int = Field(default=0, ge=0, le=50_000)
+    zones_livraison: list[ZoneLivraison] = Field(default=[], max_length=15)
     delai_livraison: Annotated[str, _texte(0, 40)] = ""
+    ouvre_a: Heure = ""
+    ferme_a: Heure = ""
+    jours_fermes: list[Annotated[int, Field(ge=0, le=6)]] = Field(default=[], max_length=6)
+
+    @model_validator(mode="after")
+    def coherente(self) -> Self:
+        if bool(self.ouvre_a) != bool(self.ferme_a):
+            raise ValueError("Donnez l'heure d'ouverture et l'heure de fermeture")
+        noms = [z.nom.lower() for z in self.zones_livraison]
+        if len(set(noms)) != len(noms):
+            raise ValueError("Deux zones de livraison ont le même nom")
+        if not self.livre:
+            self.zones_livraison = []
+        if self.zones_livraison:
+            self.frais_livraison = min(z.prix for z in self.zones_livraison)
+        self.jours_fermes = sorted(set(self.jours_fermes))
+        return self
 
 
 class NouvelleBoutique(FicheBoutique):
@@ -217,7 +284,22 @@ class BoutiqueVendeur(BoutiqueVue):
     motif: str
     en_pause: bool
     source: str
+    relecture: bool
     a_preparer: int = 0
+
+
+class ChoixVendeur(Choix):
+    stock: int | None = None
+
+
+class SaisieChoix(BaseModel):
+    """Une taille, une couleur. La clé est rendue telle quelle pour un choix déjà enregistré ;
+    vide pour un nouveau."""
+
+    cle: Annotated[str, StringConstraints(pattern=r"^[0-9a-f]{0,16}$")] = ""
+    libelle: Annotated[str, _texte(1, 60)]
+    prix: int = Field(ge=1, le=50_000_000)
+    stock: int | None = Field(default=None, ge=0, le=1_000_000)
 
 
 class SaisieProduit(BaseModel):
@@ -226,7 +308,17 @@ class SaisieProduit(BaseModel):
     categorie: Categorie
     prix: int = Field(ge=1, le=50_000_000)
     stock: int | None = Field(default=None, ge=0, le=1_000_000)
+    choix: list[SaisieChoix] = Field(default=[], max_length=30)
     est_visible: bool = True
+
+    @field_validator("choix")
+    @classmethod
+    def sans_doublon(cls, choix: list[SaisieChoix]) -> list[SaisieChoix]:
+        noms = [c.libelle.lower() for c in choix]
+        cles = [c.cle for c in choix if c.cle]
+        if len(set(noms)) != len(noms) or len(set(cles)) != len(cles):
+            raise ValueError("Deux tailles ou couleurs ont le même nom")
+        return choix
 
 
 class ProduitVendeur(_Lu):
@@ -237,10 +329,11 @@ class ProduitVendeur(_Lu):
     prix: int
     stock: int | None
     photo: str
-    choix: list[Choix]
+    choix: list[ChoixVendeur]
     est_visible: bool
     est_disponible: bool
     motif_retrait: str
+    est_relu: bool
 
 
 class BilanImport(BaseModel):
@@ -259,6 +352,7 @@ class CommandeVendeur(BaseModel):
     mode: ModeRemise
     adresse: str
     paiement: str
+    zone: str
     lignes: list[LigneVue]
     total_produits: int
     frais_livraison: int
@@ -266,8 +360,27 @@ class CommandeVendeur(BaseModel):
 
 
 class ChangementStatut(BaseModel):
-    statut: Literal["prete", "remise", "annulee"]
+    statut: Literal["prete", "en_livraison", "remise", "annulee"]
     motif: Annotated[str, _texte(0, 300)] = ""
+
+
+class ProduitVendu(BaseModel):
+    nom: str
+    quantite: int
+    montant: int
+
+
+class Ventes(BaseModel):
+    """Ce qui a été remis (donc encaissé), hors frais de livraison."""
+
+    mois: str
+    aujourdhui: int
+    total: int
+    commandes: int
+    livraison: int
+    annulees: int
+    mois_precedent: int
+    produits: list[ProduitVendu]
 
 
 # --- Équipe -----------------------------------------------------------------------------------
@@ -276,6 +389,20 @@ class ChangementStatut(BaseModel):
 class BoutiqueEquipe(BoutiqueVendeur):
     cree_le: datetime
     nombre_produits: int = 0
+    rccm: str
+    visitee_le: date | None
+    controlee_par: str
+    note_controle: str
+
+
+class Controle(BaseModel):
+    """Ce que l'équipe a vu en vérifiant la boutique."""
+
+    rccm: Annotated[str, _texte(0, 60)] = ""
+    visitee_le: date | None = None
+    controlee_par: Annotated[str, _texte(0, 120)] = ""
+    note_controle: Annotated[str, _texte(0, 500)] = ""
+    relecture: bool = True
 
 
 class DecisionBoutique(BaseModel):
@@ -287,6 +414,8 @@ class DecisionBoutique(BaseModel):
 class ProduitEquipe(ProduitVendeur):
     boutique_nom: str
     cree_le: datetime
+    douteux: bool = False  # un dosage, une forme de médicament ou une promesse : à regarder
+    signalements: dict[str, int] = {}  # motif : nombre, encore à traiter
 
 
 class Retrait(BaseModel):
@@ -296,3 +425,39 @@ class Retrait(BaseModel):
 class BilanBibou(BaseModel):
     en_vente: int
     ecartes: int
+
+
+class CommandeEquipe(BaseModel):
+    reference: str
+    cree_le: datetime
+    nom: str
+    telephone: str
+    adresse: str
+    paiement: str
+    parts: list[PartVue]
+
+
+class LigneTableau(BaseModel):
+    boutique_id: UUID
+    nom: str
+    commandes: int
+    en_cours: int
+    remises: int
+    annulees: int
+    annulees_client: int  # comprises dans les précédentes
+    montant: int  # remis, hors livraison
+    note: float | None
+
+
+class CommandeOubliee(BaseModel):
+    reference: str
+    boutique_nom: str
+    boutique_telephone: str
+    cree_le: datetime
+
+
+class Tableau(BaseModel):
+    jours: int
+    commandes: int  # envois du client ; une commande peut avoir plusieurs boutiques
+    boutiques: list[LigneTableau]
+    oubliees: list[CommandeOubliee]

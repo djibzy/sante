@@ -1,13 +1,15 @@
 <script setup lang="ts">
 import type { MonEspace } from '~/types/professionnels'
 
-// Envoyer son diplôme, ou le renvoyer après un refus. Les photos sont réduites sur le téléphone.
+// Envoyer son diplôme, le renvoyer après un refus ou, déjà vérifié, en envoyer un nouveau (autre
+// métier, autre nom) : l'espace reste alors ouvert en attendant la réponse. Les photos sont réduites sur le téléphone.
 useSeoMeta({ title: 'Faire vérifier mon diplôme', robots: 'noindex' })
 const PHOTOS_MAX = 3
 const { appeler } = useApiProfessionnels()
 const { utilisateur } = useSession()
 const espace = ref<MonEspace | null>(null)
-const fiche = reactive({ metier: '', specialite: '', lieu_travail: '', service: '', ville: '', numero_ordre: '', alertes_emploi: false, alertes_formation: false })
+const nouveau = computed(() => espace.value?.profil?.statut === 'valide')
+const fiche = reactive({ nom: '', metier: '', specialite: '', lieu_travail: '', service: '', ville: '', numero_ordre: '', alertes_emploi: false, alertes_formation: false })
 const photos = ref<{ fichier: Blob, apercu: string }[]>([])
 const accepte = ref(false)
 const erreur = ref('')
@@ -18,7 +20,7 @@ async function charger() {
   try {
     espace.value = await appeler<MonEspace>('/api/v1/moi')
     const profil = espace.value.profil
-    if (profil?.statut === 'valide' || profil?.statut === 'suspendu') await navigateTo('/espace')
+    if (profil?.statut === 'suspendu') await navigateTo('/espace')
     else if (profil) for (const cle of Object.keys(fiche)) Object.assign(fiche, { [cle]: profil[cle as keyof typeof fiche] })
   } catch (e) {
     erreur.value = messageErreur(e)
@@ -50,10 +52,11 @@ async function valider() {
   envoi.value = true
   try {
     const corps = new FormData()
-    corps.append('donnees', JSON.stringify(fiche))
+    const { nom, metier, specialite, numero_ordre, ...lieu } = fiche
+    corps.append('donnees', JSON.stringify({ metier, specialite, numero_ordre, ...(nouveau.value ? { nom } : lieu) }))
     corps.append('accepte_notice', String(accepte.value))
     photos.value.forEach((p, n) => corps.append('photos', p.fichier, `diplome-${n + 1}.jpg`))
-    await appeler('/api/v1/demande', { method: 'POST', body: corps })
+    await appeler(nouveau.value ? '/api/v1/moi/changement' : '/api/v1/demande', { method: 'POST', body: corps })
     await navigateTo('/espace')
   } catch (e) {
     erreur.value = messageErreur(e)
@@ -66,7 +69,7 @@ async function valider() {
 <template>
   <section class="conteneur etroit">
     <AccesCompte @pret="charger">
-      <h1>Faire vérifier mon diplôme</h1>
+      <h1>{{ nouveau ? 'Envoyer un nouveau diplôme' : 'Faire vérifier mon diplôme' }}</h1>
       <div v-if="erreur" class="alerte alerte-erreur" role="alert">{{ erreur }}</div>
       <p v-if="!espace" class="aide" role="status">Chargement…</p>
       <p v-else-if="!espace.depots_ouverts" class="alerte alerte-info" role="status">
@@ -74,8 +77,13 @@ async function valider() {
       </p>
       <form v-else class="carte bloc" @submit.prevent="valider">
         <p v-if="espace.profil?.statut === 'refuse'" class="alerte alerte-info">Votre demande précédente n'a pas été acceptée : {{ espace.profil.motif }}</p>
-        <p v-else-if="espace.profil" class="alerte alerte-info">Une demande est déjà envoyée. Celle-ci la remplacera.</p>
-        <p>Demande au nom de <strong>{{ utilisateur?.nom }}</strong>. Il doit être celui du diplôme.</p>
+        <p v-else-if="espace.changement?.statut === 'refuse'" class="alerte alerte-info">Votre dernier envoi n'a pas été accepté : {{ espace.changement.motif }}</p>
+        <p v-else-if="espace.changement || (espace.profil && !nouveau)" class="alerte alerte-info">Une demande est déjà envoyée. Celle-ci la remplacera.</p>
+        <template v-if="nouveau">
+          <p>Vous changez de métier ou de nom ? Votre espace reste ouvert pendant la vérification.</p>
+          <div class="champ"><label for="nom">Prénom et nom</label><input id="nom" v-model="fiche.nom" required minlength="2" maxlength="120"><span class="aide">Celui écrit sur le diplôme.</span></div>
+        </template>
+        <p v-else>Demande au nom de <strong>{{ utilisateur?.nom }}</strong>. Il doit être celui du diplôme.</p>
         <div class="champ">
           <label for="metier">Métier</label>
           <select id="metier" v-model="fiche.metier" required>
@@ -84,8 +92,8 @@ async function valider() {
           </select>
         </div>
         <div class="champ"><label for="specialite">Spécialité (facultatif)</label><input id="specialite" v-model="fiche.specialite" maxlength="120"></div>
-        <div class="champ"><label for="lieu">Lieu de travail</label><input id="lieu" v-model="fiche.lieu_travail" required minlength="2" maxlength="160" placeholder="Hôpital, CSCom, clinique, ou « sans poste »"></div>
-        <div class="grille-champs">
+        <div v-if="!nouveau" class="champ"><label for="lieu">Lieu de travail</label><input id="lieu" v-model="fiche.lieu_travail" required minlength="2" maxlength="160" placeholder="Hôpital, CSCom, clinique, ou « sans poste »"></div>
+        <div v-if="!nouveau" class="grille-champs">
           <div class="champ"><label for="service">Service (facultatif)</label><input id="service" v-model="fiche.service" maxlength="120"></div>
           <div class="champ"><label for="ville">Ville</label><input id="ville" v-model="fiche.ville" required minlength="2" maxlength="80"></div>
         </div>
@@ -106,9 +114,11 @@ async function valider() {
           <label for="photos">Ajouter une photo</label>
           <input id="photos" type="file" accept="image/jpeg,image/png,image/webp" multiple @change="ajouter">
         </div>
-        <h2>Alertes par Telegram</h2>
-        <label class="case"><input v-model="fiche.alertes_emploi" type="checkbox"> <span>Me prévenir des offres d'emploi pour mon métier</span></label>
-        <label class="case"><input v-model="fiche.alertes_formation" type="checkbox"> <span>Me prévenir des formations continues</span></label>
+        <template v-if="!nouveau">
+          <h2>Alertes par Telegram</h2>
+          <label class="case"><input v-model="fiche.alertes_emploi" type="checkbox"> <span>Me prévenir des offres d'emploi pour mon métier</span></label>
+          <label class="case"><input v-model="fiche.alertes_formation" type="checkbox"> <span>Me prévenir des formations continues</span></label>
+        </template>
         <hr>
         <label class="case">
           <input v-model="accepte" type="checkbox" required>

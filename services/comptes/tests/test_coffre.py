@@ -1,7 +1,7 @@
 """La clé du second code est chiffrée au repos : une copie de la base ne la donne pas."""
 
 import asyncio
-from uuid import uuid4
+from uuid import UUID, uuid4
 
 import pytest
 from alembic import command
@@ -47,31 +47,33 @@ def test_le_coffre_lie_la_cle_au_compte() -> None:
     assert coffre.ouvrir(None, compte) is None
 
 
-async def _secret_garde(app: FastAPI) -> tuple[Utilisateur, str]:
+async def _secret_garde(app: FastAPI) -> tuple[UUID, str]:
+    """Ces deux colonnes seulement : une ancienne version du schéma n'a pas les suivantes."""
     async with app.state.sessions() as base:
-        utilisateur = await base.scalar(select(Utilisateur))
-        assert utilisateur is not None and utilisateur.second_facteur_secret
-        return utilisateur, utilisateur.second_facteur_secret
+        ligne = await base.execute(select(Utilisateur.id, Utilisateur.second_facteur_secret))
+        compte_id, garde = ligne.one()
+        assert garde
+        return compte_id, garde
 
 
 async def test_la_base_ne_garde_que_la_cle_chiffree(
     app: FastAPI, client: AsyncClient, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     telephone, _ = await activer(client, monkeypatch, await inscrire(client))
-    utilisateur, garde = await _secret_garde(app)
+    compte_id, garde = await _secret_garde(app)
     assert garde.startswith(PREFIXE) and telephone.secret not in garde
-    assert app.state.coffre.ouvrir(garde, utilisateur.id) == telephone.secret
+    assert app.state.coffre.ouvrir(garde, compte_id) == telephone.secret
 
     # Recopiée depuis un autre compte, la valeur ne se déchiffre pas : aucun code n'est bon.
     autre = await inscrire(client, "76 99 88 77", "Moussa Diarra")
     async with app.state.sessions() as base:
         await base.execute(
             update(Utilisateur)
-            .where(Utilisateur.id == utilisateur.id)
+            .where(Utilisateur.id == compte_id)
             .values(second_facteur_secret=app.state.coffre.fermer(telephone.secret, uuid4()))
         )
         await base.commit()
-    assert autre["utilisateur"]["id"] != str(utilisateur.id)
+    assert autre["utilisateur"]["id"] != str(compte_id)
     refusee = await connecter(client, second_facteur=telephone.code())
     assert refusee.status_code == 401
     assert refusee.json()["detail"]["code"] == "second_facteur_invalide"
@@ -94,8 +96,8 @@ async def test_la_migration_chiffre_les_cles_existantes(
     finally:
         await asyncio.to_thread(command.upgrade, configuration, "head")
 
-    utilisateur, garde = await _secret_garde(app)
+    compte_id, garde = await _secret_garde(app)
     assert garde.startswith(PREFIXE) and telephone.secret not in garde
-    assert app.state.coffre.ouvrir(garde, utilisateur.id) == telephone.secret
+    assert app.state.coffre.ouvrir(garde, compte_id) == telephone.secret
     reussie = await connecter(client, second_facteur=telephone.code())
     assert reussie.status_code == 200, reussie.text

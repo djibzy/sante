@@ -11,7 +11,7 @@ const PERIODES = [
 ]
 const MOYENS: Record<string, string> = {
   especes: 'Espèces', orange_money: 'Orange Money', moov_money: 'Moov Money', mobile_money: 'Paiement mobile',
-  virement: 'Virement', cheque: 'Chèque',
+  virement: 'Virement', cheque: 'Chèque', carte_cadeau: 'Carte cadeau',
 }
 const route = useRoute()
 const router = useRouter()
@@ -91,7 +91,8 @@ const tuiles = computed(() => {
       titre: 'Encaissé',
       valeur: formaterFcfa(d.ventes.encaisse),
       detail: [
-        d.ventes.encaisse_en_ligne ? `dont ${formaterFcfa(d.ventes.encaisse_en_ligne)} en ligne` : 'à la livraison et au retrait',
+        d.ventes.encaisse_en_ligne ? `dont ${formaterFcfa(d.ventes.encaisse_en_ligne)} en ligne` : 'acomptes, livraisons et retraits',
+        d.ventes.cartes_vendues ? `${formaterFcfa(d.ventes.cartes_vendues)} de cartes cadeaux` : '',
         d.ventes.rembourse ? `${formaterFcfa(d.ventes.rembourse)} rendus aux clients` : '',
       ].filter(Boolean).join(' · '),
     },
@@ -101,6 +102,7 @@ const tuiles = computed(() => {
     { titre: 'Clients', valeur: String(d.clients.clients), detail: `dont ${d.clients.nouveaux} nouveau(x)` },
   ]
 })
+const visites = computed(() => donnees.value?.frequentation.etapes.find(e => e.code === 'etape:visite')?.nombre ?? 0)
 const alertes = computed(() => {
   const a = donnees.value?.alertes
   const relire = donnees.value?.clients.avis_a_relire ?? 0
@@ -240,6 +242,59 @@ watch([verifie, () => route.query], charger, { deep: true })
           </div>
         </div>
 
+        <div class="colonnes">
+          <div class="carte bloc">
+            <h2>Ce que vous gagnez</h2>
+            <p class="aide">Articles remis sur la période, remises déduites, frais de livraison à part.</p>
+            <p v-if="!donnees.marge.produits.length" class="aide">
+              Renseignez le coût de la pièce sur la fiche de vos <NuxtLink to="/gestion/catalogue">produits</NuxtLink> : la marge se calcule sur les ventes suivantes.
+            </p>
+            <template v-else>
+              <dl class="mesures">
+                <div><dt>Ventes</dt><dd>{{ formaterFcfa(donnees.marge.ventes) }}</dd></div>
+                <div><dt>Coût des pièces</dt><dd>{{ formaterFcfa(donnees.marge.cout) }}</dd></div>
+                <div><dt>Marge</dt><dd>{{ formaterFcfa(donnees.marge.marge) }}<template v-if="donnees.marge.ventes"> ({{ pourcent(donnees.marge.marge / donnees.marge.ventes) }})</template></dd></div>
+              </dl>
+              <div class="defilement" tabindex="0" role="region" aria-label="Marge par article, défilable">
+                <table class="tableau">
+                  <thead><tr><th scope="col">Article</th><th scope="col">Pièces</th><th scope="col">Marge</th></tr></thead>
+                  <tbody>
+                    <tr v-for="p in donnees.marge.produits" :key="p.produit_slug">
+                      <td>{{ p.libelle }}</td><td>{{ p.quantite }}</td><td :class="{ perte: p.marge < 0 }">{{ formaterFcfa(p.marge) }}</td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+            </template>
+            <p v-if="donnees.marge.pieces_sans_cout" class="aide">{{ donnees.marge.pieces_sans_cout }} pièce{{ donnees.marge.pieces_sans_cout > 1 ? 's' : '' }} sans coût renseigné, hors de ce calcul.</p>
+          </div>
+          <div class="carte bloc">
+            <h2>Visites du site</h2>
+            <p class="aide">Comptées sans cookie et sans suivre personne. L'équipe n'est pas comptée.</p>
+            <p v-if="!visites" class="aide">Aucune visite comptée sur la période.</p>
+            <template v-else>
+              <ol class="entonnoir">
+                <li v-for="e in donnees.frequentation.etapes" :key="e.code">
+                  <span>{{ e.libelle }}</span><strong>{{ e.nombre.toLocaleString('fr-FR') }}</strong>
+                  <span class="piste" aria-hidden="true"><span :style="{ width: `${Math.min(100, (100 * e.nombre) / visites)}%` }" /></span>
+                </li>
+              </ol>
+              <h3>Où les visites s'arrêtent</h3>
+              <div class="defilement" tabindex="0" role="region" aria-label="Pages visitées, défilable">
+                <table class="tableau">
+                  <thead><tr><th scope="col">Page</th><th scope="col">Vues</th><th scope="col">Départs</th></tr></thead>
+                  <tbody>
+                    <tr v-for="p in donnees.frequentation.pages" :key="p.page">
+                      <td><NuxtLink v-if="p.produit_slug" :to="`/produits/${p.produit_slug}`">{{ p.libelle }}</NuxtLink><template v-else>{{ p.libelle }}</template></td>
+                      <td>{{ p.vues.toLocaleString('fr-FR') }}</td><td>{{ p.sorties.toLocaleString('fr-FR') }}</td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+            </template>
+          </div>
+        </div>
+
         <div class="carte bloc">
           <h2>Tailles et couleurs commandées</h2>
           <p class="aide">Commandes passées sur la période, hors annulées : de quoi couper d'avance et réassortir.</p>
@@ -284,7 +339,15 @@ watch([verifie, () => route.query], charger, { deep: true })
 .mesures dt { color: var(--texte-doux); }
 .mesures dd { margin: 0; font-weight: 700; white-space: nowrap; }
 .mesures .note { display: inline-flex; align-items: center; gap: 6px; }
+/* Une page large défile dans son cadre ; le reste du tableau de bord ne bouge pas. */
+.defilement { overflow: auto; max-height: 320px; }
+.perte { color: var(--danger); }
+.bloc h3 { margin: 6px 0 0; font-size: 1rem; }
+.entonnoir { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.entonnoir li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 10px; }
+.entonnoir .piste { grid-column: 1 / -1; height: 8px; border-radius: 4px; background: var(--fond-doux); overflow: hidden; }
+.entonnoir .piste span { display: block; height: 100%; min-width: 2px; border-radius: inherit; background: var(--graphique); }
 .tableau { border-collapse: collapse; width: 100%; font-size: 0.95rem; }
 .tableau th, .tableau td { padding: 6px 8px 6px 0; text-align: left; border-bottom: 1px solid var(--bordure); }
-.tableau td:last-child { text-align: right; white-space: nowrap; }
+.tableau td:last-child, .defilement th:not(:first-child), .defilement td:not(:first-child) { text-align: right; white-space: nowrap; }
 </style>

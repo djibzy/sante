@@ -66,6 +66,7 @@ const AUTRES = [
     </p>
 
     <AtelierNom />
+    <MessageVocal place="accueil" class="conteneur ecouter" />
 
     <section id="metiers" class="conteneur section">
       <div class="titre-section">
@@ -176,6 +177,7 @@ const AUTRES = [
 </template>
 
 <style scoped>
+.ecouter { padding-top: 18px; }
 .au-revoir { margin-top: 16px; }
 .section { margin-top: clamp(48px, 6vw, 84px); }
 .appels { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 20px; }

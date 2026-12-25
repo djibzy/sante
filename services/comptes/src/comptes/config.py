@@ -4,9 +4,11 @@ from pydantic_settings import SettingsConfigDict
 from socle.settings import ParametresService, ParametresSms
 
 # Rôles de l'équipe : mot de passe plus long, choisi à la réinitialisation ou au changement.
+ROLE_AIDE = "comptes:aide"  # aide les personnes bloquées (écran « Aider une personne »)
 ROLES_EQUIPE = frozenset(
     {
         "admin",
+        ROLE_AIDE,
         "boutique:admin",
         "boutique:atelier",
         "boutique:partenaire",
@@ -71,6 +73,10 @@ class ParametresComptes(ParametresService, ParametresSms):
     telegram_site_campagnes: str = ""
     telegram_site_professionnels: str = ""
     telegram_site_prestations: str = ""
+    # L'annuaire des centres : paraît dans le menu quand il a assez de centres (il le dit).
+    telegram_site_annuaire: str = ""
+    # WhatsApp de l'équipe, chiffres seuls (22370000000). Vide : le bot n'en parle pas.
+    whatsapp: str = ""
     # Les données signées qu'une mini-app présente pour ouvrir une session valent ce temps-là.
     telegram_mini_app_secondes: int = 3600
     # Liaison d'un compte à Telegram : le lien donné dans « Mon compte » vaut ce temps-là.
@@ -82,6 +88,14 @@ class ParametresComptes(ParametresService, ParametresSms):
     # Formation reçoit ce qui se passe dans les groupes qu'elle tient (comptes.groupes) : entrées
     # et boutons appuyés. Vide : le bot reste muet dans tous les groupes.
     url_formation: str = ""
+    # L'annuaire, par le réseau interne : le bot y cherche un centre ; Comptes lui annonce un compte
+    # supprimé, ou un nom et un numéro changés. Vide : le bot ne cherche pas.
+    url_annuaire: str = ""
+
+    # Numéro confirmé (code par SMS, ou numéro partagé dans Telegram) : toujours proposé. Exigé, un
+    # rôle d'équipe ne se donne plus à un numéro non confirmé, et les sites le demandent à
+    # l'inscription. À n'allumer qu'avec un compte SMS : sans SMS ni Telegram, on resterait bloqué.
+    numero_exige: bool = False
 
     # Relais SMS des rappels (voir comptes.relais_sms) : un service qui écrit par le bot peut
     # joindre un texte court ; les comptes non reliés à Telegram le reçoivent par SMS. Éteint par

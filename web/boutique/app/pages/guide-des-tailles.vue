@@ -11,6 +11,7 @@ const whatsapp = computed(() => `https://wa.me/${numeroWhatsapp.value}?text=${en
 <template>
   <section class="conteneur guide">
     <EnteteListe titre="Guide des tailles" description="Mesurez-vous avec un mètre ruban, sur un vêtement léger, sans serrer." />
+    <MessageVocal place="taille" />
     <div class="colonnes">
       <div>
         <TrouverTaille informatif open />

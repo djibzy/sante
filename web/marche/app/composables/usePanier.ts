@@ -1,4 +1,4 @@
-import type { Mode, Produit } from '~/types/marche'
+import type { LigneCommande, Mode, Produit } from '~/types/marche'
 
 /**
  * Panier gardé sur l'appareil : il survit aux coupures de réseau. Il ne contient que des
@@ -31,6 +31,9 @@ function ecrire(cle: string, valeur: unknown) {
 export function usePanier() {
   const lignes = useState<LignePanier[]>('panier', () => [])
   const mode = useState<Mode>('mode', () => 'livraison')
+  // Par boutique : une autre façon de recevoir que le reste du panier, et la zone de livraison.
+  const modes = useState<Record<string, Mode>>('modes', () => ({}))
+  const zones = useState<Record<string, string>>('zones', () => ({}))
   const suivis = useState<Suivi[]>('suivis', () => [])
   const annonce = useState('panier-annonce', () => '')
   const restaure = useState('panier-restaure', () => false)
@@ -42,6 +45,8 @@ export function usePanier() {
     restaure.value = true
     lignes.value = lire<LignePanier[]>('marche-panier', [])
     mode.value = lire<Mode>('marche-mode', 'livraison')
+    modes.value = lire<Record<string, Mode>>('marche-modes', {})
+    zones.value = lire<Record<string, string>>('marche-zones', {})
     suivis.value = lire<Suivi[]>('marche-suivis', [])
   }
   const garder = () => ecrire('marche-panier', lignes.value)
@@ -70,18 +75,42 @@ export function usePanier() {
   }
   function vider() {
     lignes.value = []
+    modes.value = {}
+    ecrire('marche-modes', {})
     garder()
   }
   function choisirMode(choisi: Mode) {
     mode.value = choisi
+    modes.value = {} // le choix vaut pour toutes les boutiques
     ecrire('marche-mode', choisi)
+    ecrire('marche-modes', {})
+  }
+  const dernieres = <T>(valeurs: Record<string, T>): Record<string, T> => Object.fromEntries(Object.entries(valeurs).slice(-40))
+  function choisirModeBoutique(boutique: string, choisi: Mode) {
+    modes.value = dernieres({ ...modes.value, [boutique]: choisi })
+    ecrire('marche-modes', modes.value)
+  }
+  function choisirZone(boutique: string, zone: string) {
+    zones.value = dernieres({ ...zones.value, [boutique]: zone })
+    ecrire('marche-zones', zones.value)
+  }
+  /** Commander de nouveau : ce qui a été reçu retourne au panier, qui dit les prix du jour. */
+  function reprendre(anciennes: LigneCommande[]) {
+    restaurer()
+    for (const l of anciennes) {
+      if (l.produit_id && !l.retiree) ajouter({ id: l.produit_id, nom: l.nom }, l.cle_choix || null, l.quantite)
+    }
+    annonce.value = ''
   }
   function retenirSuivi(suivi: Suivi) {
     suivis.value = [suivi, ...suivis.value.filter(s => s.reference !== suivi.reference)].slice(0, 20)
     ecrire('marche-suivis', suivis.value)
   }
 
-  return { lignes, mode, suivis, nombre, annonce, restaure, restaurer, ajouter, changer, retirer, vider, choisirMode, retenirSuivi }
+  return {
+    lignes, mode, modes, zones, suivis, nombre, annonce, restaure, restaurer, ajouter, changer, retirer, vider,
+    choisirMode, choisirModeBoutique, choisirZone, reprendre, retenirSuivi,
+  }
 }
 
 /** Nom, numéro et adresse de la dernière commande, gardés sur ce téléphone seulement. */

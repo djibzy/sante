@@ -1,4 +1,4 @@
-import type { EtapeStaff, Moyen, Promotion, StatutStaff } from '~/types/formation'
+import type { EtapeStaff, Moyen, Orateur, Promotion, StatutStaff } from '~/types/formation'
 
 export const ANNEES = ['', '1re année', '2e année', '3e année']
 
@@ -49,4 +49,19 @@ export const STATUTS_STAFF: Record<StatutStaff, string> = {
 export const ETAPES_STAFF: Record<EtapeStaff, string> = {
   attente: 'Pas encore commencé', annonce: 'Annoncé, on attend l\'heure', expose: 'Exposé en cours', questions: 'Questions du groupe',
   exercice: 'Exercice', correction: 'Correction', arret: 'Arrêt demandé', finie: 'Terminé',
+}
+
+/** « 2027-01 » devient « janvier 2027 ». */
+export const nomMois = (mois: string) =>
+  new Intl.DateTimeFormat('fr-FR', { month: 'long', year: 'numeric', timeZone: 'UTC' }).format(new Date(`${mois}-01T00:00:00Z`))
+
+/** La note d'un exposé telle qu'elle part : un champ vidé vaut « pas de note ». */
+export const corpsNote = (n: { note: number | '' | null, appreciation: string, orateurs: Orateur[] }) => {
+  const nombre = (v: number | '' | null) => (v === '' ? null : v)
+  return {
+    note: nombre(n.note), appreciation: n.appreciation,
+    orateurs: n.orateurs.length > 1
+      ? n.orateurs.map(o => ({ inscription_id: o.inscription_id, note: nombre(o.note), appreciation: o.appreciation }))
+      : [],
+  }
 }

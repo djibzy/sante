@@ -20,7 +20,7 @@ const envoi = ref(false)
 
 const vide = () => ({
   slug: '', nom: '', resume: '', description: '', rayon_slug: '', categorie_reglementaire: 'libre' as 'libre' | 'pharmaceutique',
-  personnalisable: false, prix_public: null as number | null, prix_pro: null as number | null, prix_avant_promo: null as number | null,
+  personnalisable: false, prix_public: null as number | null, prix_pro: null as number | null, prix_revient: null as number | null, prix_avant_promo: null as number | null,
   promo_jusqu_au: '' as string,
   delai_jours: 7, poste_atelier: '' as string, seuil_alerte: 0, metiers: [] as string[], genre: '' as string, manches: '' as string,
   collection: '', matiere: '', entretien: '', est_nouveau: false, est_actif: true,
@@ -64,6 +64,7 @@ function corps() {
   const commun = {
     nom: fiche.nom, resume: fiche.resume, description: fiche.description, personnalisable: fiche.personnalisable,
     prix_public: fiche.categorie_reglementaire === 'pharmaceutique' ? null : fiche.prix_public,
+    prix_revient: typeof fiche.prix_revient === 'number' ? fiche.prix_revient : null,
     prix_pro: fiche.categorie_reglementaire === 'pharmaceutique' ? null : fiche.prix_pro,
     prix_avant_promo: fiche.prix_avant_promo || null,
     promo_jusqu_au: (fiche.prix_avant_promo && fiche.promo_jusqu_au) || null, delai_jours: fiche.delai_jours,
@@ -156,6 +157,12 @@ watch(verifie, async () => {
     erreur.value = messageErreur(e)
   }
 })
+// Gain par pièce au prix public affiché, dès que le coût est renseigné.
+const gain = computed(() => {
+  const { prix_public: prix, prix_revient: cout } = fiche
+  if (!prix || typeof cout !== 'number' || !cout) return null
+  return { montant: prix - cout, pourcent: Math.round((100 * (prix - cout)) / prix) }
+})
 </script>
 
 <template>
@@ -200,6 +207,11 @@ watch(verifie, async () => {
           <div class="grille">
             <div class="champ"><label for="prix">Prix public (FCFA)</label><input id="prix" v-model.number="fiche.prix_public" type="number" min="0" step="500" required></div>
             <div class="champ"><label for="prix-pro">Prix professionnel</label><input id="prix-pro" v-model.number="fiche.prix_pro" type="number" min="0" step="500"></div>
+            <div class="champ">
+              <label for="prix-revient">Coût de la pièce (FCFA)</label>
+              <input id="prix-revient" v-model.number="fiche.prix_revient" type="number" min="0" step="100">
+              <span class="aide">Tissu, fil, travail, emballage. Jamais montré au client.<template v-if="gain"> Vous gagnez {{ formaterFcfa(gain.montant) }} par pièce ({{ gain.pourcent }} %).</template></span>
+            </div>
             <div class="champ"><label for="prix-barre">Prix barré (promotion)</label><input id="prix-barre" v-model.number="fiche.prix_avant_promo" type="number" min="0" step="500"><span class="aide">Vide : pas de promotion.</span></div>
             <div v-if="fiche.prix_avant_promo" class="champ"><label for="fin-promo">Dernier jour de la promotion</label><input id="fin-promo" v-model="fiche.promo_jusqu_au" type="date" :min="dateDuJour()"><span class="aide">Le lendemain, le prix barré redevient le prix de vente. Vide : jusqu'à ce que vous l'arrêtiez.</span></div>
             <div class="champ"><label for="delai">Délai (jours)</label><input id="delai" v-model.number="fiche.delai_jours" type="number" min="0" max="120"></div>
@@ -209,6 +221,7 @@ watch(verifie, async () => {
                 <option value="">Aucun : vendu tel quel, suivi en stock</option>
                 <option value="broderie">Broderie</option>
                 <option value="impression">Impression</option>
+                <option value="couture">Couture</option>
                 <option value="assemblage">Assemblage des kits</option>
               </select>
             </div>
@@ -339,11 +352,12 @@ watch(verifie, async () => {
 </template>
 
 <style scoped>
-.edition { padding-top: 20px; display: grid; gap: 16px; }
+/* Colonne qui se réduit avec l'écran : sinon le champ le plus large la pousse hors du téléphone. */
+.edition { padding-top: 20px; display: grid; gap: 16px; grid-template-columns: minmax(0, 1fr); }
 .retour { justify-self: start; }
 .titre { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 12px; }
 .titre h1 { margin: 0; }
-.bloc { padding: 20px; display: grid; gap: 6px; }
+.bloc { padding: 20px; display: grid; gap: 6px; grid-template-columns: minmax(0, 1fr); }
 .bloc h2 { margin: 0 0 8px; font-size: 1.2rem; }
 .bloc h3 { margin: 12px 0 4px; font-size: 1rem; }
 .grille { display: grid; gap: 0 16px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr)); }
@@ -353,6 +367,8 @@ watch(verifie, async () => {
 .bloc > .bouton, .ajout-palier { justify-self: start; }
 .variantes { width: 100%; border-collapse: collapse; margin-bottom: 12px; }
 .variantes th, .variantes td { padding: 8px; text-align: left; border-bottom: 1px solid var(--bordure); }
+/* Sur téléphone, le tableau défile dans sa carte ; ses champs le rendent atteignable au clavier. */
+@media (max-width: 640px) { .variantes { display: block; overflow-x: auto; } }
 .variantes thead th { font-size: 0.85rem; color: var(--texte-doux); }
 .variantes input { width: 130px; min-height: 38px; padding: 0 8px; border: 1.5px solid var(--bordure); border-radius: 8px; font: inherit; }
 .variantes tr.inactive td { color: var(--texte-doux); text-decoration: line-through; }

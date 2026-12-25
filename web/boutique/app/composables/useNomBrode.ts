@@ -4,8 +4,6 @@
  * avant la commande.
  */
 const CLE = 'bibou-nom-brode'
-export const NOM_MAX = 30
-export const FONCTION_MAX = 28
 
 interface NomBrode { nom: string, fonction: string }
 const propre = (v: unknown, max: number) => (typeof v === 'string' ? v.replace(/\s+/g, ' ').trim().slice(0, max) : '')
@@ -16,7 +14,7 @@ export function useNomBrode() {
   function restaurer() {
     try {
       const garde = JSON.parse(sessionStorage.getItem(CLE) ?? 'null') as Partial<NomBrode> | null
-      if (garde) ecrit.value = { nom: propre(garde.nom, NOM_MAX), fonction: propre(garde.fonction, FONCTION_MAX) }
+      if (garde) ecrit.value = { nom: propre(garde.nom, SIGNES_PAR_LIGNE), fonction: propre(garde.fonction, SIGNES_PAR_LIGNE) }
     } catch { /* stockage indisponible : le nom vaut pour cette page */ }
   }
 
@@ -28,8 +26,8 @@ export function useNomBrode() {
 
   /** « Aminata Traoré, sage-femme », ou vide sans nom : une fonction seule ne se brode pas d'office. */
   const texte = computed(() => {
-    const nom = propre(ecrit.value.nom, NOM_MAX)
-    const fonction = propre(ecrit.value.fonction, FONCTION_MAX)
+    const nom = propre(ecrit.value.nom, SIGNES_PAR_LIGNE)
+    const fonction = propre(ecrit.value.fonction, SIGNES_PAR_LIGNE)
     return nom && fonction ? `${nom}, ${fonction}` : nom
   })
 

@@ -55,6 +55,7 @@ class UtilisateurPublic(BaseModel):
     langue: str
     roles: list[str]
     second_facteur_actif: bool = False
+    telephone_verifie: bool = False
     cree_le: datetime
 
 

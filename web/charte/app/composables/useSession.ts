@@ -12,7 +12,13 @@ export interface Utilisateur {
   roles: string[]
   /** Le compte demande un second code à la connexion (application d'authentification). */
   second_facteur_actif?: boolean
+  /** La personne a prouvé que ce numéro est le sien. */
+  telephone_verifie?: boolean
 }
+
+export interface EtatNumero { telephone: string, confirme: boolean, exige: boolean, par_sms: boolean, par_telegram: boolean }
+export interface EnvoiNumero { telephone: string, par_sms: boolean, lien_telegram: string | null, minutes: number }
+export interface Appareil { id: string, nom: string, vu_le: string, actuel: boolean }
 
 /** Ce qu'il faut pour régler l'application d'authentification ; donné une seule fois. */
 export interface CleSecondFacteur {
@@ -36,10 +42,13 @@ export function useSession() {
   const utilisateur = useState<Utilisateur | null>('utilisateur', () => null)
   const prete = useState('session-prete', () => false)
 
-  const appeler = <T>(chemin: string, body?: Record<string, unknown>) =>
+  // Vient de créer son compte ici : on lui propose aussitôt de confirmer son numéro.
+  const vientDeSInscrire = useState('vient-de-s-inscrire', () => false)
+
+  const appeler = <T>(chemin: string, body?: Record<string, unknown>, method: 'GET' | 'POST' | 'PUT' | 'DELETE' = 'POST') =>
     $fetch<T>(chemin, {
       baseURL: config.public.apiComptes,
-      method: 'POST',
+      method,
       body,
       credentials: 'include',
       headers: { 'X-Client': 'web', ...(jeton.value ? { Authorization: `Bearer ${jeton.value}` } : {}) },
@@ -77,6 +86,7 @@ export function useSession() {
 
   async function inscription(donnees: Record<string, unknown>) {
     ouvrir(await appeler<ReponseJetons>('/api/v1/auth/inscription', donnees))
+    vientDeSInscrire.value = true
   }
 
   /** Mot de passe oublié : un code part par SMS (même réponse si le numéro n'a pas de compte). */
@@ -111,6 +121,38 @@ export function useSession() {
     ouvrir(await appeler<ReponseJetons>('/api/v1/auth/second-facteur/retrait', {
       mot_de_passe: motDePasse, code: code.trim(),
     }))
+  }
+
+  const etatNumero = () => appeler<EtatNumero>('/api/v1/auth/numero', undefined, 'GET')
+
+  /** De quoi confirmer un numéro : un code par SMS, un lien vers le bot, ou les deux. Le mot de
+   * passe n'est demandé que pour en changer. */
+  const demanderNumero = (telephone: string, motDePasse = '', secondFacteur = '') =>
+    appeler<EnvoiNumero>('/api/v1/auth/numero', {
+      telephone, mot_de_passe: motDePasse,
+      ...(secondFacteur.trim() ? { second_facteur: secondFacteur.trim() } : {}),
+    })
+
+  async function confirmerNumero(code: string) {
+    ouvrir(await appeler<ReponseJetons>('/api/v1/auth/numero/confirmation', { code: code.trim() }))
+  }
+
+  async function corrigerNom(nom: string) {
+    utilisateur.value = await appeler<Utilisateur>('/api/v1/auth/nom', { nom }, 'PUT')
+  }
+
+  const appareils = () => appeler<Appareil[]>('/api/v1/auth/appareils', undefined, 'GET')
+  /** Un appareil, ou tous les autres. */
+  const deconnecterAppareil = (id?: string) =>
+    appeler(`/api/v1/auth/appareils${id ? `/${id}` : ''}`, undefined, 'DELETE')
+
+  /** Ce navigateur a-t-il une session, sans la reprendre ni renouveler son jeton ? */
+  async function sessionOuverte(): Promise<boolean> {
+    try {
+      return (await appeler<{ connecte: boolean }>('/api/v1/auth/session', undefined, 'GET')).connecte
+    } catch {
+      return false
+    }
   }
 
   /** Données du compte (service Comptes), pour les télécharger. */
@@ -166,6 +208,7 @@ export function useSession() {
     jeton, utilisateur, prete, connexion, connexionTelegram, lierTelegram, inscription, demanderCode, reinitialiser, changerMotDePasse,
     mesDonnees, verifierAvantSuppression, supprimerCompte, fermer, rafraichir, attendre, deconnexion, aLeRole,
     preparerSecondFacteur, activerSecondFacteur, retirerSecondFacteur,
+    vientDeSInscrire, etatNumero, demanderNumero, confirmerNumero, corrigerNom, appareils, deconnecterAppareil, sessionOuverte,
   }
 }
 

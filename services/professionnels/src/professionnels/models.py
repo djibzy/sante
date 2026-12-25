@@ -21,6 +21,7 @@ from sqlalchemy import (
     UniqueConstraint,
     Uuid,
     false,
+    func,
     true,
 )
 from sqlalchemy.dialects.postgresql import ARRAY
@@ -124,6 +125,12 @@ class Profil(IdMixin, HorodatageMixin, Base):
     # Consentements séparés, chacun révocable.
     alertes_emploi: Mapped[bool] = mapped_column(nullable=False, default=False)
     alertes_formation: Mapped[bool] = mapped_column(nullable=False, default=False)
+    # « Je cherche un poste » : la gestion voit alors son métier, sa ville et ce contact. S'éteint
+    # seul après quelques mois (professionnels.entretien).
+    disponible_le: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    disponible_contact: Mapped[str] = mapped_column(
+        String(20), nullable=False, default="", server_default=""
+    )
     notice_version: Mapped[str] = mapped_column(String(20), nullable=False)
     notice_acceptee_le: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
 
@@ -137,6 +144,28 @@ class Profil(IdMixin, HorodatageMixin, Base):
         if self.statut != StatutProfil.VALIDE:
             return None
         return f"YP-{self.cree_le:%y}-{self.numero:04d}"
+
+
+class Changement(IdMixin, HorodatageMixin, Base):
+    """Un nouveau diplôme envoyé par une personne déjà vérifiée (autre métier, autre nom). Sa fiche
+    et son accès ne bougent pas tant qu'un modérateur n'a pas décidé ; accepté, il s'efface."""
+
+    __tablename__ = "changements"
+    __table_args__ = (
+        CheckConstraint(f"metier IN ({_valeurs(Metier)})", name="metier_valide"),
+        CheckConstraint("statut IN ('en_attente', 'refuse')", name="statut_valide"),
+    )
+
+    profil_id: Mapped[UUID] = mapped_column(
+        ForeignKey("profils.id", ondelete="CASCADE"), unique=True, nullable=False
+    )
+    nom: Mapped[str] = mapped_column(String(120), nullable=False)
+    metier: Mapped[str] = mapped_column(String(20), nullable=False)
+    specialite: Mapped[str] = mapped_column(String(120), nullable=False, default="")
+    numero_ordre: Mapped[str] = mapped_column(String(40), nullable=False, default="")
+    statut: Mapped[str] = mapped_column(String(20), nullable=False)
+    motif: Mapped[str] = mapped_column(String(300), nullable=False, default="")
+    demande_le: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
 
 
 class Photo(IdMixin, Base):
@@ -160,6 +189,10 @@ class Annonce(IdMixin, HorodatageMixin, Base):
         CheckConstraint("cout_fcfa IS NULL OR cout_fcfa >= 0", name="cout_positif"),
         CheckConstraint(f"theme IN ('', {_valeurs(Theme)})", name="theme_valide"),
         CheckConstraint("NOT publique OR type = 'formation'", name="publique_formation"),
+        # Jamais d'argent autour d'un emploi : seule une formation se met en avant.
+        CheckConstraint(
+            "mise_en_avant_jusqu_au IS NULL OR type = 'formation'", name="mise_en_avant_formation"
+        ),
     )
 
     type: Mapped[str] = mapped_column(String(20), nullable=False)
@@ -194,13 +227,61 @@ class Annonce(IdMixin, HorodatageMixin, Base):
         nullable=False, default=True, server_default=true()
     )
 
+    # Le formulaire d'inscription du catalogue, en plus du contact.
+    inscription_ici: Mapped[bool] = mapped_column(
+        nullable=False, default=False, server_default=false()
+    )
+    # Place payée par l'organisateur, toujours signalée comme telle.
+    mise_en_avant_jusqu_au: Mapped[date | None] = mapped_column(Date)
+
+    # Un employeur, sans diplôme : son compte et son nom. Vides pour un membre ou l'équipe.
+    depose_par: Mapped[UUID | None] = mapped_column(Uuid, index=True)
+    depose_par_nom: Mapped[str] = mapped_column(
+        String(120), nullable=False, default="", server_default=""
+    )
+    rappel_envoye_le: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
     auteur: Mapped[Profil | None] = relationship(lazy="raise")
 
 
+class Favori(Base):
+    """Une annonce gardée de côté par un membre."""
+
+    __tablename__ = "favoris"
+
+    profil_id: Mapped[UUID] = mapped_column(
+        ForeignKey("profils.id", ondelete="CASCADE"), primary_key=True
+    )
+    annonce_id: Mapped[UUID] = mapped_column(
+        ForeignKey("annonces.id", ondelete="CASCADE"), primary_key=True, index=True
+    )
+    cree_le: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), nullable=False
+    )
+
+
+class Inscrit(IdMixin, Base):
+    """Une personne qui demande sa place à une formation du catalogue, sans compte. Lue par
+    l'organisateur et la gestion ; effacée quelques semaines après la formation."""
+
+    __tablename__ = "inscrits"
+    __table_args__ = (UniqueConstraint("annonce_id", "telephone", name="uq_inscrits_annonce"),)
+
+    annonce_id: Mapped[UUID] = mapped_column(
+        ForeignKey("annonces.id", ondelete="CASCADE"), nullable=False
+    )
+    nom: Mapped[str] = mapped_column(String(120), nullable=False)
+    telephone: Mapped[str] = mapped_column(String(20), nullable=False)
+    precision: Mapped[str] = mapped_column(String(300), nullable=False, default="")
+    cree_le: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+
+
 class Message(IdMixin, HorodatageMixin, Base):
-    """Le canal privé. Un message ne se modifie pas ; retiré, son texte disparaît."""
+    """Le canal privé : des discussions, chacune avec ses réponses (un seul niveau). Un message ne
+    se modifie pas ; retiré, son texte disparaît."""
 
     __tablename__ = "messages"
+    __table_args__ = (CheckConstraint(f"salon IN ('', {_valeurs(Metier)})", name="salon_valide"),)
 
     # Vide : écrit par l'équipe.
     auteur_id: Mapped[UUID | None] = mapped_column(
@@ -209,6 +290,15 @@ class Message(IdMixin, HorodatageMixin, Base):
     texte: Mapped[str] = mapped_column(Text, nullable=False)
     retire_le: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     signale: Mapped[bool] = mapped_column(nullable=False, default=False, server_default=false())
+    sujet: Mapped[str] = mapped_column(String(120), nullable=False, default="", server_default="")
+    # Un métier ; vide : pour tous. Un rangement, pas une barrière : tout membre lit tout.
+    salon: Mapped[str] = mapped_column(String(20), nullable=False, default="", server_default="")
+    reponse_a: Mapped[UUID | None] = mapped_column(
+        ForeignKey("messages.id", ondelete="SET NULL"), index=True
+    )
+    # Le dernier message de la discussion (UUID v7, donc dans l'ordre du temps) : une réponse
+    # fait remonter la discussion.
+    dernier_id: Mapped[UUID] = mapped_column(Uuid, index=True, nullable=False)
 
     auteur: Mapped[Profil | None] = relationship(lazy="raise")
 
@@ -226,10 +316,20 @@ class Reglages(Base):
     # Cités dans la notice.
     responsable: Mapped[str] = mapped_column(String(160), nullable=False, default="")
     contact: Mapped[str] = mapped_column(String(160), nullable=False, default="")
+    # Un employeur sans diplôme dépose lui-même ses offres. Fermé tant que le juriste n'a pas
+    # confirmé que relayer des offres d'emploi est permis.
+    employeurs_ouverts: Mapped[bool] = mapped_column(
+        nullable=False, default=False, server_default=false()
+    )
+    # Quels diplômes accepter, quand appeler l'école : montrée aux modérateurs à chaque demande.
+    regle_verification: Mapped[str] = mapped_column(
+        Text, nullable=False, default="", server_default=""
+    )
 
 
 class MembreEquipe(IdMixin, HorodatageMixin, Base):
-    """Qui a reçu un rôle depuis l'écran de l'équipe. Le droit lui-même vit dans Comptes."""
+    """Qui porte un rôle de l'équipe : une copie de Comptes, où vit le droit, tenue à jour par
+    professionnels.effectif."""
 
     __tablename__ = "membres_equipe"
     __table_args__ = (

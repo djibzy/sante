@@ -29,7 +29,36 @@ l'équipe montre ce compte.
 - **Signaler une erreur** : cinq motifs à choisir, aucun texte libre ; aucune donnée de santé ne peut
   arriver par là. Dix signalements par heure et par connexion au plus.
 - **Retirer une fiche** : la gestion seulement, avec un motif. Tout est journalisé.
-- **Recherche** : rien n'est gardé de ce que les gens cherchent.
+- **Recherche** : les mots tapés ne sont pas gardés. Un besoin choisi (« Maternité, Commune IV ») est
+  compté par jour, avec la réponse trouvée ou non ; rien ne dit qui, ni depuis quel appareil.
+
+## Ce que comprend la recherche
+
+- Un mot de besoin (« dentiste », « dépistage VIH »), une commune (« commune 4 »), la nuit ou la garde
+  (« pharmacie de garde »). La nuit se lit dans les horaires ; le tour de garde des pharmacies change
+  chaque semaine et n'est pas dans l'annuaire : la page le dit et invite à appeler.
+- « Près de moi » trie du plus proche au plus loin. Le calcul se fait dans le téléphone : la position
+  n'est jamais envoyée.
+- Une pause de midi et les jours fériés comptent dans « ouvert maintenant ». Les fêtes à date fixe sont
+  dans `annuaire/feries.py` ; celles qui changent se saisissent dans « Fêtes et voix ».
+
+## Quand l'annuaire s'ouvre partout
+
+L'accueil, le bot et le bas des sites montrent « Trouver un soin » quand **chaque commune a au moins
+trois centres en ligne** (`ANNUAIRE_CENTRES_PAR_COMMUNE`). Rien à régler : chaque site le demande à
+l'annuaire toutes les dix minutes.
+
+## Outils de l'équipe
+
+- **Importer une liste** (Excel ou CSV) : le modèle se télécharge à l'écran. Chaque ligne devient un
+  brouillon, à appeler et à vérifier ; un centre déjà connu est laissé de côté.
+- **Historique** d'une fiche : qui a changé quoi, et quand.
+- **Alerte par le bot** quand le public signale une erreur, aux membres reliés à Telegram.
+- **Affichette** : la fiche à imprimer, avec un code à scanner, à coller dans le centre.
+- **Visites** : portes ouvertes sur l'accueil, besoins cherchés, besoins restés sans réponse.
+- **Fêtes et voix** : jours fériés, et le nom de chaque besoin dit en bambara (MP3, M4A ou OGG, 1 Mo).
+- Une personne qui supprime son compte quitte l'équipe aussitôt : Comptes prévient l'annuaire
+  (`/interne/v1/comptes/{id}`, réseau interne seulement).
 
 ## Communes
 

@@ -21,6 +21,7 @@ useSeoMeta({
     <p><NuxtLink to="/formations">Toutes les formations</NuxtLink></p>
     <template v-if="formation">
       <EtatFormation :etat="formation.etat" />
+      <span v-if="formation.mise_en_avant" class="aide"> Annonce payée par l'organisateur</span>
       <h1>{{ formation.titre }}</h1>
       <p class="accroche">{{ formation.structure }}, {{ ouSuivre(formation) }}</p>
       <dl class="carte bloc">
@@ -36,6 +37,7 @@ useSeoMeta({
         <h2>S'inscrire ou se renseigner</h2>
         <p v-if="precision(formation)">{{ precision(formation) }}.</p>
         <p v-else-if="formation.etat === 'clos'">Les inscriptions sont closes.</p>
+        <FormulaireInscription v-if="formation.inscription_ici && formation.etat === 'ouvert'" :formation="formation.id" />
         <p class="texte-libre">Auprès de l'organisateur : <strong>{{ formation.contact }}</strong></p>
         <a v-if="formation.lien" :href="formation.lien" target="_blank" rel="noopener nofollow" class="bouton">Ouvrir la page de la formation</a>
       </div>

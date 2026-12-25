@@ -39,7 +39,7 @@ TYPES_ORGANISATION = (
 )
 ROLES_ORGANISATION = ("membre", "acheteur", "valideur", "gestionnaire")
 LANGUES = ("fr", "bm")
-OBJETS_CODE = ("mot_de_passe", "telegram")
+OBJETS_CODE = ("mot_de_passe", "telegram", "numero")
 
 
 def _liste_sql(valeurs: tuple[str, ...]) -> str:
@@ -71,6 +71,12 @@ class Utilisateur(IdMixin, HorodatageMixin, Base):
     second_facteur_secret: Mapped[str | None] = mapped_column(String(160))
     second_facteur_actif_le: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     second_facteur_pas: Mapped[int | None] = mapped_column()
+    # Le numéro actuel appartient bien à la personne (voir comptes.numero). Vide : pas confirmé.
+    telephone_verifie_le: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+    @property
+    def telephone_verifie(self) -> bool:
+        return self.telephone_verifie_le is not None
 
     @property
     def second_facteur_actif(self) -> bool:
@@ -173,6 +179,8 @@ class CodeVerification(IdMixin, Base):
     )
     objet: Mapped[str] = mapped_column(String(30), nullable=False)
     empreinte: Mapped[str] = mapped_column(String(64), nullable=False)
+    # Objet « numero » : le numéro à confirmer, l'actuel ou le nouveau.
+    telephone: Mapped[str | None] = mapped_column(String(20))
     essais: Mapped[int] = mapped_column(nullable=False, default=0, server_default="0")
     expire_le: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
     utilise_le: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))

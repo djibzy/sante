@@ -14,7 +14,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
-from boutique import logos, paliers, papeterie
+from boutique import broderie, logos, paliers, papeterie
 from boutique.commandes.cycle import ModeLivraison
 from boutique.logos import Emplacement
 from boutique.models import Produit, Variante, ZoneLivraison
@@ -36,6 +36,8 @@ class Demande:
     emplacement_logo: str | None = None
     en_tete: papeterie.EnTete | None = None  # papeterie : ce qui s'imprime en haut des feuilles
     numero_debut: int | None = None  # papeterie numérotée : premier numéro voulu
+    fil: str | None = None  # broderie : couleur du fil et écriture (boutique.broderie)
+    ecriture: str | None = None
 
 
 @dataclass(frozen=True)
@@ -59,6 +61,14 @@ class LigneTarifee:
     numero_debut: int | None = None
     numero_fin: int | None = None
     essai: bool = False  # produit d'essai, chiffré en mode aperçu seulement
+    fil: str | None = None
+    ecriture: str | None = None
+    cout_unitaire: int | None = None  # prix de revient, jamais montré au client
+    # De quoi montrer l'article choisi au panier : sa couleur et, si elle existe, sa photo.
+    couleur: str | None = None
+    couleur_hex: str | None = None
+    genre: str | None = None
+    image: str | None = None
 
     @property
     def commandable(self) -> bool:
@@ -75,6 +85,14 @@ def aujourd_hui() -> date:
 
 def libelle(produit: Produit, variante: Variante | None) -> str:
     return f"{produit.nom} – {variante.libelle}" if variante else produit.nom
+
+
+def photo_de(produit: Produit, variante: Variante | None) -> str | None:
+    """Photo de l'article dans la couleur choisie ; rien plutôt qu'une photo d'une autre couleur."""
+    couleur = variante.couleur if variante else None
+    if couleur is None:
+        return produit.images[0].url if produit.images else None
+    return next((i.url for i in produit.images if i.couleur == couleur), None)
 
 
 def prix_catalogue(produit: Produit, variante: Variante | None, professionnel: bool) -> int | None:
@@ -111,7 +129,9 @@ def quantites(lignes: Iterable[tuple[UUID | None, int]]) -> Counter[UUID]:
 
 async def charger_produits(session: AsyncSession, ids: Iterable[UUID]) -> dict[UUID, Produit]:
     requete = (
-        select(Produit).options(selectinload(Produit.variantes)).where(Produit.id.in_(set(ids)))
+        select(Produit)
+        .options(selectinload(Produit.variantes), selectinload(Produit.images))
+        .where(Produit.id.in_(set(ids)))
     )
     return {p.id: p for p in (await session.execute(requete)).scalars()}
 
@@ -157,6 +177,11 @@ def tarifer_ligne(
     if numeros and numeros[1] > papeterie.NUMERO_MAX:
         motif = motif or papeterie.PLAGE_TROP_LONGUE
     personnalisation = (demande.personnalisation or "").strip() or None
+    if not produit.personnalisable:
+        personnalisation = None
+    brode = personnalisation is not None and produit.poste_atelier == broderie.POSTE
+    if brode and broderie.trop_long(personnalisation):
+        motif = motif or broderie.TROP_LONG
     logo = demande.logo if produit.personnalisable else None
     emplacement = (demande.emplacement_logo or Emplacement.POITRINE) if logo else None
     prix, remise = prix_au_palier(
@@ -173,7 +198,7 @@ def tarifer_ligne(
         sku=variante.sku if variante else None,
         quantite=demande.quantite,
         prix_unitaire=prix + (prix_logo or 0) if prix is not None else None,
-        personnalisation=personnalisation if produit.personnalisable else None,
+        personnalisation=personnalisation,
         delai_jours=produit.delai_jours,
         poste=produit.poste_atelier,
         motif=motif,
@@ -185,6 +210,13 @@ def tarifer_ligne(
         numero_debut=numeros[0] if numeros else None,
         numero_fin=numeros[1] if numeros else None,
         essai=essai,
+        fil=demande.fil if brode else None,
+        ecriture=demande.ecriture if brode else None,
+        cout_unitaire=produit.prix_revient,
+        couleur=variante.couleur if variante else None,
+        couleur_hex=variante.couleur_hex if variante else None,
+        genre=produit.genre,
+        image=photo_de(produit, variante),
     )
 
 

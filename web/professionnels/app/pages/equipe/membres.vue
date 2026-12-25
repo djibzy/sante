@@ -50,7 +50,7 @@ async function retirer(m: Membre) {
           </div>
           <button type="submit" class="bouton" :disabled="envoi">Donner ce rôle</button>
         </form>
-        <p v-if="charge && !membres.length">Personne n'a encore été ajouté depuis cet écran.</p>
+        <p v-if="charge && !membres.length">Personne n'a encore de rôle.</p>
         <ul class="membres">
           <li v-for="m in membres" :key="m.id" class="carte">
             <span><strong>{{ m.nom }}</strong><br><span class="aide">{{ ROLES[m.role] }} · {{ formaterTelephone(m.telephone) }}</span></span>

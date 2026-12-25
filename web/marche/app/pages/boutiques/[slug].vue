@@ -9,6 +9,8 @@ const [{ data: boutique, error }, { data: produits }] = await Promise.all([
 ])
 if (error.value) throw createError({ statusCode: error.value.statusCode ?? 500, fatal: true })
 useSeoMeta({ title: () => boutique.value?.nom ?? 'Boutique', description: () => boutique.value?.description || undefined })
+const photoAbsolue = useAdressePhoto()
+useSeoMeta({ ogTitle: () => boutique.value?.nom, ogImage: () => (boutique.value?.photo ? photoAbsolue(boutique.value.photo) : undefined) })
 const { distance, resume } = usePosition()
 const pages = computed(() => Math.ceil((produits.value?.total ?? 0) / 24))
 const itineraire = computed(() => {
@@ -25,15 +27,17 @@ const itineraire = computed(() => {
     <section class="fiche">
       <PhotoProduit v-if="boutique.photo" :photo="boutique.photo" class="facade" />
       <div class="fiche-texte">
-        <BoutiqueVerifiee v-if="boutique.est_verifiee" />
+        <InfosBoutique :boutique="boutique" />
         <h1>{{ boutique.nom }}</h1>
         <p>{{ TYPES_BOUTIQUE[boutique.type] }}<template v-if="distance(boutique) !== null">, {{ boutique.quartier }}</template></p>
-        <p v-if="boutique.horaires">Ouvert : {{ boutique.horaires }}</p>
+        <p v-if="texteHoraires(boutique)">Heures d'ouverture : {{ texteHoraires(boutique) }}</p>
         <p>{{ resume(boutique) }}</p>
-        <p v-if="boutique.livre">Livraison : {{ boutique.frais_livraison ? prixF(boutique.frais_livraison) : 'offerte' }}</p>
+        <p v-if="boutique.livre">Livraison : {{ fraisLivraison(boutique) }}</p>
+        <p v-if="boutique.zones_livraison.length">{{ boutique.zones_livraison.map(z => `${z.nom} : ${z.prix ? prixF(z.prix) : 'offerte'}`).join(', ') }}</p>
         <p v-if="boutique.adresse">{{ boutique.adresse }}</p>
         <p v-if="itineraire"><a :href="itineraire" target="_blank" rel="noopener">Voir sur la carte</a></p>
         <p v-if="boutique.description" class="description">{{ boutique.description }}</p>
+        <p class="partage"><Partager :texte="`${boutique.nom}, ${boutique.quartier}, sur le marché Yasal`" /></p>
       </div>
     </section>
     <section class="section" aria-labelledby="titre-produits">
@@ -58,7 +62,8 @@ const itineraire = computed(() => {
 .fiche-texte { padding: 22px; }
 .fiche h1 { margin: 12px 0 10px; font-size: clamp(2rem, 7vw, 2.8rem); overflow-wrap: anywhere; }
 .fiche p { margin: 0 0 4px; color: #d5d8f0; }
-.fiche a { color: var(--jaune); }
+.fiche a:not(.bouton) { color: var(--jaune); }
+.fiche .partage { margin-top: 14px; }
 .description { padding-top: 8px; white-space: pre-line; }
 .pages { justify-content: center; align-items: center; gap: 14px; margin-top: 24px; }
 @media (min-width: 800px) {

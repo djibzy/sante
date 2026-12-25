@@ -19,7 +19,11 @@ LARGEUR = (210 - 2 * MARGE - ECART) / COLONNES
 HAUTEUR = (297 - 2 * MARGE - (RANGEES - 1) * ECART) / RANGEES
 INTERIEUR = 4.0
 # Ce que l'atelier fait du texte, selon le poste de la pièce.
-TITRES_TEXTE = {"broderie": "Texte à broder", "impression": "Texte à imprimer"}
+TITRES_TEXTE = {
+    "broderie": "Texte à broder",
+    "impression": "Texte à imprimer",
+    "couture": "Indications de couture",
+}
 
 
 @dataclass(frozen=True)
@@ -33,6 +37,7 @@ class Etiquette:
     poste_code: str
     date_promise: date | None
     logo: str | None = None  # emplacement du logo du client (« dos »), s'il y en a un
+    finition: str | None = None  # « fil doré, écriture cursive »
 
 
 def _morceaux(pdf: FPDF, mot: str, largeur: float) -> list[str]:
@@ -140,7 +145,8 @@ def _etiquette(pdf: FPDF, x: float, y: float, e: Etiquette) -> None:
         pdf.set_font("Liberation", "", 7.5)
         pdf.set_text_color(*DOUX)
         pdf.set_xy(gauche + 2, curseur + 1)
-        pdf.cell(utile - 4, 3.5, TITRES_TEXTE.get(e.poste_code, "Personnalisation"))
+        titre = TITRES_TEXTE.get(e.poste_code, "Personnalisation")
+        pdf.cell(utile - 4, 3.5, f"{titre} · {e.finition}" if e.finition else titre)
         pdf.set_font("Liberation", "B", taille)
         pdf.set_text_color(*ENCRE)
         for k, ligne in enumerate(lignes):

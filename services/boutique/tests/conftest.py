@@ -95,11 +95,12 @@ async def app() -> AsyncIterator[FastAPI]:
         "TRUNCATE rayons, produits, zones_livraison, commandes, livreurs, compteurs_factures, "
         "notifications, journal_audit, tenues_proposees, codes_promo, limites_debit, "
         "membres_equipe, postes_equipe, reglages_boutique, demandes_contact, conseils, "
-        "structures_clientes, bannieres "
+        "structures_clientes, bannieres, cartes_cadeaux, favoris, questions_boutique, "
+        "coffrets_boutique, visites_jour "
         "RESTART IDENTITY CASCADE",
         # Postes de l'atelier : capacités d'origine (créées par la migration 0003).
         "UPDATE postes_atelier SET est_actif = true, capacite_jour = CASE code "
-        "WHEN 'broderie' THEN 30 WHEN 'impression' THEN 80 ELSE 40 END",
+        "WHEN 'broderie' THEN 30 WHEN 'impression' THEN 80 WHEN 'couture' THEN 10 ELSE 40 END",
     )
 
 
@@ -107,3 +108,21 @@ async def app() -> AsyncIterator[FastAPI]:
 async def client(app: FastAPI) -> AsyncIterator[AsyncClient]:
     async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as c:
         yield c
+
+
+@pytest.fixture(autouse=True)
+def date_du_jour(request: pytest.FixtureRequest, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Les dates lues à l'import d'un fichier de tests sont relues avant chaque test : une suite
+    lancée peu avant minuit (UTC) attendait sinon les chiffres de la veille."""
+    maintenant = datetime.now(UTC)
+    module = request.module
+    if hasattr(module, "AUJOURD_HUI"):
+        jour = maintenant.date()
+        texte = isinstance(module.AUJOURD_HUI, str)
+        monkeypatch.setattr(module, "AUJOURD_HUI", str(jour) if texte else jour)
+    if hasattr(module, "MIDI"):
+        monkeypatch.setattr(
+            module, "MIDI", maintenant.replace(hour=12, minute=0, second=0, microsecond=0)
+        )
+    if hasattr(module, "ANNEE"):
+        monkeypatch.setattr(module, "ANNEE", maintenant.year)

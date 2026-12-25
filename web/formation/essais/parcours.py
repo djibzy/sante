@@ -428,6 +428,12 @@ def pack_et_ecole(
     controle.verifier(gestion, "equipe-pack-reglages")
     gestion.get_by_role("button", name="Enregistrer", exact=True).click()
     expect(gestion.get_by_text("Réglages enregistrés")).to_be_visible()
+    # Un pack payant ne se vend pas sans conditions de vente.
+    aller(gestion, "/equipe/reglages")
+    gestion.get_by_label("Conditions de vente").fill("Texte d'essai : remboursé sous 7 jours.")
+    gestion.get_by_role("button", name="Enregistrer les réglages").click()
+    expect(gestion.get_by_text("Réglages enregistrés")).to_be_visible()
+    aller(gestion, pack)
     gestion.get_by_role("button", name="Mettre en vente").click()
     expect(gestion.get_by_text("Le pack est en vente")).to_be_visible()
 
@@ -439,7 +445,8 @@ def pack_et_ecole(
     expect(vitrine).to_contain_text("1 examen blanc")
     vitrine.get_by_role("link", name="Essayer gratuitement").click()
     moussa.get_by_label("Pseudonyme").fill("Moussa")
-    moussa.get_by_role("checkbox").check()
+    moussa.get_by_label("les conditions de vente").check()
+    moussa.get_by_label("ce que Formation garde sur moi").check()
     controle.verifier(moussa, "pack-demande")
     moussa.get_by_role("button", name="Envoyer ma demande").click()
     expect(moussa.get_by_text("Orange Money au 70 00 00 00")).to_be_visible()

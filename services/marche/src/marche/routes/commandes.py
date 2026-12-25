@@ -10,7 +10,13 @@ from marche import commandes
 from marche.messager import ecrire
 from marche.models import Commande, JournalAudit, StatutCommande
 from marche.routes import adresse_ip, introuvable, parametres
-from marche.schemas import CommandeVue, NouvelleCommande, PanierChiffre, PanierDemande
+from marche.schemas import (
+    CommandeVue,
+    NoteDonnee,
+    NouvelleCommande,
+    PanierChiffre,
+    PanierDemande,
+)
 from marche.vues import vue_commande
 from socle.audit import journaliser
 from socle.db import session_db
@@ -26,7 +32,7 @@ SUIVI = LimiteDebit("suivi", 120, 60)
 async def panier(
     demande: PanierDemande, session: AsyncSession = Depends(session_db)
 ) -> PanierChiffre:
-    return (await commandes.chiffrer(session, demande.lignes, demande.mode))[0]
+    return (await commandes.chiffrer(session, demande))[0]
 
 
 @routeur.post(
@@ -136,7 +142,7 @@ async def annuler(
         raise HTTPException(
             status.HTTP_409_CONFLICT, "La boutique a déjà préparé la commande : appelez-la"
         )
-    await commandes.avancer(session, part, StatutCommande.ANNULEE, "Annulée par le client")
+    await commandes.avancer(session, part, StatutCommande.ANNULEE, commandes.ANNULEE_PAR_LE_CLIENT)
     journaliser(
         session,
         JournalAudit,
@@ -148,5 +154,35 @@ async def annuler(
     )
     await session.commit()
     texte = f"Commande {commande.reference} annulée par le client : ne la préparez pas."
-    taches.add_task(ecrire, parametres(request), part.boutique.proprietaire_id, texte)
+    sms = f"Le marche Yasal : commande {commande.reference} annulee par le client."
+    taches.add_task(ecrire, parametres(request), part.boutique.proprietaire_id, texte, sms)
+    return vue_commande(await _suivie(session, reference, x_cle_suivi, principal))
+
+
+@routeur.post(
+    "/commandes/{reference}/parts/{part_id}/note",
+    summary="Noter la boutique, une fois servi",
+    dependencies=[Depends(SUIVI)],
+)
+async def noter(
+    reference: str,
+    part_id: UUID,
+    avis: NoteDonnee,
+    x_cle_suivi: str = Header(default=""),
+    principal: Principal | None = Depends(principal_optionnel),
+    session: AsyncSession = Depends(session_db),
+) -> CommandeVue:
+    commande = await _suivie(session, reference, x_cle_suivi, principal)
+    if part_id not in {p.id for p in commande.parts}:
+        raise introuvable("Commande")
+    part = await commandes.part_verrouillee(session, part_id)
+    assert part is not None
+    if (
+        part.boutique.proprietaire_id
+        and principal
+        and (part.boutique.proprietaire_id == principal.id)
+    ):
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "Vous ne pouvez pas noter votre boutique")
+    await commandes.noter(session, part, avis.note)
+    await session.commit()
     return vue_commande(await _suivie(session, reference, x_cle_suivi, principal))

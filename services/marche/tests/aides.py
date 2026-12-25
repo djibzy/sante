@@ -44,10 +44,16 @@ class Vendeur:
         self.id = boutique["id"]
 
 
-async def vendeur(client: AsyncClient, *, ouverte: bool = True, **fiche: Any) -> Vendeur:
+async def vendeur(
+    client: AsyncClient, *, ouverte: bool = True, relecture: bool = False, **fiche: Any
+) -> Vendeur:
+    """Sans ``relecture`` : une boutique de confiance, ses produits se vendent dès la photo."""
     compte = str(uuid4())
     entetes = jeton(compte=compte)
     boutique = await appeler(client, "POST", "/vendeur/boutiques", {**FICHE, **fiche}, entetes, 201)
+    if not relecture:
+        controle = f"/equipe/boutiques/{boutique['id']}/controle"
+        await appeler(client, "PUT", controle, {"relecture": False}, EQUIPE)
     if ouverte:
         await appeler(
             client,

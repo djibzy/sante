@@ -1,12 +1,14 @@
 <script setup lang="ts">
 // L'ouverture de la page : trois portes pendues au fil à linge, chacune mène à sa partie de la page.
-// « Bientôt » : l'annuaire et le magazine n'existent pas encore. Retirer « bientot » les ouvre.
-const { formation, inscrireCentre } = useEspaces()
-const PORTES = [
-  { cle: 'soin', nom: 'Trouver un soin', texte: 'Un centre de santé près de chez vous, vérifié par notre équipe.', bientot: true, action: 'Inscrire mon centre', lien: inscrireCentre },
-  { cle: 'former', nom: 'Se former', texte: 'Exercices corrigés, quiz et examens blancs pour les étudiants en santé.', bientot: false, action: 'Commencer à réviser', lien: formation() },
-  { cle: 'informer', nom: 'S\'informer', texte: 'Reportages et vidéos sur la santé, au Mali.', bientot: true, action: 'Voir nos affiches', lien: '#informer' },
-]
+// « Bientôt » : le magazine n'existe pas encore ; l'annuaire ouvre sa porte de lui-même, quand il a
+// assez de centres dans chaque commune.
+const { annuaire, formation, inscrireCentre } = useEspaces()
+const annuaireOuvert = useAnnuaireOuvert()
+const portes = computed(() => [
+  { cle: 'soin', nom: 'Trouver un soin', texte: 'Un centre de santé près de chez vous, vérifié par notre équipe.', bientot: !annuaireOuvert.value, action: annuaireOuvert.value ? 'Chercher un centre' : 'Inscrire mon centre', lien: annuaireOuvert.value ? annuaire() : inscrireCentre, porte: annuaireOuvert.value ? 'soin' : 'inscrire-centre' },
+  { cle: 'former', nom: 'Se former', texte: 'Exercices corrigés, quiz et examens blancs pour les étudiants en santé.', bientot: false, action: 'Commencer à réviser', lien: formation(), porte: 'former' },
+  { cle: 'informer', nom: 'S\'informer', texte: 'Reportages et vidéos sur la santé, au Mali.', bientot: true, action: 'Voir nos affiches', lien: '#informer', porte: 'informer' },
+])
 const BORDS = [{ cote: 'gauche', hex: '#e58fa5' }, { cote: 'droite', hex: '#1f4fa8' }]
 </script>
 
@@ -22,7 +24,7 @@ const BORDS = [{ cote: 'gauche', hex: '#e58fa5' }, { cote: 'droite', hex: '#1f4f
       <path d="M35 7h5v17h-4ZM60 7h5l-1 17h-4Z" fill="#e9cf9c" />
     </svg>
     <ul class="portes">
-      <li v-for="p in PORTES" :key="p.cle" :class="['porte', p.cle]">
+      <li v-for="p in portes" :key="p.cle" :class="['porte', p.cle]">
         <span class="pince" /><span class="pince" />
         <div class="image">
           <CentreDessine v-if="p.cle === 'soin'" />
@@ -47,7 +49,7 @@ const BORDS = [{ cote: 'gauche', hex: '#e58fa5' }, { cote: 'droite', hex: '#1f4f
         </div>
         <h2>{{ p.nom }}</h2>
         <p>{{ p.texte }}</p>
-        <p class="suite"><strong v-if="p.bientot">Bientôt</strong> <a :href="p.lien">{{ p.action }}</a></p>
+        <p class="suite"><strong v-if="p.bientot">Bientôt</strong> <a :href="p.lien" :data-porte="p.porte">{{ p.action }}</a></p>
       </li>
     </ul>
   </div>

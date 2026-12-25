@@ -7,6 +7,7 @@ export interface Ordre {
   poste: string
   libelle: string
   personnalisation: string | null
+  finition?: string | null // « fil doré, écriture cursive », choisis par le client
   logo?: string | null // emplacement du logo du client (« dos »), image : /atelier/ordres/{id}/logo
   quantite: number
   etat: EtatOrdre

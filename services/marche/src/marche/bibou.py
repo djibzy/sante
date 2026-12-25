@@ -16,6 +16,7 @@ import httpx
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
+from marche import mannequin
 from marche.config import ParametresMarche
 from marche.models import (
     Boutique,
@@ -90,6 +91,17 @@ def _categorie(rayon: str, univers: dict[str, str]) -> str:
     return RAYONS.get(rayon) or UNIVERS.get(univers.get(rayon, ""), "materiel-pro")
 
 
+def _photo(fiche: dict[str, Any], site: str) -> str:
+    """Sa photo dans Bibou ; sinon le mannequin qui porte ce vêtement, dans sa première couleur."""
+    photo = (fiche["image"] or {}).get("url") or ""
+    if not photo:
+        couleurs = [c["hex"] for c in fiche.get("couleurs") or [] if c["hex"]]
+        return mannequin.adresse(
+            fiche["rayon_slug"], fiche["slug"], fiche.get("genre"), next(iter(couleurs), None)
+        )
+    return str(site + photo if photo.startswith("/") else photo)[:300]
+
+
 def _repris(fiche: dict[str, Any]) -> bool:
     return not (fiche["acompte_toujours"] or fiche["en_tete"] or fiche["est_essai"])
 
@@ -115,6 +127,7 @@ async def synchroniser(
             statut=StatutBoutique.EN_ATTENTE,
             est_verifiee=True,
             source=SourceBoutique.BIBOU,
+            relecture=False,
         )
         session.add(boutique)
         await session.flush()
@@ -132,16 +145,16 @@ async def synchroniser(
     vus: set[str] = set()
     for fiche in filter(_repris, fiches):
         choix = _choix(fiche)
-        photo = (fiche["image"] or {}).get("url") or ""
         valeurs = {
             "nom": fiche["nom"][:200],
             "description": fiche["description"] or fiche["resume"] or "",
             "categorie": _categorie(fiche["rayon_slug"], rayons),
             "prix": min((c["prix"] for c in choix), default=fiche["prix_public"]),
-            "photo": (site + photo if photo.startswith("/") else photo)[:300],
+            "photo": _photo(fiche, site),
             "choix": choix,
             "stock": 0 if fiche.get("disponibilite") == "epuise" else None,
             "est_disponible": True,
+            "est_relu": True,
         }
         vus.add(fiche["id"])
         produit = connus.get(fiche["id"])
@@ -190,7 +203,7 @@ async def dire_les_ventes(
                 lignes = await session.execute(
                     select(Produit.reference_source, Ligne.cle_choix, Ligne.quantite)
                     .join(Produit, Produit.id == Ligne.produit_id)
-                    .where(Ligne.sous_commande_id == part.id)
+                    .where(Ligne.sous_commande_id == part.id, Ligne.retiree.is_(False))
                 )
                 articles = [
                     {"produit_id": p, "variante_id": choix or None, "quantite": n}

@@ -50,7 +50,7 @@ services:
       # Chiffre au repos la clé du second code ; écrite une fois par infra/installer.sh.
       COMPTES_SECOND_FACTEUR_CLE: ${COMPTES_SECOND_FACTEUR_CLE:?relancer infra/installer.sh, qui la tire au hasard}
       COMPTES_COOKIE_DOMAINE: .${DOMAINE}
-      COMPTES_CORS_ORIGINES: '["https://boutique.${DOMAINE}", "https://prestations.${DOMAINE}", "https://campagnes.${DOMAINE}", "https://formation.${DOMAINE}", "https://professionnels.${DOMAINE}", "https://marche.${DOMAINE}", "https://annuaire.${DOMAINE}"]'
+      COMPTES_CORS_ORIGINES: '["https://${DOMAINE}", "https://boutique.${DOMAINE}", "https://prestations.${DOMAINE}", "https://campagnes.${DOMAINE}", "https://formation.${DOMAINE}", "https://professionnels.${DOMAINE}", "https://marche.${DOMAINE}", "https://annuaire.${DOMAINE}"]'
       # Codes « mot de passe oublié » : même compte SMS que la boutique.
       COMPTES_SMS_FOURNISSEUR: ${SMS_FOURNISSEUR:-journal}
       COMPTES_SMS_EXPEDITEUR: ${SMS_EXPEDITEUR:-}
@@ -70,6 +70,13 @@ services:
       # Clé que les autres services présentent pour écrire par le bot (route /interne, fermée
       # par Caddy depuis l'extérieur). Tirée au hasard par infra/installer.sh.
       COMPTES_CLE_SERVICES: ${CLE_SERVICES:-}
+      # L'annuaire : le bot y cherche un centre ; Comptes lui annonce un compte supprimé ou changé.
+      COMPTES_URL_ANNUAIRE: http://annuaire:8000
+      COMPTES_TELEGRAM_SITE_ANNUAIRE: https://annuaire.${DOMAINE}
+      # Le bouton « Écrire à l'équipe » du bot ; vide, il n'en a pas.
+      COMPTES_WHATSAPP: ${WHATSAPP:-}
+      # « true » : numéro confirmé exigé à l'inscription et avant de donner un rôle d'équipe.
+      COMPTES_NUMERO_EXIGE: ${NUMERO_EXIGE:-false}
       # Rappels des produits par SMS aux comptes sans Telegram (comptes.relais_sms).
       COMPTES_SMS_RELAIS_ACTIF: ${SMS_RELAIS:-false}
       COMPTES_SMS_RELAIS_PAR_JOUR: ${SMS_RELAIS_PAR_JOUR:-2}
@@ -111,6 +118,11 @@ services:
       COMPTES_TELEGRAM_SITE_CAMPAGNES: https://campagnes.${DOMAINE}
       COMPTES_TELEGRAM_SITE_PROFESSIONNELS: https://professionnels.${DOMAINE}
       COMPTES_TELEGRAM_SITE_PRESTATIONS: https://prestations.${DOMAINE}
+      # L'annuaire : le bot y cherche un centre ; Comptes lui annonce un compte supprimé ou changé.
+      COMPTES_URL_ANNUAIRE: http://annuaire:8000
+      COMPTES_TELEGRAM_SITE_ANNUAIRE: https://annuaire.${DOMAINE}
+      # Le bouton « Écrire à l'équipe » du bot ; vide, il n'en a pas.
+      COMPTES_WHATSAPP: ${WHATSAPP:-}
     depends_on:
       comptes: { condition: service_started }
 
@@ -400,7 +412,9 @@ services:
       ANNUAIRE_ENVIRONNEMENT: production
       ANNUAIRE_DATABASE_URL: postgresql+asyncpg://annuaire:${ANNUAIRE_DB_MOT_DE_PASSE}@postgres:5432/annuaire
       ANNUAIRE_JWT_CLE_PUBLIQUE: ${BOUTIQUE_JWT_CLE_PUBLIQUE:?}
-      ANNUAIRE_CORS_ORIGINES: '["https://annuaire.${DOMAINE}"]'
+      # La page d'accueil y compte ses portes ouvertes (un nombre par jour, rien sur la personne).
+      ANNUAIRE_CORS_ORIGINES: '["https://annuaire.${DOMAINE}", "https://${DOMAINE}"]'
+      ANNUAIRE_URL_PUBLIQUE: https://annuaire.${DOMAINE}
       # « true » : l'équipe de l'annuaire se connecte avec le second code.
       ANNUAIRE_SECOND_FACTEUR_EXIGE: ${ANNUAIRE_SECOND_FACTEUR_EXIGE:-false}
       # Rôles de l'équipe : donnés à travers le service Comptes.
@@ -461,6 +475,7 @@ services:
     restart: unless-stopped
     logging: *journaux
     environment:
+      NUXT_ANNUAIRE_INTERNE: http://annuaire:8000
       NUXT_API_BOUTIQUE_INTERNE: http://boutique:8000
       NUXT_PUBLIC_API_BOUTIQUE: https://boutique.${DOMAINE}
       NUXT_PUBLIC_API_COMPTES: https://comptes.${DOMAINE}
@@ -486,6 +501,7 @@ services:
     restart: unless-stopped
     logging: *journaux
     environment:
+      NUXT_ANNUAIRE_INTERNE: http://annuaire:8000
       NUXT_API_PRESTATIONS_INTERNE: http://prestations:8000
       NUXT_PUBLIC_API_PRESTATIONS: https://prestations.${DOMAINE}
       NUXT_PUBLIC_API_COMPTES: https://comptes.${DOMAINE}
@@ -503,6 +519,7 @@ services:
     restart: unless-stopped
     logging: *journaux
     environment:
+      NUXT_ANNUAIRE_INTERNE: http://annuaire:8000
       NUXT_PUBLIC_API_CAMPAGNES: https://campagnes.${DOMAINE}
       NUXT_PUBLIC_API_COMPTES: https://comptes.${DOMAINE}
       NUXT_PUBLIC_API_BOUTIQUE: https://boutique.${DOMAINE}
@@ -523,6 +540,7 @@ services:
     restart: unless-stopped
     logging: *journaux
     environment:
+      NUXT_ANNUAIRE_INTERNE: http://annuaire:8000
       NUXT_PUBLIC_API_FORMATION: https://formation.${DOMAINE}
       NUXT_PUBLIC_API_COMPTES: https://comptes.${DOMAINE}
       NUXT_PUBLIC_SITE_BOUTIQUE: https://boutique.${DOMAINE}
@@ -538,6 +556,7 @@ services:
     restart: unless-stopped
     logging: *journaux
     environment:
+      NUXT_ANNUAIRE_INTERNE: http://annuaire:8000
       NUXT_API_PROFESSIONNELS_INTERNE: http://professionnels:8000
       NUXT_PUBLIC_API_PROFESSIONNELS: https://professionnels.${DOMAINE}
       NUXT_PUBLIC_API_COMPTES: https://comptes.${DOMAINE}
@@ -554,6 +573,7 @@ services:
     restart: unless-stopped
     logging: *journaux
     environment:
+      NUXT_ANNUAIRE_INTERNE: http://annuaire:8000
       NUXT_API_MARCHE_INTERNE: http://marche:8000
       NUXT_PUBLIC_API_MARCHE: https://marche.${DOMAINE}
       NUXT_PUBLIC_API_COMPTES: https://comptes.${DOMAINE}
@@ -570,6 +590,7 @@ services:
     restart: unless-stopped
     logging: *journaux
     environment:
+      NUXT_ANNUAIRE_INTERNE: http://annuaire:8000
       NUXT_API_ANNUAIRE_INTERNE: http://annuaire:8000
       NUXT_PUBLIC_API_ANNUAIRE: https://annuaire.${DOMAINE}
       NUXT_PUBLIC_API_COMPTES: https://comptes.${DOMAINE}
@@ -588,12 +609,15 @@ services:
     restart: unless-stopped
     logging: *journaux
     environment:
+      NUXT_ANNUAIRE_INTERNE: http://annuaire:8000
       NUXT_PUBLIC_API_COMPTES: https://comptes.${DOMAINE}
       NUXT_PUBLIC_SITE_ACCUEIL: https://${DOMAINE}
       NUXT_PUBLIC_SITE_BOUTIQUE: https://boutique.${DOMAINE}
       NUXT_PUBLIC_SITE_PRESTATIONS: https://prestations.${DOMAINE}
       NUXT_PUBLIC_SITE_CAMPAGNES: https://campagnes.${DOMAINE}
       NUXT_PUBLIC_SITE_FORMATION: https://formation.${DOMAINE}
+      NUXT_PUBLIC_SITE_ANNUAIRE: https://annuaire.${DOMAINE}
+      NUXT_PUBLIC_API_ANNUAIRE: https://annuaire.${DOMAINE}
       NUXT_PUBLIC_WHATSAPP: ${WHATSAPP:-}
       NUXT_PUBLIC_TELEGRAM_BOT: ${TELEGRAM_BOT:-}
       NUXT_PUBLIC_SITE_ESSAI: ${SITE_ESSAI:-}

@@ -47,7 +47,7 @@ export function usePosition() {
     const lieu = km === null
       ? boutique.quartier
       : `À ${km.toLocaleString('fr-FR', { maximumFractionDigits: km < 10 ? 1 : 0 })} km`
-    if (!boutique.livre) return `${lieu}, retrait en boutique`
+    if (!boutique.livre) return `${lieu}, retrait seulement`
     return boutique.delai_livraison ? `${lieu}, livré en ${boutique.delai_livraison}` : `${lieu}, livraison possible`
   }
 

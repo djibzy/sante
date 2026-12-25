@@ -9,6 +9,8 @@ const pack = ref<Pack | null>(null)
 const inscriptionFaite = ref<Inscription | null>(null)
 const pseudonyme = ref('')
 const accepte = ref(false)
+const conditions = ref(false)
+const codeParrain = ref('')
 
 const { erreur, envoi, charge, agir, ouvrir } = useActions(async () => {
   const [packs, inscriptions] = await Promise.all([
@@ -18,7 +20,7 @@ const { erreur, envoi, charge, agir, ouvrir } = useActions(async () => {
   inscriptionFaite.value = inscriptions.find(i => i.promotion.id === id) ?? null
 })
 const demander = () => agir(async () => {
-  await appeler(`/api/v1/packs/${id}/demande`, { method: 'POST', body: { pseudonyme: pseudonyme.value, accepte_notice: accepte.value } })
+  await appeler(`/api/v1/packs/${id}/demande`, { method: 'POST', body: { pseudonyme: pseudonyme.value, accepte_notice: accepte.value, accepte_conditions: conditions.value, code_parrain: codeParrain.value } })
 })
 </script>
 
@@ -32,7 +34,7 @@ const demander = () => agir(async () => {
       <PackCarte v-if="pack" :pack="pack" />
 
       <div v-if="inscriptionFaite" class="carte bloc suite">
-        <CommentPayer :inscription="inscriptionFaite" />
+        <CommentPayer :inscription="inscriptionFaite" @declare="inscriptionFaite = $event" />
         <NuxtLink to="/espace" class="bouton">Ouvrir mon espace</NuxtLink>
       </div>
       <form v-else-if="pack" class="carte bloc suite" @submit.prevent="demander">
@@ -42,6 +44,15 @@ const demander = () => agir(async () => {
           <label for="pseudonyme">Pseudonyme</label>
           <input id="pseudonyme" v-model="pseudonyme" autocomplete="nickname" required minlength="2" maxlength="40">
         </div>
+        <div v-if="pack.jours_parrainage" class="champ">
+          <label for="parrain">Code d'un ami (facultatif)</label>
+          <input id="parrain" v-model="codeParrain" maxlength="20" autocapitalize="characters" autocomplete="off">
+          <span class="aide">Avec son code, vous gagnez chacun {{ compter(pack.jours_parrainage, 'jour') }} à votre premier paiement.</span>
+        </div>
+        <label v-if="pack.prix_fcfa" class="case">
+          <input v-model="conditions" type="checkbox" required>
+          <span>J'ai lu <NuxtLink to="/conditions-de-vente" target="_blank">les conditions de vente</NuxtLink> et je les accepte.</span>
+        </label>
         <label class="case">
           <input v-model="accepte" type="checkbox" required>
           <span>J'ai lu <NuxtLink to="/confidentialite" target="_blank">ce que Formation garde sur moi</NuxtLink> et je l'accepte.</span>

@@ -1,25 +1,36 @@
-import type { QuestionSaisie } from '~/types/formation'
+import type { QuestionSaisie, QuestionSerie } from '~/types/formation'
 
 /** Une question se saisit de la même façon dans l'éditeur de l'équipe, dans la proposition d'un
  * étudiant et dans un tableau importé (CSV). L'API refait tous ces contrôles. */
 export const questionVierge = (): QuestionSaisie => ({ enonce: '', choix: ['', '', '', ''], bonnes: [], explication: '' })
 
+/** Celle d'un exercice, avec ce que seule l'équipe y ajoute. */
+export const questionSerie = (q?: Partial<QuestionSerie>): QuestionSerie => {
+  const v = { ...questionVierge(), ...q }
+  return {
+    enonce: v.enonce, choix: [...v.choix], bonnes: [...v.bonnes], explication: v.explication, theme: v.theme ?? '', cas: v.cas ?? '',
+    image_id: v.image_id ?? null, image_description: v.image_description ?? '', audio_id: v.audio_id ?? null,
+    audio_bambara_id: v.audio_bambara_id ?? null, fiche_id: v.fiche_id ?? null,
+  }
+}
+
 /** Les choix laissés vides ne partent pas ; les bonnes réponses suivent le nouveau rang. */
-export function nettoyerQuestion(q: QuestionSaisie): QuestionSaisie {
+export function nettoyerQuestion<T extends QuestionSaisie>(q: T): T {
   const gardes = q.choix.map((texte, i) => ({ texte: texte.trim(), i })).filter(c => c.texte)
   return {
-    enonce: q.enonce.trim(), explication: q.explication.trim(),
+    ...q, enonce: q.enonce.trim(), explication: q.explication.trim(),
     choix: gardes.map(c => c.texte),
     bonnes: gardes.flatMap((c, rang) => (q.bonnes.includes(c.i) ? [rang] : [])),
   }
 }
 
 /** Ce qui manque à une question nettoyée ; vide si elle est complète. */
-export function problemeQuestion(q: QuestionSaisie): string {
+export function problemeQuestion(q: QuestionSaisie & Partial<QuestionSerie>): string {
   if (q.enonce.length < 5) return 'écrivez la question.'
   if (q.choix.length < 2) return 'écrivez au moins deux choix.'
   if (new Set(q.choix).size !== q.choix.length) return 'deux choix sont identiques.'
   if (!q.bonnes.length) return 'cochez la bonne réponse.'
+  if (q.image_id && (q.image_description ?? '').trim().length < 3) return 'décrivez l\'image, pour qui ne la voit pas.'
   return ''
 }
 
@@ -94,3 +105,7 @@ export function exerciceStaff(saisies: QuestionSaisie[]): { questions: QuestionS
   const n = questions.findIndex(q => problemeQuestion(q))
   return { questions, probleme: n < 0 ? '' : `Question ${n + 1} : ${problemeQuestion(questions[n]!)}` }
 }
+
+/** L'équipe a retiré la question pendant qu'on y répondait. */
+export const estRetiree = (e: unknown) =>
+  (e as { status?: number }).status === 409 && messageErreur(e).includes('retirée')

@@ -9,7 +9,7 @@ from sqlalchemy import select, text, update
 
 from professionnels.coffre import Coffre, PhotoIllisible, lire_cle
 from professionnels.entretien import passer
-from professionnels.models import JournalAudit, MembreEquipe, Photo, Profil
+from professionnels.models import JournalAudit, Photo, Profil
 from socle.ids import uuid7
 
 from .aides import (
@@ -39,20 +39,15 @@ async def test_fermee_tant_que_la_gestion_n_ouvre_pas(client: AsyncClient) -> No
     assert (await demander(client, awa)).status_code == 201
 
 
-async def test_parcours_d_une_demande(client: AsyncClient, bot: Bot, app: FastAPI) -> None:
+async def test_parcours_d_une_demande(client: AsyncClient, bot: Bot) -> None:
     await ouvrir(client)
     awa = jeton(nom="Awa Diallo")
-    async with app.state.sessions() as session:
-        membre = MembreEquipe(
-            compte_id=uuid7(), nom="Dr", telephone="+223", role="professionnels:moderateur"
-        )
-        session.add(membre)
-        await session.commit()
+    moderatrice = bot.nommer("professionnels:moderateur")
     assert (await demander(client, awa, accepte=False)).status_code == 422
     assert (await demander(client, awa, metier="sorcier")).status_code == 422
     recue = await demander(client, awa, [photo(), photo("red")])
     assert recue.json()["statut"] == "en_attente" and recue.json()["identifiant"] is None
-    assert bot.recus.pop()[0] == str(membre.compte_id)  # la modératrice est prévenue
+    assert bot.recus.pop()[0] == moderatrice  # la modératrice est prévenue
     espace = await lire(client, "/moi", awa)
     assert espace["lien_telegram"] == ""
 
@@ -164,7 +159,10 @@ async def test_effacement_et_lieu(client: AsyncClient, app: FastAPI) -> None:
     assert change["statut"] == "valide" and change["metier"] == FICHE["metier"]
     await envoyer(client, "/canal", {"texte": "Bonjour"}, awa, 201)
     await envoyer(client, "/moi/donnees", None, awa, 204, "DELETE")
-    assert (await lire(client, "/moi/donnees", awa)) == {"fiche": None}
+    assert (await lire(client, "/moi/donnees", awa)) == {
+        "fiche": None,
+        "offres_deposees": [],
+    }
     async with app.state.sessions() as session:
         for table in ("profils", "photos_diplomes", "messages"):
             assert await session.scalar(text(f"SELECT count(*) FROM {table}")) == 0
@@ -186,8 +184,11 @@ async def test_conservation(client: AsyncClient, app: FastAPI, horloge: Horloge)
     assert await passer(sessions, parametres) == {
         "photos": 0,
         "refus": 0,
+        "disponibilites": 0,
+        "inscrits": 0,
         "adresses": 0,
         "prix_retires": 0,
+        "rappels": 0,
     }
     horloge.avancer(days=2)
     assert (await passer(sessions, parametres))["photos"] == 2
