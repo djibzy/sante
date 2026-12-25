@@ -3,12 +3,12 @@
 // filtres à gauche (repliés sur un téléphone), le nombre de réponses, puis les cartes.
 const props = defineProps<{
   titre: string; exemple: string; groupes: GroupeFiltre[]; total: number; unite: [string, string]
-  nombre: number; pret: boolean; erreur?: string
+  nombre: number; pret: boolean; erreur?: string; masculin?: boolean
 }>()
 defineEmits<{ effacer: [] }>()
 const recherche = defineModel<string>('recherche', { required: true })
 const choisis = defineModel<Record<string, string[]>>('choisis', { required: true })
-const compte = computed(() => props.total ? `${props.total} ${props.unite[props.total > 1 ? 1 : 0]}` : `Aucune ${props.unite[0]}`)
+const compte = computed(() => props.total ? `${props.total} ${props.unite[props.total > 1 ? 1 : 0]}` : `${props.masculin ? 'Aucun' : 'Aucune'} ${props.unite[0]}`)
 // Ouverts d'office sur un grand écran ; repliés sur un téléphone, où les cartes passent d'abord.
 const ouvert = ref(false)
 onMounted(() => { ouvert.value = window.matchMedia('(min-width: 860px)').matches })

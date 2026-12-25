@@ -83,6 +83,11 @@ useSeoMeta({ title: 'Vos données dans Campagnes' })
       Quand une structure veut prendre part à une mission ou propose une campagne, l'outil garde ce
       qu'elle écrit et la réponse reçue. Le propriétaire les lit, et la structure aussi.
     </p>
+    <h3>Vos inscriptions à un événement</h3>
+    <p>
+      Pour un webinaire, un exposé ou un live, l'outil garde votre nom et rien d'autre. La direction
+      de la campagne lit la liste des inscrits ; les autres participants ne la voient pas.
+    </p>
     <h3>Vos rappels</h3>
     <p>
       Si vous reliez Telegram, l'outil garde le lien entre votre compte et votre conversation pour
@@ -110,6 +115,7 @@ useSeoMeta({ title: 'Vos données dans Campagnes' })
       <li>Un accès retiré : 30 jours, puis il est effacé avec la demande qui l'avait ouvert.</li>
       <li>Les coordonnées et les missions d'une campagne : jusqu'à 30 jours après sa fin, sauf date fixée par la direction et annoncée. Passé cette date, les missions, les relevés avec leurs captures d'écran, les discussions, les signalements, l'accès et la fiche des bénévoles qui n'ont pas d'autre campagne sont effacés, la nuit suivante ; seuls restent les totaux du bilan. Téléchargez votre attestation avant cette date.</li>
       <li>Une fiche de bénévole sans mission ni accès, que personne n'a reprise : 90 jours.</li>
+      <li>Votre inscription à un événement : 30 jours après lui, ou jusqu'à ce que vous la retiriez.</li>
       <li>Les messages Telegram et les SMS envoyés : 7 jours.</li>
       <li>Votre compte Yasal : jusqu'à ce que vous le supprimiez.</li>
       <li>Les sauvegardes chiffrées : elles gardent une copie de ces données jusqu'à 90 jours après leur effacement, puis sont écrasées.</li>

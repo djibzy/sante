@@ -70,6 +70,13 @@ RESERVEES = {
     "POST /admin/propositions/{proposition_id}/reponse",
 }
 PAR_ESPACE: dict[str, tuple[Espace, ...]] = {
+    "GET /campagnes/{reference}/evenements": (_P, _B),
+    "POST /campagnes/{reference}/evenements": (_P, _B),
+    "PATCH /evenements/{evenement_id}": (_P, _B),
+    "DELETE /evenements/{evenement_id}": (_P, _B),
+    "GET /evenements/{evenement_id}/inscrits": (_P, _B),
+    "GET /campagnes/{reference}/rapport-public": (_R,),
+    "PUT /campagnes/{reference}/rapport-public": (_R,),
     "PUT /campagnes/{reference}/validations": (_C,),
     "POST /campagnes/{reference}/cycle": (_C,),
     "PUT /campagnes/{reference}/identite": (_C,),

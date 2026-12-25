@@ -8,6 +8,7 @@ import type { ApercuBenevole, EspaceBenevole, EspaceDigital, MissionDigitale, Of
 useSeoMeta({ title: 'Mes missions', robots: 'noindex' })
 const { appeler } = useApiCampagnes()
 const { moi, quandPret } = useMoi()
+const { mesInscriptions } = useEvenements()
 const espace = ref<EspaceDigital | null>(null)
 const erreur = ref('')
 const envoi = ref<string | null>(null) // l'offre ou la mission en cours d'envoi
@@ -224,6 +225,8 @@ quandPret(async () => {
         </template>
         <MissionTerrain v-for="m in rendezVous.filter(x => x.jour !== jour)" :key="m.id" :mission="m" :couleur="couleurDe(m.campagne)" @repondu="charger" />
 
+        <MesEvenements v-if="!apercu" :evenements="mesInscriptions" class="mes-evenements" />
+
         <section v-if="terrain?.a_prendre.length" class="missions-a-prendre" aria-labelledby="titre-a-prendre">
           <h2 id="titre-a-prendre">Missions à prendre</h2>
           <ul>
@@ -266,6 +269,7 @@ h3 { font-size: 1.05rem; margin: 0.2rem 0 0.4rem; }
 .a-venir { margin-top: 22px; }
 .a-venir ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
 .a-venir .aide { display: block; }
+.conteneur .mes-evenements { margin: 18px 0; }
 .plus { margin-top: 24px; }
 .missions-a-prendre { margin: 22px 0; }
 .missions-a-prendre h2 { margin: 0 0 8px; font-size: 1.25rem; }

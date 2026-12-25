@@ -40,7 +40,7 @@ const onglets = computed(() => {
 const MOI = ['/benevole', '/compte', '/bibliotheque', '/kit']
 const actif = (lien: string) => lien === '/benevole'
   ? MOI.some(c => route.path === c || (c === '/kit' && route.path.startsWith('/kit/')))
-  : (lien === '/decouvrir' && /^\/missions(\/|$)/.test(route.path)) || route.path === lien || route.path.startsWith(`${lien}/`)
+  : (lien === '/decouvrir' && /^\/(missions|evenements|rapports)(\/|$)/.test(route.path)) || route.path === lien || route.path.startsWith(`${lien}/`)
 </script>
 
 <template>

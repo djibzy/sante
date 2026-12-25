@@ -192,9 +192,9 @@ onMounted(async () => {
         <h2 id="titre-donnees">Mes données</h2>
         <p v-if="etat" class="aide">
           Campagnes garde sur vous :
-          <template v-if="!etat.garde.demande && !etat.garde.acces">rien pour le moment.</template>
+          <template v-if="!etat.garde.demande && !etat.garde.acces && !etat.garde.evenements">rien pour le moment.</template>
           <template v-else>
-            {{ [etat.garde.demande ? 'votre demande d\'espace' : '', etat.garde.acces ? 'votre accès' : '', etat.garde.fiche ? 'votre fiche de bénévole' : '', etat.garde.missions ? `${etat.garde.missions} mission${etat.garde.missions > 1 ? 's' : ''}` : '', etat.garde.signalements ? `${etat.garde.signalements} signalement${etat.garde.signalements > 1 ? 's' : ''}` : '', etat.garde.messages ? `${etat.garde.messages} message${etat.garde.messages > 1 ? 's' : ''}` : '', etat.garde.propositions ? `${etat.garde.propositions} proposition${etat.garde.propositions > 1 ? 's' : ''} de votre structure` : ''].filter(Boolean).join(', ') }}.
+            {{ [etat.garde.demande ? 'votre demande d\'espace' : '', etat.garde.acces ? 'votre accès' : '', etat.garde.fiche ? 'votre fiche de bénévole' : '', etat.garde.missions ? `${etat.garde.missions} mission${etat.garde.missions > 1 ? 's' : ''}` : '', etat.garde.signalements ? `${etat.garde.signalements} signalement${etat.garde.signalements > 1 ? 's' : ''}` : '', etat.garde.messages ? `${etat.garde.messages} message${etat.garde.messages > 1 ? 's' : ''}` : '', etat.garde.propositions ? `${etat.garde.propositions} proposition${etat.garde.propositions > 1 ? 's' : ''} de votre structure` : '', etat.garde.evenements ? `${etat.garde.evenements} inscription${etat.garde.evenements > 1 ? 's' : ''} à un événement` : ''].filter(Boolean).join(', ') }}.
           </template>
           Aucune information de santé.
         </p>

@@ -17,6 +17,7 @@ from campagnes.models import (
     Campagne,
     Contenu,
     DemandeAcces,
+    Evenement,
     Fichier,
     JournalAudit,
     LigneBudget,
@@ -28,6 +29,7 @@ from campagnes.models import (
     PlanDigital,
     Profil,
     Proposition,
+    RapportPublic,
     ReleveDigital,
     Risque,
     Signalement,
@@ -46,8 +48,11 @@ from campagnes.referentiel import (
     LIBELLES_CYCLE,
     LIBELLES_DEMANDE,
     LIBELLES_DISPONIBILITE,
+    LIBELLES_ESPACE_EVENEMENT,
+    LIBELLES_EVENEMENT,
     LIBELLES_FAMILLE,
     LIBELLES_FICHIER,
+    LIBELLES_GENRE_EVENEMENT,
     LIBELLES_GRAVITE,
     LIBELLES_JOURNAL,
     LIBELLES_MISSION,
@@ -74,7 +79,9 @@ from campagnes.referentiel import (
     CategorieFichier,
     Cycle,
     Disponibilite,
+    EspaceEvenement,
     GenreAffiche,
+    GenreEvenement,
     Gravite,
     Mode,
     ModeChoix,
@@ -92,6 +99,7 @@ from campagnes.referentiel import (
     StatutActivite,
     StatutContenu,
     StatutDemande,
+    StatutEvenement,
     StatutMission,
     StatutPartenariat,
     StatutPlan,
@@ -452,6 +460,78 @@ def affiche(a: Affiche, *, equipe: bool = False) -> dict[str, Any]:
     if equipe:
         vue |= {"visible": a.visible, "jusqu_au": a.jusqu_au, "revision": a.revision}
     return vue
+
+
+def evenement(e: Evenement, c: Campagne, inscrits: int, *, inscrit: bool = False) -> dict[str, Any]:
+    """Un événement tel que tout le monde le lit. Hors live, le lien pour rejoindre n'est donné
+    qu'aux personnes inscrites ; ce qui s'est dit ne se lit qu'une fois l'événement tenu."""
+    aujourd_hui = horloge.aujourd_hui()
+    tenu = e.statut == StatutEvenement.TENU
+    if e.statut == StatutEvenement.ANNULE:
+        etat = "annule"
+    elif tenu or e.jour < aujourd_hui:
+        etat = "passe"
+    else:
+        etat = "complet" if e.places is not None and inscrits >= e.places else "ouvert"
+    return {
+        "id": e.id,
+        "espace": e.espace,
+        "libelle_espace": LIBELLES_ESPACE_EVENEMENT[EspaceEvenement(e.espace)],
+        "genre": e.genre,
+        "libelle_genre": LIBELLES_GENRE_EVENEMENT[GenreEvenement(e.genre)],
+        "titre": e.titre,
+        "description": e.description,
+        "intervenant": e.intervenant,
+        "partenaires": e.partenaires,
+        "campagne": c.reference,
+        "nom_campagne": c.nom,
+        "couleur": c.couleur,
+        "jour": e.jour,
+        "heure_debut": e.heure_debut,
+        "heure_fin": e.heure_fin,
+        "lieu": e.lieu,
+        "etat": etat,
+        "libres": None if e.places is None else max(e.places - inscrits, 0),
+        "inscrit": inscrit,
+        "lien": e.lien if etat != "annule" and (inscrit or e.genre == GenreEvenement.LIVE) else "",
+        "compte_rendu": e.compte_rendu if tenu else "",
+        "rediffusion": e.rediffusion if tenu else "",
+    }
+
+
+def evenement_de_l_equipe(e: Evenement, c: Campagne, inscrits: int) -> dict[str, Any]:
+    return {
+        **evenement(e, c, inscrits),
+        "lien": e.lien,
+        "places": e.places,
+        "inscrits": inscrits,
+        "statut": e.statut,
+        "libelle_statut": LIBELLES_EVENEMENT[StatutEvenement(e.statut)],
+        "participants": composer(e.participants, e.participants_petit),
+        "compte_rendu": e.compte_rendu,
+        "rediffusion": e.rediffusion,
+        "revision": e.revision,
+    }
+
+
+def rapport_public(r: RapportPublic, c: Campagne, organisateur: str) -> dict[str, Any]:
+    return {
+        "campagne": c.reference,
+        "nom_campagne": c.nom,
+        "theme": c.theme,
+        "couleur": c.couleur,
+        "commune": c.commune,
+        "debut_le": c.debut_le,
+        "fin_le": c.fin_le,
+        "objectif": c.objectif,
+        "organisateur": organisateur,
+        "titre": r.titre,
+        "recit": r.recit,
+        "appris": r.appris,
+        "reutiliser": r.reutiliser,
+        "chiffres": r.chiffres,
+        "publie_le": r.publie_le,
+    }
 
 
 def proposition_personnelle(p: Proposition) -> dict[str, Any]:

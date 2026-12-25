@@ -46,8 +46,10 @@ from campagnes.referentiel import (
     CategorieFichier,
     Cycle,
     Ecriture,
+    EspaceEvenement,
     Genre,
     GenreAffiche,
+    GenreEvenement,
     GenreProposition,
     Gravite,
     Mode,
@@ -69,6 +71,7 @@ from campagnes.referentiel import (
     StatutActivite,
     StatutContenu,
     StatutDemande,
+    StatutEvenement,
     StatutMembre,
     StatutMission,
     StatutPartenariat,
@@ -85,6 +88,7 @@ from socle.limites import LimiteDebitMixin
 
 TEXTE = 200  # tout texte libre : court, pour ne pas devenir un dossier
 DESCRIPTION = 600
+RECIT = 3000  # un rapport public, écrit par la direction pour être lu
 NOM = 120
 
 
@@ -957,6 +961,88 @@ class Affiche(IdMixin, HorodatageMixin, Base):
     image: Mapped[bytes | None] = mapped_column(LargeBinary, deferred=True, deferred_raiseload=True)
     # Change à chaque image : le navigateur peut garder l'ancienne adresse longtemps.
     image_version: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    revision: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
+
+
+class Evenement(IdMixin, HorodatageMixin, Base):
+    """Un rendez-vous ouvert au public : webinaire, exposé, live. Il se cadre dans une campagne et
+    n'est annoncé que si elle est prête. « participants » suit la règle des petits nombres."""
+
+    __tablename__ = "evenements"
+    __table_args__ = (
+        CheckConstraint(_dans("espace", EspaceEvenement), name="espace_valide"),
+        CheckConstraint(_dans("genre", GenreEvenement), name="genre_valide"),
+        CheckConstraint(_dans("statut", StatutEvenement), name="statut_valide"),
+        CheckConstraint("participants IS NULL OR participants >= 5", name="pas_de_petit_nombre"),
+        CheckConstraint(
+            "NOT (participants_petit AND participants IS NOT NULL)", name="participants_coherents"
+        ),
+        Index("ix_evenements_campagne", "campagne_id", "jour"),
+        Index("ix_evenements_jour", "jour"),
+    )
+
+    campagne_id: Mapped[UUID] = mapped_column(
+        ForeignKey("campagnes.id", ondelete="CASCADE"), nullable=False
+    )
+    espace: Mapped[str] = mapped_column(String(16), nullable=False)
+    genre: Mapped[str] = mapped_column(String(12), nullable=False)
+    titre: Mapped[str] = mapped_column(String(TEXTE), nullable=False)
+    description: Mapped[str] = mapped_column(String(DESCRIPTION), nullable=False, default="")
+    # Qui parle, et avec qui l'événement s'organise : lus par tous, avec l'accord de chacun.
+    intervenant: Mapped[str] = mapped_column(String(TEXTE), nullable=False, default="")
+    partenaires: Mapped[str] = mapped_column(String(TEXTE), nullable=False, default="")
+    jour: Mapped[date] = mapped_column(Date, nullable=False)
+    heure_debut: Mapped[time | None] = mapped_column(Time)
+    heure_fin: Mapped[time | None] = mapped_column(Time)
+    # Une salle, ou le nom de la page qui diffuse.
+    lieu: Mapped[str] = mapped_column(String(TEXTE), nullable=False, default="")
+    # Pour rejoindre. Hors live, seules les personnes inscrites le reçoivent.
+    lien: Mapped[str] = mapped_column(String(1500), nullable=False, default="")
+    places: Mapped[int | None] = mapped_column(Integer)
+    statut: Mapped[str] = mapped_column(
+        String(12), nullable=False, default=StatutEvenement.BROUILLON
+    )
+    # Après : combien sont venus, ce qui s'est dit, où le revoir.
+    participants: Mapped[int | None] = mapped_column(Integer)
+    participants_petit: Mapped[bool] = mapped_column(nullable=False, default=False)
+    compte_rendu: Mapped[str] = mapped_column(String(DESCRIPTION), nullable=False, default="")
+    rediffusion: Mapped[str] = mapped_column(String(1500), nullable=False, default="")
+    revision: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
+
+
+class InscriptionEvenement(IdMixin, HorodatageMixin, Base):
+    """Une personne inscrite à un événement : son compte et son nom, rien d'autre. S'efface trente
+    jours après l'événement (campagnes.conservation)."""
+
+    __tablename__ = "inscriptions_evenements"
+    __table_args__ = (
+        UniqueConstraint("evenement_id", "compte_id", name="uq_inscriptions_evenements"),
+        Index("ix_inscriptions_evenements_compte", "compte_id"),
+    )
+
+    evenement_id: Mapped[UUID] = mapped_column(
+        ForeignKey("evenements.id", ondelete="CASCADE"), nullable=False
+    )
+    compte_id: Mapped[UUID] = mapped_column(Uuid, nullable=False)
+    nom: Mapped[str] = mapped_column(String(NOM), nullable=False, default="")
+
+
+class RapportPublic(IdMixin, HorodatageMixin, Base):
+    """Le rapport d'une campagne, écrit pour être lu et réutilisé par tous. Ses chiffres sont figés
+    à la publication : des totaux, jamais une personne."""
+
+    __tablename__ = "rapports_publics"
+
+    campagne_id: Mapped[UUID] = mapped_column(
+        ForeignKey("campagnes.id", ondelete="CASCADE"), nullable=False, unique=True
+    )
+    titre: Mapped[str] = mapped_column(String(TEXTE), nullable=False)
+    recit: Mapped[str] = mapped_column(String(RECIT), nullable=False, default="")
+    appris: Mapped[str] = mapped_column(String(RECIT), nullable=False, default="")
+    reutiliser: Mapped[str] = mapped_column(String(RECIT), nullable=False, default="")
+    chiffres: Mapped[list[dict[str, str]]] = mapped_column(JSONB, nullable=False, default=list)
+    # Vide : un brouillon, que seule la direction lit.
+    publie_le: Mapped[date | None] = mapped_column(Date)
     revision: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
 
 

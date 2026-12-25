@@ -93,7 +93,7 @@ async def test_un_benevole_efface_ses_donnees(app: FastAPI, client: AsyncClient)
     assert etat["possible"] and etat["motif"] == ""
     assert etat["garde"] == {
         "demande": True, "acces": True, "fiche": True, "missions": 3, "signalements": 0,
-        "messages": 0, "propositions": 0,
+        "messages": 0, "propositions": 0, "evenements": 0,
     }  # fmt: skip
     assert (await client.post(OUBLI, headers=awa)).status_code == 204
 
@@ -105,7 +105,7 @@ async def test_un_benevole_efface_ses_donnees(app: FastAPI, client: AsyncClient)
     apres = await ok(await client.get(OUBLI, headers=awa))
     assert apres["garde"] == {
         "demande": False, "acces": False, "fiche": False, "missions": 0, "signalements": 0,
-        "messages": 0, "propositions": 0,
+        "messages": 0, "propositions": 0, "evenements": 0,
     }  # fmt: skip
 
     # La fiche est vidée, la mission à venir annulée, les lignes du passé restent sans nom.

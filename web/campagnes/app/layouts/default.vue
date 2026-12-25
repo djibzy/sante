@@ -39,6 +39,7 @@ watch(() => route.fullPath, () => {
           <template v-if="!coordonne">
             <NuxtLink to="/decouvrir" :class="{ 'dans-la-barre': moi?.role }">Campagnes</NuxtLink>
             <NuxtLink to="/missions" :class="{ 'dans-la-barre': moi?.role }">Missions</NuxtLink>
+            <NuxtLink to="/evenements" class="dans-la-barre">Événements</NuxtLink>
           </template>
           <NuxtLink v-if="utilisateur && !moi?.role" to="/demande">Ma demande</NuxtLink>
           <NuxtLink v-if="moi?.role" to="/messages" class="lien-messages dans-la-barre">

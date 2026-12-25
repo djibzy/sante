@@ -28,6 +28,7 @@ export const RUBRIQUES = {
   bibliotheque: { page: 'cadrage', nom: 'Bibliothèque', aide: 'Tout ce qui est publié.', aussi: 'publications', voisines: ['textes', 'fichiers'] },
   calendrier: { page: 'publications', nom: 'Calendrier et cibles', aide: 'Les dates et les objectifs.', digital: true, voisines: ['publications', 'textes', 'releves'] },
   journee: { page: 'publications', nom: 'Envoyer un texte déjà prêt', aide: 'Il part aujourd\'hui.', digital: true, voisines: ['textes', 'benevoles'] },
+  evenements: { page: 'publications', nom: 'Événements', aide: 'Webinaires, exposés, lives.', aussi: 'benevoles', voisines: ['textes', 'rapport'] },
   releves: { page: 'publications', nom: 'Chiffres déclarés', aide: 'Vues et partages du soir.', digital: true, voisines: ['statistiques', 'niveaux'] },
   niveaux: { page: 'benevoles', nom: 'Bénévoles par niveau', aide: 'Actifs, nouveaux, à relancer.', voisines: ['missions', 'releves'] },
   activites: { page: 'benevoles', nom: 'Activités', aide: 'Causeries, formations, directs.', voisines: ['missions', 'presences', 'budget'] },
@@ -35,6 +36,7 @@ export const RUBRIQUES = {
   presences: { page: 'benevoles', nom: 'Équipe et présences', aide: 'Noter qui est venu.', voisines: ['activites', 'missions', 'niveaux'] },
   signalements: { page: 'benevoles', nom: 'Signalements', aide: 'Les problèmes à traiter.', voisines: ['missions'] },
   indicateurs: { page: 'resultats', nom: 'Indicateurs', aide: 'Où vous en êtes.', voisines: ['bilan', 'cadrage'] },
+  rapport: { page: 'resultats', nom: 'Rapport à publier', aide: 'Raconter la campagne à tous.', voisines: ['bilan', 'evenements'] },
   statistiques: { page: 'resultats', nom: 'Statistiques des chaînes', aide: 'Vues par chaîne, réseau et mission.', aussi: 'publications', digital: true, voisines: ['releves', 'bilan'] },
   bilan: { page: 'resultats', nom: 'Bilan détaillé', aide: 'Totaux, avis, exports.', voisines: ['indicateurs', 'budget'] },
 } as const satisfies Record<string, FicheRubrique>

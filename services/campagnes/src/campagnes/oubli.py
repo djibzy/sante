@@ -23,6 +23,8 @@ from campagnes.models import (
     AvisDonne,
     Campagne,
     DemandeAcces,
+    Evenement,
+    InscriptionEvenement,
     Membre,
     MessageConversation,
     Profil,
@@ -75,6 +77,11 @@ async def etat(session: AsyncSession, ctx: Contexte) -> dict[str, Any]:
     propositions = await session.scalar(
         select(func.count()).select_from(Proposition).where(Proposition.compte_id == ctx.compte_id)
     )
+    evenements = await session.scalar(
+        select(func.count())
+        .select_from(InscriptionEvenement)
+        .where(InscriptionEvenement.compte_id == ctx.compte_id)
+    )
     motif = await blocage(session, ctx)
     return {
         "possible": not motif,
@@ -87,6 +94,7 @@ async def etat(session: AsyncSession, ctx: Contexte) -> dict[str, Any]:
             "signalements": signalements or 0,
             "messages": messages or 0,
             "propositions": propositions or 0,
+            "evenements": evenements or 0,
         },
     }
 
@@ -152,6 +160,12 @@ async def donnees(session: AsyncSession, ctx: Contexte) -> dict[str, Any]:
     propositions = await session.scalars(
         select(Proposition).where(Proposition.compte_id == ctx.compte_id).order_by(Proposition.id)
     )
+    evenements = await session.execute(
+        select(Evenement.titre, Evenement.jour, InscriptionEvenement.nom)
+        .join(InscriptionEvenement, InscriptionEvenement.evenement_id == Evenement.id)
+        .where(InscriptionEvenement.compte_id == ctx.compte_id)
+        .order_by(Evenement.jour, Evenement.id)
+    )
     return {
         "compte_id": ctx.compte_id,
         "demande": vues.demande(demande, propre=True) if demande else None,
@@ -160,6 +174,7 @@ async def donnees(session: AsyncSession, ctx: Contexte) -> dict[str, Any]:
         "missions": missions,
         "signalements": [vues.signalement(s, c) for s, c in signalements],
         "propositions": [vues.proposition_personnelle(p) for p in propositions],
+        "evenements": [{"titre": t, "jour": j, "nom": n} for t, j, n in evenements],
         # Vos réponses ne sont pas gardées avec votre nom : seulement le fait d'avoir répondu.
         "avis_donnes": [f"CA-{numero}" for numero in avis],
         "messages": await messagerie.mes_messages(session, ctx.compte_id),
@@ -208,6 +223,9 @@ async def effacer(session: AsyncSession, ctx: Contexte, request: Request) -> dic
     )
     await session.execute(
         update(Proposition).where(Proposition.compte_id == ctx.compte_id).values(compte_id=None)
+    )
+    await session.execute(
+        delete(InscriptionEvenement).where(InscriptionEvenement.compte_id == ctx.compte_id)
     )
     await session.execute(delete(AvisDonne).where(AvisDonne.compte_id == ctx.compte_id))
     # Les messages écrits restent à leur place dans les fils, sans texte ni nom.

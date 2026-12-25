@@ -113,11 +113,12 @@ class Controle:
         largeur = page.viewport_size["width"] if page.viewport_size else 390
         if page.evaluate("document.documentElement.scrollWidth") > largeur + 1:
             self.erreurs.append(f"{etape} : la page déborde de l'écran")
-        # Chaque écran finit par un petit pied de page : deux lignes sur un téléphone.
+        # Chaque écran finit par un petit pied de page : deux lignes sur un téléphone, puis les
+        # autres outils en petits caractères quand le domaine est réglé.
         pied = page.locator("footer.pied")
         if pied.count() != 1:
             self.erreurs.append(f"{etape} : pas de pied de page")
-        elif (pied.bounding_box() or {"height": 0})["height"] > 120:
+        elif (pied.bounding_box() or {"height": 0})["height"] > 200:
             self.erreurs.append(f"{etape} : le pied de page est trop haut")
         if CAPTURES:
             self.captures += 1
@@ -293,7 +294,10 @@ def main() -> int:
 
         # Un visiteur : la présentation, ce que l'outil garde, les formulaires d'entrée.
         visiteur = controle.contexte().new_page()
-        for chemin in ("/", "/decouvrir", "/missions", "/confidentialite", "/connexion", "/mot-de-passe-oublie"):
+        for chemin in (
+            "/", "/decouvrir", "/missions", "/evenements", "/rapports", "/confidentialite",
+            "/connexion", "/mot-de-passe-oublie",
+        ):  # fmt: skip
             controle.aller(visiteur, chemin)
             controle.verifier(visiteur, f"visiteur {chemin}")
         # Le bouton de l'accueil suit la personne jusqu'à sa demande, profil déjà choisi.
@@ -1452,6 +1456,73 @@ def main() -> int:
         expect(une.get_by_text("Publicité", exact=True)).to_be_visible()
         expect(une.locator("img")).to_have_js_property("complete", True)
         controle.verifier(visiteur, "accueil avec publications")
+
+        # Un webinaire et un live, un dans chaque espace. Un compte sans rôle s'inscrit d'un geste et
+        # reçoit alors le lien ; ensuite l'équipe dit ce qui s'est passé.
+        controle.aller(proprio, f"{base}/publications?voir=evenements", "événements")
+        demain = (aujourd_hui + timedelta(days=1)).strftime("%d/%m/%Y")
+        ce_jour = aujourd_hui.strftime("%d/%m/%Y")
+        for espace, genre, titre, jour in (
+            ("Formation", "Webinaire", f"Parler sans juger {numero}", demain),
+            ("Sensibilisation", "Live", f"Vos questions en direct {numero}", ce_jour),
+        ):
+            proprio.get_by_role("button", name="Préparer un événement").click()
+            proprio.get_by_label(espace, exact=True).check()
+            proprio.get_by_label(genre, exact=True).check()
+            proprio.get_by_label("Titre", exact=True).fill(titre)
+            proprio.get_by_label("Jour", exact=True).fill(jour)
+            proprio.get_by_label("Lien pour rejoindre").fill("https://meet.example.org/salle")
+            proprio.get_by_label("Qui parle").fill("Dr Keïta")
+            proprio.get_by_label("État").select_option("annonce")
+            controle.verifier(proprio, f"préparer : {genre}")
+            proprio.get_by_role("button", name="Annoncer", exact=True).click()
+            succes(proprio, "est annoncé")
+        kadi = inscrire(controle, f"Kadi Public{numero}", telephone_au_hasard())
+        controle.aller(kadi, f"/evenements?q=Parler sans juger {numero}", "programme")
+        expect(kadi.get_by_role("heading", name="Formation", exact=True)).to_be_visible()
+        controle.verifier(kadi, "programme des événements")
+        kadi.get_by_role("link", name=f"Parler sans juger {numero}", exact=True).click()
+        kadi.wait_for_url(re.compile(r"/evenements/[0-9a-f-]{36}"))
+        expect(kadi.get_by_role("link", name="Rejoindre")).to_have_count(0)
+        kadi.get_by_role("button", name="Je m'inscris").click()
+        expect(kadi.get_by_role("link", name="Rejoindre")).to_be_visible()
+        controle.verifier(kadi, "inscrite à un événement")
+        controle.aller(kadi, "/evenements", "mes événements")
+        expect(kadi.locator(".miens")).to_contain_text(f"Parler sans juger {numero}")
+        controle.verifier(kadi, "mes événements")
+        controle.aller(proprio, f"{base}/publications?voir=evenements", "inscriptions")
+        proprio.get_by_text("1 inscription", exact=True).click()
+        expect(proprio.get_by_text(f"Kadi Public{numero}")).to_be_visible()
+        proprio.get_by_role(
+            "button", name=f"Dire ce qui s'est passé : Vos questions en direct {numero}"
+        ).click()
+        proprio.get_by_label("Personnes venues").fill("120")
+        proprio.get_by_label("Lien pour revoir").fill("https://www.youtube.com/watch?v=essai")
+        proprio.get_by_label("Ce qui s'est dit").fill("Le dépistage est gratuit et sans jugement.")
+        proprio.get_by_label("État").select_option("tenu")
+        controle.verifier(proprio, "après un événement")
+        proprio.get_by_role("button", name="Enregistrer", exact=True).click()
+        succes(proprio, "est enregistré")
+        controle.verifier(proprio, "événements de la campagne")
+
+        # Le rapport : écrit, publié, lu sans compte avec ses chiffres.
+        controle.aller(proprio, f"{base}/resultats?voir=rapport", "rapport à publier")
+        proprio.get_by_label("Titre", exact=True).fill(f"Ce que nous avons appris {numero}")
+        proprio.get_by_label("Ce qui s'est passé").fill("Trois semaines de causeries et un live.")
+        proprio.get_by_label(re.compile("^Ce que d'autres")).fill("Le déroulé d'une causerie.")
+        controle.verifier(proprio, "rapport à publier")
+        proprio.get_by_role("button", name="Publier le rapport").click()
+        succes(proprio, "Le rapport est en ligne")
+        controle.aller(visiteur, "/rapports", "rapports")
+        controle.verifier(visiteur, "rapports publiés")
+        visiteur.get_by_role("link", name=f"Ce que nous avons appris {numero}", exact=True).click()
+        visiteur.wait_for_url(f"{ADRESSE}/rapports/{reference}")
+        expect(visiteur.locator(".chiffres")).to_contain_text("120")
+        expect(visiteur.get_by_role("link", name=re.compile("^Revoir"))).to_be_visible()
+        controle.verifier(visiteur, "un rapport")
+        controle.aller(visiteur, "/", "accueil avec événements et rapports")
+        expect(visiteur.get_by_role("heading", name="Webinaires, exposés, lives")).to_be_visible()
+        controle.verifier(visiteur, "accueil avec événements et rapports")
 
         # Le trésorier : un seul espace, le budget. Il y arrive directement ; le reste ne
         # s'affiche pas et ne s'ouvre pas, même par son adresse.

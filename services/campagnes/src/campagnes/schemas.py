@@ -20,7 +20,9 @@ from campagnes.referentiel import (
     Cycle,
     Disponibilite,
     Espace,
+    EspaceEvenement,
     GenreAffiche,
+    GenreEvenement,
     Gravite,
     Mode,
     ModeChoix,
@@ -41,6 +43,7 @@ from campagnes.referentiel import (
     StatutActivite,
     StatutContenu,
     StatutDemande,
+    StatutEvenement,
     StatutMission,
     StatutPartenariat,
     StatutPlan,
@@ -854,6 +857,48 @@ class AfficheEntree(Entree):
     visible: bool = True
     debut_le: date | None = None
     jusqu_au: date | None = None
+    revision_attendue: Revision | None = None
+
+
+def _lien_public(valeur: str) -> str:
+    """Une adresse https, pour rejoindre ou revoir un événement."""
+    if not valeur:
+        return valeur
+    try:
+        return liens.lien_public(valeur)
+    except liens.LienInvalide as exc:
+        raise ValueError(str(exc)) from exc
+
+
+class EvenementEntree(Entree):
+    espace: EspaceEvenement
+    genre: GenreEvenement
+    titre: Titre
+    description: Description = ""
+    intervenant: Court = ""
+    partenaires: Court = ""
+    jour: date
+    heure_debut: time | None = None
+    heure_fin: time | None = None
+    lieu: Court = ""
+    lien: Annotated[Lien, AfterValidator(_lien_public)] = ""
+    places: Annotated[int, Field(ge=1, le=10_000)] | None = None
+    statut: StatutEvenement = StatutEvenement.BROUILLON
+    participants: Comptage = None
+    compte_rendu: Description = ""
+    rediffusion: Annotated[Lien, AfterValidator(_lien_public)] = ""
+    revision_attendue: Revision | None = None
+
+
+Recit = Annotated[str, StringConstraints(max_length=3000), AfterValidator(_propre_sur_lignes)]
+
+
+class RapportEntree(Entree):
+    titre: Titre
+    recit: Recit = ""
+    appris: Recit = ""
+    reutiliser: Recit = ""
+    publier: bool = False
     revision_attendue: Revision | None = None
 
 

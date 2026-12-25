@@ -16,6 +16,8 @@ const familles = computed(() => {
     .filter(t => t.missions.length)
   return [...new Set(types.map(t => t.famille))].map(f => ({ cle: f, nom: types.find(t => t.famille === f)!.libelle_famille, types: types.filter(t => t.famille === f) }))
 })
+const { evenements } = useEvenements()
+const rendezVous = computed(() => (evenements.value ?? []).filter(e => e.campagne === reference.value && aVenir(e)))
 const demande = computed(() => `/demande?profil=benevole&campagne=${reference.value}`)
 
 const envoi = ref(false)
@@ -81,6 +83,10 @@ async function rejoindre() {
                 <CarteMission v-for="m in t.missions" :key="m.id" :mission="m" niveau="h4" dans-campagne />
               </div>
             </div>
+          </section>
+          <section v-if="rendezVous.length" class="famille">
+            <h3>Webinaires, exposés, lives</h3>
+            <div class="cartes-images"><CarteEvenement v-for="e in rendezVous" :key="e.id" :evenement="e" niveau="h4" dans-campagne /></div>
           </section>
           <p v-if="passees.length"><NuxtLink :to="{ path: '/missions', query: { campagne: reference, etat: 'passee' } }">Voir les missions terminées ({{ passees.length }})</NuxtLink></p>
         </div>

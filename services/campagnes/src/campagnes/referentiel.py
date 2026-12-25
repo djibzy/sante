@@ -728,6 +728,45 @@ LIBELLES_AFFICHE = {
 }
 
 
+class EspaceEvenement(StrEnum):
+    """Les deux espaces du programme : parler à tous, ou apprendre."""
+
+    SENSIBILISATION = "sensibilisation"
+    FORMATION = "formation"
+
+
+class GenreEvenement(StrEnum):
+    """Un rendez-vous ouvert au public, à ne pas confondre avec une mission de bénévole."""
+
+    WEBINAIRE = "webinaire"
+    EXPOSE = "expose"
+    LIVE = "live"  # sur un réseau social : son lien est public
+
+
+class StatutEvenement(StrEnum):
+    BROUILLON = "brouillon"
+    ANNONCE = "annonce"
+    TENU = "tenu"
+    ANNULE = "annule"
+
+
+LIBELLES_ESPACE_EVENEMENT = {
+    EspaceEvenement.SENSIBILISATION: "Sensibilisation",
+    EspaceEvenement.FORMATION: "Formation",
+}
+LIBELLES_GENRE_EVENEMENT = {
+    GenreEvenement.WEBINAIRE: "Webinaire",
+    GenreEvenement.EXPOSE: "Exposé",
+    GenreEvenement.LIVE: "Live",
+}
+LIBELLES_EVENEMENT = {
+    StatutEvenement.BROUILLON: "Brouillon",
+    StatutEvenement.ANNONCE: "Annoncé",
+    StatutEvenement.TENU: "Tenu",
+    StatutEvenement.ANNULE: "Annulé",
+}
+
+
 class GenreProposition(StrEnum):
     """Ce qu'un partenaire propose depuis son espace."""
 
@@ -822,6 +861,14 @@ LIBELLES_JOURNAL = {
     "accueil.affiche_modifiee": "Publication de l'accueil modifiée",
     "accueil.affiche_image": "Image de l'accueil changée",
     "accueil.affiche_supprimee": "Publication de l'accueil supprimée",
+    "evenement.cree": "Événement créé",
+    "evenement.modifie": "Événement modifié",
+    "evenement.supprime": "Événement supprimé",
+    "evenement.inscription": "Inscription à un événement",
+    "evenement.desinscription": "Inscription à un événement retirée",
+    "rapport.enregistre": "Rapport public enregistré",
+    "rapport.publie": "Rapport publié",
+    "rapport.depublie": "Rapport retiré du site",
     "action.creee": "Action du plan créée",
     "action.modifiee": "Action du plan modifiée",
     "action.plan_type": "Plan type proposé",
@@ -944,6 +991,7 @@ FAMILLES_JOURNAL = {
     "demande": "Demandes d'espace",
     "demandes": "Demandes effacées (conservation)",
     "digital": "Missions digitales",
+    "evenement": "Événements",
     "feuille": "Feuilles de présence",
     "fichier": "Fichiers",
     "indicateur": "Indicateurs",

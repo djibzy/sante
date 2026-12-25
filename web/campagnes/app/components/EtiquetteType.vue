@@ -1,9 +1,9 @@
 <script setup lang="ts">
-import type { TypeMission } from '~/types/campagnes'
+import type { GenreEvenement, TypeMission } from '~/types/campagnes'
 
-// Le type d'une mission : toujours la même couleur et le même dessin, partout.
-const props = defineProps<{ type: TypeMission; nom: string; nombre?: number; clair?: boolean }>()
-const t = computed(() => TYPES_MISSION[props.type])
+// Le type d'une mission, ou le genre d'un événement : toujours la même couleur et le même dessin, partout.
+const props = defineProps<{ type: TypeMission | GenreEvenement; nom: string; nombre?: number; clair?: boolean }>()
+const t = computed(() => ({ ...TYPES_MISSION, ...GENRES_EVENEMENT })[props.type])
 </script>
 
 <template>

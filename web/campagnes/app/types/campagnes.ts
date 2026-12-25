@@ -120,7 +120,7 @@ export interface DecisionsEnLot { acceptees: string[]; refus: { id: string; nom:
 export interface EtatOubli {
   possible: boolean
   motif: string
-  garde: { demande: boolean; acces: boolean; fiche: boolean; missions: number; signalements: number; messages?: number; propositions?: number }
+  garde: { demande: boolean; acces: boolean; fiche: boolean; missions: number; signalements: number; messages?: number; propositions?: number; evenements?: number }
 }
 
 export interface BilanImport {
@@ -1603,4 +1603,70 @@ export interface Affiche {
   visible?: boolean
   jusqu_au?: string | null
   revision?: number
+}
+
+export type EspaceEvenement = 'sensibilisation' | 'formation'
+export type GenreEvenement = 'webinaire' | 'expose' | 'live'
+/** Un webinaire, un exposé ou un live, tel que tout le monde le lit. */
+export interface Evenement {
+  id: string
+  espace: EspaceEvenement
+  libelle_espace: string
+  genre: GenreEvenement
+  libelle_genre: string
+  titre: string
+  description: string
+  intervenant: string
+  partenaires: string
+  campagne: string
+  nom_campagne: string
+  couleur: string
+  jour: string
+  heure_debut: string | null
+  heure_fin: string | null
+  lieu: string
+  etat: 'ouvert' | 'complet' | 'passe' | 'annule'
+  libres: number | null
+  inscrit: boolean
+  /** Vide tant que l'on n'est pas inscrit, sauf pour un live. */
+  lien: string
+  compte_rendu: string
+  rediffusion: string
+}
+/** Le même, pour la direction. */
+export interface EvenementGere extends Evenement {
+  places: number | null
+  inscrits: number
+  statut: 'brouillon' | 'annonce' | 'tenu' | 'annule'
+  libelle_statut: string
+  participants: Comptage
+  revision: number
+}
+export interface ChiffreRapport { libelle: string; valeur: string }
+export interface RapportPublic {
+  campagne: string
+  nom_campagne: string
+  theme: string
+  couleur: string
+  commune: string
+  debut_le: string | null
+  fin_le: string | null
+  objectif: string
+  organisateur: string
+  titre: string
+  recit: string
+  appris: string
+  reutiliser: string
+  chiffres: ChiffreRapport[]
+  publie_le: string
+  evenements?: Evenement[]
+}
+export interface RapportEcrit {
+  titre: string
+  recit: string
+  appris: string
+  reutiliser: string
+  publie_le: string | null
+  revision: number | null
+  chiffres: ChiffreRapport[]
 }

@@ -8,6 +8,7 @@ par `python -m campagnes.entretien`. C'est ce que la notice promet à chaque per
   signalements, accès des bénévoles qui n'avaient qu'elle (avec leur demande), fiches de ceux
   qui n'ont plus ni mission ni accès ailleurs. Son bilan est figé juste avant : il ne contient
   que des totaux ;
+- une inscription à un événement est effacée trente jours après lui ;
 - une fiche sans mission ni accès, que personne n'a reprise depuis `fiches_sans_suite_jours`
   (une liste importée dont les personnes ne sont pas venues), est effacée ;
 - les adresses IP du journal d'audit sont retirées après un an ; l'action reste tracée.
@@ -34,6 +35,8 @@ from campagnes.models import (
     Campagne,
     Conversation,
     DemandeAcces,
+    Evenement,
+    InscriptionEvenement,
     JournalAudit,
     Membre,
     Profil,
@@ -52,6 +55,7 @@ from campagnes.referentiel import (
 )
 from socle.audit import journaliser
 
+INSCRIPTIONS_GARDEES = timedelta(days=30)
 UN_AN = timedelta(days=365)
 journal = logging.getLogger(__name__)
 
@@ -103,6 +107,16 @@ async def conserver(
             delete(Proposition).where(
                 Proposition.statut.in_((StatutProposition.DECLINEE, StatutProposition.RETIREE)),
                 Proposition.modifie_le < limite,
+            )
+        )
+        # Trente jours après un événement, on ne sait plus qui y était inscrit : reste son compte.
+        await session.execute(
+            delete(InscriptionEvenement).where(
+                InscriptionEvenement.evenement_id.in_(
+                    select(Evenement.id).where(
+                        Evenement.jour < horloge.aujourd_hui() - INSCRIPTIONS_GARDEES
+                    )
+                )
             )
         )
         # Un accès retiré ne sert plus : passé le délai, il s'efface avec la demande qui
