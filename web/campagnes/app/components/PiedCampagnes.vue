@@ -77,11 +77,16 @@ watch(() => route.fullPath, () => {
 .pied a, .outils summary { display: inline-flex; align-items: center; min-height: 44px; }
 .pied a { color: inherit; text-decoration: none; }
 .pied a:hover { text-decoration: underline; text-underline-offset: 4px; }
+.raccourcis { column-gap: 14px; font-size: 0.85rem; }
 .raccourcis a { position: relative; color: var(--or-clair); font-weight: 650; }
 /* Sur un téléphone, la signature tient sur une ligne. */
 .signature { column-gap: 12px; font-size: 0.82rem; }
-/* Un point d'or entre deux raccourcis, comme sur le bogolan. */
-.raccourcis a + a::before { content: ''; position: absolute; left: -11px; width: 4px; height: 4px; border-radius: 50%; background: var(--or-du-mali); }
+/* Un point d'or entre deux raccourcis, comme sur le bogolan. Pas sur un écran très étroit ou en
+   grand texte : les liens y passent à la ligne, et un point resterait seul au début. */
+@media (min-width: 22em) {
+  .raccourcis a + a::before { content: ''; position: absolute; left: -9px; width: 4px; height: 4px; border-radius: 50%; background: var(--or-du-mali); }
+}
+@media (max-width: 21.99em) { .annee { display: none; } }
 .logo { height: 20px; width: auto; }
 .outils summary { cursor: pointer; list-style: none; gap: 6px; }
 .outils summary::-webkit-details-marker { display: none; }
