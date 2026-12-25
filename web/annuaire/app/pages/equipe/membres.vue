@@ -17,7 +17,7 @@ const ROLES = { 'annuaire:admin': 'Gestion', 'annuaire:verificateur': 'Vérifica
 async function ajouter() {
   const reussi = await agir(async () => {
     const m = await appeler<Membre>('/api/v1/equipe/membres', { method: 'POST', body: { telephone: telephone.value, role: role.value } })
-    return `${m.nom} fait partie de l'équipe. Son accès s'ouvre à sa prochaine connexion.`
+    return `${m.nom} fait partie de l'équipe. Son accès s'ouvre à sa prochaine connexion.${m.numero_verifie === false ? ' Son numéro n\'est pas confirmé : appelez cette personne pour vérifier que c\'est bien elle.' : ''}`
   })
   if (reussi) telephone.value = ''
 }

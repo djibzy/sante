@@ -13,6 +13,7 @@ export function useEspaces() {
     prestations: vers(c.sitePrestations),
     campagnes,
     formation: vers(c.siteFormation),
+    annuaire: vers(c.siteAnnuaire),
     telegram: bot ? `https://t.me/${bot}` : '',
     parlerCampagne: ecrire('Bonjour Yasal Santé, je prépare une campagne de sensibilisation.', campagnes()),
     inscrireCentre: ecrire('Bonjour Yasal Santé, je veux inscrire mon centre de santé dans l\'annuaire.', boutique('/contact')),

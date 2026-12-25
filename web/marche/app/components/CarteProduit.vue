@@ -6,6 +6,7 @@ const props = defineProps<{ produit: Produit, rayon?: boolean }>()
 const { ajouter } = usePanier()
 const lien = computed(() => `/produits/${props.produit.id}`)
 const aChoisir = computed(() => props.produit.choix.length > 0)
+const prixVariables = computed(() => props.produit.choix.some(c => c.prix !== props.produit.prix))
 const sousTitre = computed(() => props.rayon ? CATEGORIES[props.produit.categorie] : props.produit.boutique.nom)
 </script>
 
@@ -14,9 +15,9 @@ const sousTitre = computed(() => props.rayon ? CATEGORIES[props.produit.categori
     <PhotoProduit :photo="produit.photo" :rayon="produit.categorie" class="vignette" />
     <div class="texte">
       <h3><NuxtLink :to="lien">{{ produit.nom }}</NuxtLink></h3>
-      <p class="aide">{{ sousTitre }}</p>
+      <p class="aide">{{ sousTitre }}<template v-if="!produit.boutique.livre"><br>Retrait seulement</template></p>
       <div class="bas-carte">
-        <span class="prix"><small v-if="aChoisir">dès </small>{{ prixF(produit.prix) }}</span>
+        <span class="prix"><small v-if="prixVariables">dès </small>{{ prixF(produit.prix) }}</span>
         <span v-if="produit.epuise" class="pastille pastille-attente">Épuisé</span>
         <NuxtLink v-else-if="aChoisir" :to="lien" class="plus" :aria-label="`Choisir : ${produit.nom}`"><Picto nom="plus" /></NuxtLink>
         <button v-else type="button" class="plus" :aria-label="`Ajouter au panier : ${produit.nom}`" @click="ajouter(produit)"><Picto nom="plus" /></button>

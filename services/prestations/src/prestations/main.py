@@ -7,10 +7,15 @@ from prestations.routes import (
     collectes,
     contrats,
     demandes,
+    factures,
+    membres,
     messagerie,
     partenaires,
     public,
+    reglages,
     releves,
+    studio,
+    suivi,
 )
 from socle.application import creer_application
 
@@ -27,6 +32,11 @@ def creer_app(parametres: ParametresPrestations | None = None) -> FastAPI:
             demandes.routeur,
             contrats.routeur,
             releves.routeur,
+            factures.routeur,
             messagerie.routeur,
+            suivi.routeur,
+            studio.routeur,
+            reglages.routeur,
+            membres.routeur,
         ],
     )

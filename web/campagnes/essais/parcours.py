@@ -287,13 +287,17 @@ def main() -> int:
         # Les journées mondiales : le propriétaire en retient une pour l'équipe, puis ouvre le
         # formulaire d'une campagne à partir d'elle, le thème déjà repris.
         controle.aller(proprio, "/journees", "journées mondiales")
-        expect(proprio.get_by_role("heading", name="Journées mondiales de la santé")).to_be_visible()
+        expect(
+            proprio.get_by_role("heading", name="Journées mondiales de la santé")
+        ).to_be_visible()
         sida = "Journée mondiale de lutte contre le sida"
         proprio.get_by_role("button", name=re.compile(sida)).first.click()
         fiche_journee = proprio.locator("#journee-choisie")
         expect(fiche_journee.get_by_role("heading", name=sida)).to_be_visible()
         fiche_journee.get_by_role("button", name="Retenir cette journée pour l'équipe").click()
-        expect(fiche_journee.get_by_role("button", name="Ne plus retenir cette journée")).to_be_visible()
+        expect(
+            fiche_journee.get_by_role("button", name="Ne plus retenir cette journée")
+        ).to_be_visible()
         proprio.get_by_role("button", name="Retenues", exact=True).click()
         expect(proprio.get_by_text("Retenue par l'équipe")).to_have_count(1)
         controle.verifier(proprio, "journées mondiales")
@@ -1359,7 +1363,9 @@ def main() -> int:
         expect(kit).to_contain_text("Carrousel de 2 images")
         kit.get_by_role("button", name="Avancer Affiche 2.png dans le carrousel").click()
         expect(kit.get_by_label("Image 1 du carrousel")).to_be_visible()
-        expect(kit.get_by_role("button", name="Avancer Affiche 2.png dans le carrousel")).to_be_disabled()
+        expect(
+            kit.get_by_role("button", name="Avancer Affiche 2.png dans le carrousel")
+        ).to_be_disabled()
         # Le lien du compte Facebook ne va qu'aux bénévoles Facebook.
         facebook = proprio.locator(".lignes-reseaux li", has_text="Facebook")
         facebook.get_by_role("button", name=re.compile("^Adapt")).click()

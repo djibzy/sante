@@ -25,6 +25,10 @@ class ParametresMarche(ParametresService):
     url_publique_bibou: str = ""
     bibou_minutes: int = 30  # entre deux relectures de son catalogue
 
+    # Commande sans réponse : la boutique est rappelée, puis l'équipe prévenue (en heures).
+    rappel_heures: int = 2
+    alerte_heures: int = 24
+
     dossier_medias: str = "medias-marche"
     taille_max_photo: int = 8 * 1024 * 1024
     boutiques_par_compte: int = 3

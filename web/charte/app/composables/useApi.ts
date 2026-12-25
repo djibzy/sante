@@ -37,7 +37,18 @@ export function useApi(baseURL: string) {
       }
       const detail = (e as { data?: { detail?: { code?: unknown } } }).data?.detail
       if (statut === 403 && detail?.code === 'second_facteur_exige') secondCodeExige.value = true
-      throw e
+      throw options.responseType === 'blob' ? await erreurLisible(e) : e
+    }
+  }
+
+  /** Un fichier refusé : l'explication de l'API arrive elle aussi sous forme de fichier. */
+  async function erreurLisible(e: unknown): Promise<unknown> {
+    const { data, status } = e as { data?: unknown, status?: number }
+    if (!(data instanceof Blob)) return e
+    try {
+      return Object.assign(new Error('refus'), { status, statusCode: status, data: JSON.parse(await data.text()) as unknown })
+    } catch {
+      return e
     }
   }
 

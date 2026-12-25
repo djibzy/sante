@@ -12,7 +12,7 @@ des campagnes de sensibilisation (bénévoles, missions, partenaires, bilan). Ma
 | `socle/` | Code partagé : base de données, identifiants, jetons, journaux, audit | |
 | `services/comptes/` | Compte unique : inscription et connexion par téléphone, organisations | 8001 |
 | `services/boutique/` | Catalogue, panier, commandes, devis PDF, paiements, zones de livraison | 8002 |
-| `services/prestations/` | Services aux structures : demandes, contrats, tournée, collectes comptées, relevés | 8003 |
+| `services/prestations/` | Services aux structures : demandes, contrats, tournée, collectes comptées, factures, projets du studio | 8003 |
 | `services/campagnes/` | Campagnes de sensibilisation : accès par rôle, cadrage, annuaire des bénévoles, missions, relevés digitaux, bilan | 8004 |
 | `services/formation/` | Formation : promotions d'étudiants, exercices et quiz relus, classement | 8005 |
 | `services/professionnels/` | Professionnels de santé : diplômes vérifiés, canal privé, emplois, formations continues | 8006 |
@@ -243,4 +243,5 @@ boutique depuis 3 puis 7 jours (`BOUTIQUE_RELANCES_RETRAIT_JOURS`).
 - [x] Papeterie : épreuve à valider par le client avant impression
 - [x] Papeterie : en-têtes retrouvés sur le compte du client (« Vos en-têtes déjà commandés »), avec le numéro qui suit la dernière série
 - [x] Studio de communication dans Prestations : offre (pages et réseaux, contenus, site web, identité visuelle) et demande en ligne ; contrats mensuels et validation des contenus à venir
+- [x] Prestations, suites du guide (D77) : prorata et suspension du forfait, passages non faits, tournée sans réseau, pièces manquantes suivies, factures numérotées et paiements, liens de la structure et du partenaire, projets du studio de l'offre au bilan, équipe et réglages à l'écran
 - [ ] Pharmacien partenaire (janvier 2027)

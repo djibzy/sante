@@ -8,17 +8,18 @@ from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from prestations import acces
+from prestations import acces, cles, messages, notifications
 from prestations.etats import ModeTarif
 from prestations.models import JournalAudit, Partenaire
-from prestations.routes import GESTION, TERRAIN, adresse_ip
+from prestations.routes import GESTION, TERRAIN, adresse_ip, parametres
 from prestations.schemas import (
+    LienSecret,
     ModificationPartenaire,
     NouveauPartenaire,
     PartenaireResume,
     PartenaireVue,
 )
-from prestations.vues import partenaire_resume
+from prestations.vues import partenaire_resume, partenaire_vue
 from socle.audit import journaliser
 from socle.db import session_db
 from socle.security import Principal
@@ -52,7 +53,7 @@ async def lister(
     partenaires = await session.scalars(
         select(Partenaire).order_by(Partenaire.est_actif.desc(), Partenaire.nom)
     )
-    return [PartenaireVue.model_validate(p) for p in partenaires]
+    return [partenaire_vue(p) for p in partenaires]
 
 
 @routeur.post(
@@ -81,7 +82,7 @@ async def ajouter(
         adresse_ip=adresse_ip(request),
     )
     await session.commit()
-    return PartenaireVue.model_validate(partenaire)
+    return partenaire_vue(partenaire)
 
 
 @routeur.patch("/admin/partenaires/{identifiant}", summary="Modifier un partenaire")
@@ -119,4 +120,40 @@ async def modifier(
         adresse_ip=adresse_ip(request),
     )
     await session.commit()
-    return PartenaireVue.model_validate(partenaire)
+    return partenaire_vue(partenaire)
+
+
+@routeur.post(
+    "/admin/partenaires/{identifiant}/lien",
+    summary="Envoyer (ou renvoyer) au partenaire le lien de son écran",
+)
+async def envoyer_le_lien(
+    identifiant: UUID,
+    request: Request,
+    principal: Principal = Depends(GESTION),
+    session: AsyncSession = Depends(session_db),
+) -> LienSecret:
+    regles = parametres(request)
+    partenaire = await acces.partenaire(session, identifiant)
+    cle = cles.nouvelle()
+    partenaire.empreinte_cle = cles.empreinte(cle)
+    lien = f"{regles.url_publique.rstrip('/')}/partenaire/{partenaire.id}?cle={cle}"
+    texte = messages.espace_partenaire(regles.nom_service, lien)
+    if regles.sms_branches:
+        notifications.deposer(session, "partenaire", partenaire.id, partenaire.telephone, texte)
+    journaliser(
+        session,
+        JournalAudit,
+        action="partenaire.lien",
+        acteur_id=principal.id,
+        objet_type="partenaire",
+        objet_id=partenaire.id,
+        details={"sms": regles.sms_branches},
+        adresse_ip=adresse_ip(request),
+    )
+    await session.commit()
+    return LienSecret(
+        lien=lien,
+        whatsapp=messages.whatsapp(partenaire.telephone, texte),
+        sms_envoye=regles.sms_branches,
+    )

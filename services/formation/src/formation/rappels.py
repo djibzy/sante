@@ -4,7 +4,8 @@
 - un quiz ferme bientôt : à qui ne l'a pas terminé ;
 - un quiz vient de fermer : la correction et le classement sont ouverts, à qui l'a passé ;
 - un exposé a lieu dans les 24 heures : à toute la promotion ;
-- l'accès à un pack se termine dans les sept jours : à qui l'a payé.
+- l'accès à un pack se termine dans les sept jours : à qui l'a payé ;
+- plus aucune réponse depuis sept jours : un mot doux, une fois par absence, sauf à qui l'a refusé.
 
 Le quiz s'ouvre et se ferme à l'heure sans ce programme : seuls les messages en dépendent.
 
@@ -20,18 +21,20 @@ from collections.abc import Awaitable, Callable
 from datetime import datetime, timedelta
 from uuid import UUID
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from sqlalchemy.orm import selectinload
 
-from formation import acces, conduite, passage
+from formation import acces, conduite, medias, passage, reglages
 from formation.config import ParametresFormation
 from formation.messager import ecrire
 from formation.models import (
     Expose,
     Groupe,
     Inscription,
+    Promotion,
+    Question,
     RappelEnvoye,
     Serie,
     Staff,
@@ -48,6 +51,8 @@ journal = logging.getLogger("formation.rappels")
 RETARD_MAX = timedelta(hours=2)
 VEILLE = timedelta(days=1)
 FIN_ACCES = timedelta(days=7)
+ABSENCE = timedelta(days=7)
+HEURES_POLIES = (8, 20)  # à Bamako, à l'heure UTC
 
 
 NOMS = {
@@ -150,7 +155,56 @@ async def _a_envoyer(
         # La date est dans la clé : un accès prolongé est rappelé à sa nouvelle fin.
         cle = f"acces:{inscription.id}:{fin:%Y%m%d}"
         messages.append((cle, [inscription.compte_id], texte))
-    return messages
+    return messages + await _absents(session, instant)
+
+
+async def _absents(session: AsyncSession, instant: datetime) -> list[tuple[str, list[UUID], str]]:
+    """Une semaine sans réponse, et il reste un exercice à faire. Jamais la nuit, jamais après deux
+    semaines : passé ce délai, insister n'aide plus."""
+    if not HEURES_POLIES[0] <= instant.hour < HEURES_POLIES[1]:
+        return []
+    fait = (
+        select(Tentative.id)
+        .where(Tentative.serie_id == Serie.id, Tentative.inscription_id == Inscription.id)
+        .exists()
+    )
+    a_faire = (
+        select(Serie.id)
+        .where(
+            Serie.promotion_id == Inscription.promotion_id,
+            Serie.statut == StatutSerie.PUBLIEE,
+            Serie.type == TypeSerie.EXERCICE,
+            Serie.ouvre_le <= instant,
+            Serie.ferme_le.is_(None) | (Serie.ferme_le > instant),
+            select(Question.id)
+            .where(Question.serie_id == Serie.id, Question.retiree_le.is_(None))
+            .exists(),
+            ~fait,
+        )
+        .exists()
+    )
+    derniere = func.coalesce(Inscription.active_le, Inscription.cree_le)
+    absents = await session.scalars(
+        select(Inscription)
+        .join(Promotion, Promotion.id == Inscription.promotion_id)
+        .where(
+            acces.est_ouvert(instant),
+            Promotion.archivee_le.is_(None),
+            Inscription.relances,
+            derniere <= instant - ABSENCE,
+            derniere > instant - 2 * ABSENCE,
+            a_faire,
+        )
+    )
+    return [
+        (
+            f"relance:{i.id}:{i.active_le or i.cree_le:%Y%m%d}",
+            [i.compte_id],
+            "Un exercice vous attend : cinq minutes suffisent pour reprendre. "
+            "Pour ne plus recevoir ce rappel, voyez « Mon compte ».",
+        )
+        for i in absents
+    ]
 
 
 async def passer(
@@ -160,6 +214,9 @@ async def passer(
     ne répond pas, rien n'est noté et le rappel repart au passage suivant."""
     instant = passage.maintenant()
     async with sessions() as session:
+        await reglages.noter_passage(session, instant)
+        await medias.nettoyer(session, instant)
+        await session.commit()
         dus = await _a_envoyer(session, parametres, instant)
     nombre = 0
     for cle, comptes, texte in dus:

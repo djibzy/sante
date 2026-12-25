@@ -4,8 +4,18 @@
 const props = defineProps<{ gestion?: boolean }>()
 const route = useRoute()
 const secondCodeExige = useSecondCodeExige()
-const { verifie, autorise, estGestionnaire, utilisateur } = useEquipe()
+const { verifie, autorise, estGestionnaire, utilisateur, quitter } = useEquipe()
+const { saisies } = useHorsReseau()
 const permis = computed(() => (props.gestion ? estGestionnaire.value : autorise.value))
+
+// La tournée s'ouvre sans réseau : seulement chez l'équipe, jamais chez un visiteur.
+watch([verifie, autorise], () => {
+  if (verifie.value && autorise.value && !import.meta.dev && 'serviceWorker' in navigator) {
+    navigator.serviceWorker.register('/sw.js').catch(() => {
+      // mode privé ou navigateur ancien : l'outil marche en ligne
+    })
+  }
+})
 </script>
 
 <template>
@@ -22,9 +32,18 @@ const permis = computed(() => (props.gestion ? estGestionnaire.value : autorise.
           <NuxtLink to="/equipe/contrats">Contrats</NuxtLink>
           <NuxtLink to="/equipe/partenaires">Partenaires</NuxtLink>
           <NuxtLink to="/equipe/releves">Relevés</NuxtLink>
+          <NuxtLink to="/equipe/reglages">Réglages</NuxtLink>
         </template>
       </nav>
+      <SaisiesEnAttente />
       <slot />
+      <footer class="sortie">
+        <p v-if="saisies.length" class="aide">
+          {{ saisies.length }} saisie{{ saisies.length > 1 ? 's' : '' }} de ce téléphone n'{{ saisies.length > 1 ? 'ont' : 'a' }} pas encore pu partir :
+          attendez le réseau avant de vous déconnecter.
+        </p>
+        <CharteBoutonDeconnexion @confirmer="quitter" />
+      </footer>
     </template>
   </template>
   <div v-else class="carte refus">
@@ -36,6 +55,8 @@ const permis = computed(() => (props.gestion ? estGestionnaire.value : autorise.
 </template>
 
 <style scoped>
+.sortie { margin-top: 28px; padding-top: 10px; border-top: 1px solid var(--bordure); display: grid; justify-items: end; }
+@media print { .sortie, .navigation-equipe { display: none; } }
 .refus { padding: 24px; max-width: 520px; display: grid; justify-items: start; gap: 4px; }
 .navigation-equipe { display: flex; gap: 4px; margin-bottom: 16px; border-bottom: 1px solid var(--bordure); overflow-x: auto; }
 .navigation-equipe a {

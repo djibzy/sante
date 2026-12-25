@@ -7,8 +7,9 @@ from fastapi import APIRouter, Depends, Query, Request, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from prestations import acces, messagerie
-from prestations.messagerie import EntreeFil, Fil, LienDeSuivi, NouveauMessage, Retrait
+from prestations.messagerie import EntreeFil, Fil, NouveauMessage, Retrait
 from prestations.routes import GESTION, adresse_ip, parametres
+from prestations.schemas import LienSecret
 from socle.db import session_db
 from socle.limites import LimiteDebit
 from socle.security import Principal
@@ -151,7 +152,7 @@ async def lien_de_suivi(
     request: Request,
     principal: Principal = Depends(GESTION),
     session: AsyncSession = Depends(session_db),
-) -> LienDeSuivi:
+) -> LienSecret:
     return await messagerie.envoyer_le_lien(
         session,
         parametres(request),

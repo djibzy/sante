@@ -5,8 +5,9 @@ from uuid import UUID
 from fastapi import APIRouter, Depends
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import selectinload
 
-from formation import acces, passage, revision, suivi
+from formation import acces, activite, passage, revision, suivi
 from formation.models import Question, Serie
 from formation.schemas import Correction, CorrectionRevision, EnvoiReponse, EtatRevision
 from socle.db import session_db
@@ -38,6 +39,7 @@ async def repondre(
     instant = passage.maintenant()
     question = await session.scalar(
         select(Question)
+        .options(selectinload(Question.fiche))
         .join(Serie, Serie.id == Question.serie_id)
         .where(Question.id == envoi.question_id, revision.permises(promotion_id, moi.id, instant))
     )
@@ -46,14 +48,11 @@ async def repondre(
     choisis = passage.choix_valides(question, envoi.choix)
     juste = choisis == list(question.bonnes)
     revoir_le = await revision.noter(session, moi.id, question.id, juste, instant)
+    await activite.noter(session, moi, instant)
     await session.commit()
     return CorrectionRevision(
         correction=Correction(
-            question_id=question.id,
-            enonce=question.enonce,
-            choix=question.choix,
-            bonnes=question.bonnes,
-            explication=question.explication,
+            **passage.corrige(question).model_dump(),
             votre_choix=choisis,
             correcte=juste,
             hors_delai=False,

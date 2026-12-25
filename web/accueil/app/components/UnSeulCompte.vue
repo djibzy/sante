@@ -1,11 +1,19 @@
 <script setup lang="ts">
 const { boutique, telegram } = useEspaces()
+const annuaireOuvert = useAnnuaireOuvert()
+// Les vrais boutons du bot (services/comptes, boutons_menu) : un test compare les deux listes.
 const MENU = [
-  { nom: 'Trouver un soin', lien: '#annuaire' },
-  { nom: 'Se former', lien: '#formation' },
-  { nom: 'S\'informer', lien: '#informer' },
-  { nom: 'Nos services', lien: '#services' },
+  '👕 Tenues et broderie (Bibou)',
+  '🛒 Acheter au marché',
+  '🎓 Réviser (étudiants)',
+  '🔎 Trouver un soin',
+  '📣 Campagnes et bénévoles',
+  '🩺 Espace des professionnels',
+  '🏥 Linge et studio, pour les structures',
+  '💬 Écrire à l\'équipe (WhatsApp)',
 ]
+const numero = String(useRuntimeConfig().public.whatsapp || '')
+const menu = computed(() => MENU.filter(nom => (annuaireOuvert.value || !nom.includes('soin')) && (numero || !nom.includes('WhatsApp'))))
 </script>
 
 <template>
@@ -18,14 +26,14 @@ const MENU = [
           <template v-if="telegram">Et si vous préférez Telegram, le bot Yasal Santé est là aussi.</template>
         </p>
         <div class="boutons">
-          <a v-if="telegram" :href="telegram" class="bouton bouton-blanc">Ouvrir le bot Telegram</a>
-          <a :href="boutique('/inscription')" class="bouton" :class="telegram ? 'bouton-contour' : 'bouton-blanc'">Créer mon compte</a>
+          <a v-if="telegram" :href="telegram" class="bouton bouton-blanc" data-porte="telegram">Ouvrir le bot Telegram</a>
+          <a :href="boutique('/inscription')" class="bouton" :class="telegram ? 'bouton-contour' : 'bouton-blanc'" data-porte="compte">Créer mon compte</a>
         </div>
       </div>
       <div v-if="telegram" class="bulle">
         <p class="qui"><img src="/marque/yasal-sante-icone.png" alt="" width="44" height="44"><strong>Yasal Santé</strong></p>
-        <p class="message">Bonjour. Que voulez-vous faire ?</p>
-        <div class="touches"><a v-for="m in MENU" :key="m.nom" :href="m.lien">{{ m.nom }}</a></div>
+        <p class="message">Bonjour ! Je suis le bot de Yasal Santé. Choisissez ci-dessous ce que vous cherchez.</p>
+        <div class="touches"><a v-for="nom in menu" :key="nom" :href="telegram" data-porte="telegram">{{ nom }}</a></div>
       </div>
     </div>
   </section>
@@ -37,7 +45,7 @@ const MENU = [
 .bulle { width: 100%; max-width: 440px; padding: 22px; border-radius: 24px; background: #cfe0d2; color: var(--texte); justify-self: center; }
 .qui { display: flex; align-items: center; gap: 12px; margin-bottom: 16px; }
 .message { margin-bottom: 10px; padding: 14px 16px; border-radius: 4px 18px 18px; background: #fff; }
-.touches { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.touches { display: grid; gap: 6px; }
 .touches a { display: grid; place-items: center; min-height: 46px; padding: 6px; border-radius: 10px; background: #fff; color: #1a5f8a; font-size: 0.95rem; font-weight: 700; text-align: center; text-decoration: none; }
 .touches a:hover { background: var(--coton); }
 </style>

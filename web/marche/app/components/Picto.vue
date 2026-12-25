@@ -13,6 +13,8 @@ const TRACES = {
   retour: 'M15 5l-7 7 7 7',
   photo: 'M4 8h3l2-3h6l2 3h3v11H4V8zM12 10a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7z',
   plus: 'M12 5v14M5 12h14',
+  etoile: 'M12 3.5l2.6 5.4 5.9.8-4.3 4.1 1 5.9L12 16.9l-5.2 2.8 1-5.9L3.5 9.7l5.9-.8z',
+  partager: 'M12 15V4M8 8l4-4 4 4M5 12v8h14v-8',
   boutique: 'M4 10v10h16V10M3 10l2-6h14l2 6M3 10c0 3 4 3 4.5 0 .5 3 4 3 4.5 0 .5 3 4 3 4.5 0 .5 3 4.5 3 4.5 0M10 20v-6h4v6',
   'premiers-soins': 'M4 8h16v11H4zM9 8V5h6v3M12 10.5v6M9 13.5h6',
   mesure: 'M4 5h16v14H4zM8 9a6 6 0 0 1 8 0l-2 3h-4zM12 9.5V12',

@@ -11,7 +11,7 @@ const { resume } = usePosition()
     <span class="texte">
       <strong>{{ boutique.nom }}</strong>
       <span class="aide">{{ resume(boutique) }}</span>
-      <BoutiqueVerifiee v-if="boutique.est_verifiee" />
+      <InfosBoutique :boutique="boutique" />
     </span>
   </NuxtLink>
 </template>

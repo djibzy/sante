@@ -10,6 +10,9 @@ semaine 4. Elle sera refaite avant l'ouverture au public, puis à chaque nouveau
 | Connexion | Mots de passe Argon2 ; compte verrouillé 15 minutes après 5 échecs ; limite de 200 essais par 10 minutes et par adresse IP, commune à tous les processus du service |
 | Droits des personnes | « Mon compte » : télécharger toutes ses données (compte, consentements, journal, commandes, avis) ; supprimer son compte (mot de passe demandé) : compte anonymisé et numéro libéré, sessions coupées, commandes terminées anonymisées, commandes facturées détachées (gardées 10 ans), avis effacés ; impossible tant qu'une commande est attendue |
 | Mot de passe oublié | Code à 6 chiffres par SMS : seule son empreinte est gardée, 10 minutes, 5 essais, 3 codes par heure et par compte ; même réponse qu'un compte existe ou non (SMS envoyé après la réponse) ; nouveau mot de passe = toutes les sessions coupées ; 12 caractères au moins pour les comptes de l'équipe |
+| Numéro | Confirmé par un code SMS ou par le numéro que Telegram partage lui-même ; un numéro ne change qu'une fois le nouveau prouvé, avec le mot de passe et le second code s'il est actif |
+| Appareils | « Mes appareils » : voir où le compte est ouvert et déconnecter un appareil (accès fermé en 15 minutes au plus) |
+| Aide aux comptes | Rôle `comptes:aide`, second code obligatoire ; chaque geste dit comment la personne a été reconnue, est tracé et annoncé à la personne par le bot ; jamais sur un compte de l'équipe, sauf l'administrateur ; 30 gestes par heure |
 | Jetons | Accès de 15 minutes signé Ed25519 (émetteur et audience vérifiés) ; rafraîchissement à usage unique, stocké en empreinte, dans un cookie httpOnly, Secure, SameSite=Lax ; réutilisation d'un jeton remplacé = toutes les sessions coupées |
 | Droits | Rôles vérifiés par l'API à chaque appel : `boutique:admin` (gestion), `boutique:atelier` (file de fabrication, sans téléphone des clients), `boutique:partenaire` (atelier extérieur : seulement les commandes qui lui sont confiées, sans téléphone, adresse ni montant ; son accès se ferme aussitôt que la gestion le retire), `boutique:pro` (prix professionnel, accordé par Professionnels à une personne au diplôme vérifié qui le demande, retiré à la suspension) ; attribués en ligne de commande, ou par la gestion depuis « Équipe et partenaires » (la boutique appelle la route interne de Comptes avec la clé partagée, qui n'accepte que les rôles de la boutique) ; journalisés des deux côtés. Dans la gestion, un poste (« Équipe et postes ») restreint `boutique:admin` aux autorisations cochées, vérifiées par l'API à chaque appel (`boutique.equipe.autorisations.exiger`) ; une personne de la gestion sans poste a tous les droits ; personne ne crée, ne modifie ni ne donne un poste avec une autorisation qu'il n'a pas, ni ne touche une personne qui en a plus que lui ou son propre poste |
 | Suivi sans compte | Clé de 128 bits tirée par l'appareil, stockée en empreinte SHA-256 ; même réponse pour une référence inconnue et une mauvaise clé ; la clé ne part pas vers les autres sites (Referrer-Policy) |
@@ -182,6 +185,11 @@ pas à pas pour le fondateur : `docs/securiser-serveur.md`, partie B).
    missions, relevés, accès des bénévoles qui n'avaient qu'elle et fiches sans autre mission ni
    accès effacés, bilan figé juste avant ; adresses IP du journal après un an. Reste à les
    écrire dans la politique de confidentialité.
+10. **Liens secrets de Prestations** (contrat, facture, partenaire, projet) : clé tirée au hasard,
+   gardée en base sous forme d'empreinte ; refaire un lien ferme l'ancien ; essais limités par
+   adresse IP ; pages lues dans le navigateur, hors des moteurs de recherche et des caches.
+   Téléphone de l'agent : la tournée du jour (structures, contacts) et les saisies en attente y
+   restent, la tournée est effacée à la déconnexion ; aucun prix, aucun mot de passe.
 8. **Prestations** : l'équipe de terrain (rôle `prestations:terrain`) voit adresses et
    téléphones des structures, jamais les prix ni les relevés ; les comptes du linge ne portent
    aucune donnée de santé (rappel sur chaque champ d'observation). Le linge souillé des

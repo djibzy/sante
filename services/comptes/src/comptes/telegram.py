@@ -32,13 +32,14 @@ from fastapi import FastAPI
 from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
-from comptes import codes, groupes, relais_sms
+from comptes import annuaire, codes, groupes, numero, relais_sms
 from comptes.config import ParametresComptes
 from comptes.models import JournalAudit, LiaisonTelegram, MessageTelegram, Utilisateur
 from socle.audit import journaliser
 from socle.db import creer_moteur, fabrique_sessions
 from socle.journaux import configurer_journaux
 from socle.sms import expediteur_pour
+from socle.telephones import NumeroInvalide, afficher_telephone, normaliser_telephone
 
 journal = logging.getLogger("comptes.telegram")
 # httpx écrit l'adresse de chaque requête dans ses journaux (niveau INFO) : elle contient le jeton.
@@ -72,7 +73,31 @@ LIEN_INVALIDE = (
     "et appuyez de nouveau sur « Relier Telegram »."
 )
 DELIE = "C'est fait : ce Telegram n'est plus relié à votre compte. Vos codes partiront par SMS."
+# Sans compte SMS, aucun code ne part par SMS : le bot ne le promet pas.
+DELIE_SANS_SMS = (
+    "C'est fait : ce Telegram n'est plus relié à votre compte. Mot de passe oublié ? Demandez un "
+    "code à l'équipe."
+)
 PAS_RELIE = "Ce Telegram n'est relié à aucun compte."
+DEPART_NUMERO = "numero"  # t.me/<bot>?start=numero : confirmer son numéro
+PARTAGER = (
+    "Pour confirmer votre numéro, appuyez sur « Partager mon numéro » en bas de l'écran. Telegram "
+    "l'envoie lui-même, vous n'avez rien à taper."
+)
+BOUTON_NUMERO = "Partager mon numéro"
+NUMERO_CONFIRME = "C'est fait : votre numéro est confirmé. Vous pouvez revenir sur le site."
+NUMERO_CHANGE = "C'est fait : le numéro de votre compte est maintenant {}. Revenez sur le site."
+NUMERO_AUTRE = (
+    "Ce Telegram utilise le {}, ce n'est pas le numéro demandé. Pour en changer : « Mon compte » "
+    "sur le site, puis « Changer mon numéro »."
+)
+NUMERO_PAS_LE_VOTRE = "Je n'accepte que votre propre numéro : appuyez sur « Partager mon numéro »."
+CHERCHER = "\n\nVous cherchez un soin ? Écrivez-le simplement, par exemple « maternité commune 4 »."
+RIEN_TROUVE = (
+    "Je n'ai trouvé aucun centre pour cette demande. Essayez avec moins de mots, par exemple "
+    "« maternité commune 4 » ou « pharmacie de garde »."
+)
+AVANT_DE_PARTIR = "Appelez avant de vous déplacer."
 BOUTIQUE = "La boutique Bibou s'ouvre ici, dans Telegram : produits, panier, commande."
 BOUTIQUE_ABSENTE = "La boutique n'est pas encore ouverte dans Telegram."
 ETUDIANTS = (
@@ -103,7 +128,9 @@ def commandes(parametres: ParametresComptes) -> list[dict[str, str]]:
     return [COMMANDES[0], *en_plus, *COMMANDES[1:]]
 
 
-def boutons_menu(parametres: ParametresComptes) -> list[dict[str, Any]]:
+def boutons_menu(
+    parametres: ParametresComptes, *, annuaire_ouvert: bool = False
+) -> list[dict[str, Any]]:
     """Un bouton par outil réglé, dit par ce que la personne vient faire. Les mini-apps s'ouvrent
     dans Telegram, les autres sites dans le navigateur."""
     mini_apps = (
@@ -112,13 +139,23 @@ def boutons_menu(parametres: ParametresComptes) -> list[dict[str, Any]]:
         ("🎓 Réviser (étudiants)", parametres.telegram_mini_app_formation),
     )
     sites = (
+        ("🔎 Trouver un soin", parametres.telegram_site_annuaire if annuaire_ouvert else ""),
         ("📣 Campagnes et bénévoles", parametres.telegram_site_campagnes),
         ("🩺 Espace des professionnels", parametres.telegram_site_professionnels),
         ("🏥 Linge et studio, pour les structures", parametres.telegram_site_prestations),
     )
-    return [{"text": texte, "web_app": {"url": url}} for texte, url in mini_apps if url] + [
-        {"text": texte, "url": url} for texte, url in sites if url
-    ]
+    boutons = [{"text": texte, "web_app": {"url": url}} for texte, url in mini_apps if url]
+    boutons += [{"text": texte, "url": url} for texte, url in sites if url]
+    if equipe := bouton_equipe(parametres):
+        boutons.append(equipe)
+    return boutons
+
+
+def bouton_equipe(parametres: ParametresComptes) -> dict[str, Any] | None:
+    numero_equipe = "".join(c for c in parametres.whatsapp if c.isdigit())
+    if not numero_equipe:
+        return None
+    return {"text": "💬 Écrire à l'équipe (WhatsApp)", "url": f"https://wa.me/{numero_equipe}"}
 
 
 def bouton_marche(parametres: ParametresComptes) -> dict[str, Any]:
@@ -212,6 +249,19 @@ class Telegram:
             text=texte,
             link_preview_options={"is_disabled": True},
             **donnees,
+        )
+
+    async def demander_numero(self, chat_id: int, texte: str) -> None:
+        """Le seul clavier où Telegram propose d'envoyer son propre numéro ; il se referme après."""
+        await self.appeler(
+            "sendMessage",
+            chat_id=chat_id,
+            text=texte,
+            reply_markup={
+                "keyboard": [[{"text": BOUTON_NUMERO, "request_contact": True}]],
+                "one_time_keyboard": True,
+                "resize_keyboard": True,
+            },
         )
 
 
@@ -353,6 +403,76 @@ async def delier_conversation(session: AsyncSession, chat_id: int) -> bool:
     return True
 
 
+async def numero_partage(
+    session: AsyncSession, parametres: ParametresComptes, message: dict[str, Any], chat_id: int
+) -> str:
+    """La personne a partagé sa fiche : c'est la preuve de son numéro, si c'est bien la sienne."""
+    fiche = message.get("contact") or {}
+    if not fiche.get("user_id") or fiche["user_id"] != (message.get("from") or {}).get("id"):
+        return NUMERO_PAS_LE_VOTRE
+    liaison = await session.scalar(
+        select(LiaisonTelegram).where(LiaisonTelegram.chat_id == chat_id)
+    )
+    if liaison is None:
+        return PAS_RELIE
+    utilisateur = await session.get(Utilisateur, liaison.utilisateur_id, with_for_update=True)
+    if utilisateur is None or not utilisateur.est_actif:
+        return PAS_RELIE
+    try:
+        telephone = normaliser_telephone("+" + str(fiche.get("phone_number", "")).lstrip("+"))
+    except NumeroInvalide:
+        return NUMERO_PAS_LE_VOTRE
+    voulu = await numero.demande_en_cours(session, utilisateur) or utilisateur.telephone
+    if telephone != voulu:
+        return NUMERO_AUTRE.format(afficher_telephone(telephone))
+    try:
+        change = await numero.poser(session, utilisateur, telephone, moyen="telegram")
+    except numero.NumeroPris:
+        return numero.DEJA_PRIS
+    equipe = change and await annuaire.connait(session, utilisateur)
+    identite = (utilisateur.id, utilisateur.nom, telephone)
+    await session.commit()
+    if equipe:
+        await annuaire.changer(parametres, *identite)
+    return NUMERO_CHANGE.format(afficher_telephone(telephone)) if change else NUMERO_CONFIRME
+
+
+def texte_centres(trouvaille: annuaire.Trouvaille) -> str:
+    lignes = []
+    for centre in trouvaille.centres:
+        telephones = " ou ".join(
+            afficher_telephone(t) for t in (centre["telephone"], centre.get("telephone_2")) if t
+        )
+        commune = str(centre["commune"]).replace("commune-", "commune ")
+        etat = "Ouvert maintenant" if centre["ouvert_maintenant"] else "Fermé maintenant"
+        lignes.append(f"{centre['nom']}\n{centre['quartier']}, {commune}. {etat}\n{telephones}")
+    reste = trouvaille.total - len(trouvaille.centres)
+    if reste > 0:
+        lignes.append(f"Et {reste} autre{'s' if reste > 1 else ''} sur le site.")
+    return "\n\n".join([*lignes, AVANT_DE_PARTIR])
+
+
+async def chercher_un_centre(
+    bot: Telegram, parametres: ParametresComptes, chat_id: int, texte: str
+) -> bool:
+    """Vrai si la phrase était une recherche et a reçu sa réponse. Elle n'est ni gardée ni écrite
+    dans un journal."""
+    if not texte or texte.startswith("/"):
+        return False
+    trouvaille = await annuaire.chercher(parametres, texte)
+    if trouvaille is None or not trouvaille.compris:
+        return False
+    site = parametres.telegram_site_annuaire
+    if trouvaille.total:
+        bouton = {"text": "Ouvrir l'annuaire", "url": site} if site else None
+        await bot.envoyer(chat_id, texte_centres(trouvaille), bouton)
+        return True
+    if not trouvaille.sante:  # « bonjour » : pas une recherche, le bot dit ce qu'il sait faire
+        return False
+    await bot.envoyer(chat_id, RIEN_TROUVE, bouton_equipe(parametres))
+    return True
+
+
 async def traiter(
     sessions: async_sessionmaker[AsyncSession],
     bot: Telegram,
@@ -376,6 +496,11 @@ async def traiter(
     if chat.get("type") != "private":
         await groupes.message_recu(sessions, bot, parametres, message)
         return
+    if isinstance(message.get("contact"), dict):
+        async with sessions() as session:
+            reponse = await numero_partage(session, parametres, message, chat_id)
+        await bot.envoyer(chat_id, reponse)
+        return
     texte = str(message.get("text") or "").strip()
     commande, _, argument = texte.partition(" ")
     commande = commande.split("@", 1)[0].lower()  # « /start@YasalSanteBot » dans un groupe
@@ -383,16 +508,31 @@ async def traiter(
 
     if commande == "/start" and argument == "staffs" and parametres.telegram_mini_app_formation:
         await bot.envoyer(chat_id, STAFFS, bouton_staffs(parametres))
+    elif commande == "/start" and argument == DEPART_NUMERO:
+        await bot.demander_numero(chat_id, PARTAGER)
     elif commande == "/start" and argument:
         async with sessions() as session:
             utilisateur = await relier(
                 session, parametres, argument, chat_id, nom_affiche(message.get("from") or {})
             )
-        await bot.envoyer(chat_id, texte_relie(utilisateur.nom) if utilisateur else LIEN_INVALIDE)
-    elif commande == "/start":
-        await bot.envoyer(chat_id, ACCUEIL, *boutons_menu(parametres))
-    elif commande == "/menu":
-        await bot.envoyer(chat_id, MENU, *boutons_menu(parametres))
+            a_confirmer = utilisateur is not None and (
+                not utilisateur.telephone_verifie
+                or await numero.demande_en_cours(session, utilisateur) is not None
+            )
+        if utilisateur is None:
+            await bot.envoyer(chat_id, LIEN_INVALIDE)
+        elif a_confirmer:
+            await bot.demander_numero(chat_id, f"{texte_relie(utilisateur.nom)}\n\n{PARTAGER}")
+        else:
+            await bot.envoyer(chat_id, texte_relie(utilisateur.nom))
+    elif commande in ("/start", "/menu"):
+        trouvable = await annuaire.ouvert(parametres)
+        accueil = ACCUEIL if commande == "/start" else MENU
+        await bot.envoyer(
+            chat_id,
+            accueil + (CHERCHER if trouvable else ""),
+            *boutons_menu(parametres, annuaire_ouvert=trouvable),
+        )
     elif commande == "/marche" and parametres.telegram_mini_app_marche:
         await bot.envoyer(chat_id, MARCHE, bouton_marche(parametres))
     elif commande == "/etudiants" and parametres.telegram_mini_app_formation:
@@ -405,9 +545,15 @@ async def traiter(
     elif commande == "/delier":
         async with sessions() as session:
             delie = await delier_conversation(session, chat_id)
-        await bot.envoyer(chat_id, DELIE if delie else PAS_RELIE)
+        fait = DELIE if parametres.sms_fournisseur != "journal" else DELIE_SANS_SMS
+        await bot.envoyer(chat_id, fait if delie else PAS_RELIE)
+    elif await chercher_un_centre(bot, parametres, chat_id, texte):
+        return
     else:
-        await bot.envoyer(chat_id, AIDE)
+        trouvable = await annuaire.ouvert(parametres)
+        await bot.envoyer(
+            chat_id, AIDE + (CHERCHER if trouvable else ""), bouton_equipe(parametres)
+        )
 
 
 async def envoyer_code(app: FastAPI, chat_id: int, texte: str, telephone: str) -> None:

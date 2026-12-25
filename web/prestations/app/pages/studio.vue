@@ -33,7 +33,7 @@ const besoins = reactive({ canaux: [] as string[], publications_par_mois: '' as 
 const choisi = computed(() => studio.value.find(s => s.code === formulaire.service) ?? null)
 const envoi = ref(false)
 const erreur = ref('')
-const recue = ref<{ reference: string; message: string } | null>(null)
+const recue = ref<{ reference: string; message: string; sms: boolean } | null>(null)
 
 function choisir(code: string) {
   formulaire.service = code
@@ -44,7 +44,7 @@ async function envoyer() {
   erreur.value = ''
   envoi.value = true
   try {
-    recue.value = await appeler<{ reference: string; message: string }>('/api/v1/demandes', {
+    recue.value = await appeler<{ reference: string; message: string; sms: boolean }>('/api/v1/demandes', {
       method: 'POST',
       body: {
         ...formulaire,
@@ -106,7 +106,7 @@ async function envoyer() {
         <div class="alerte alerte-succes" role="status">
           <strong>{{ recue.reference }}</strong> – {{ recue.message }}
         </div>
-        <p>Un SMS de confirmation part vers votre numéro. Gardez la référence pour en parler avec nous.</p>
+        <p>{{ recue.sms ? 'Un SMS de confirmation part vers votre numéro. ' : '' }}Gardez la référence pour en parler avec nous.</p>
       </template>
       <template v-else>
         <h2 id="titre-demande">Parler de votre projet</h2>

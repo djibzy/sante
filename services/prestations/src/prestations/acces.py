@@ -5,17 +5,25 @@ import re
 from uuid import UUID
 
 from fastapi import HTTPException, status
-from sqlalchemy import Select, select
+from sqlalchemy import ColumnElement, Select, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 from sqlalchemy.orm.interfaces import LoaderOption
 
-from prestations.models import Collecte, Contrat, Demande, Partenaire
+from prestations.models import (
+    Collecte,
+    Contrat,
+    Demande,
+    LigneCollecte,
+    Partenaire,
+    ReglementManquant,
+)
 from socle.telephones import NumeroInvalide, normaliser_telephone
 
 CHARGEMENT_CONTRAT: tuple[LoaderOption, ...] = (selectinload(Contrat.partenaire),)
 CHARGEMENT_COLLECTE: tuple[LoaderOption, ...] = (
-    selectinload(Collecte.lignes),
+    selectinload(Collecte.lignes).selectinload(LigneCollecte.reglements),
+    selectinload(Collecte.signatures),
     selectinload(Collecte.partenaire),
     selectinload(Collecte.contrat).selectinload(Contrat.partenaire),
 )
@@ -40,6 +48,20 @@ def telephone(brut: str) -> str:
 
 def requete_collectes() -> Select[Collecte]:
     return select(Collecte).options(*CHARGEMENT_COLLECTE)
+
+
+def a_regler() -> ColumnElement[bool]:
+    """Collectes où il reste une pièce manquante ni retrouvée, ni remplacée, ni remboursée."""
+    reglees = (
+        select(func.coalesce(func.sum(ReglementManquant.quantite), 0))
+        .where(ReglementManquant.ligne_id == LigneCollecte.id)
+        .correlate(LigneCollecte)
+        .scalar_subquery()
+    )
+    return Collecte.lignes.any(
+        LigneCollecte.quantite_rendue.is_not(None)
+        & (LigneCollecte.quantite_enlevee - LigneCollecte.quantite_rendue > reglees)
+    )
 
 
 async def collecte(session: AsyncSession, reference: str, *, verrou: bool = False) -> Collecte:

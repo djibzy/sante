@@ -4,7 +4,7 @@ import type { Abonnement, Paiement, PromotionEquipe, SaisiePaiement } from '~/ty
 // Les écoles abonnées : places, prix et date de fin, classes rattachées, versements, et le code à
 // remettre à la personne désignée par l'école.
 useSeoMeta({ title: 'Écoles abonnées', robots: 'noindex' })
-const { appeler } = useApiFormation()
+const { appeler, telecharger } = useApiFormation()
 const { estGestionnaire } = useEquipe()
 const abonnements = ref<Abonnement[]>([])
 const classes = ref<PromotionEquipe[]>([])
@@ -51,6 +51,14 @@ const payer = (a: Abonnement, body: SaisiePaiement) => agir(async () => {
   paye.value = ''
   return 'Versement noté.'
 })
+const aFacturer = ref('')
+const devis = (a: Abonnement) => agir(() => telecharger(`/api/v1/equipe/abonnements/${a.id}/devis.pdf`, `devis ${a.ecole}.pdf`))
+const facturer = (a: Abonnement) => agir(async () => {
+  aFacturer.value = ''
+  await appeler(`/api/v1/equipe/abonnements/${a.id}/factures`, { method: 'POST' })
+  return 'Facture émise. Téléchargez-la pour l\'envoyer à l\'école.'
+})
+const facture = (id: string, numero: string) => agir(() => telecharger(`/api/v1/equipe/factures/${id}/facture.pdf`, `facture ${numero}.pdf`))
 const annuler = (p: Paiement) => agir(async () => {
   await appeler(`/api/v1/equipe/paiements/${p.id}/annulation`, { method: 'POST' })
   return 'Versement annulé.'
@@ -116,6 +124,25 @@ const annuler = (p: Paiement) => agir(async () => {
         </ul>
         <p v-if="a.code_responsable">Code à remettre, pour une seule personne : <strong class="code">{{ a.code_responsable }}</strong><br><span class="aide">Elle l'entre sur la page « Suivi de mon école », dont le lien est sous « Rejoindre ma promotion ». Elle verra le nom et les notes des étudiants de ces classes.</span></p>
         <button v-else type="button" class="bouton bouton-secondaire" :disabled="envoi" @click="nouveauCode(a)">Créer un code d'accès</button>
+
+        <h3>Devis et factures</h3>
+        <ul v-if="a.factures.length" class="lignes">
+          <li v-for="f in a.factures" :key="f.id">
+            <span>{{ f.numero }}<br><span class="aide">{{ formaterDate(f.emise_le) }} · {{ formaterFcfa(f.places * f.prix_par_etudiant_fcfa) }}</span></span>
+            <button type="button" class="bouton bouton-discret" :disabled="envoi" :aria-label="`Télécharger la facture ${f.numero}`" @click="facture(f.id, f.numero)">Télécharger</button>
+          </li>
+        </ul>
+        <div v-if="aFacturer === a.id" role="alert">
+          <p>Une facture de {{ formaterFcfa(a.attendu_fcfa) }} pour {{ a.places }} étudiants. Elle prend un numéro et ne se supprime pas. L'émettre ?</p>
+          <div class="boutons">
+            <button type="button" class="bouton" :disabled="envoi" @click="facturer(a)">Oui, émettre la facture</button>
+            <button type="button" class="bouton bouton-discret" @click="aFacturer = ''">Annuler</button>
+          </div>
+        </div>
+        <div v-else class="boutons">
+          <button type="button" class="bouton bouton-secondaire" :disabled="envoi" @click="devis(a)">Télécharger un devis</button>
+          <button type="button" class="bouton bouton-discret" @click="aFacturer = a.id">Émettre une facture</button>
+        </div>
 
         <h3>Versements</h3>
         <ListePaiements v-if="a.paiements.length" :paiements="a.paiements" :envoi="envoi" @annuler="annuler" />

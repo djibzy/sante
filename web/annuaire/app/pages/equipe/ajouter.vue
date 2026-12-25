@@ -28,7 +28,7 @@ async function ajouter() {
     <AccesEquipe>
       <OngletsEquipe />
       <h1>Ajouter un centre</h1>
-      <p>Écrivez ce que vous savez. Le public ne voit rien avant la vérification.</p>
+      <p>Écrivez ce que vous savez. Le public ne voit rien avant la vérification. <NuxtLink to="/equipe/importer">J'ai une liste (Excel)</NuxtLink></p>
       <form class="carte bloc" @submit.prevent="ajouter">
         <ChampsFiche v-model:fiche="fiche" />
         <div v-if="erreur" class="alerte alerte-erreur" role="alert">{{ erreur }}</div>

@@ -24,21 +24,29 @@ onMounted(async () => {
     <ul>
       <li>Votre nom, votre métier, votre lieu de travail, votre ville et, si vous le donnez, votre numéro au tableau de l'Ordre.</li>
       <li>Vos messages dans le canal et les annonces que vous proposez.</li>
+      <li>Si vous dites chercher un poste : le numéro où vous appeler. Cela s'arrête seul après {{ notice?.disponible_jours ?? 90 }} jours, ou dès que vous le décidez.</li>
+      <li>Un nouveau diplôme (autre métier, autre nom) suit les mêmes règles que le premier.</li>
       <li>Une demande refusée et sans suite est effacée au bout de {{ notice?.refus_jours ?? 90 }} jours.</li>
     </ul>
     <h2>Qui voit quoi</h2>
     <ul>
       <li><strong>Les autres professionnels vérifiés</strong> voient votre nom, votre métier et vos messages dans le canal.</li>
       <li><strong>Les modérateurs</strong> voient votre fiche complète et la photo.</li>
-      <li><strong>La gestion</strong> voit votre nom à côté des annonces que vous proposez et dans le journal. Jamais votre diplôme.</li>
+      <li><strong>La gestion</strong> voit votre nom à côté des annonces que vous proposez et dans le journal. Jamais votre diplôme. Si vous dites chercher un poste, elle voit aussi votre métier, votre ville et le numéro donné ; elle demande votre accord avant de parler de vous à un employeur.</li>
+      <li><strong>Un employeur</strong> à qui vous donnez votre identifiant et votre nom peut vérifier qu'ils vont ensemble, et lit votre métier. Sans les deux, il n'apprend rien. Il ne voit jamais votre diplôme.</li>
       <li><strong>Bibou</strong> ne sait rien de vous, sauf si vous demandez le prix professionnel : il sait alors que votre compte y a droit. Une suspension, ou l'effacement de vos données ici, le retire.</li>
     </ul>
     <p>Dans le groupe Telegram, les autres membres voient ce que votre profil Telegram montre. Vous pouvez y cacher votre numéro dans les réglages de Telegram.</p>
+    <h2>Sans compte professionnel</h2>
+    <ul>
+      <li><strong>S'inscrire à une formation du catalogue</strong> donne votre nom et votre numéro à son organisateur et à la gestion. Ils sont effacés {{ notice?.inscrits_jours ?? 60 }} jours après la formation. Pour les effacer avant, écrivez au contact indiqué en haut de cette page.</li>
+      <li><strong>Déposer une offre d'emploi</strong> garde votre nom à côté de l'offre, pour l'équipe seulement.</li>
+    </ul>
     <h2>Vos patients</h2>
     <p>N'écrivez jamais d'information sur un patient, même sans son nom. Un tel message est retiré.</p>
     <h2>Vos droits</h2>
     <p>
-      Dans <NuxtLink to="/compte">votre compte</NuxtLink>, vous pouvez télécharger vos données, voir quand votre diplôme a été ouvert, et tout effacer vous-même.
+      Dans <NuxtLink to="/compte">votre compte</NuxtLink>, vous pouvez télécharger vos données, voir quand votre diplôme a été ouvert, et tout effacer vous-même. La réponse sur votre diplôme vous parvient par Telegram si vous l'avez relié, sinon parfois par SMS.
       Des copies de sauvegarde peuvent garder vos données jusqu'à trois mois ; la photo y reste chiffrée. Après un effacement, le journal garde la trace des décisions prises, sans votre nom.
     </p>
   </section>

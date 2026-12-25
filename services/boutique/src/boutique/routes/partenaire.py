@@ -15,7 +15,7 @@ from sqlalchemy import Select, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
-from boutique import logos, papeterie
+from boutique import broderie, logos, papeterie
 from boutique.atelier.schemas import ChangementEtat, OrdreVue
 from boutique.commandes import acces
 from boutique.commandes.cycle import FINIES, LIBELLES, Statut
@@ -37,6 +37,7 @@ class LignePartenaire(BaseModel):
     libelle: str
     quantite: int
     personnalisation: str | None
+    finition: str | None = None  # « fil doré, écriture cursive »
     logo: str | None  # emplacement (« dos »), image : …/lignes/{id}/logo
     # Papeterie : ce qu'il faut imprimer. Les coordonnées de l'en-tête sont celles que le client
     # veut voir imprimées, pas celles qui servent à le joindre.
@@ -115,6 +116,7 @@ async def mes_commandes(
                     libelle=ligne.libelle,
                     quantite=ligne.quantite,
                     personnalisation=ligne.personnalisation,
+                    finition=broderie.finition(ligne.fil, ligne.ecriture),
                     logo=logos.libelle(ligne.emplacement_logo) if ligne.logo else None,
                     en_tete=EnTete.model_validate(ligne.en_tete) if ligne.en_tete else None,
                     numero_debut=ligne.numero_debut,

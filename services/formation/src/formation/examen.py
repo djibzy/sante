@@ -8,8 +8,6 @@ serveur tient l'heure et tout se fait sous le verrou de la tentative.
 from datetime import datetime
 from uuid import UUID
 
-from fastapi import HTTPException, status
-
 from formation import passage
 from formation.models import Reponse, Serie, Tentative
 from formation.schemas import CopieExamen, QuestionExamen, SerieResume
@@ -28,7 +26,7 @@ def repondre(
 ) -> None:
     reponse = next((r for r in essai.reponses if r.question_id == question_id), None)
     if reponse is None:
-        raise HTTPException(status.HTTP_409_CONFLICT, "Cette question n'est pas dans l'examen")
+        raise passage.absente(serie, question_id, "Cette question n'est pas dans l'examen")
     question = passage.la_question(serie, question_id)
     reponse.choix = passage.choix_valides(question, choix)
     reponse.correcte = reponse.choix == list(question.bonnes)
@@ -46,10 +44,7 @@ def vue(serie: Serie, essai: Tentative, instant: datetime) -> CopieExamen:
         if terminee
         else [
             QuestionExamen(
-                id=questions[q].id,
-                enonce=questions[q].enonce,
-                choix=questions[q].choix,
-                plusieurs=len(questions[q].bonnes) > 1,
+                **passage.posee(questions[q]).model_dump(),
                 choisis=reponses[q].choix,
             )
             for q in essai.ordre

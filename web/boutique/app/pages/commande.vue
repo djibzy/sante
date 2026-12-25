@@ -1,11 +1,14 @@
 <script setup lang="ts">
 useSeoMeta({ title: 'Commander', robots: 'noindex' })
-const { lignes, livraison, demande, codePromo } = usePanier()
+const { lignes, livraison, demande, codePromo, carteCadeau } = usePanier()
 const { utilisateur } = useSession()
 const { chiffrage, zones, enCours } = useChiffrage()
 const { envoyer, envoi, erreur, gardee, annulerEnvoiGarde } = useEnvoiCommande('/api/v1/commandes')
 const { enLigne } = useHorsLigne()
 const { cadeau, demande: cadeauDemande } = useCadeau()
+const zone = computed(() => (livraison.value.mode === 'livraison' ? zones.value.find(z => z.id === livraison.value.zone_id) ?? null : null))
+// Le colis part une fois payé : envoyé hors de Bamako.
+const payeAvant = computed(() => !cadeau.value.actif && !!zone.value?.payee_d_avance)
 const cadeauLivre = computed(() => cadeau.value.actif && livraison.value.mode === 'livraison')
 
 // Sans réseau, le serveur ne peut pas chiffrer : total indicatif à partir des prix vus.
@@ -19,7 +22,8 @@ const estimation = computed(() => {
   return { articles, frais, total: frais === null ? null : articles + frais }
 })
 const acompteAccepte = ref(false)
-const acompte = computed(() => (enLigne.value ? chiffrage.value?.acompte ?? 0 : 0))
+// Une carte cadeau règle d'abord l'acompte.
+const acompte = computed(() => (enLigne.value ? Math.max(0, (chiffrage.value?.acompte ?? 0) - (chiffrage.value?.carte_cadeau ?? 0)) : 0))
 const peutEnvoyer = computed(() => (enLigne.value
   ? !!chiffrage.value?.commandable && (!acompte.value || acompteAccepte.value)
   : lignes.value.length > 0))
@@ -48,6 +52,7 @@ function valider() {
     cadeau: cadeauDemande.value,
     // Seulement un code que le serveur vient d'accepter (hors ligne : celui saisi, revérifié).
     code_promo: (enLigne.value ? chiffrage.value?.code_promo : codePromo.value) || null,
+    carte_cadeau: (enLigne.value ? !!chiffrage.value?.carte_cadeau && carteCadeau.value : carteCadeau.value) || null,
   })
 }
 </script>
@@ -56,6 +61,7 @@ function valider() {
   <section class="conteneur commande">
     <NuxtLink to="/panier" class="retour">Retour au panier</NuxtLink>
     <h1>Commander</h1>
+    <MessageVocal place="commande" class="ecouter" />
     <p v-if="!monte" class="aide">Chargement…</p>
     <div v-else-if="!lignes.length" class="carte vide">
       <p>Votre panier est vide.</p>
@@ -87,17 +93,22 @@ function valider() {
         <p v-if="acompte">
           Rien à payer maintenant. Après notre appel, un acompte de {{ formaterFcfa(acompte) }} lance
           la fabrication de vos articles faits à la demande : en ligne (Orange Money, Moov Money) ou à
-          la boutique. Le reste {{ cadeauLivre ? 'avant la livraison : la personne qui reçoit n\'a rien à payer' : 'à la livraison ou au retrait' }}.
+          la boutique. Le reste {{ cadeauLivre ? 'avant la livraison : la personne qui reçoit n\'a rien à payer' : payeAvant ? 'avant l\'envoi du colis' : 'à la livraison ou au retrait' }}.
         </p>
         <p v-else-if="cadeauLivre">
           Rien à payer maintenant. Après notre appel, vous réglez en ligne (Orange Money, Moov Money) ou à la
           boutique, puis le cadeau part. La personne qui le reçoit n'a rien à payer.
         </p>
+        <p v-else-if="payeAvant">
+          Rien à payer maintenant. Après notre appel, vous réglez en ligne (Orange Money, Moov Money) ou par transfert, puis le
+          colis part.
+        </p>
         <p v-else>
           À la livraison ou au retrait, en espèces ou par transfert Orange Money ou Moov Money.
           Rien à payer maintenant.
         </p>
-        <RecapitulatifPrix v-if="enLigne" :chiffrage="chiffrage" :en-cours="enCours" />
+        <RecapitulatifPrix v-if="enLigne" :chiffrage="chiffrage" :en-cours="enCours" :zone="zone" />
+        <CarteAUtiliser v-if="enLigne" :chiffrage="chiffrage" />
         <CodePromo v-if="enLigne" :chiffrage="chiffrage" />
         <dl v-else-if="estimation" class="estimation">
           <div><dt>Articles (prix indicatifs)</dt><dd>{{ formaterFcfa(estimation.articles) }}</dd></div>
@@ -140,6 +151,7 @@ function valider() {
 </template>
 
 <style scoped>
+.ecouter { margin-bottom: 14px; }
 .commande { padding-top: 20px; }
 .estimation { margin: 0; display: grid; gap: 6px; }
 .estimation div { display: flex; justify-content: space-between; gap: 12px; }

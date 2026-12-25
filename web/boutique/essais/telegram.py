@@ -84,7 +84,9 @@ def main() -> int:
         # Ensuite : reconnue dès l'ouverture, sans rien saisir, en mode vente (pied de page).
         page = ouvrir(navigateur, init_data(telegram_id))
         expect(page).to_have_url(f"{ADRESSE}/")
-        expect(page.locator("footer").get_by_role("link", name="Tous nos services")).to_have_count(0)
+        expect(page.locator("footer").get_by_role("link", name="Tous nos services")).to_have_count(
+            0
+        )
         page.goto(f"{ADRESSE}/mon-compte", wait_until="networkidle")
         expect(page.get_by_text("Aïssata Cliente").first).to_be_visible()
 

@@ -21,7 +21,7 @@ from sqlalchemy import select, update
 
 from comptes import codes
 from comptes.cles import pem_prive, pem_public
-from comptes.config import ParametresComptes
+from comptes.config import ROLE_AIDE, ParametresComptes
 from comptes.entretien import entretenir
 from comptes.models import JetonRafraichissement, JournalAudit, Utilisateur
 from socle.audit import journaliser
@@ -68,6 +68,7 @@ async def creer_admin(telephone_brut: str, nom: str) -> None:
 ROLES_CONNUS = frozenset(
     {
         ROLE_ADMIN,
+        ROLE_AIDE,
         "boutique:admin",
         "boutique:atelier",
         "boutique:partenaire",

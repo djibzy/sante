@@ -18,6 +18,7 @@ from formation.models import (
     GenrePromotion,
     Inscription,
     Promotion,
+    Question,
     Serie,
     StatutInscription,
     StatutSerie,
@@ -38,7 +39,10 @@ async def promotion(session: AsyncSession, identifiant: UUID) -> Promotion:
 async def serie(session: AsyncSession, identifiant: UUID, *, verrou: bool = False) -> Serie:
     requete = (
         select(Serie)
-        .options(selectinload(Serie.questions), selectinload(Serie.promotion))
+        .options(
+            selectinload(Serie.questions).selectinload(Question.fiche),
+            selectinload(Serie.promotion),
+        )
         .where(Serie.id == identifiant)
     )
     if verrou:
@@ -127,7 +131,8 @@ async def serie_etudiant(
     session: AsyncSession, identifiant: UUID, compte_id: UUID
 ) -> tuple[Serie, Inscription]:
     trouvee = await serie(session, identifiant)
-    if trouvee.statut != StatutSerie.PUBLIEE:
+    # Toutes ses questions retirées, une série n'a plus rien à montrer.
+    if trouvee.statut != StatutSerie.PUBLIEE or not passage.actives(trouvee):
         raise introuvable("Série")
     try:
         inscription = await mon_inscription(session, trouvee.promotion_id, compte_id)

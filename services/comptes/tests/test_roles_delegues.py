@@ -7,9 +7,9 @@ from uuid import uuid4
 from fastapi import FastAPI
 from httpx import AsyncClient, Response
 from pydantic import SecretStr
-from sqlalchemy import select
+from sqlalchemy import select, update
 
-from comptes.models import JournalAudit
+from comptes.models import JournalAudit, Utilisateur
 
 from .conftest import inscrire
 
@@ -47,6 +47,7 @@ async def test_la_boutique_donne_et_retire_ses_roles(app: FastAPI, client: Async
         "nom": "Awa Traoré",
         "telephone": "+22376123456",
         "roles": ["boutique:partenaire"],
+        "numero_verifie": False,
     }
     assert (await changer(client, "boutique:partenaire")).json()["roles"] == [
         "boutique:partenaire"
@@ -101,6 +102,15 @@ async def test_professionnels_ne_donne_que_ses_roles(app: FastAPI, client: Async
         assert (await changer(client, role, source="professionnels")).status_code == 403
 
 
+async def test_prestations_ne_donne_que_ses_roles(app: FastAPI, client: AsyncClient) -> None:
+    app.state.parametres.cle_services = SecretStr(CLE)
+    await inscrire(client)
+    donne = await changer(client, "prestations:terrain", source="prestations")
+    assert donne.json()["roles"] == ["prestations:terrain"]
+    for role in ("admin", "boutique:admin", "annuaire:admin"):
+        assert (await changer(client, role, source="prestations")).status_code == 403
+
+
 async def test_prix_professionnel_d_un_diplome_verifie(app: FastAPI, client: AsyncClient) -> None:
     compte = (await inscrire(client))["utilisateur"]["id"]
 
@@ -139,3 +149,29 @@ async def test_prix_professionnel_d_un_diplome_verifie(app: FastAPI, client: Asy
         ("utilisateur.role_attribue", "professionnels"),
         ("utilisateur.role_retire", "professionnels"),
     ]
+
+
+async def test_lister_l_equipe_d_un_service(app: FastAPI, client: AsyncClient) -> None:
+    """Pour connaître aussi les personnes nommées par une commande du serveur."""
+    chemin = "/interne/v1/roles?source=boutique"
+    assert (await client.get(chemin, headers={"X-Cle-Service": CLE})).status_code == 403
+    app.state.parametres.cle_services = SecretStr(CLE)
+    compte = (await inscrire(client))["utilisateur"]
+    entetes = {"X-Cle-Service": CLE}
+    assert (await client.get(chemin, headers=entetes)).json() == []
+    async with app.state.sessions() as session:
+        await session.execute(
+            update(Utilisateur).values(roles=["admin", "boutique:atelier", "formation:admin"])
+        )
+        await session.commit()
+    # Seulement les rôles de ce service.
+    assert (await client.get(chemin, headers=entetes)).json() == [
+        {
+            "compte_id": compte["id"],
+            "nom": "Awa Traoré",
+            "telephone": "+22376123456",
+            "roles": ["boutique:atelier"],
+        }
+    ]
+    inconnu = await client.get("/interne/v1/roles?source=ailleurs", headers=entetes)
+    assert inconnu.json() == []

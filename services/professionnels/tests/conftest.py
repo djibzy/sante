@@ -121,16 +121,37 @@ class Bot:
         self.roles: list[tuple[str, bool]] = []  # rôle, retiré
         self.prix: list[tuple[list[str], bool]] = []  # comptes, accordé
         self.compte_id = str(uuid4())
+        self.equipe: list[tuple[str, str, list[str]]] = []  # compte, nom, rôles
+        self.sms: list[str | None] = []
         self.en_panne = False
+
+    def nommer(self, role: str, nom: str = "Dr Essai") -> str:
+        """Quelqu'un reçoit un rôle par une commande du serveur, sans passer par l'écran."""
+        compte = str(uuid4())
+        self.equipe.append((compte, nom, [role]))
+        return compte
+
+    def pour(self, compte: str) -> list[str]:
+        return [texte for destinataire, texte in self.recus if destinataire == compte]
 
     def repondre(self, requete: httpx.Request) -> httpx.Response:
         assert requete.headers["X-Cle-Service"] == "cle"
         if self.en_panne:
             return httpx.Response(503)
+        if requete.method == "GET":
+            assert requete.url.path == "/interne/v1/roles"
+            return httpx.Response(
+                200,
+                json=[
+                    {"compte_id": c, "nom": n, "telephone": "+22370000021", "roles": r}
+                    for c, n, r in self.equipe
+                ],
+            )
         corps = json.loads(requete.content)
         assert corps["source"] == "professionnels"
         if requete.url.path == "/interne/v1/telegram/messages":
             self.recus += [(m["compte_id"], m["texte"]) for m in corps["messages"]]
+            self.sms.append(corps["texte_sms"])
             return httpx.Response(200, json={"relies": len(corps["messages"]), "non_relies": 0})
         if requete.url.path == "/interne/v1/prix-professionnel":
             self.prix.append((corps["comptes"], corps["accorder"]))
@@ -139,6 +160,7 @@ class Bot:
         if corps["telephone"] == "+22370000099":
             return httpx.Response(404, json={"detail": "Aucun compte à ce numéro"})
         self.roles.append((corps["role"], corps["retirer"]))
+        self.equipe = [] if corps["retirer"] else [(self.compte_id, "Dr Awa", [corps["role"]])]
         personne = {"compte_id": self.compte_id, "nom": "Dr Awa", "telephone": corps["telephone"]}
         return httpx.Response(200, json={**personne, "roles": []})
 

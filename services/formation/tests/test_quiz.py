@@ -41,7 +41,7 @@ async def test_quiz_correction_et_classement_apres_la_fermeture(
     await _tout_juste(client, serie, moussa, horloge, 2)
     await envoyer(client, f"/series/{serie}/passage?recommencer=true", entetes=awa, attendu=409)
     avant = await lire(client, f"/promotions/{promo['id']}/classement", awa)
-    assert avant == {"quiz_comptes": 0, "lignes": []}
+    assert (avant["quiz_comptes"], avant["lignes"]) == (0, [])
 
     horloge.avancer(hours=3)
     resultat = await lire(client, f"/series/{serie}/resultat", awa)

@@ -1,13 +1,14 @@
 """Passer un exercice ou un quiz, voir sa correction et le classement de sa promotion."""
 
 from datetime import datetime
+from typing import Annotated
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, HTTPException, Request, status
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from formation import acces, examen, passage, suivi
+from formation import acces, activite, examen, hors_ligne, passage, suivi
 from formation.models import (
     GenrePromotion,
     Inscription,
@@ -23,8 +24,11 @@ from formation.schemas import (
     Avancement,
     Classement,
     CopieExamen,
+    EnvoiHorsLigne,
     EnvoiReponse,
     LigneClassement,
+    PaquetHorsLigne,
+    QuestionRetiree,
     Resultat,
     SerieEtudiant,
     SerieResume,
@@ -60,7 +64,10 @@ async def lister(
         acces.exiger_ouvert(inscription)
     await suivi.clore_les_oubliees(session, promotion_id, instant)
     nombre = (
-        select(func.count()).where(Question.serie_id == Serie.id).correlate(Serie).scalar_subquery()
+        select(func.count())
+        .where(Question.serie_id == Serie.id, Question.retiree_le.is_(None))
+        .correlate(Serie)
+        .scalar_subquery()
     )
     lignes = await session.execute(
         select(Serie, Tentative, nombre)
@@ -68,7 +75,7 @@ async def lister(
             Tentative,
             (Tentative.serie_id == Serie.id) & (Tentative.inscription_id == inscription.id),
         )
-        .where(Serie.promotion_id == promotion_id, Serie.statut == StatutSerie.PUBLIEE)
+        .where(Serie.promotion_id == promotion_id, Serie.statut == StatutSerie.PUBLIEE, nombre > 0)
         .order_by(Serie.ouvre_le.desc(), Serie.id)
     )
     return [
@@ -142,6 +149,7 @@ async def commencer(
     instant = passage.maintenant()
     essai = await _tentative(session, serie, inscription, instant, recommencer=recommencer)
     en_cours = passage.avancer(serie, essai, instant)
+    await activite.noter(session, inscription, instant)
     await session.commit()
     return passage.vue(serie, essai, en_cours, instant)
 
@@ -170,6 +178,7 @@ async def repondre(
         en_cours = None
     else:
         en_cours = passage.avancer(serie, essai, instant)
+    await activite.noter(session, inscription, instant)
     await session.commit()
     return passage.vue(serie, essai, en_cours, instant, reponse)
 
@@ -186,8 +195,38 @@ async def ouvrir_examen(
     instant = passage.maintenant()
     essai = await _tentative(session, serie, inscription, instant, recommencer=recommencer)
     passage.avancer(serie, essai, instant)
+    await activite.noter(session, inscription, instant)
     await session.commit()
     return examen.vue(serie, essai, instant)
+
+
+@routeur.get("/series/{serie_id}/hors-ligne", summary="Garder un exercice sur son téléphone")
+async def emporter(
+    serie_id: UUID,
+    principal: Principal = Depends(principal_requis),
+    session: AsyncSession = Depends(session_db),
+) -> PaquetHorsLigne:
+    """Un exercice seulement : son corrigé part avec lui. Un quiz et un examen sont chronométrés
+    par le serveur, ils demandent le réseau."""
+    serie, _ = await acces.serie_etudiant(session, serie_id, principal.id)
+    hors_ligne.verifier(serie, passage.maintenant())
+    return await hors_ligne.paquet(session, serie)
+
+
+@routeur.post("/series/{serie_id}/hors-ligne", summary="Envoyer un exercice fait sans réseau")
+async def recevoir(
+    serie_id: UUID,
+    envoi: EnvoiHorsLigne,
+    principal: Principal = Depends(principal_requis),
+    session: AsyncSession = Depends(session_db),
+) -> Avancement:
+    serie, inscription = await acces.serie_etudiant(session, serie_id, principal.id)
+    instant = passage.maintenant()
+    hors_ligne.verifier(serie, instant)
+    essai = await hors_ligne.recevoir(session, serie, inscription.id, envoi, instant)
+    await activite.noter(session, inscription, instant)
+    await session.commit()
+    return passage.vue(serie, essai, None, instant)
 
 
 async def _copie(
@@ -268,25 +307,40 @@ async def resultat(
             passage.correction(serie, r)
             for r in sorted(essai.reponses, key=lambda r: essai.ordre.index(str(r.question_id)))
         ],
+        retirees=[QuestionRetiree.model_validate(q) for q in serie.questions if q.retiree_le],
     )
 
 
 @routeur.get("/promotions/{promotion_id}/classement", summary="Classement de ma promotion")
 async def classement(
     promotion_id: UUID,
+    mois: Annotated[str, Query(pattern=r"^(\d{4}-(0[1-9]|1[0-2]))?$")] = "",
     principal: Principal = Depends(principal_requis),
     session: AsyncSession = Depends(session_db),
 ) -> Classement:
-    """Points des quiz fermés ; à égalité, le plus rapide. Seuls les pseudonymes se voient."""
+    """Points des quiz fermés ; à égalité, le plus rapide. Seuls les pseudonymes se voient. Avec un
+    mois (« 2027-01 »), les quiz fermés ce mois-là : chacun repart à zéro."""
     moi = await acces.membre(session, promotion_id, principal.id)
     instant = passage.maintenant()
     await suivi.clore_les_oubliees(session, promotion_id, instant)
-    comptes = (
+    # Bamako est à l'heure UTC : le mois se lit sur l'heure enregistrée.
+    ferme_en = func.to_char(func.timezone("UTC", Serie.ferme_le), "YYYY-MM")
+    restante = (
+        select(Question.id)
+        .where(Question.serie_id == Serie.id, Question.retiree_le.is_(None))
+        .exists()
+    )
+    tous = (
         Serie.promotion_id == promotion_id,
         Serie.type == TypeSerie.QUIZ,
         Serie.statut == StatutSerie.PUBLIEE,
         Serie.ferme_le <= instant,
+        restante,
     )
+    disponibles = await session.scalars(
+        select(ferme_en).where(*tous).distinct().order_by(ferme_en.desc())
+    )
+    comptes = (*tous, ferme_en == mois) if mois else tous
     points, duree = func.sum(Tentative.score), func.sum(Tentative.duree_ms)
     lignes = await session.execute(
         select(Inscription.id, Inscription.pseudonyme, points, func.count(), duree)
@@ -310,4 +364,6 @@ async def classement(
             )
             for rang, (identifiant, pseudonyme, total, faits, temps) in enumerate(lignes.all(), 1)
         ],
+        mois=mois,
+        mois_disponibles=list(disponibles),
     )

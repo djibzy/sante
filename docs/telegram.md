@@ -65,6 +65,8 @@ donne un nouveau code. Relancez `sudo bash infra/installer.sh --telegram` avec c
   réseau interne (`http://comptes:8000`), avec la clé `CLE_SERVICES` (tirée au hasard par
   `installer.sh`) dans l'en-tête `X-Cle-Service`. Caddy répond 404 à `/interne/*` depuis
   l'extérieur. La réponse ne donne que des nombres (reliés, non reliés).
+- Un service écrit aussi à sa propre équipe : `POST /interne/v1/telegram/equipe`, avec un de ses rôles
+  (le marché : `marche:admin`). Sans personne dans ce rôle, les administrateurs reçoivent le message.
 - Comptes met les messages dans sa boîte d'envoi (`messages_telegram`, migration 0007) ; le
   service `comptes-telegram` les remet, 20 par seconde au plus ; une personne qui a bloqué le bot
   est déliée. Les messages sont effacés après 7 jours et figurent dans « Mes données ».
@@ -91,6 +93,17 @@ donne un nouveau code. Relancez `sudo bash infra/installer.sh --telegram` avec c
   s'ouvrent dans Telegram (mini-apps) ; Campagnes, Professionnels et Prestations s'ouvrent dans le
   navigateur (`COMPTES_TELEGRAM_SITE_CAMPAGNES`, `…_PROFESSIONNELS`, `…_PRESTATIONS`). Un outil
   sans adresse réglée n'a pas de bouton.
+- « Trouver un soin » paraît quand l'annuaire a assez de centres ([annuaire.md](annuaire.md)). On écrit
+  un besoin, une commune ou un nom, et le bot répond avec les centres (`COMPTES_URL_ANNUAIRE`). Le bot
+  ne garde pas ces messages.
+- « Écrire à l'équipe (WhatsApp) » paraît quand `WHATSAPP` est réglé dans `infra/.env`.
+- La page d'accueil montre les mêmes boutons ; un test compare les deux listes.
+
+### Confirmer un numéro par Telegram
+
+« Mon compte » → « Confirmer ce numéro » ouvre le bot, qui demande « Partager mon numéro ». Telegram
+donne alors lui-même le numéro de la personne : c'est une preuve gratuite, sans SMS. Un contact
+transféré, ou le numéro de quelqu'un d'autre, est refusé. Sert aussi à changer de numéro.
 
 ### Mini-app de vente (Bibou)
 

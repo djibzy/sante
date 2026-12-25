@@ -126,7 +126,8 @@ onMounted(async () => {
     <template v-else>
       <div class="carte">
         <h1>Mon compte</h1>
-        <p><strong>{{ utilisateur.nom }}</strong><br>{{ formaterTelephone(utilisateur.telephone) }}</p>
+        <CharteNom />
+        <CharteNumero />
         <div class="liens">
           <NuxtLink to="/mes-commandes" class="bouton bouton-secondaire">Mes commandes</NuxtLink>
           <CharteBoutonDeconnexion @confirmer="seDeconnecter" />
@@ -151,9 +152,13 @@ onMounted(async () => {
         </div>
         <button type="submit" class="bouton" :disabled="envoi">Changer mon mot de passe</button>
       </form>
-      <section class="carte" aria-labelledby="titre-second-code">
+      <section id="second-code" class="carte" aria-labelledby="titre-second-code">
         <h2 id="titre-second-code">Second code de connexion</h2>
         <CharteSecondFacteur />
+      </section>
+      <section id="appareils" class="carte" aria-labelledby="titre-appareils">
+        <h2 id="titre-appareils">Mes appareils</h2>
+        <CharteAppareils />
       </section>
       <section id="telegram" class="carte" aria-labelledby="titre-telegram">
         <h2 id="titre-telegram">Telegram</h2>

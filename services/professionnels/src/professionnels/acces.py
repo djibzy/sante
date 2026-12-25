@@ -37,5 +37,11 @@ async def professionnel_verifie(
 
 async def reglages(session: AsyncSession) -> Reglages:
     return await session.get(Reglages, 1) or Reglages(
-        id=1, depots_ouverts=False, lien_telegram="", responsable="", contact=""
+        id=1,
+        depots_ouverts=False,
+        lien_telegram="",
+        responsable="",
+        contact="",
+        employeurs_ouverts=False,
+        regle_verification="",
     )

@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import type { PageProduits, ProduitResume } from '~/types/catalogue'
+import type { CoffretsEcrits } from '~/utils/cadeaux'
 
 // Offrir à une infirmière, un infirmier : coffrets, idées sans taille à deviner, carte à écrire.
 // Les articles sont ceux de la boutique ; panier, atelier, paiement et livraison sont les mêmes.
@@ -11,7 +12,8 @@ const lire = (rayon: string) => useBoutiqueFetch<PageProduits>('/api/v1/produits
 const [accessoires, bloc, materiel] = await Promise.all([lire('accessoires'), lire('tenues-de-bloc'), lire('materiel-medical')])
 
 const idees = computed(() => [accessoires, bloc, materiel].flatMap(d => d.data.value?.elements ?? []).filter(estOffrable))
-const coffrets = computed(() => COFFRETS.flatMap((coffret) => {
+const { data: ecrits } = await useBoutiqueFetch<CoffretsEcrits>('/api/v1/coffrets', { key: 'coffrets-boutique' })
+const coffrets = computed(() => coffretsAOffrir(ecrits.value).flatMap((coffret) => {
   const produits = coffret.articles.map(slug => idees.value.find(p => p.slug === slug))
   return produits.every((p): p is ProduitResume => !!p) ? [{ coffret, produits }] : []
 }))
@@ -117,6 +119,8 @@ const ETAPES = [
       </div>
       <GrilleProduits :produits="choisies" />
     </section>
+
+    <OffrirUneCarte />
 
     <section id="carte" class="bande-carte" aria-labelledby="titre-carte">
       <div class="conteneur">

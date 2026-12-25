@@ -3,7 +3,7 @@ import type { Centre } from '~/types/annuaire'
 
 const route = useRoute()
 const { appeler } = useApiAnnuaire()
-const { nomType, nomCommune, nomService } = await useReferentiel()
+const { referentiel, nomType, nomCommune, nomService } = await useReferentiel()
 const { data, error } = await useAsyncData(`centre-${route.params.id}`, () => appeler<Centre>(`/api/v1/centres/${route.params.id}`))
 if (error.value || !data.value) {
   const absent = [404, 422].includes(error.value?.status ?? 404)
@@ -18,6 +18,9 @@ useSeoMeta({
 const jour = rangDuJour()
 const itineraire = centre.latitude === null ? '' : `https://www.google.com/maps/dir/?api=1&destination=${centre.latitude},${centre.longitude}`
 const partager = computed(() => `https://wa.me/?text=${encodeURIComponent(`${centre.nom}, ${lieu}. Tél. ${numeroCourt(centre.telephone)}. ${useRequestURL().href}`)}`)
+
+const { compterPassage } = usePassages()
+onMounted(() => compterPassage('page', 'fiche'))
 
 const signale = ref(false)
 const motif = ref('')
@@ -44,6 +47,7 @@ async function signaler() {
         <h1>{{ centre.nom }}</h1>
         <p>{{ nomType(centre.type) }}, {{ lieu }}</p>
         <p><strong>{{ centre.toujours_ouvert ? 'Ouvert 24 h/24' : centre.ouvert_maintenant ? 'Ouvert maintenant' : 'Fermé maintenant' }}</strong></p>
+        <p v-if="referentiel?.ferie && !centre.toujours_ouvert">Aujourd'hui, {{ referentiel.ferie }} : {{ centre.ferme_les_feries ? 'ce centre ferme les jours fériés.' : 'appelez avant de vous déplacer.' }}</p>
         <div class="boutons">
           <a :href="`tel:${centre.telephone}`" class="bouton plein">Appeler {{ numeroCourt(centre.telephone) }}</a>
           <a v-if="centre.telephone_2" :href="`tel:${centre.telephone_2}`" class="bouton trait">{{ numeroCourt(centre.telephone_2) }}</a>
@@ -86,7 +90,9 @@ async function signaler() {
         <dl v-else>
           <div v-for="(nom, i) in JOURS" :key="nom" :class="{ jour: i === jour }"><dt>{{ nom }}</dt><dd>{{ nomHoraire(centre.horaires[i]) }}</dd></div>
         </dl>
-        <p class="retour"><NuxtLink to="/">Chercher un autre centre</NuxtLink></p>
+        <p v-if="centre.ferme_les_feries && !centre.toujours_ouvert" class="feries">Fermé les jours fériés.</p>
+        <p class="retour"><NuxtLink :to="`/centre/${centre.id}/affichette`">Affichette à imprimer pour ce centre</NuxtLink></p>
+        <p><NuxtLink to="/">Chercher un autre centre</NuxtLink></p>
       </div>
     </div>
   </article>
@@ -115,5 +121,6 @@ dl { margin: 0; }
 dl div { display: grid; grid-template-columns: 7.5em 1fr; padding: 9px 0; border-top: 1px solid var(--bordure); }
 dd { margin: 0; }
 .jour { font-weight: 750; }
+.feries { margin: 12px 0 0; }
 .retour { margin-top: 26px; }
 </style>

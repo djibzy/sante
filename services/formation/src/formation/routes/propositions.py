@@ -31,6 +31,7 @@ from socle.security import Principal, principal_requis
 routeur = APIRouter(prefix="/api/v1", tags=["questions proposées"])
 EN_ATTENTE_MAX = 10
 QUESTIONS_MAX = 100
+DEJA_VUES_MAX = 200
 
 
 def _pour_equipe(proposition: Proposition) -> PropositionEquipe:
@@ -89,22 +90,33 @@ async def proposer(
     return PropositionVue.model_validate(proposition)
 
 
-@routeur.get("/equipe/promotions/{promotion_id}/propositions", summary="Questions à trier")
+@routeur.get(
+    "/equipe/promotions/{promotion_id}/propositions", summary="Questions à trier, ou déjà vues"
+)
 async def a_trier(
     promotion_id: UUID,
+    deja_vues: bool = False,
     _: Principal = Depends(GESTION),
     session: AsyncSession = Depends(session_db),
 ) -> list[PropositionEquipe]:
     await acces.promotion(session, promotion_id)
+    ordre = (
+        (Proposition.modifie_le.desc(), Proposition.id.desc())
+        if deja_vues
+        else (Proposition.cree_le.asc(), Proposition.id.asc())
+    )
     lignes = await session.scalars(
         select(Proposition)
         .join(Proposition.inscription)
         .options(contains_eager(Proposition.inscription))
         .where(
             Inscription.promotion_id == promotion_id,
-            Proposition.statut == StatutProposition.EN_ATTENTE,
+            (Proposition.statut != StatutProposition.EN_ATTENTE)
+            if deja_vues
+            else (Proposition.statut == StatutProposition.EN_ATTENTE),
         )
-        .order_by(Proposition.cree_le, Proposition.id)
+        .order_by(*ordre)
+        .limit(DEJA_VUES_MAX if deja_vues else None)
     )
     return [_pour_equipe(p) for p in lignes]
 

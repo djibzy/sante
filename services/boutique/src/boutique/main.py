@@ -6,7 +6,7 @@ from pathlib import Path
 from fastapi import FastAPI
 from fastapi.staticfiles import StaticFiles
 
-from boutique import photos
+from boutique import messages_vocaux, photos
 from boutique.config import ParametresBoutique
 from boutique.equipe.annuaire import annuaire_pour
 from boutique.paiements.fournisseurs import configuration_incomplete
@@ -15,14 +15,18 @@ from boutique.routes import (
     atelier,
     avis,
     avis_equipe,
+    cartes_cadeaux,
     catalogue,
     catalogue_gestion,
     codes_promo,
     commandes,
     contact,
+    contenus,
     equipe,
     explorer,
     exports,
+    favoris,
+    frequentation,
     gestion,
     import_catalogue,
     interne,
@@ -30,6 +34,7 @@ from boutique.routes import (
     mes_donnees,
     messagerie,
     paiements,
+    parrainage,
     partenaire,
     reglages,
     stock,
@@ -73,17 +78,24 @@ def creer_app(parametres: ParametresBoutique | None = None) -> FastAPI:
             tableau.routeur,
             exports.routeur,
             tenues.routeur_equipe,
+            contenus.routeur,
+            cartes_cadeaux.routeur,
+            parrainage.routeur,
+            favoris.routeur,
+            frequentation.routeur,
             interne.routeur,
         ],
     )
     # Photos des produits envoyées par l'équipe (derrière Caddy en production : /medias/…).
-    # Seul ce sous-dossier est public : les images des messages, dans le même volume, ne se
+    # Seuls ces sous-dossiers sont publics : les images des messages, dans le même volume, ne se
     # lisent que par l'API, avec la clé du suivi ou la session (boutique.messagerie.images).
-    publiques = Path(p.dossier_medias) / photos.SOUS_DOSSIER
-    publiques.mkdir(parents=True, exist_ok=True)
-    application.mount(
-        f"/medias/{photos.SOUS_DOSSIER}", StaticFiles(directory=publiques), name="medias"
-    )
+    # Les messages vocaux de la boutique sont publics eux aussi.
+    for dossier in (photos.SOUS_DOSSIER, messages_vocaux.SOUS_DOSSIER):
+        publiques = Path(p.dossier_medias) / dossier
+        publiques.mkdir(parents=True, exist_ok=True)
+        application.mount(
+            f"/medias/{dossier}", StaticFiles(directory=publiques), name=f"medias-{dossier}"
+        )
     if manque := configuration_incomplete(p):
         logging.getLogger("boutique.paiements").warning(
             "Paiement mobile éteint", extra={"raison": manque}
