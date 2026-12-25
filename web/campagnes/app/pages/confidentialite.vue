@@ -1,19 +1,13 @@
 <script setup lang="ts">
-// Ce que Campagnes garde, pour quoi faire, combien de temps. Projet à faire valider par un
-// juriste : tant que NUXT_PUBLIC_TEXTES_JURIDIQUES_VALIDES n'est pas « true », la page le dit.
+// Ce que Campagnes garde, pour quoi faire, combien de temps. La relecture par un juriste est
+// rappelée à l'équipe dans « Accès », onglet Notice, pas aux lecteurs de cette page.
 useSeoMeta({ title: 'Vos données dans Campagnes' })
-const config = useRuntimeConfig()
-const valides = computed(() => String(config.public.textesJuridiquesValides) === 'true')
 </script>
 
 <template>
   <article class="conteneur juridique">
     <h1>Vos données dans Campagnes</h1>
     <p class="aide">Mise à jour le 16 décembre 2026.</p>
-    <p v-if="!valides" class="alerte alerte-info" role="note">
-      Projet de texte, fidèle au fonctionnement de l'outil, à faire valider par un juriste avant
-      toute collecte réelle (responsable du traitement, formalités auprès de l'APDP, hébergement).
-    </p>
 
     <h2>Ce qui n'est jamais demandé</h2>
     <p>
@@ -123,8 +117,8 @@ const valides = computed(() => String(config.public.textesJuridiquesValides) ===
     <h2>Qui est responsable</h2>
     <p>
       La structure qui organise la campagne décide de ce qui est demandé aux bénévoles et aux
-      partenaires ; Yasal Santé fournit et héberge l'outil. [Nom et adresse du responsable du
-      traitement, contact pour exercer vos droits, lieu d'hébergement : à compléter.]
+      partenaires ; Yasal Santé fournit et héberge l'outil. Pour toute question sur vos
+      données, écrivez à la direction de votre campagne.
     </p>
   </article>
 </template>

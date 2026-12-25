@@ -1,8 +1,9 @@
 """La notice lue avant toute demande d'accès. Son texte porte une version ; l'accord garde la
 version et l'empreinte de ce qui a été lu. Tout changement de texte change la version.
 
-Projet à faire valider par un juriste (responsable de traitement, formalités, hébergement) avant
-toute collecte réelle : tant que le responsable et le contact ne sont pas réglés, la notice le dit.
+Elle est à faire valider par un juriste (responsable de traitement, formalités, hébergement) avant
+toute collecte réelle. Ce rappel est interne : `a_valider` l'affiche dans « Accès », jamais dans le
+texte lu par les bénévoles et les partenaires.
 """
 
 import hashlib
@@ -14,7 +15,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from campagnes.config import ParametresCampagnes
 from campagnes.models import Reglage
 
-VERSION = "2026-12-16.1"
+VERSION = "2026-12-25.1"
 TITRE = "Avant de demander votre espace"
 # Réglage de l'instance : le responsable et le contact saisis par le propriétaire dans « Accès ».
 # Ils l'emportent sur CAMPAGNES_RESPONSABLE_TRAITEMENT et CAMPAGNES_CONTACT_DONNEES (infra/.env).
@@ -70,11 +71,6 @@ def notice(parametres: ParametresCampagnes, coordonnees_: dict[str, str]) -> dic
     ]
     if responsable:
         paragraphes.append(f"Responsable de ces données : {responsable}.")
-    if a_valider:
-        paragraphes.append(
-            "Projet de notice : le responsable du traitement, les formalités et l'hébergement "
-            "restent à faire valider avant toute collecte réelle. Cette version sert aux essais."
-        )
     contenu: dict[str, Any] = {
         "version": VERSION,
         "titre": TITRE,

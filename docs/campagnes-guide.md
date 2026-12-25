@@ -151,7 +151,7 @@ demande acceptée.
 
 **Qui la notice cite.** Dans **Accès → Notice**, le propriétaire écrit le responsable des données
 et le contact à qui chacun s'adresse pour consulter, corriger ou retirer sa demande. Tant que l'un
-des deux manque, la notice se dit « projet réservé aux essais ». Faites-les relire par un juriste.
+des deux manque, un rappel interne s'affiche dans cet onglet, jamais aux bénévoles. Faites-les relire par un juriste.
 Changer ces lignes change la notice : une personne en train de lire l'ancienne la relit.
 
 **Examiner.** Dans **Accès → Demandes**, les demandes en attente se lisent dans leur ordre

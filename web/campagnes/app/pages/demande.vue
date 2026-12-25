@@ -227,7 +227,7 @@ onMounted(lire)
                 <li v-for="(engagement, i) in etat.charte.engagements" :key="i">{{ engagement }}</li>
               </ol>
               <p class="aide">
-                Version {{ etat.charte.version }}<template v-if="etat.charte.a_valider"> · projet à faire valider par la direction</template>
+                Version {{ etat.charte.version }}
               </p>
             </TexteALire>
             <label class="case">

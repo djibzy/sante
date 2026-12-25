@@ -235,6 +235,8 @@ const toutChoisir = () => {
 
 quandPret(charger, PILOTAGE)
 watch([statut, filtreCampagne], charger)
+// Un rappel pour l'équipe seulement : les bénévoles et les partenaires ne le voient jamais.
+const textesValides = computed(() => String(useRuntimeConfig().public.textesJuridiquesValides) === 'true')
 </script>
 
 <template>
@@ -422,9 +424,16 @@ watch([statut, filtreCampagne], charger)
               <div class="boutons"><button type="submit" class="bouton" :disabled="envoi">Enregistrer</button></div>
             </form>
             <p v-else class="aide">Seul le propriétaire règle ces informations.</p>
-            <p v-if="coordonnees?.a_valider" class="alerte alerte-info" role="note">
-              À remplir et à faire relire par un juriste avant d'accueillir le public.
-            </p>
+            <div v-if="coordonnees && (coordonnees.a_valider || !textesValides)" class="alerte alerte-info" role="note">
+              <strong>À l'interne, avant d'accueillir le public</strong>
+              <ul class="avant-ouverture">
+                <li v-if="coordonnees.a_valider">Remplir le responsable et le contact.</li>
+                <template v-if="!textesValides">
+                  <li>Faire relire la notice, la charte et « Vos données » par un juriste.</li>
+                  <li>Faire la déclaration à l'APDP et confirmer l'hébergement.</li>
+                </template>
+              </ul>
+            </div>
           </div>
         </template>
 
@@ -455,6 +464,7 @@ watch([statut, filtreCampagne], charger)
 </template>
 
 <style scoped>
+.avant-ouverture { margin: 4px 0 0; padding-left: 1.2em; }
 h1 { font-size: 1.6rem; }
 .filtres { display: flex; flex-wrap: wrap; gap: 0 16px; align-items: end; }
 .filtres .champ { min-width: min(100%, 240px); }
