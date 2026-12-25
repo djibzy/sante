@@ -138,7 +138,7 @@ quandPret(() => Promise.all([chargerCampagne(), charger()]), COORDINATION)
           <div class="champ">
             <label for="places">Bénévoles cherchés</label>
             <input id="places" v-model.number="fiche.places" type="number" inputmode="numeric" min="1" max="500" placeholder="Aucun : je confie les missions">
-            <span class="aide">Un nombre propose la mission aux bénévoles : ils s'inscrivent eux-mêmes, jusqu'à ce nombre.</span>
+            <span class="aide">Ils s'inscrivent eux-mêmes, jusqu'à ce nombre.</span>
           </div>
           <div class="champ">
             <label for="statut">État</label>
@@ -175,7 +175,7 @@ quandPret(() => Promise.all([chargerCampagne(), charger()]), COORDINATION)
         </div>
       </form>
 
-      <p v-if="activites && !activites.length" class="aide">Aucune activité. Une campagne de terrain a besoin d'au moins une activité avec son lieu pour être lancée ; une formation des bénévoles ou un direct en ligne se notent ici aussi.</p>
+      <p v-if="activites && !activites.length" class="aide">Aucune activité. Il en faut une, avec son lieu, pour lancer une campagne de terrain.</p>
       <div class="liste-cartes">
         <article v-for="a in activites ?? []" :key="a.id" class="carte ligne">
           <header>

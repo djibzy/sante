@@ -50,7 +50,7 @@ async function recruter(ouvrir: boolean) {
     <div v-if="message" class="alerte alerte-succes" role="status">{{ message }}</div>
     <h2>Recrutement des bénévoles : {{ campagne.recrutement_ouvert ? 'ouvert' : 'fermé' }}</h2>
     <template v-if="campagne.recrutement_ouvert">
-      <p>Toute personne qui a ce lien peut créer son compte et demander à rejoindre cette campagne. Rien ne lui est ouvert avant votre décision.</p>
+      <p>Avec ce lien, on demande à rejoindre la campagne. Vous décidez ensuite.</p>
       <div class="champ invitation">
         <label for="invitation">Message à envoyer</label>
         <textarea id="invitation" readonly rows="3" :value="invitation" />
@@ -63,7 +63,7 @@ async function recruter(ouvrir: boolean) {
       </div>
     </template>
     <template v-else>
-      <p>La campagne n'est pas proposée aux personnes qui demandent un espace de bénévole.</p>
+      <p>La campagne n'est pas proposée aux nouveaux bénévoles.</p>
       <div class="boutons"><button type="button" class="bouton bouton-secondaire bouton-petit" :disabled="envoi" @click="recruter(true)">Ouvrir le recrutement</button></div>
     </template>
   </div>

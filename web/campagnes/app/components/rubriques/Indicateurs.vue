@@ -145,7 +145,7 @@ quandPret(() => Promise.all([chargerCampagne(), charger()]), COORDINATION)
         </p>
 
         <div v-if="!tableau.indicateurs.length" class="carte fiche">
-          <p>Aucun indicateur. Le jeu type en propose sept : cinq se calculent seuls (publications diffusées, directs, séances, participations, bénévoles formés), deux se saisissent chaque semaine depuis les statistiques du compte officiel. Aucun n'est un indicateur de santé.</p>
+          <p>Aucun indicateur. Le jeu type en propose sept, dont cinq se calculent seuls.</p>
           <div v-if="definissable" class="boutons"><button type="button" class="bouton bouton-secondaire" :disabled="envoi" @click="proposer">Proposer les indicateurs types</button></div>
         </div>
 
@@ -175,13 +175,13 @@ quandPret(() => Promise.all([chargerCampagne(), charger()]), COORDINATION)
                 <option value="somme">La somme des semaines</option>
                 <option value="dernier">La dernière valeur relevée</option>
               </select>
-              <span class="aide">« Dernière valeur » : pour un compteur qui ne redescend pas (abonnés d'une page).</span>
+              <span class="aide">« Dernière valeur » : pour des abonnés, par exemple.</span>
             </div>
             <div class="champ"><label for="cible">Cible</label><input id="cible" v-model.number="fiche.cible" type="number" inputmode="numeric" min="0" max="1000000000000"></div>
           </div>
           <label v-if="!fiche.calcul" class="case">
             <input v-model="fiche.personnes" type="checkbox">
-            <span>Cet indicateur compte des personnes : de 0 à 4, la valeur s'écrit « moins de 5 ».</span>
+            <span>Compte des personnes (0 à 4 s'écrit « moins de 5 »)</span>
           </label>
           <label class="case">
             <input v-model="fiche.partage_partenaire" type="checkbox">

@@ -125,7 +125,7 @@ async function declarer() {
       <div v-if="active" class="champ capture">
         <label :for="id('capture')">{{ releve.capture ? 'Remplacer la capture d\'écran' : 'Joindre une capture d\'écran de votre publication' }}</label>
         <input :id="id('capture')" ref="champCapture" type="file" accept="image/png,image/jpeg,image/webp" :disabled="envoi" @change="joindreCapture">
-        <span class="aide">Une image de 5 Mo au plus. Si possible, cachez les noms et commentaires des autres personnes.</span>
+        <span class="aide">5 Mo au plus. Cachez les noms des autres personnes.</span>
       </div>
       <p class="aide">
         Compteurs observés le {{ formaterDateHeure(releve.observe_le) }}.
@@ -140,7 +140,7 @@ async function declarer() {
         <button type="button" class="bouton bouton-petit" @click="ouvrir">{{ releve ? 'Mettre à jour mes compteurs' : 'J\'ai publié : déclarer mes compteurs' }}</button>
       </div>
       <form v-else class="releve" @submit.prevent="declarer">
-        <p class="rappel">Recopiez les compteurs affichés par {{ mission.nom_reseau }} pour cette publication. Laissez vide ce que vous ne voyez pas. N'écrivez rien sur la santé de quiconque.</p>
+        <p class="rappel">Recopiez les chiffres de {{ mission.nom_reseau }}. Laissez vide ce que vous ne voyez pas.</p>
         <div class="grille-champs">
           <div class="champ">
             <label :for="id('jour-publie')">Jour de publication</label>
@@ -160,7 +160,7 @@ async function declarer() {
           <div v-if="mission.lien_possible" class="champ large">
             <label :for="id('lien')">Lien public de votre publication</label>
             <input :id="id('lien')" v-model="saisie.lien" type="url" maxlength="1500" placeholder="https://…" :disabled="!!releve?.lien_publication">
-            <span class="aide">Le lien que tout le monde peut ouvrir, sans votre mot de passe. Il évite de compter deux fois la même publication.</span>
+            <span class="aide">Il évite de compter deux fois la même publication.</span>
           </div>
         </div>
         <div class="grille-champs">
@@ -169,7 +169,7 @@ async function declarer() {
         <div class="champ">
           <label :for="id('compte-rendu')">Mon compte rendu (facultatif)</label>
           <textarea :id="id('compte-rendu')" v-model="saisie.compteRendu" rows="2" maxlength="200" :aria-describedby="id('compte-rendu-aide')" />
-          <span :id="id('compte-rendu-aide')" class="aide">Quelques mots sur votre publication : questions reçues, ce qui a marché, une difficulté. {{ saisie.compteRendu.length }}/200. Jamais un nom, jamais une information sur la santé de quelqu'un.</span>
+          <span :id="id('compte-rendu-aide')" class="aide">{{ saisie.compteRendu.length }}/200. Jamais un nom, jamais une information de santé.</span>
         </div>
         <div class="boutons">
           <button type="submit" class="bouton" :disabled="envoi">Envoyer mon relevé</button>

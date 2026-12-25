@@ -283,9 +283,9 @@ watch([statut, filtreCampagne], charger)
             <div class="boutons"><button type="submit" class="bouton bouton-secondaire bouton-petit">Chercher</button></div>
           </form>
           <p v-if="statut === 'en_attente' && demandes?.length" class="aide">
-            Dans l'ordre d'arrivée. Avant d'accepter une personne que vous ne connaissez pas, rappelez-la au numéro de son compte.
+            Une personne inconnue ? Appelez-la avant d'accepter.
           </p>
-          <p v-if="demandes && !demandes.length" class="aide">Aucune demande ici. Une personne demande son espace depuis « Ma demande », après avoir créé son compte.</p>
+          <p v-if="demandes && !demandes.length" class="aide">Aucune demande ici.</p>
 
           <div v-if="acceptables.length > 1" class="carte lot">
             <label class="case"><input type="checkbox" :checked="lot.length === acceptables.length" @change="toutChoisir"> <span>Choisir les {{ acceptables.length }} demandes de bénévoles affichées</span></label>
@@ -303,7 +303,7 @@ watch([statut, filtreCampagne], charger)
               </div>
               <p class="aide">
                 {{ moi?.editeur_annuaire ? 'La fiche de chacun est créée à partir de sa demande.' : 'Les fiches sont créées à partir des demandes : seul le responsable de l\'annuaire accepte en lot.' }}
-                Une demande dont le numéro est déjà dans l'annuaire n'est pas proposée ici : ouvrez-la seule pour comparer la demande à la fiche.
+                Un numéro déjà connu s'examine à part.
               </p>
             </template>
           </div>
@@ -369,7 +369,7 @@ watch([statut, filtreCampagne], charger)
 
         <!-- Accès donnés -->
         <template v-else-if="onglet.cle === 'membres'">
-          <p class="rappel">Le propriétaire n'est pas dans cette liste : son rôle se donne dans le service Comptes.</p>
+          <p class="rappel">Le propriétaire n'est pas dans cette liste.</p>
           <form class="filtres" role="search" @submit.prevent="charger">
             <div class="champ">
               <label for="recherche-membres">Chercher un accès par son nom</label>
@@ -408,7 +408,7 @@ watch([statut, filtreCampagne], charger)
         <template v-else-if="onglet.cle === 'notice'">
           <div class="carte fiche">
             <h2>Qui la notice cite</h2>
-            <p>Chaque personne lit la notice avant de demander son espace. Elle y trouve le responsable de ses données, et le contact à qui écrire pour les consulter, les corriger ou retirer sa demande.</p>
+            <p>Le responsable des données et le contact à qui écrire.</p>
             <form v-if="moi?.role === 'proprietaire'" @submit.prevent="reglerNotice">
               <div class="champ nomination">
                 <label for="notice-responsable">Responsable des données</label>
@@ -417,13 +417,13 @@ watch([statut, filtreCampagne], charger)
               <div class="champ nomination">
                 <label for="notice-contact">Contact</label>
                 <input id="notice-contact" v-model="saisieNotice.contact" maxlength="200" placeholder="Une adresse électronique ou un numéro">
-                <span class="aide">Le changement est tracé. Une personne qui lisait l'ancienne notice la relira avant d'envoyer sa demande.</span>
+                <span class="aide">Changement tracé ; la notice sera à relire.</span>
               </div>
               <div class="boutons"><button type="submit" class="bouton" :disabled="envoi">Enregistrer</button></div>
             </form>
             <p v-else class="aide">Seul le propriétaire règle ces informations.</p>
             <p v-if="coordonnees?.a_valider" class="alerte alerte-info" role="note">
-              Tant que ces deux champs ne sont pas remplis, la notice dit qu'elle est un projet réservé aux essais. Faites-les relire par un juriste avant d'accueillir le public.
+              À remplir et à faire relire par un juriste avant d'accueillir le public.
             </p>
           </div>
         </template>
@@ -432,7 +432,7 @@ watch([statut, filtreCampagne], charger)
         <template v-else>
           <div class="carte fiche">
             <h2>Qui tient l'annuaire des bénévoles</h2>
-            <p>Un seul compte ajoute et corrige les fiches. Les autres membres de la coordination les lisent, dans leur périmètre.</p>
+            <p>Un seul compte tient les fiches. Les autres les lisent.</p>
             <p v-if="editeur?.defini"><strong>{{ editeur.moi ? 'Vous tenez l\'annuaire.' : `${editeur.nom} tient l'annuaire.` }}</strong></p>
             <p v-else><strong>Personne ne tient encore l'annuaire : aucune fiche ne peut être créée.</strong></p>
             <form v-if="moi?.role === 'proprietaire'" @submit.prevent="nommer">
@@ -442,7 +442,7 @@ watch([statut, filtreCampagne], charger)
                   <option value="">Moi-même</option>
                   <option v-for="m in coordinateurs" :key="m.id" :value="m.id">{{ m.nom }} ({{ m.libelle_role }})</option>
                 </select>
-                <span class="aide">Un membre actif de la direction ou un responsable des bénévoles. Le changement est tracé.</span>
+                <span class="aide">Direction ou responsable des bénévoles. Changement tracé.</span>
               </div>
               <div class="boutons"><button type="submit" class="bouton" :disabled="envoi">Nommer ce responsable</button></div>
             </form>

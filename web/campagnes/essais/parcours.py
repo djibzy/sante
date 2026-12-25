@@ -1179,7 +1179,7 @@ def main() -> int:
 
         # Un fichier déposé, remis aux bénévoles et aux partenaires ; l'archive de la campagne.
         controle.aller(proprio, f"{base}/fichiers", "fichiers")
-        proprio.get_by_label("Ou des fichiers :").set_input_files(
+        proprio.get_by_label("Importer des fichiers").set_input_files(
             {"name": "Affiche de la campagne.png", "mimeType": "image/png", "buffer": IMAGE}
         )
         # Le format est mesuré, les réseaux proposés : un tableau à vérifier avant l'envoi.
@@ -1434,7 +1434,7 @@ def main() -> int:
         texte = "Le dépistage est gratuit et confidentiel."
         proprio.get_by_label("Message", exact=True).fill(texte)
         # Une affiche carrée : classée toute seule, elle coche Facebook et Instagram.
-        proprio.locator(".depot input[type=file]").set_input_files(
+        proprio.get_by_label("Importer des fichiers").set_input_files(
             {"name": "Affiche.png", "mimeType": "image/png", "buffer": IMAGE}
         )
         kit = proprio.get_by_role("region", name="Le kit")

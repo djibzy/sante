@@ -137,7 +137,7 @@ quandPret(() => Promise.all([chargerCampagne(), charger()]), PILOTAGE)
       <div class="entete-page">
         <button v-if="campagne?.ouverte && edite !== 'nouveau'" type="button" class="bouton" @click="editer(null)">Ajouter un contenu</button>
       </div>
-      <p class="rappel">Un bénévole ne reçoit que le texte d'une version validée. Les supports (visuel, vidéo) se partagent par un lien public. Les contenus sont rangés dans l'ordre de leur jour prévu : c'est le calendrier des publications.</p>
+      <p class="rappel">Seuls les textes validés partent aux bénévoles.</p>
       <div v-if="erreur" class="alerte alerte-erreur" role="alert">{{ erreur }}</div>
       <div v-if="message" class="alerte alerte-succes" role="status">{{ message }}</div>
 
@@ -155,7 +155,7 @@ quandPret(() => Promise.all([chargerCampagne(), charger()]), PILOTAGE)
           <div class="champ large">
             <label for="mots-cles">Mots-clés et mots-dièse</label>
             <input id="mots-cles" v-model="fiche.mots_cles" maxlength="200" placeholder="#ParlonsVIH #Bamako #Dépistage">
-            <span class="aide">Publiés avec le texte, comme les tags d'une vidéo. La vidéo ou le visuel se joint à ce contenu dans « Fichiers ».</span>
+            <span class="aide">Publiés avec le texte.</span>
           </div>
           <div class="champ large">
             <label for="lien">Lien public du support ou de la publication</label>
@@ -178,11 +178,11 @@ quandPret(() => Promise.all([chargerCampagne(), charger()]), PILOTAGE)
           <div class="champ large">
             <label for="pretest">Pré-test</label>
             <input id="pretest" v-model="fiche.pretest" maxlength="200" placeholder="Essayé le 20 novembre auprès de 8 jeunes : « sérologie » remplacé par « test »">
-            <span class="aide">Auprès de qui le message a été essayé, et ce qui a changé. Jamais le nom ni la situation d'une personne.</span>
+            <span class="aide">Auprès de qui, et ce qui a changé. Jamais le nom ni la situation d'une personne.</span>
           </div>
         </div>
         <p v-if="texteChange && courant?.approuve" class="alerte alerte-info" role="note">
-          Vous modifiez un texte validé : ce sera une nouvelle version, à faire valider de nouveau. D'ici là, il n'est plus remis aux bénévoles.
+          Texte déjà validé : il ne part plus aux bénévoles tant qu'il n'est pas validé de nouveau.
         </p>
         <div class="boutons">
           <button type="submit" class="bouton" :disabled="envoi">Enregistrer</button>

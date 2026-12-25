@@ -34,7 +34,7 @@ async function valider() {
     <div class="carte">
       <ImageScene scene="ensemble" class="image" />
       <h1>Créer un compte</h1>
-      <p class="aide">Un seul compte Yasal pour tous nos services. Vous demanderez ensuite votre espace dans Campagnes.</p>
+      <p class="aide">Un seul compte pour tous les services Yasal.</p>
       <div v-if="erreur" class="alerte alerte-erreur" role="alert">{{ erreur }}</div>
       <form @submit.prevent="valider">
         <div class="champ">
@@ -44,7 +44,7 @@ async function valider() {
         <div class="champ">
           <label for="telephone">Numéro de téléphone</label>
           <input id="telephone" v-model="formulaire.telephone" type="tel" inputmode="tel" autocomplete="tel" placeholder="76 12 34 56" required>
-          <span class="aide">Il sert à vous connecter. Pour un numéro hors du Mali, ajoutez l'indicatif (+226…).</span>
+          <span class="aide">Hors du Mali, ajoutez l'indicatif (+226…).</span>
         </div>
         <div class="champ">
           <label for="mot-de-passe">Mot de passe</label>

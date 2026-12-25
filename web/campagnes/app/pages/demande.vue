@@ -109,7 +109,7 @@ onMounted(lire)
     <h1>Ma demande d'espace</h1>
     <p v-if="!pret" class="aide" role="status">Chargement…</p>
     <div v-else-if="!utilisateur" class="carte fiche">
-      <p>Créez d'abord votre compte Yasal, ou connectez-vous : la demande se fait ensuite, ici.</p>
+      <p>Il faut d'abord un compte Yasal.</p>
       <div class="boutons">
         <NuxtLink :to="{ path: '/inscription', query: { retour: route.fullPath } }" class="bouton">Créer un compte</NuxtLink>
         <NuxtLink :to="{ path: '/connexion', query: { retour: route.fullPath } }" class="bouton bouton-secondaire">Se connecter</NuxtLink>
@@ -141,10 +141,9 @@ onMounted(lire)
           Notice lue : version {{ demande.accord.notice_version }}<template v-if="demande.charte_version"> ; charte : version {{ demande.charte_version }}</template>.
         </p>
         <p v-if="demande.statut === 'en_attente' && !moi?.role">
-          La direction de la campagne examine votre demande ; elle peut vous rappeler au numéro de votre compte.
-          Vous serez prévenu par votre référent : revenez sur cette page pour voir la réponse.
+          La direction l'examine et peut vous appeler. La réponse s'affichera ici.
         </p>
-        <p v-else-if="demande.statut === 'en_attente'">Cette demande n'a plus d'objet : votre espace est ouvert. Vous pouvez la retirer.</p>
+        <p v-else-if="demande.statut === 'en_attente'">Votre espace est ouvert : vous pouvez la retirer.</p>
         <p v-if="demande.statut === 'refusee'">
           Votre demande n'a pas été acceptée<template v-if="demande.note_decision"> : « {{ demande.note_decision }} »</template>.
         </p>
@@ -164,7 +163,7 @@ onMounted(lire)
       <template v-if="etat && afficheFormulaire">
         <!-- Une seule question d'abord, en images ; la notice et le formulaire suivent. -->
         <fieldset class="profils">
-          <legend>Comment voulez-vous participer ?</legend>
+          <legend>Comment voulez-vous participer&nbsp;?</legend>
           <label v-for="p in PROFILS" :key="p.cle" class="carte profil" :class="{ choisi: formulaire.type === p.cle }">
             <ImageScene :scene="p.scene" />
             <input v-model="formulaire.type" type="radio" name="profil" :value="p.cle" :aria-labelledby="`profil-${p.cle}`" :aria-describedby="`aide-${p.cle}`">
@@ -174,11 +173,7 @@ onMounted(lire)
             </span>
           </label>
         </fieldset>
-        <article class="carte fiche notice" aria-labelledby="titre-notice">
-          <h2 id="titre-notice">{{ etat.notice.titre }}</h2>
-          <p v-for="(paragraphe, i) in etat.notice.paragraphes" :key="i">{{ paragraphe }}</p>
-          <p class="aide">Version {{ etat.notice.version }}</p>
-        </article>
+        
         <form class="carte fiche" @submit.prevent="envoyer">
           <h2>Votre demande</h2>
           <p class="rappel">{{ moi?.avertissement ?? 'N\'écrivez jamais d\'information de santé, ni sur vous, ni sur une autre personne.' }}</p>
@@ -205,7 +200,7 @@ onMounted(lire)
               </div>
             </div>
             <p v-if="etat.telephone" class="aide">
-              Votre numéro : {{ formaterTelephone(etat.telephone) }}, celui de votre compte. C'est lui qui servira à vous joindre pour vos missions.
+              Votre numéro : {{ formaterTelephone(etat.telephone) }}, celui de votre compte.
             </p>
           </template>
           <div v-else class="champ">
@@ -220,22 +215,21 @@ onMounted(lire)
 
           <template v-if="benevole">
             <fieldset>
-              <legend>Quand êtes-vous le plus souvent disponible ? (facultatif)</legend>
+              <legend>Vos disponibilités (facultatif)</legend>
               <div class="choix">
                 <label v-for="d in disponibilites" :key="d.cle">
                   <input v-model="formulaire.disponibilites" type="checkbox" :value="d.cle"> {{ d.libelle }}
                 </label>
               </div>
             </fieldset>
-            <article class="charte" aria-labelledby="titre-charte">
-              <h3 id="titre-charte">{{ etat.charte.titre }}</h3>
+            <TexteALire :titre="etat.charte.titre">
               <ol>
                 <li v-for="(engagement, i) in etat.charte.engagements" :key="i">{{ engagement }}</li>
               </ol>
               <p class="aide">
                 Version {{ etat.charte.version }}<template v-if="etat.charte.a_valider"> · projet à faire valider par la direction</template>
               </p>
-            </article>
+            </TexteALire>
             <label class="case">
               <input v-model="formulaire.charte" type="checkbox" required>
               <span>{{ etat.charte.texte_accord }}</span>
@@ -246,6 +240,11 @@ onMounted(lire)
             </label>
           </template>
 
+          <TexteALire :titre="etat.notice.titre">
+            <template #essentiel>Votre nom et votre numéro servent à examiner votre demande et à organiser les campagnes. Vous pouvez tout supprimer dans « Mon compte ».</template>
+            <p v-for="(paragraphe, i) in etat.notice.paragraphes" :key="i">{{ paragraphe }}</p>
+            <p class="aide">Version {{ etat.notice.version }}</p>
+          </TexteALire>
           <label class="case">
             <input v-model="formulaire.accord" type="checkbox" required>
             <span>{{ etat.notice.texte_accord }}</span>
@@ -280,10 +279,5 @@ h1 { font-size: 1.6rem; }
   .profil input { margin-left: 12px; }
   .profil .textes { padding-right: 10px; }
 }
-.notice { background: var(--fond-doux); box-shadow: none; }
-.notice p { margin: 0 0 6px; }
 .grille-champs { display: grid; gap: 0 14px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr)); }
-.charte { background: var(--fond-doux); border-radius: 10px; padding: 12px 16px; }
-.charte h3 { margin: 0 0 6px; font-size: 1.05rem; }
-.charte ol { margin: 0 0 6px; padding-left: 1.3em; display: grid; gap: 4px; }
 </style>

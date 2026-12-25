@@ -97,10 +97,9 @@ async function un(f: { id: string; nom: string }) {
   <div class="partage">
     <div v-if="erreur" class="alerte alerte-erreur" role="alert">{{ erreur }}</div>
     <p v-if="!offre.fait_pour_le_reseau" class="alerte alerte-info" role="note">
-      <template v-if="aucunFichier">Cette mission n'a pas de vidéo ni de visuel : publiez la légende ci-dessous, seule.</template>
+      <template v-if="aucunFichier">Pas de visuel : publiez seulement la légende.</template>
       <template v-else-if="disponibles.length">
-        Aucun contenu n'est fait pour {{ offre.nom_reseau }} · {{ offre.nom_format }} dans cette mission.
-        Des contenus sont prêts pour : {{ disponibles.join(', ') }}. Choisissez l'un de ces réseaux, ou publiez ici ce qui est proposé ci-dessous.
+        Rien n'est fait pour {{ offre.nom_reseau }} · {{ offre.nom_format }}. C'est prêt pour : {{ disponibles.join(', ') }}.
       </template>
       <template v-else>Aucun contenu n'est fait pour {{ offre.nom_reseau }} · {{ offre.nom_format }} : voici ce que la mission propose.</template>
     </p>

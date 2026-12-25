@@ -54,10 +54,9 @@ quandPret(() => Promise.all([chargerCampagne().then(chargerPrioritaires), charge
 <template>
   <div class="rubrique">
     <AccesRole :roles="COORDINATION">
-      <p class="rappel">
-        Le niveau se calcule à partir de ce que chacun a fait dans cette campagne : présences, publications et preuves.
-        Il change tout seul et n'est jamais écrit sur la fiche. {{ classement?.bareme }}
-      </p>
+      <EnSavoirPlus titre="Comment le niveau se calcule">
+        Présences, publications et preuves de cette campagne. Il n'est jamais écrit sur la fiche. {{ classement?.bareme }}
+      </EnSavoirPlus>
       <div v-if="erreur" class="alerte alerte-erreur" role="alert">{{ erreur }}</div>
       <div v-if="classement" class="repartition">
         <button
@@ -115,7 +114,7 @@ quandPret(() => Promise.all([chargerCampagne().then(chargerPrioritaires), charge
 
       <template v-if="prioritaires">
         <h2 id="prioritaires">Campagne rémunérée : bénévoles prioritaires</h2>
-        <p class="aide">Les bénévoles de l'annuaire qui ont le plus de points, toutes campagnes réunies, passent d'abord. {{ prioritaires.regle }}</p>
+        <p class="aide">Le plus de points d'abord, toutes campagnes réunies. {{ prioritaires.regle }}</p>
         <p v-if="!prioritaires.benevoles.length" class="aide">Aucun bénévole n'a encore de points.</p>
         <ol v-else class="prioritaires">
           <li v-for="b in prioritaires.benevoles" :key="b.id">

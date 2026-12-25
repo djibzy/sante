@@ -115,7 +115,9 @@ a.tuile:hover { border-color: var(--primaire); }
 .pastille { white-space: nowrap; flex-shrink: 0; }
 /* Une information n'a pas la couleur d'une erreur : le rouge de la marque reste à l'accent. */
 .alerte-info { background: var(--primaire-clair); color: var(--primaire-fonce); }
-.rappel { color: var(--texte-doux); font-size: 0.88rem; margin: 0 0 12px; }
+/* Les explications restent en petit : l'important est ce que l'on fait, pas le mode d'emploi. */
+.aide, .rappel { font-size: 0.82rem; line-height: 1.4; }
+.rappel { color: var(--texte-doux); margin: 0 0 12px; }
 .bouton-danger { background: var(--danger); }
 .bouton-danger:hover { background: #8f1b12; }
 .bouton-petit { min-height: 38px; padding: 0 1em; font-size: 0.95rem; }

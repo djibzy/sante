@@ -71,7 +71,7 @@ quandPret(async () => {
       <div class="carte archive">
         <div>
           <strong>Garder la campagne hors de l'outil</strong>
-          <p class="aide">Une archive ZIP : cadrage, activités, contenus, plan d'action, indicateurs, budget, partenariats, bilan et rapport. Aucune fiche de bénévole, aucune mission nommée.</p>
+          <p class="aide">Toute la campagne en ZIP, sans aucun nom de bénévole.</p>
           <label class="case"><input v-model="avecFichiers" type="checkbox"><span>Joindre les fichiers de la campagne, s'ils ne pèsent pas trop.</span></label>
         </div>
         <button type="button" class="bouton bouton-secondaire" @click="archive">Exporter la campagne (ZIP)</button>

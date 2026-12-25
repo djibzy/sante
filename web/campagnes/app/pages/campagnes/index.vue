@@ -36,7 +36,7 @@ quandPret(async () => {
         <NuxtLink to="/campagnes" :aria-current="archives ? undefined : 'page'" :class="{ actif: !archives }">En cours et à venir ({{ campagnes ? actives.length : '…' }})</NuxtLink>
         <NuxtLink :to="{ path: '/campagnes', query: { vue: 'archives' } }" :aria-current="archives ? 'page' : undefined" :class="{ actif: archives }">Archives ({{ campagnes ? rangees.length : '…' }})</NuxtLink>
       </nav>
-      <p v-if="archives" class="aide">Les campagnes clôturées ou archivées se rangent ici d'elles-mêmes. Leur bilan et leur rapport restent consultables.</p>
+      <p v-if="archives" class="aide">Leur bilan et leur rapport restent consultables.</p>
       <p v-if="campagnes && archives && !rangees.length" class="aide">Aucune campagne clôturée ou archivée.</p>
       <p v-if="campagnes && !archives && !actives.length" class="aide">
         Aucune campagne en cours ou à venir<template v-if="rangees.length"> : les autres sont dans les archives</template>.

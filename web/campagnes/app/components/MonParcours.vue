@@ -94,7 +94,7 @@ onMounted(async () => {
         {{ tout ? 'Voir moins' : `Voir tout l'historique (${parcours.historique.length})` }}
       </button>
       <p v-if="tout && parcours.historique_tronque" class="aide">Seules les 100 missions les plus récentes sont montrées.</p>
-      <p class="aide regle">{{ parcours.regle }} Niveaux : {{ parcours.niveaux.map(n => `${n.libelle} dès ${n.seuil} point${n.seuil > 1 ? 's' : ''}`).join(', ') }}. Les missions annulées ne comptent pas ; tout est effacé avec les missions à la fin de la conservation.</p>
+      <EnSavoirPlus titre="Comment gagner des points">{{ parcours.regle }} Niveaux : {{ parcours.niveaux.map(n => `${n.libelle} dès ${n.seuil} point${n.seuil > 1 ? 's' : ''}`).join(', ') }}. Une mission annulée ne compte pas.</EnSavoirPlus>
     </template>
   </div>
 </template>
@@ -120,7 +120,6 @@ onMounted(async () => {
 .quoi strong { overflow-wrap: anywhere; }
 .gain { min-width: 3ch; text-align: right; font-weight: 700; color: var(--primaire-fonce); }
 .gain.negatif { color: var(--danger); }
-.regle { font-size: 0.85rem; }
 @media (max-width: 420px) {
   .ligne-historique { grid-template-columns: 1fr auto; }
   .ligne-historique .pastille { grid-column: 1; justify-self: start; }

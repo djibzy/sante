@@ -342,7 +342,7 @@ const relais = computed(() => {
           </div>
           <div v-else-if="attend(m.id)" class="fait attente" role="status">
             <span>✓ Noté sur votre téléphone.</span>
-            <span class="aide">Pas de réseau pour l'instant : ce sera envoyé tout seul dès qu'il revient. Revenez avant le {{ formaterDateHeure(m.rapports_jusquau) }}.</span>
+            <span class="aide">Pas de réseau : l'envoi se fera tout seul. Revenez avant le {{ formaterDateHeure(m.rapports_jusquau) }}.</span>
           </div>
           <button v-else-if="valide(o)" type="button" class="bouton" :disabled="envoi === m.id" @click="emit('publie', m)">
             C'est publié sur {{ nomOffre(o) }}
@@ -359,12 +359,12 @@ const relais = computed(() => {
         </div>
         <div v-else-if="attend(m.id)" class="fait attente" role="status">
           <span>✓ {{ o.nom_reseau }} : noté sur votre téléphone.</span>
-          <span class="aide">Pas de réseau pour l'instant : ce sera envoyé tout seul dès qu'il revient. Revenez avant le {{ formaterDateHeure(m.rapports_jusquau) }}.</span>
+          <span class="aide">Pas de réseau : l'envoi se fera tout seul. Revenez avant le {{ formaterDateHeure(m.rapports_jusquau) }}.</span>
         </div>
         <template v-else-if="valide(o)">
           <p class="question">C'est publié sur {{ o.nom_reseau }} ?</p>
           <p v-if="textesCopies.includes(o.id)" class="aide">Le texte est copié : dans l'appli, appuyez longtemps, puis « Coller ».</p>
-          <p v-else-if="partagee.includes(o.id)" class="aide">Si le texte n'est pas déjà dans l'appli, il est à copier dans « Voir les fichiers et le texte ».</p>
+          <p v-else-if="partagee.includes(o.id)" class="aide">Le texte manque ? Copiez-le dans « Voir les fichiers et le texte ».</p>
           <button type="button" class="bouton bouton-large" :disabled="envoi === m.id" @click="emit('publie', m)">Oui, c'est publié</button>
           <button type="button" class="bouton bouton-secondaire" :disabled="!!occupe" @click="partager(o)">
             {{ occupe === `partage-${o.id}` ? 'Préparation…' : `Publier sur ${o.nom_reseau}` }}
@@ -440,7 +440,7 @@ const relais = computed(() => {
               </span>
             </li>
           </ul>
-          <p v-if="surFacebook" class="aide">Sur Facebook, tapez @ puis le nom et choisissez la page dans la liste : l'identification ne marche qu'ainsi.</p>
+          <p v-if="surFacebook" class="aide">Sur Facebook : tapez @, le nom, puis choisissez la page.</p>
         </div>
         <p v-for="c in consignes" :key="c" class="aide">{{ c }}</p>
       </section>

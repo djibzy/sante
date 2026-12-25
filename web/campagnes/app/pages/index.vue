@@ -61,9 +61,9 @@ async function tenirLAnnuaire() {
 }
 
 const PRESENTATIONS = {
-  benevole: 'Des missions près de chez vous, avec le lieu, l\'heure et votre référent. Des publications prêtes à partager.',
-  partenaire: 'Les activités que l\'organisateur partage avec vous et les résultats, en totaux. Jamais les noms des bénévoles.',
-  equipe: 'L\'objectif, les messages, les bénévoles, le budget et le bilan au même endroit.',
+  benevole: 'Des missions près de chez vous, des publications prêtes à partager.',
+  partenaire: 'Les activités et les résultats, en totaux.',
+  equipe: 'Du cadrage au bilan, au même endroit.',
 }
 
 onMounted(ouvrir)
@@ -83,18 +83,17 @@ watch(() => utilisateur.value?.id, ouvrir)
       <div v-if="message" class="alerte alerte-succes" role="status">{{ message }}</div>
       <div v-if="moi.second_facteur_manquant" class="alerte alerte-info" role="note">
         <p>
-          <strong>Activez votre second code de connexion.</strong> Votre rôle voit les données d'autres personnes : vos écrans
-          s'ouvriront dès que votre compte sera protégé par le code d'une application sur votre téléphone.
+          <strong>Activez votre second code de connexion.</strong> Il protège les données des autres et ouvre vos écrans.
         </p>
         <NuxtLink to="/compte#second-code" class="bouton bouton-petit">Activer le second code</NuxtLink>
       </div>
       <p v-else-if="!utilisateur?.second_facteur_actif" class="aide conseil">
-        Conseil : protégez votre compte par un <NuxtLink to="/compte#second-code">second code de connexion</NuxtLink>, vous voyez les données d'autres personnes.
+        Protégez votre compte : <NuxtLink to="/compte#second-code">activer le second code</NuxtLink>.
       </p>
       <!-- Sans le second code exigé, rien ne se charge : le tableau de bord ne s'affiche pas à vide. -->
       <template v-if="!moi.second_facteur_manquant">
       <div v-if="moi.annuaire_sans_editeur && ouvre('benevoles')" class="alerte alerte-info" role="note">
-        <p><strong>Personne ne tient encore l'annuaire des bénévoles.</strong> Un seul compte ajoute et corrige les fiches : c'est ce qui évite que deux personnes s'écrasent.</p>
+        <p><strong>Personne ne tient encore l'annuaire des bénévoles.</strong> Un seul compte tient les fiches.</p>
         <div v-if="moi.role === 'proprietaire'" class="boutons">
           <button type="button" class="bouton bouton-petit" @click="tenirLAnnuaire">Je tiens l'annuaire</button>
           <NuxtLink to="/acces?onglet=annuaire">Nommer quelqu'un d'autre</NuxtLink>
@@ -133,7 +132,7 @@ watch(() => utilisateur.value?.id, ouvrir)
       <div class="carte fiche attente">
         <template v-if="moi?.demande?.statut === 'en_attente'">
           <h2>Votre demande est en attente</h2>
-          <p>La direction de la campagne l'examine. Vous n'avez rien d'autre à faire pour le moment.</p>
+          <p>La direction l'examine. Rien d'autre à faire.</p>
         </template>
         <template v-else-if="moi?.demande?.statut === 'refusee'">
           <h2>Votre demande n'a pas été acceptée</h2>
@@ -141,7 +140,7 @@ watch(() => utilisateur.value?.id, ouvrir)
         </template>
         <template v-else>
           <h2>Demandez votre espace</h2>
-          <p>Votre compte est créé. Pour participer à une campagne comme bénévole, partenaire ou membre de l'équipe, envoyez votre demande : la direction y répond.</p>
+          <p>Votre compte est créé. Dites-nous comment vous voulez participer.</p>
         </template>
         <NuxtLink to="/demande" class="bouton">{{ moi?.demande ? 'Voir ma demande' : 'Demander mon espace' }}</NuxtLink>
       </div>
@@ -159,8 +158,7 @@ watch(() => utilisateur.value?.id, ouvrir)
         <ImageScene scene="ensemble" class="grande-image" />
         <h1>Une campagne de sensibilisation, de l'idée au bilan</h1>
         <p class="chapeau">
-          Cadrez la campagne, faites valider les messages, mobilisez vos bénévoles sur le terrain et
-          sur les réseaux, travaillez avec vos partenaires, puis mesurez ce qui a été fait.
+          Préparez, mobilisez, mesurez.
         </p>
         <div class="boutons">
           <NuxtLink to="/inscription" class="bouton">Créer un compte</NuxtLink>
@@ -181,9 +179,7 @@ watch(() => utilisateur.value?.id, ouvrir)
       <div class="carte principe">
         <h2>Ce que l'outil ne recueille jamais</h2>
         <p>
-          Aucun statut, résultat de test, diagnostic ou traitement, pour personne : ni pour le
-          public, ni pour les bénévoles. Les personnes touchées par une campagne ne sont comptées
-          que par des nombres, et un nombre de 0 à 4 s'écrit « moins de 5 ».
+          Aucune information de santé, pour personne. Les personnes touchées ne sont que des nombres.
         </p>
         <NuxtLink to="/confidentialite">Ce que l'outil garde sur vous</NuxtLink>
       </div>

@@ -96,8 +96,7 @@ quandPret(() => charger(), COORDINATION, ['cadrage', 'publications', 'benevoles'
     <AccesRole :roles="COORDINATION" :espaces="['cadrage', 'publications', 'benevoles']">
       <div class="entete-page"><h1>Journées mondiales de la santé</h1></div>
       <p class="rappel">
-        Les dates à ne pas manquer. Choisissez une journée pour voir quand elle revient, ce que l'équipe y a déjà fait,
-        et ouvrir une campagne dessus.
+        Choisissez une date pour ouvrir une campagne.
       </p>
       <div v-if="erreur" class="alerte alerte-erreur" role="alert">{{ erreur }}</div>
 

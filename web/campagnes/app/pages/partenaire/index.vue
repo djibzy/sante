@@ -152,7 +152,7 @@ watch(() => route.query.structure, () => { if (apercu.value) charger() })
               </tbody>
             </table>
           </div>
-          <p class="aide">Ce sont des compteurs déclarés par des bénévoles puis relus. Une vue n'est pas une personne ; les réseaux ne s'additionnent pas.</p>
+          <p class="aide">Chiffres déclarés puis relus. Une vue n'est pas une personne.</p>
         </article>
       </template>
     </AccesRole>
