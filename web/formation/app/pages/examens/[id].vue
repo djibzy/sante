@@ -74,7 +74,14 @@ function vider(): Promise<boolean> {
     try {
       for (let suite = Object.entries(enAttente.value)[0]; suite; suite = Object.entries(enAttente.value)[0]) {
         const [question, choix] = suite
-        await appeler(`/api/v1/series/${id}/examen/reponses`, { method: 'PUT', body: { question_id: question, choix } })
+        try {
+          await appeler(`/api/v1/series/${id}/examen/reponses`, { method: 'PUT', body: { question_id: question, choix } })
+        } catch (e) {
+          if (!estRetiree(e)) throw e
+          // Retirée par l'équipe pendant l'examen : elle quitte la copie, le reste continue.
+          copie.value!.questions = copie.value!.questions.filter(q => q.id !== question)
+          copie.value!.total = copie.value!.questions.length
+        }
         // Changée pendant l'envoi : la dernière version reste à envoyer.
         if (enAttente.value[question] === choix) {
           const { [question]: _, ...reste } = enAttente.value
@@ -169,6 +176,7 @@ onBeforeUnmount(() => {
           <fieldset v-for="(q, n) in copie.questions" :key="q.id" class="carte bloc">
             <legend class="visuellement-cache">Question {{ n + 1 }} : {{ q.enonce }}</legend>
             <p class="aide" aria-hidden="true">Question {{ n + 1 }}</p>
+            <ContexteQuestion :question="q" :sans-cas="n > 0 && copie.questions[n - 1]!.cas === q.cas" />
             <p class="enonce" aria-hidden="true">{{ q.enonce }}</p>
             <p v-if="q.plusieurs" class="aide">Plusieurs réponses sont bonnes : cochez-les toutes.</p>
             <OptionsReponse :question="q" :coches="q.choisis" @cocher="cocher(q, $event)" />

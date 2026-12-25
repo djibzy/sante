@@ -10,6 +10,7 @@ const etape = ref<Avancement | null>(null)
 const coches = ref<number[]>([])
 const erreur = ref('')
 const envoi = ref(false)
+const retiree = ref(false) // l'équipe vient de retirer la question affichée
 const restant = ref<number | null>(null)
 const titre = ref<HTMLElement | null>(null)
 let limite = 0
@@ -51,11 +52,13 @@ function battre() {
 
 async function agir(action: () => Promise<Avancement>) {
   erreur.value = ''
+  retiree.value = false
   envoi.value = true
   try {
     await recevoir(await action())
   } catch (e) {
     erreur.value = messageErreur(e)
+    retiree.value = estRetiree(e)
   } finally {
     envoi.value = false
   }
@@ -95,7 +98,7 @@ onBeforeUnmount(() => {
       <div v-if="erreur" class="alerte alerte-erreur" role="alert">
         <p>{{ erreur }}</p>
         <div class="boutons">
-          <button v-if="etape" type="button" class="bouton" @click="ouvrir()">Reprendre</button>
+          <button v-if="etape" type="button" class="bouton" @click="ouvrir()">{{ retiree ? 'Question suivante' : 'Reprendre' }}</button>
           <NuxtLink to="/espace" class="bouton bouton-discret">Retour à mon espace</NuxtLink>
         </div>
       </div>
@@ -111,6 +114,7 @@ onBeforeUnmount(() => {
         <form v-if="etape.question" class="carte bloc" @submit.prevent="repondre">
           <p class="aide">Question {{ etape.question.rang }} sur {{ etape.total }}</p>
           <p v-if="etape.serie.consigne && etape.question.rang === 1">{{ etape.serie.consigne }}</p>
+          <ContexteQuestion :question="etape.question" />
           <fieldset>
             <legend ref="titre" tabindex="-1">{{ etape.question.enonce }}</legend>
             <p v-if="etape.question.plusieurs" class="aide">Plusieurs réponses sont bonnes : cochez-les toutes.</p>

@@ -3,7 +3,8 @@ import type { Correction } from '~/types/formation'
 
 // Une question corrigée : chaque choix dit en toutes lettres s'il était bon et si on l'a coché
 // (jamais la couleur seule), puis l'explication.
-defineProps<{ correction: Correction }>()
+// « image » : celle du téléphone. « horsLigne » : ni son, ni fiche, faute de réseau.
+defineProps<{ correction: Correction, image?: string, horsLigne?: boolean }>()
 </script>
 
 <template>
@@ -13,6 +14,7 @@ defineProps<{ correction: Correction }>()
         {{ correction.correcte ? 'Juste' : correction.hors_delai ? 'Temps écoulé' : correction.votre_choix.length ? 'Faux' : 'Sans réponse' }}
       </span>
     </p>
+    <ContexteQuestion :question="correction" :image="image" />
     <h2>{{ correction.enonce }}</h2>
     <ul>
       <li v-for="(texte, i) in correction.choix" :key="i" :class="{ bonne: correction.bonnes.includes(i), ratee: correction.votre_choix.includes(i) && !correction.bonnes.includes(i) }">
@@ -23,6 +25,11 @@ defineProps<{ correction: Correction }>()
       </li>
     </ul>
     <p v-if="correction.explication" class="explication"><strong>Pourquoi ?</strong> {{ correction.explication }}</p>
+    <template v-if="!horsLigne">
+      <MediaFormation v-if="correction.audio_id" :id="correction.audio_id" genre="son" texte="Écouter l'explication en français" />
+      <MediaFormation v-if="correction.audio_bambara_id" :id="correction.audio_bambara_id" genre="son" texte="Écouter l'explication en bambara" />
+      <p v-if="correction.fiche"><NuxtLink :to="`/fiches/${correction.fiche.id}`">Lire la fiche de cours : {{ correction.fiche.titre }}</NuxtLink></p>
+    </template>
   </div>
 </template>
 

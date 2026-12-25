@@ -18,6 +18,7 @@ export interface Pack {
   description: string
   prix_fcfa: number
   duree_jours: number
+  jours_parrainage: number
   examens: number
   questions: number
   extraits: number
@@ -33,7 +34,10 @@ export interface PromotionEquipe extends Promotion {
   prix_fcfa: number | null
   duree_jours: number | null
   comment_payer: string
+  jours_parrainage: number
   abonnement_id: string | null
+  archivee_le: string | null
+  declarations: number
 }
 
 export interface Inscription {
@@ -47,6 +51,34 @@ export interface Inscription {
   expire_le: string | null
   prix_fcfa: number | null
   comment_payer: string
+  relances: boolean
+  archivee: boolean // une année terminée : on y révise encore
+  code_parrain: string // vide sans parrainage, ou avant le premier paiement
+  jours_parrainage: number
+  declaration: Declaration | null // la dernière
+}
+
+export type MoyenDistance = 'orange_money' | 'moov_money' | 'wave' | 'virement'
+
+/** « J'ai payé » : ce que l'étudiant déclare, avant que l'équipe ne le vérifie. */
+export interface Declaration {
+  id: string
+  moyen: MoyenDistance
+  reference: string
+  statut: 'en_attente' | 'confirmee' | 'refusee'
+  motif: string
+  declaree_le: string
+}
+
+export interface DeclarationEquipe extends Declaration {
+  inscription_id: string
+  nom: string
+}
+
+/** La liste de l'école, comparée aux demandes. */
+export interface Rapprochement {
+  demandes: { inscription_id: string, nom: string, pseudonyme: string, trouve: string, accord: 'exact' | 'proche' | 'absent' }[]
+  sans_demande: string[]
 }
 
 export interface InscriptionEquipe {
@@ -92,6 +124,7 @@ export interface Abonnement {
   promotions: Promotion[]
   responsables: { id: string, nom: string, cree_le: string }[]
   paiements: Paiement[]
+  factures: { id: string, numero: string, emise_le: string, places: number, prix_par_etudiant_fcfa: number }[]
 }
 
 /** Ce que voit la personne désignée par l'école. */
@@ -134,37 +167,83 @@ export interface QuestionSaisie {
   explication: string
 }
 
+/** Ce qui se lit avec l'énoncé : le cas pratique, l'image. */
+export interface ContexteQuestion {
+  cas: string
+  image_id: string | null
+  image_description: string
+}
+
+/** Une question écrite par l'équipe : un étudiant et un exposant n'écrivent que QuestionSaisie. */
+export interface QuestionSerie extends QuestionSaisie, ContexteQuestion {
+  theme: string
+  audio_id: string | null
+  audio_bambara_id: string | null
+  fiche_id: string | null
+}
+
+export interface QuestionEquipe extends QuestionSerie {
+  id: string
+  remarque: string
+  retiree_le: string | null
+  motif_retrait: string
+}
+
+/** Une question déjà relue, à reprendre. */
+export interface QuestionReserve extends QuestionEquipe {
+  serie: string
+  promotion: Promotion
+  reponses: number
+  reussite: number | null
+}
+
 export interface SerieEquipe extends SerieResume {
   promotion_id: string
   statut: 'brouillon' | 'relue' | 'publiee'
   relue_par: string
   relue_le: string | null
-  questions: (QuestionSaisie & { id: string })[]
+  questions: QuestionEquipe[]
 }
 
-export interface Correction {
+export interface Retrait {
+  serie: SerieEquipe
+  brouillon: SerieEquipe | null
+  notes_recalculees: number
+  prevenus_par_telegram: number
+}
+
+export interface QuestionCorrigee extends QuestionSaisie, ContexteQuestion {
   question_id: string
-  enonce: string
-  choix: string[]
-  bonnes: number[]
-  explication: string
+  audio_id: string | null
+  audio_bambara_id: string | null
+  fiche: FicheResume | null
+}
+
+export interface Correction extends QuestionCorrigee {
   votre_choix: number[]
   correcte: boolean
   hors_delai: boolean
+}
+
+export interface QuestionPosee extends ContexteQuestion {
+  id: string
+  enonce: string
+  choix: string[]
+  plusieurs: boolean
+}
+
+/** Un exercice entier, gardé sur le téléphone avec ses corrections. */
+export interface PaquetHorsLigne {
+  serie: SerieResume
+  promotion_id: string
+  questions: (QuestionCorrigee & { image: string })[]
 }
 
 export interface Avancement {
   serie: SerieResume
   total: number
   faites: number
-  question: {
-    id: string
-    rang: number
-    enonce: string
-    choix: string[]
-    plusieurs: boolean
-    secondes_restantes: number | null
-  } | null
+  question: (QuestionPosee & { rang: number, secondes_restantes: number | null }) | null
   terminee: boolean
   score: number | null
   correction: Correction | null
@@ -173,7 +252,7 @@ export interface Avancement {
 export interface CopieExamen {
   serie: SerieResume
   total: number
-  questions: { id: string, enonce: string, choix: string[], plusieurs: boolean, choisis: number[] }[]
+  questions: (QuestionPosee & { choisis: number[] })[]
   secondes_restantes: number
   terminee: boolean
   score: number | null
@@ -186,7 +265,7 @@ export interface EtatRevision {
   acquises: number
   total: number
   prochaine_le: string | null
-  question: { id: string, enonce: string, choix: string[], plusieurs: boolean } | null
+  question: QuestionPosee | null
 }
 
 export interface Resultat {
@@ -194,17 +273,22 @@ export interface Resultat {
   total: number
   score: number
   corrections: Correction[]
+  retirees: { enonce: string, motif_retrait: string }[]
 }
 
 export interface Classement {
   quiz_comptes: number
   lignes: { rang: number, pseudonyme: string, points: number, quiz_faits: number, duree_ms: number, vous: boolean }[]
+  mois: string // « 2027-01 », vide pour toute l'année
+  mois_disponibles: string[]
 }
 
 export interface Orateur {
   inscription_id: string
   pseudonyme: string
   nom: string
+  note: number | null // pour la gestion seulement
+  appreciation: string
 }
 
 export interface Expose {
@@ -305,6 +389,7 @@ export interface MesStaffs {
 }
 
 export interface StaffEquipe extends Staff, PreparationStaff {
+  orateurs: Orateur[]
   relue_par: string
   fin_etape_le: string | null
   rang: number
@@ -330,4 +415,42 @@ export interface CommunauteEquipe {
   lien_invitation: string
   promotions: PromotionEquipe[]
   groupes: GroupeTelegram[]
+}
+
+export interface FicheResume {
+  id: string
+  titre: string
+}
+
+export interface FicheCours extends FicheResume {
+  promotion_id: string
+  contenu: string
+  relue_par: string
+}
+
+export interface FicheEquipe extends FicheCours {
+  statut: 'brouillon' | 'relue' | 'publiee'
+  remarque: string
+  relue_le: string | null
+}
+
+/** Écrits par l'équipe, lus par tous : rien n'est inventé quand un texte manque. */
+export interface ReglagesPublics {
+  responsable: string
+  contact: string
+  conservation: string
+  conditions_vente: string
+}
+
+export interface ReglagesEquipe extends ReglagesPublics {
+  emetteur: string
+  bot: { regle: boolean, joignable: boolean, nom: string, rappels_passes_le: string | null, rappels_en_marche: boolean }
+}
+
+export interface TableauDeBord {
+  promotions: { promotion: Promotion, acceptes: number, actifs: number, troisieme_semaine: number, concernes: number }[]
+  questions_difficiles: { question_id: string, enonce: string, serie: string, promotion_id: string, reponses: number, reussite: number }[]
+  demandes: number
+  declarations: number
+  a_relire: number
 }

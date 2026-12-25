@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { CommunauteEquipe, StaffEquipe } from '~/types/formation'
+import type { CommunauteEquipe, Orateur, StaffEquipe } from '~/types/formation'
 
 // Les staffs d'un groupe : choisir les sujets, fixer les dates, relire les exercices, suivre la
 // séance que le bot conduit, puis noter. La relectrice n'y voit que les exercices.
@@ -53,11 +53,11 @@ const passe = (s: StaffEquipe) => s.statut === 'retenu' && (s.etape === 'finie' 
 
 // Un seul petit formulaire ouvert à la fois : « date:<id> », « refus:<id> »…
 const ouvert = ref('')
-const saisie = reactive({ date: '', motif: '', note: null as number | '' | null, appreciation: '' })
+const saisie = reactive({ date: '', motif: '', note: null as number | '' | null, appreciation: '', orateurs: [] as Orateur[] })
 function basculer(cle: string, s: StaffEquipe) {
   ouvert.value = cle
   message.value = erreur.value = ''
-  Object.assign(saisie, { date: versChamp(s.prevu_le), motif: '', note: s.note, appreciation: s.appreciation })
+  Object.assign(saisie, { date: versChamp(s.prevu_le), motif: '', note: s.note, appreciation: s.appreciation, orateurs: s.orateurs.map(o => ({ ...o })) })
 }
 async function envoyer(s: StaffEquipe, chemin: string, body: object | undefined, suite: string, method: 'POST' | 'PUT' = 'POST') {
   const reussi = await agir(async () => {
@@ -78,7 +78,7 @@ async function valider(s: StaffEquipe) {
   if (action === 'renvoyer') await envoyer(s, 'relecture', { valide: false, motif }, 'L\'étudiant est prévenu de ce qu\'il faut corriger.')
   if (action === 'noter') {
     const reussi = await agir(async () => {
-      await appeler(`/api/v1/equipe/exposes/${s.expose_id}/note`, { method: 'POST', body: { note: saisie.note === '' ? null : saisie.note, appreciation: saisie.appreciation } })
+      await appeler(`/api/v1/equipe/exposes/${s.expose_id}/note`, { method: 'POST', body: corpsNote(saisie) })
       return 'Note enregistrée. Seuls ceux qui ont présenté la voient.'
     })
     if (reussi) ouvert.value = ''
@@ -155,6 +155,7 @@ const confirme = (s: StaffEquipe) => s.exposants.some(e => e.a_confirme)
               <div class="champ"><label :for="`avis-${s.id}`">Appréciation</label><textarea :id="`avis-${s.id}`" v-model="saisie.appreciation" rows="2" maxlength="1000" /></div>
             </div>
             <div v-else class="champ"><label :for="`motif-${s.id}`">Que faut-il dire à l'étudiant ?</label><textarea :id="`motif-${s.id}`" v-model="saisie.motif" rows="2" required minlength="3" maxlength="500" /></div>
+            <NotesOrateurs v-if="ouvert.startsWith('noter')" v-model="saisie.orateurs" :uid="s.id" />
             <div class="boutons">
               <button type="submit" class="bouton" :disabled="envoi">{{ LIBELLES[ouvert.split(':')[0]!] }}</button>
               <button type="button" class="bouton bouton-discret" @click="ouvert = ''">Fermer</button>

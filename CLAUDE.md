@@ -24,7 +24,8 @@ campagnes, puis orientation médicale) sur un socle commun. Références :
   `essais/charge/`)
 - `services/formation/` : pilote étudiants (promotions, inscriptions, exercices et quiz relus par un
   professionnel de santé, classement, examens blancs, révision, packs payants, abonnements
-  d'écoles, staffs conduits par le bot dans des groupes Telegram ; `docs/formation.md` ; port 8005)
+  d'écoles, staffs conduits par le bot dans des groupes Telegram, fiches de cours, exercices hors ligne ;
+  `docs/formation.md` ; port 8005)
 - `services/professionnels/` : professionnels de santé (diplôme vérifié par un modérateur, canal privé,
   emplois et offres d'employeurs, formations continues avec inscription, carte
   professionnelle vérifiable ; photos chiffrées ; `docs/professionnels.md` ; port 8006)

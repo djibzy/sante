@@ -49,6 +49,13 @@ async def acceptes(session: AsyncSession, *conditions: object) -> int:
     )
 
 
+async def prises(session: AsyncSession, abonnement_id: UUID) -> int:
+    """Une classe archivée rend ses places."""
+    return await acceptes(
+        session, Promotion.abonnement_id == abonnement_id, Promotion.archivee_le.is_(None)
+    )
+
+
 def exiger_places(abonnement: Abonnement, prises: int) -> None:
     if prises > abonnement.places:
         raise HTTPException(
@@ -69,5 +76,4 @@ async def verifier_place(session: AsyncSession, inscription: Inscription) -> Non
     ):
         return
     abonnement = await verrouiller(session, inscription.promotion.abonnement_id)
-    prises = await acceptes(session, Promotion.abonnement_id == abonnement.id)
-    exiger_places(abonnement, prises + 1)
+    exiger_places(abonnement, await prises(session, abonnement.id) + 1)

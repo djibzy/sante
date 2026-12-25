@@ -8,7 +8,7 @@ from httpx import AsyncClient
 
 from formation import rappels
 
-from .aides import GESTION, demander, envoyer, etudiant, lire, promotion, publiee
+from .aides import GESTION, demander, envoyer, etudiant, lire, promotion, publiee, regler
 from .conftest import Bot, Horloge, jeton
 
 EXERCICE = {"type": "exercice", "ferme_le": None}
@@ -26,15 +26,16 @@ async def _pack(client: AsyncClient, **autres: Any) -> dict[str, Any]:
         **autres,
     }
     pack: dict[str, Any] = await envoyer(client, "/equipe/packs", corps, attendu=201)
+    await regler(client, conditions_vente="Pas de remboursement après ouverture.")
     await envoyer(client, f"/equipe/packs/{pack['id']}", {"est_ouverte": True}, methode="PATCH")
     return pack
 
 
 async def _cliente(
-    client: AsyncClient, pack: dict[str, Any], nom: str = "Awa"
+    client: AsyncClient, pack: dict[str, Any], nom: str = "Awa", **autres: Any
 ) -> tuple[dict[str, str], str]:
     qui = jeton(nom=f"{nom} Diallo")
-    corps = {"pseudonyme": nom, "accepte_notice": True}
+    corps = {"pseudonyme": nom, "accepte_notice": True, "accepte_conditions": True, **autres}
     demande = await envoyer(client, f"/packs/{pack['id']}/demande", corps, qui, 201)
     return qui, demande["id"]
 
@@ -254,3 +255,152 @@ async def test_lecole_ne_voit_que_ses_classes(client: AsyncClient, horloge: Horl
         client, f"/equipe/responsables/{responsable['id']}", attendu=204, methode="DELETE"
     )
     assert await lire(client, "/ecole", directrice) == []
+
+
+async def test_pas_de_vente_sans_conditions(client: AsyncClient, horloge: Horloge) -> None:
+    corps = {
+        "titre": "Pack examen",
+        "filiere": "Toutes",
+        "annee": 3,
+        "prix_fcfa": 5000,
+        "duree_jours": 90,
+        "comment_payer": "Orange Money",
+    }
+    pack = await envoyer(client, "/equipe/packs", corps, attendu=201)
+    chemin = f"/equipe/packs/{pack['id']}"
+    await envoyer(client, chemin, {"est_ouverte": True}, attendu=409, methode="PATCH")
+    await regler(client, conditions_vente="Remboursé sous sept jours.")
+    await envoyer(client, chemin, {"est_ouverte": True}, methode="PATCH")
+    await envoyer(client, "/equipe/reglages", {}, attendu=409, methode="PUT")  # encore en vente
+    publics = (await client.get("/api/v1/reglages")).json()  # sans compte
+    assert publics["conditions_vente"] == "Remboursé sous sept jours."
+    assert "emetteur" not in publics and "bot" not in publics
+    sans_accord = {"pseudonyme": "Awa", "accepte_notice": True}
+    await envoyer(client, f"/packs/{pack['id']}/demande", sans_accord, jeton(), 422)
+    await envoyer(client, "/equipe/reglages", {}, jeton(), 403, "PUT")
+
+
+async def test_jai_paye(client: AsyncClient, horloge: Horloge, bot: Bot) -> None:
+    pack = await _pack(client)
+    await envoyer(
+        client, "/equipe/membres", {"telephone": "76000001", "role": "formation:admin"}, attendu=201
+    )
+    awa, demande = await _cliente(client, pack)
+    chemin, declaration = (
+        f"/inscriptions/{demande}/declaration",
+        {"moyen": "wave", "reference": "W-1234"},
+    )
+    await envoyer(client, chemin, {**declaration, "moyen": "offert"}, awa, 422)
+    await envoyer(client, chemin, declaration, jeton(), 404)
+    bot.recus.clear()
+    vue = await envoyer(client, chemin, declaration, awa, 201)
+    assert (vue["declaration"]["statut"], vue["acces"]) == ("en_attente", "ferme")
+    assert bot.recus[0][0] == bot.compte_id and "vérifiez" in bot.recus[0][1]
+    await envoyer(client, chemin, declaration, awa, 409)
+
+    liste = f"/equipe/promotions/{pack['id']}/declarations"
+    await lire(client, liste, awa, 403)
+    premiere = (await lire(client, liste, GESTION))[0]
+    decision = f"/equipe/declarations/{premiere['id']}/decision"
+    await envoyer(client, decision, {"confirmee": False}, attendu=422)  # sans motif
+    await envoyer(client, decision, {"confirmee": False, "motif": "Référence inconnue."})
+    la_mienne = (await lire(client, "/inscriptions", awa))[0]
+    assert la_mienne["declaration"]["motif"] == "Référence inconnue."
+
+    await envoyer(client, chemin, {**declaration, "reference": "W-9876"}, awa, 201)
+    assert (await lire(client, "/equipe/promotions", GESTION))[0]["declarations"] == 1
+    seconde = (await lire(client, liste, GESTION))[0]
+    decision = f"/equipe/declarations/{seconde['id']}/decision"
+    ouverte = await envoyer(client, decision, {"confirmee": True})
+    assert ouverte["expire_le"].startswith("2027-04-11")
+    await envoyer(client, decision, {"confirmee": True}, attendu=409)
+    paiements = await lire(client, f"/equipe/promotions/{pack['id']}/paiements", GESTION)
+    assert [(p["montant_fcfa"], p["reference"]) for p in paiements] == [(5000, "W-9876")]
+    donnees = await lire(client, "/moi/donnees", awa)
+    assert len(donnees["paiements_declares"]) == 2
+
+
+async def test_la_meme_reference_ne_paie_pas_deux_fois(
+    client: AsyncClient, horloge: Horloge
+) -> None:
+    pack = await _pack(client)
+    declaration = {"moyen": "wave", "reference": "W-1234"}
+    for nom, attendu in (("Awa", 200), ("Moussa", 409)):
+        qui, demande = await _cliente(client, pack, nom)
+        await envoyer(client, f"/inscriptions/{demande}/declaration", declaration, qui, 201)
+        en_attente = await lire(client, f"/equipe/promotions/{pack['id']}/declarations", GESTION)
+        decision = f"/equipe/declarations/{en_attente[0]['id']}/decision"
+        await envoyer(client, decision, {"confirmee": True}, attendu=attendu)
+    # Rien n'a changé pour le second : l'équipe peut encore refuser.
+    assert (await lire(client, "/inscriptions", qui))[0]["declaration"]["statut"] == "en_attente"
+
+
+async def test_parrainage(client: AsyncClient, horloge: Horloge, bot: Bot) -> None:
+    pack = await _pack(client)
+    awa, demande = await _cliente(client, pack)
+    await envoyer(client, f"/equipe/inscriptions/{demande}/paiements", PAIEMENT, attendu=201)
+    assert (await lire(client, "/inscriptions", awa))[0]["code_parrain"] == ""  # pas réglé
+    await envoyer(client, f"/equipe/packs/{pack['id']}", {"jours_parrainage": 10}, methode="PATCH")
+    code = (await lire(client, "/inscriptions", awa))[0]["code_parrain"]
+    assert len(code) == 8
+
+    corps = {"pseudonyme": "X", "accepte_notice": True, "accepte_conditions": True}
+    faux = {**corps, "pseudonyme": "Xavier", "code_parrain": "FAUXCODE"}
+    await envoyer(client, f"/packs/{pack['id']}/demande", faux, jeton(), 422)
+    moussa, filleul = await _cliente(client, pack, "Moussa", code_parrain=code.lower())
+    chemin = f"/equipe/inscriptions/{filleul}/paiements"
+    offert = {"montant_fcfa": 0, "moyen": "offert"}
+    await envoyer(client, chemin, offert, attendu=201)  # offert : le parrain n'y gagne rien
+    assert (await lire(client, "/inscriptions", awa))[0]["expire_le"].startswith("2027-04-11")
+    for reference in ("OM-2", "OM-3"):  # le second paiement ne compte plus
+        await envoyer(client, chemin, {**PAIEMENT, "reference": reference}, attendu=201)
+    assert (await lire(client, "/inscriptions", awa))[0]["expire_le"].startswith("2027-04-21")
+    # 90 offerts, 90 et 10 de parrainage, 90 : 280 jours.
+    assert (await lire(client, "/inscriptions", moussa))[0]["expire_le"].startswith("2027-10-18")
+    assert sum("vous gagnez 10 jours" in texte for _, texte in bot.recus) == 1
+
+
+async def test_devis_et_factures(client: AsyncClient, horloge: Horloge) -> None:
+    saisie = {"ecole": "INFSS", "places": 40, "prix_par_etudiant_fcfa": 2000, "fin": "2027-12-31"}
+    abonnement = await envoyer(client, "/equipe/abonnements", saisie, attendu=201)
+    base = f"/equipe/abonnements/{abonnement['id']}"
+    await lire(client, f"{base}/devis.pdf", GESTION, 409)  # qui émet n'est pas écrit
+    await regler(client, emetteur="Yasal Santé\nBamako")
+    devis = await client.get(f"/api/v1{base}/devis.pdf", headers=GESTION)
+    assert devis.content.startswith(b"%PDF")
+    emises = await asyncio.gather(
+        *(envoyer(client, f"{base}/factures", attendu=201) for _ in range(3))
+    )
+    assert sorted(f["numero"] for f in emises) == [
+        "YSF-2027-0001",
+        "YSF-2027-0002",
+        "YSF-2027-0003",
+    ]
+    # L'abonnement change ; la facture déjà remise, non.
+    await envoyer(client, base, {**saisie, "places": 50}, methode="PUT")
+    vue = (await lire(client, "/equipe/abonnements", GESTION))[0]
+    assert (vue["places"], {f["places"] for f in vue["factures"]}) == (50, {40})
+    pdf = await client.get(
+        f"/api/v1/equipe/factures/{emises[0]['id']}/facture.pdf", headers=GESTION
+    )
+    assert pdf.content.startswith(b"%PDF")
+    await lire(client, f"/equipe/factures/{emises[0]['id']}/facture.pdf", jeton(), 403)
+
+
+async def test_archiver_rend_les_places(client: AsyncClient, horloge: Horloge) -> None:
+    saisie = {"ecole": "INFSS", "places": 1, "prix_par_etudiant_fcfa": 2000, "fin": "2027-12-31"}
+    abonnement = await envoyer(client, "/equipe/abonnements", saisie, attendu=201)
+    ancienne, nouvelle = await promotion(client), await promotion(client, annee=2)
+    for promo in (ancienne, nouvelle):
+        chemin = f"/equipe/promotions/{promo['id']}/abonnement"
+        await envoyer(
+            client, chemin, {"abonnement_id": abonnement["id"]}, attendu=204, methode="PUT"
+        )
+    awa = await etudiant(client, ancienne, "Awa")
+    fiche = f"/equipe/promotions/{ancienne['id']}"
+    rangee = await envoyer(client, fiche, {"archivee": True}, methode="PATCH")
+    assert rangee["archivee_le"] and not rangee["est_ouverte"]
+    assert (await lire(client, "/inscriptions", awa))[0]["archivee"] is True
+    await lire(client, f"/promotions/{ancienne['id']}/revision", awa)  # on y révise encore
+    await etudiant(client, nouvelle, "Moussa")  # la place est libre
+    await envoyer(client, fiche, {"archivee": False}, attendu=409, methode="PATCH")

@@ -57,7 +57,10 @@ async def progressions(
     """La progression de ces étudiants. Un quiz encore ouvert n'y paraît pas : sa note non plus."""
     await clore_les_oubliees(session, promotion_id, instant)
     nombre = (
-        select(func.count()).where(Question.serie_id == Serie.id).correlate(Serie).scalar_subquery()
+        select(func.count())
+        .where(Question.serie_id == Serie.id, Question.retiree_le.is_(None))
+        .correlate(Serie)
+        .scalar_subquery()
     )
     series = {
         identifiant: (genre, questions)
@@ -67,6 +70,7 @@ async def progressions(
                     Serie.promotion_id == promotion_id,
                     Serie.statut == StatutSerie.PUBLIEE,
                     Serie.ouvre_le <= instant,
+                    nombre > 0,
                     (Serie.type == TypeSerie.EXERCICE)
                     | (Serie.ferme_le <= instant)
                     | ((Serie.type == TypeSerie.EXAMEN) & Serie.ferme_le.is_(None)),
@@ -100,7 +104,11 @@ async def progressions(
         i: (n, moyenne)
         for i, n, moyenne in (
             await session.execute(
-                select(Orateur.inscription_id, func.count(), func.avg(Expose.note))
+                select(
+                    Orateur.inscription_id,
+                    func.count(),
+                    func.avg(func.coalesce(Orateur.note, Expose.note)),
+                )
                 .join(Expose, Expose.id == Orateur.expose_id)
                 .where(Orateur.inscription_id.in_(inscriptions), Expose.prevu_le <= instant)
                 .group_by(Orateur.inscription_id)

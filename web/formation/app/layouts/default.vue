@@ -28,7 +28,7 @@ const { autorise } = useEquipe()
     <ChartePied nom="Yasal Santé Formation" ici="formation" sombre>
       <p>
         Pour s'entraîner et réviser. Ces exercices ne remplacent ni les cours de votre école, ni un avis médical.
-        <NuxtLink to="/confidentialite">Vos données</NuxtLink>
+        <NuxtLink to="/confidentialite">Vos données</NuxtLink> · <NuxtLink to="/conditions-de-vente">Conditions de vente</NuxtLink>
       </p>
     </ChartePied>
   </div>

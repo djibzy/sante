@@ -252,6 +252,8 @@ jobs:
         run: uv run --with playwright==1.49.1 python web/campagnes/essais/parcours.py
       - name: Formation de bout en bout (promotion, relecture, exercice, quiz, classement)
         run: uv run --with playwright==1.49.1 python web/formation/essais/parcours.py
+      - name: Autour des exercices (fiche, cas, hors ligne, retrait, paiement déclaré, factures)
+        run: uv run --with playwright==1.49.1 python web/formation/essais/complements.py
       - name: Un staff de bout en bout (groupes, candidature, séance conduite par le bot, note)
         run: uv run --with playwright==1.49.1 python web/formation/essais/staffs.py
       - name: Professionnels de bout en bout (diplôme, vérification, annonces, canal)
