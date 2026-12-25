@@ -45,12 +45,6 @@ async function rapport() {
   }
 }
 
-const liens = computed(() => ([
-  { cle: 'indicateurs', aide: 'Vos objectifs et où vous en êtes.', si: true },
-  { cle: 'statistiques', aide: 'Vues par chaîne, réseau et mission.', si: pilote.value && campagne.value?.mode !== 'physique' },
-  { cle: 'bilan', aide: 'Tous les totaux, les avis des bénévoles, les exports CSV et ZIP.', si: pilote.value },
-] as { cle: Rubrique; aide: string; si: boolean }[]).filter(l => l.si))
-
 quandPret(async () => {
   await chargerCampagne()
   await charger()
@@ -61,7 +55,6 @@ quandPret(async () => {
   <div class="rubrique">
     <div v-if="erreur" class="alerte alerte-erreur" role="alert">{{ erreur }}</div>
     <div class="entete-page">
-      <h2>Résultats</h2>
       <button v-if="pilote" type="button" class="bouton" :disabled="envoi" @click="rapport">Rapport de campagne (PDF)</button>
     </div>
     <template v-if="bilan">
@@ -86,9 +79,7 @@ quandPret(async () => {
     </template>
     <p v-else-if="pilote && !erreur" class="aide" role="status">Chargement…</p>
 
-    <ul class="liens-rubriques">
-      <li v-for="l in liens" :key="l.cle"><NuxtLink :to="adresseRubrique(reference, l.cle)" class="carte"><strong>{{ RUBRIQUES[l.cle].nom }}</strong><span class="aide">{{ l.aide }}</span></NuxtLink></li>
-    </ul>
+    <RubriquesEspace espace="resultats" />
 
     <EvaluationCampagne v-if="pilote && campagne" :campagne="campagne" :reference="reference" @enregistree="chargerCampagne" />
   </div>

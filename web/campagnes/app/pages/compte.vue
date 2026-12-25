@@ -18,7 +18,7 @@ const formation = config.apiFormation ? useApi(String(config.apiFormation)) : nu
 const professionnels = config.apiProfessionnels ? useApi(String(config.apiProfessionnels)) : null
 // Le marché (boutique de la communauté) : une commande ou une vente en cours l'empêche.
 const marche = config.apiMarche ? useApi(String(config.apiMarche)) : null
-const { moi, charger: chargerMoi } = useMoi()
+const { moi, coordonne, charger: chargerMoi } = useMoi()
 // « Mes missions » : pour un bénévole, ou un membre de la coordination qui l'est aussi.
 const benevole = computed(() => !!moi.value && !moi.value.second_facteur_manquant && (moi.value.role === 'benevole' || moi.value.casquette_benevole))
 const chargement = ref(true)
@@ -139,9 +139,11 @@ onMounted(async () => {
         <p class="aide">Ce compte est le même pour tous les services de Yasal Santé.</p>
         <nav class="sommaire" aria-label="Rubriques de mon compte">
           <NuxtLink v-if="benevole" to="/benevole">Mes publications et mon attestation</NuxtLink>
+          <LiensGestion v-if="coordonne && !moi?.second_facteur_manquant" />
           <a href="#securite">Sécurité</a>
           <a href="#confidentialite">Confidentialité</a>
         </nav>
+        <SeDeconnecter v-if="moi?.role" class="sortie-du-compte" />
       </div>
       <h2 id="securite" class="titre-rubrique">Sécurité</h2>
       <form class="carte" @submit.prevent="changer">
@@ -239,6 +241,10 @@ h1 { font-size: 1.6rem; margin: 0 0 6px; }
 .suppression p { margin: 0; }
 .sommaire { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
 .sommaire a { padding: 6px 12px; border-radius: 999px; background: var(--primaire-clair); color: var(--primaire-fonce); font-weight: 650; text-decoration: none; }
+.sommaire a { display: inline-flex; align-items: center; min-height: 40px; }
+.sortie-du-compte { margin: 10px 0 0 -10px; }
+/* Sur un grand écran, « Se déconnecter » est déjà dans l'en-tête. */
+@media (min-width: 720px) { .sortie-du-compte { display: none; } }
 .sommaire a:hover { text-decoration: underline; }
 .titre-rubrique { margin: 12px 0 -4px; font-size: 1.3rem; scroll-margin-top: 96px; }
 .formulaire .carte { scroll-margin-top: 96px; }

@@ -87,12 +87,13 @@ async function enregistrer() {
   }
 }
 
-quandPret(charger, PILOTAGE)
+quandPret(charger, PILOTAGE, ['cadrage', 'budget'])
 </script>
 
 <template>
   <section class="conteneur">
-    <AccesRole :roles="PILOTAGE">
+    <AccesRole :roles="PILOTAGE" :espaces="['cadrage', 'budget']">
+      <RetourCampagne espace="budget" />
       <div class="entete-page">
         <h1>Structures</h1>
         <button v-if="edite !== 'nouvelle'" type="button" class="bouton" @click="editer(null)">Ajouter une structure</button>

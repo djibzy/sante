@@ -1,13 +1,13 @@
 <script setup lang="ts">
 import type { LigneBudget, Moyens, Partenariat, Structure } from '~/types/campagnes'
 
-// Les moyens de la campagne : son budget par poste (prévu, engagé, payé) et ses partenariats
+// L'espace Budget, les moyens de la campagne : son budget par poste (prévu, engagé, payé) et ses partenariats
 // (demandé, promis, reçu, prochaine action, contrepartie). Des montants déclarés, en FCFA :
 // l'outil ne paie rien et n'encaisse rien. Réservé au pilotage.
 const { reference, campagne, chargerCampagne } = useCampagne()
-useSeoMeta({ title: 'Moyens', robots: 'noindex' })
+useSeoMeta({ title: 'Budget', robots: 'noindex' })
 const { appeler } = useApiCampagnes()
-const { quandPret } = useMoi()
+const { quandPret, ouvre } = useMoi()
 const moyens = ref<Moyens | null>(null)
 const structures = ref<Structure[]>([])
 const erreur = ref('')
@@ -115,6 +115,7 @@ quandPret(() => Promise.all([chargerCampagne(), charger()]), PILOTAGE)
       <div v-if="erreur" class="alerte alerte-erreur" role="alert">{{ erreur }}</div>
       <div v-if="message" class="alerte alerte-succes" role="status">{{ message }}</div>
 
+      <ATraiter espace="budget" />
       <template v-if="moyens">
         <p class="rappel">{{ moyens.note }}</p>
         <div class="tuiles">
@@ -126,7 +127,7 @@ quandPret(() => Promise.all([chargerCampagne(), charger()]), PILOTAGE)
         </div>
 
         <div class="entete-page section">
-          <h2>Budget</h2>
+          <h2>Dépenses</h2>
           <button v-if="modifiable && editePoste !== 'nouveau'" type="button" class="bouton" @click="editerPoste(null)">Ajouter un poste</button>
         </div>
         <form v-if="editePoste" class="carte fiche" @submit.prevent="enregistrerPoste">
@@ -175,8 +176,9 @@ quandPret(() => Promise.all([chargerCampagne(), charger()]), PILOTAGE)
         </div>
         <p v-if="moyens.budget.lignes.length" class="aide">Reste à engager : {{ fcfa(moyens.budget.totaux.reste_a_engager) }} · reste à payer : {{ fcfa(moyens.budget.totaux.reste_a_payer) }}.</p>
 
-        <div class="entete-page section">
+        <div id="partenaires" class="entete-page section">
           <h2>Partenariats</h2>
+          <NuxtLink :to="{ path: '/structures', query: { campagne: reference } }" class="bouton bouton-discret">Structures</NuxtLink>
           <button v-if="modifiable && editeSoutien !== 'nouveau'" type="button" class="bouton" @click="editerSoutien(null)">Noter un partenariat</button>
         </div>
         <form v-if="editeSoutien" class="carte fiche" @submit.prevent="enregistrerSoutien">
@@ -232,6 +234,10 @@ quandPret(() => Promise.all([chargerCampagne(), charger()]), PILOTAGE)
           </article>
         </div>
       </template>
+      <ul class="liens-rubriques">
+        <li><NuxtLink to="/structures" class="carte"><strong>Structures</strong><span class="aide">Les organisations qui soutiennent, et leur contact.</span></NuxtLink></li>
+        <li v-if="ouvre('resultats')"><NuxtLink :to="adresseRubrique(reference, 'bilan')" class="carte"><strong>Bilan détaillé</strong><span class="aide">Ce que l'argent a permis de faire.</span></NuxtLink></li>
+      </ul>
     </AccesRole>
   </div>
 </template>

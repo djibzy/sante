@@ -33,7 +33,7 @@ async function enregistrer(cadrage: Cadrage) {
       method: 'PATCH', body: corpsCadrage(cadrage, campagne.value.revision),
     })
     oublier(reprise.value)
-    await navigateTo(adressePage(reference.value, 'preparation'))
+    await navigateTo(adressePage(reference.value, 'cadrage'))
   } catch (e) {
     erreur.value = messageApi(e)
     if (estConflit(e)) {
@@ -52,12 +52,11 @@ async function enregistrer(cadrage: Cadrage) {
 <template>
   <div class="rubrique etroite">
     <AccesRole :roles="PILOTAGE">
-      <h2>Modifier le cadrage</h2>
       <p v-if="$route.query.copie" class="alerte alerte-succes" role="status">Copie de {{ $route.query.copie }} créée, en brouillon. Donnez-lui son nom et ses dates ; ses activités et ses textes sont à dater et à valider de nouveau.</p>
       <div v-if="erreur" class="alerte alerte-erreur" role="alert">{{ erreur }}</div>
       <p v-if="campagne && !campagne.ouverte" class="alerte alerte-info" role="note">Cette campagne est clôturée : son cadrage ne se modifie plus.</p>
       <FormulaireCadrage v-else-if="initial" :initial="initial" :structures="structures" libelle="Enregistrer le cadrage" :envoi="envoi" :reprise="reprise" @enregistrer="enregistrer">
-        <NuxtLink :to="adressePage(reference, 'preparation')" class="bouton bouton-discret">Annuler</NuxtLink>
+        <NuxtLink :to="adressePage(reference, 'cadrage')" class="bouton bouton-discret">Annuler</NuxtLink>
       </FormulaireCadrage>
       <!-- L'identité se règle aussi une fois la campagne clôturée : les attestations se remettent après. -->
       <FormulaireIdentite v-if="campagne && campagne.cycle !== 'archivee'" id="identite" :campagne="campagne" @enregistree="c => campagne = c" />

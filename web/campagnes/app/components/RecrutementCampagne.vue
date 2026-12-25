@@ -31,9 +31,8 @@ async function recruter(ouvrir: boolean) {
   erreur.value = message.value = ''
   envoi.value = true
   try {
-    campagne.value = await appeler<Campagne>(`/api/v1/campagnes/${reference.value}`, {
-      method: 'PATCH',
-      body: corpsCadrage({ ...cadrageDe(campagne.value), recrutement_ouvert: ouvrir }, campagne.value.revision),
+    campagne.value = await appeler<Campagne>(`/api/v1/campagnes/${reference.value}/recrutement`, {
+      method: 'PUT', body: { ouvert: ouvrir, revision_attendue: campagne.value.revision },
     })
     message.value = ouvrir ? 'Le recrutement est ouvert : partagez le lien d\'inscription.' : 'Le recrutement est fermé.'
   } catch (e) {

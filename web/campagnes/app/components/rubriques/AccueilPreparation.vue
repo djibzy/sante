@@ -2,12 +2,12 @@
 import type { RouteLocationRaw } from 'vue-router'
 import type { Campagne, Cycle, PointDuJour } from '~/types/campagnes'
 
-// Préparer : les étapes, chacune avec son état et son bouton, puis les accords et le lancement.
+// L'espace Cadrage : ce qui attend, les étapes, chacune avec son état et son bouton, puis les accords et le lancement.
 // Passer à « Prête » ou « En cours » exige tous les prérequis ; après, cette page sert peu.
 const { reference, campagne, chargerCampagne } = useCampagne()
-useSeoMeta({ title: 'Préparer' })
+useSeoMeta({ title: 'Cadrage' })
 const { appeler } = useApiCampagnes()
-const { quandPret, pilote, moi } = useMoi()
+const { quandPret, pilote, moi, ouvre } = useMoi()
 // Le propriétaire seul supprime définitivement une campagne qui a servi, en retapant sa référence.
 const proprietaire = computed(() => moi.value?.role === 'proprietaire')
 const suppressionOuverte = ref(false)
@@ -60,17 +60,17 @@ const etapes = computed<Etape[]>(() => {
     return { nom, lien, etat: !suivi ? '' : reste.length ? 'manque' : 'fait', aide: reste.length ? `Il manque : ${reste.map(r => r.libelle.toLowerCase()).join(' ; ')}.` : aide }
   }
   const libre = (r: Rubrique, aide: string): Etape => ({ nom: RUBRIQUES[r].nom, lien: vers(r), etat: '', aide })
-  const aValider = point.value?.contenus.a_valider ?? 0
+  const aValider = point.value?.contenus?.a_valider ?? 0
   return [
     ...(pilote.value && c.ouverte ? [etape('Cadrage', ['cadrage', 'dates', 'canaux'], vers('cadrage'), 'Objectif, public, dates, canaux, logo, couleur et mot-dièse.')] : []),
     ...(pilote.value
       ? [{ ...libre('textes', aValider ? `${aValider} à valider.` : 'Les messages, leurs versions et leur relecture.'), etat: aValider ? 'manque' as const : '' as const }]
       : []),
-    ...(c.mode !== 'digitale' ? [etape('Activités de terrain', ['lieux'], vers('activites'), 'Les séances, leurs lieux et leurs horaires.')] : []),
+    ...(c.mode !== 'digitale' && ouvre('benevoles') ? [etape('Activités de terrain', ['lieux'], vers('activites'), 'Dans l\'espace Bénévoles : les séances, leurs lieux et leurs horaires.')] : []),
     libre('plan', 'Qui fait quoi, pour quand, et les risques.'),
     libre('fichiers', 'Vidéos, affiches, sons et documents, rangés par réseau et par jour.'),
     libre('bibliotheque', 'Ce que bénévoles et partenaires peuvent lire et télécharger.'),
-    ...(pilote.value ? [libre('moyens', 'Le budget, les soutiens promis et reçus.')] : []),
+    ...(ouvre('budget') ? [{ nom: 'Budget et partenaires', lien: adressePage(reference.value, 'budget'), etat: '' as const, aide: 'Dans l\'espace Budget : ce qui est prévu, promis et reçu.' }] : []),
   ]
 })
 
@@ -175,7 +175,8 @@ quandPret(async () => {
       <div v-if="message" class="alerte alerte-succes" role="status">{{ message }}</div>
 
       <template v-if="campagne">
-        <h2 class="titre">Préparer la campagne</h2>
+        <ATraiter espace="cadrage" />
+        <h2 class="titre">Les étapes</h2>
         <ol class="etapes">
           <li v-for="e in etapes" :key="e.nom" class="carte">
             <span class="marque" :class="{ fait: e.etat === 'fait', manque: e.etat === 'manque' }" aria-hidden="true">{{ e.etat === 'fait' ? '✓' : e.etat === 'manque' ? '!' : '·' }}</span>
@@ -243,21 +244,7 @@ quandPret(async () => {
 
         <details class="carte volet" :open="!pilote">
           <summary>Le cadrage en bref</summary>
-          <dl class="definitions">
-            <div v-if="campagne.theme"><dt>Thème</dt><dd>{{ campagne.theme }}</dd></div>
-            <div><dt>Mode</dt><dd>{{ campagne.mode === 'mixte' ? 'Terrain et digital' : campagne.mode === 'physique' ? 'Terrain' : 'Digital' }}</dd></div>
-            <div><dt>Objectif</dt><dd>{{ campagne.objectif || 'À préciser' }}</dd></div>
-            <div><dt>Changement attendu</dt><dd>{{ campagne.changement || 'À préciser' }}</dd></div>
-            <div><dt>Public visé</dt><dd>{{ campagne.public || 'À préciser' }}<template v-if="campagne.taille_audience"> (environ {{ nombre(campagne.taille_audience) }})</template></dd></div>
-            <div v-if="campagne.mode !== 'digitale'"><dt>Lieux de terrain</dt><dd>{{ campagne.lieux || 'À préciser' }}</dd></div>
-            <div v-if="campagne.mode !== 'physique'"><dt>Canaux</dt><dd>{{ campagne.canaux.join(', ') || 'À préciser' }}</dd></div>
-            <div v-if="campagne.langues"><dt>Langues</dt><dd>{{ campagne.langues }}</dd></div>
-            <div v-if="campagne.constat"><dt>Situation de départ</dt><dd>{{ campagne.constat }}<template v-if="campagne.sources_constat"> ({{ campagne.sources_constat }})</template></dd></div>
-            <div v-if="campagne.structure"><dt>Structure</dt><dd>{{ campagne.structure.nom }}</dd></div>
-            <div><dt>Relecture par un professionnel</dt><dd>{{ campagne.relecture_clinique_requise ? 'Exigée' : 'Non exigée' }}</dd></div>
-            <div v-if="campagne.conservation_jusqu_au"><dt>Données nominatives modifiables jusqu'au</dt><dd>{{ formaterDate(campagne.conservation_jusqu_au) }}</dd></div>
-            <div v-if="pilote"><dt>Espace partenaire</dt><dd>{{ campagne.portail_partenaire ? 'Ouvert' : 'Fermé' }}<template v-if="campagne.objectif_partenaire"> · {{ campagne.objectif_partenaire }}</template></dd></div>
-          </dl>
+          <CadrageEnBref :campagne="campagne" />
         </details>
 
         <div v-if="pilote" class="carte fiche">

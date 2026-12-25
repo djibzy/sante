@@ -25,6 +25,7 @@ from campagnes.referentiel import (
     LIBELLES_ROLE,
     ROLES_LOCAUX,
     Disponibilite,
+    Espace,
     Role,
     StatutDemande,
     StatutMembre,
@@ -94,6 +95,8 @@ async def moi(
         "toutes_campagnes": ctx.toutes_campagnes,
         "campagnes": references,
         "gere_les_acces": ctx.gere_les_acces,
+        # Les espaces qui s'ouvrent à lui dans une campagne, dans l'ordre des écrans.
+        "espaces": [e for e in Espace if ctx.ouvre(e)],
         # Membre de l'équipe lié à sa propre fiche : il a aussi l'espace du bénévole.
         "casquette_benevole": ctx.casquette_benevole,
         "editeur_annuaire": editeur is not None and editeur == ctx.compte_id,
@@ -380,6 +383,18 @@ async def _habiliter(
         raise invalide("Choisissez au moins une campagne, ou toutes les campagnes.")
     if habilitation.expire_le and habilitation.expire_le <= horloge.maintenant():
         raise invalide("L'échéance doit être dans le futur.")
+    if habilitation.espaces and habilitation.role != Role.DIRECTION:
+        raise invalide("Seul un membre de la direction se limite à certains espaces.")
+    # Les cinq espaces, c'est la direction entière : rien à limiter.
+    espaces = [e for e in Espace if e in habilitation.espaces]
+    if len(espaces) == len(Espace):
+        espaces = []
+    if (
+        espaces
+        and Espace.BENEVOLES not in espaces
+        and compte_id == await acces.editeur_annuaire(session)
+    ):
+        raise conflit("Ce membre tient l'annuaire : gardez-lui l'espace Bénévoles.")
     structure_id = profil_id = None
     if habilitation.role == Role.PARTENAIRE:
         if habilitation.structure_id is None or habilitation.profil_id is not None:
@@ -413,6 +428,7 @@ async def _habiliter(
     membre.toutes_campagnes = habilitation.toutes_campagnes
     membre.campagnes = [] if habilitation.toutes_campagnes else campagnes
     membre.structure_id, membre.profil_id = structure_id, profil_id
+    membre.espaces = [e.value for e in espaces]
     membre.statut = StatutMembre.ACTIF
     membre.expire_le = habilitation.expire_le
     await session.flush()
@@ -441,6 +457,7 @@ def _details(membre: Membre) -> dict[str, Any]:
         "role_donne": membre.role,
         "toutes_campagnes": membre.toutes_campagnes,
         "campagnes": sorted(c.reference for c in membre.campagnes),
+        "espaces": list(membre.espaces),
     }
 
 
@@ -798,6 +815,8 @@ async def nommer_l_editeur(
         expire = membre.expire_le and membre.expire_le <= horloge.maintenant()
         if membre.statut != StatutMembre.ACTIF or expire or membre.role not in COORDINATION:
             raise invalide("Le responsable de l'annuaire a un accès actif de coordination.")
+        if membre.espaces and Espace.BENEVOLES not in membre.espaces:
+            raise invalide("Ce membre n'a pas l'espace Bénévoles : donnez-le-lui d'abord.")
         compte_id, nom = membre.compte_id, membre.nom
     reglage = await session.get(Reglage, acces.EDITEUR, with_for_update=True)
     ancien = reglage.valeur.get("compte_id", "") if reglage else ""

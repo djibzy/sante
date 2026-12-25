@@ -153,7 +153,6 @@ quandPret(async () => {
 <template>
   <div class="rubrique">
     <AccesRole :roles="COORDINATION">
-      <h2>Équipe et présences</h2>
       <p class="rappel">Pour une formation ou une séance : confier la même mission à toute une équipe, imprimer la feuille de présence, puis noter d'un coup qui était là.</p>
       <div v-if="erreur" class="alerte alerte-erreur" role="alert">{{ erreur }}</div>
       <div v-if="message" class="alerte alerte-succes" role="status">{{ message }}</div>

@@ -1,10 +1,10 @@
 <script setup lang="ts">
 import type { Plan, TableauDigital } from '~/types/campagnes'
 
-// Publier : le formulaire d'abord, prêt à remplir (le kit, le message, les réseaux), puis ce qui
+// L'espace Publications : le formulaire d'abord, prêt à remplir (le kit, le message, les réseaux), puis ce qui
 // est ouvert, programmé ou à reprendre. Le calendrier complet et les cibles sont une rubrique.
 const { reference, campagne, chargerCampagne } = useCampagne()
-useSeoMeta({ title: 'Publier' })
+useSeoMeta({ title: 'Publications' })
 const { appeler } = useApiCampagnes()
 const { quandPret, pilote } = useMoi()
 const tableau = ref<TableauDigital | null>(null)
@@ -82,9 +82,9 @@ quandPret(async () => {
 
       <template v-if="digital && tableau">
         <template v-if="pilote && campagne?.ouverte">
-          <div class="entete-page">
+          <div id="publier" class="entete-page">
             <h2>Nouvelle publication</h2>
-            <a href="#prevu" class="vers-prevu">{{ ouvertes.length }} ouverte{{ ouvertes.length > 1 ? 's' : '' }}, {{ nombreAVenir }} programmée{{ nombreAVenir > 1 ? 's' : '' }} ↓</a>
+            <a v-if="ouvertes.length || nombreAVenir" href="#prevu" class="vers-prevu">{{ ouvertes.length }} ouverte{{ ouvertes.length > 1 ? 's' : '' }}, {{ nombreAVenir }} programmée{{ nombreAVenir > 1 ? 's' : '' }} ↓</a>
           </div>
           <FormulairePublication
             :reference="reference" :debut="campagne.debut_le" :fin="campagne.fin_le"
@@ -94,9 +94,10 @@ quandPret(async () => {
         </template>
         <p v-else-if="campagne && !campagne.ouverte" class="alerte alerte-info" role="note">Cette campagne est clôturée : plus de nouvelle mission.</p>
 
+        <ATraiter espace="publications" class="attente" />
+        <RubriquesEspace espace="publications" />
         <div id="prevu" class="entete-page prevu">
           <h2>Ce qui est prévu</h2>
-          <NuxtLink :to="adresseRubrique(reference, 'calendrier')" class="bouton bouton-secondaire bouton-petit">Calendrier et cibles</NuxtLink>
         </div>
         <section class="bloc" aria-labelledby="titre-ouvertes">
           <h3 id="titre-ouvertes">Ouvertes maintenant</h3>
@@ -138,6 +139,7 @@ quandPret(async () => {
         </section>
       </template>
 
+      <p v-if="campagne && !digital" class="alerte alerte-info" role="note">Cette campagne est de terrain seulement : elle n'a pas de publications.</p>
       <p v-if="!tableau && !erreur && digital" class="aide" role="status">Chargement…</p>
     </AccesRole>
   </div>
@@ -145,6 +147,7 @@ quandPret(async () => {
 
 <style scoped>
 h2 { margin: 0; font-size: 1.25rem; }
+.attente { margin-top: 24px; }
 .vers-prevu { font-weight: 600; }
 .prevu { margin-top: 28px; scroll-margin-top: 80px; }
 .bloc { margin-bottom: 20px; }

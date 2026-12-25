@@ -62,12 +62,12 @@ function proposition(d: Demande): Habilitation {
     role: ROLE_PAR_TYPE[d.type], toutes_campagnes: false,
     // La campagne que la personne a nommée ; sinon la seule ouverte.
     campagnes: d.campagne ? [d.campagne.reference] : ouvertes.length === 1 ? [ouvertes[0]!.reference] : [],
-    structure_id: null, profil_id: null, expire_le: null,
+    structure_id: null, profil_id: null, expire_le: null, espaces: [],
   }
 }
 const actuelle = (m: Membre): Habilitation => ({
   role: m.role, toutes_campagnes: m.toutes_campagnes, campagnes: [...m.campagnes],
-  structure_id: m.structure?.id ?? null, profil_id: m.profil_id, expire_le: m.expire_le,
+  structure_id: m.structure?.id ?? null, profil_id: m.profil_id, expire_le: m.expire_le, espaces: m.espaces,
 })
 
 function filtresDemandes(apres?: string) {
@@ -240,6 +240,7 @@ watch([statut, filtreCampagne], charger)
 <template>
   <section class="conteneur">
     <AccesRole :roles="PILOTAGE">
+      <RetourCampagne espace="benevoles" />
       <h1>Accès</h1>
       <p v-if="moi && !moi.gere_les_acces" class="alerte alerte-info" role="note">
         Les accès sont gérés par le propriétaire ou par une direction habilitée sur toutes les campagnes.
@@ -383,7 +384,7 @@ watch([statut, filtreCampagne], charger)
                 <h2>{{ m.nom }}</h2>
                 <span class="pastille" :class="m.statut === 'actif' && !m.expire ? '' : 'pastille-attente'">{{ m.statut !== 'actif' ? 'Retiré' : m.expire ? 'Expiré' : m.libelle_role }}</span>
               </header>
-              <p>{{ m.libelle_role }} · {{ perimetre(m) }}<template v-if="m.structure"> · {{ m.structure.nom }}</template></p>
+              <p>{{ m.libelle_role }} · {{ perimetre(m) }}<template v-if="m.structure"> · {{ m.structure.nom }}</template><template v-if="m.espaces.length"> · seulement : {{ m.espaces.map(e => ESPACES[e].nom).join(', ') }}</template></p>
               <p v-if="m.expire_le" class="aide">Échéance : {{ formaterDate(m.expire_le) }}</p>
               <FormulaireHabilitation
                 v-if="ouverte === m.id" :identifiant="`m-${m.id}`" :initial="actuelle(m)" :campagnes="campagnes"

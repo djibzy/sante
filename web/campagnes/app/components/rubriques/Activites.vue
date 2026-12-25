@@ -32,7 +32,7 @@ const COMPTES = {
 }
 const VIDE = {
   titre: '', nature: 'terrain' as NatureActivite, jour: '', heure_debut: '', heure_fin: '', lieu: '', responsable: '',
-  prevu: null as number | null, observe: null as Comptage, preuve: '', statut: 'a_preparer',
+  prevu: null as number | null, places: null as number | null, observe: null as Comptage, preuve: '', statut: 'a_preparer',
   partage_partenaire: false, autorisation: 'sans_objet', materiel: '', secours: '',
 }
 const AUTORISATIONS = [
@@ -115,7 +115,6 @@ quandPret(() => Promise.all([chargerCampagne(), charger()]), COORDINATION)
   <div class="rubrique">
     <AccesRole :roles="COORDINATION">
       <div class="entete-page">
-        <h2>Activités</h2>
         <button v-if="campagne?.ouverte && edite !== 'nouvelle'" type="button" class="bouton" @click="editer(null)">Ajouter une activité</button>
       </div>
       <div v-if="erreur" class="alerte alerte-erreur" role="alert">{{ erreur }}</div>
@@ -136,6 +135,11 @@ quandPret(() => Promise.all([chargerCampagne(), charger()]), COORDINATION)
           <div class="champ large"><label for="lieu">{{ fiche.nature === 'direct' ? 'Canal du direct' : 'Lieu' }}</label><input id="lieu" v-model="fiche.lieu" maxlength="200" :placeholder="fiche.nature === 'direct' ? 'Page Facebook de la campagne' : 'Lycée de Lafiabougou'"></div>
           <div class="champ"><label for="responsable">Responsable sur place</label><input id="responsable" v-model="fiche.responsable" maxlength="120"></div>
           <div class="champ"><label for="prevu">{{ COMPTES[fiche.nature].prevu }}</label><input id="prevu" v-model.number="fiche.prevu" type="number" inputmode="numeric" min="0" max="1000000"></div>
+          <div class="champ">
+            <label for="places">Bénévoles cherchés</label>
+            <input id="places" v-model.number="fiche.places" type="number" inputmode="numeric" min="1" max="500" placeholder="Aucun : je confie les missions">
+            <span class="aide">Un nombre propose la mission aux bénévoles : ils s'inscrivent eux-mêmes, jusqu'à ce nombre.</span>
+          </div>
           <div class="champ">
             <label for="statut">État</label>
             <select id="statut" v-model="fiche.statut"><option v-for="s in STATUTS" :key="s.cle" :value="s.cle">{{ s.libelle }}</option></select>
@@ -182,6 +186,7 @@ quandPret(() => Promise.all([chargerCampagne(), charger()]), COORDINATION)
           <p class="aide">
             <template v-if="a.responsable">Responsable : {{ a.responsable }} · </template>
             Prévu : {{ a.prevu === null ? '–' : nombre(a.prevu) }} · Observé : {{ lireComptage(a.observe) }}
+            <template v-if="a.places"> · {{ a.places }} bénévole{{ a.places > 1 ? 's' : '' }} cherché{{ a.places > 1 ? 's' : '' }}</template>
             <template v-if="a.preuve"> ({{ a.preuve }})</template>
             <template v-if="a.partage_partenaire"> · visible des partenaires</template>
           </p>

@@ -30,6 +30,26 @@ COORDINATION = (Role.PROPRIETAIRE, Role.DIRECTION, Role.RESPONSABLE)
 DOUBLE_CASQUETTE = (Role.DIRECTION, Role.RESPONSABLE)
 
 
+class Espace(StrEnum):
+    """Les espaces de travail d'une campagne. Un membre de la direction les a tous, ou seulement
+    ceux qu'on lui a donnés (un trésorier : le budget)."""
+
+    CADRAGE = "cadrage"
+    PUBLICATIONS = "publications"
+    BENEVOLES = "benevoles"
+    BUDGET = "budget"
+    RESULTATS = "resultats"
+
+
+LIBELLES_ESPACE = {
+    Espace.CADRAGE: "Cadrage",
+    Espace.PUBLICATIONS: "Publications",
+    Espace.BENEVOLES: "Bénévoles",
+    Espace.BUDGET: "Budget",
+    Espace.RESULTATS: "Résultats",
+}
+
+
 class Mode(StrEnum):
     PHYSIQUE = "physique"
     DIGITALE = "digitale"
@@ -737,6 +757,7 @@ LIBELLES_JOURNAL = {
     "activite.modifiee": "Activité modifiée",
     "activite.supprimee": "Activité supprimée",
     "affectation.annulee": "Mission annulée",
+    "affectation.inscription": "Inscription d'un bénévole à une activité",
     "affectation.creee": "Mission confiée",
     "affectation.lot": "Missions confiées à une équipe",
     "affectation.modifiee": "Mission modifiée",
@@ -761,6 +782,7 @@ LIBELLES_JOURNAL = {
     "campagne.evaluee": "Évaluation enregistrée",
     "campagne.exportee": "Campagne exportée (archive ZIP)",
     "campagne.modifiee": "Cadrage modifié",
+    "campagne.recrutement": "Recrutement ouvert ou fermé",
     "campagne.nominatif_efface": "Données nominatives effacées (fin de conservation)",
     "campagne.supprimee": "Campagne supprimée",
     "campagne.supprimee_definitivement": "Campagne supprimée définitivement (bénévoles gardés)",

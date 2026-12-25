@@ -19,7 +19,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
-from campagnes import horloge
+from campagnes import droits, horloge
 from campagnes.config import ROLE_PROPRIETAIRE, ParametresCampagnes
 from campagnes.models import Campagne, JournalAudit, Membre, Profil, Reglage
 from campagnes.referentiel import (
@@ -27,7 +27,9 @@ from campagnes.referentiel import (
     DOUBLE_CASQUETTE,
     FERMEES,
     LIBELLES_ROLE,
+    PILOTAGE,
     Cycle,
+    Espace,
     Role,
     StatutDemande,
     StatutMembre,
@@ -52,6 +54,7 @@ class Contexte:
     structure_id: UUID | None = None
     profil_id: UUID | None = None
     telephone: str = ""  # celui du compte, lu dans son jeton
+    espaces: frozenset[Espace] = frozenset()  # direction limitée à ces espaces ; vide : tous
     second_facteur: bool = False  # la session a été ouverte avec le second code de connexion
 
     def a(self, *roles: Role) -> bool:
@@ -61,6 +64,19 @@ class Contexte:
         return self.toutes_campagnes or campagne_id in self.campagnes
 
     @property
+    def limite(self) -> bool:
+        """Un membre de la direction qui n'a que certains espaces (un trésorier, par exemple)."""
+        return self.role == Role.DIRECTION and bool(self.espaces)
+
+    def ouvre(self, espace: Espace) -> bool:
+        """Cet espace est-il à lui ? Le propriétaire et une direction entière les ont tous."""
+        if self.limite:
+            return espace in self.espaces
+        return self.role in PILOTAGE or (
+            self.role == Role.RESPONSABLE and espace == Espace.BENEVOLES
+        )
+
+    @property
     def casquette_benevole(self) -> bool:
         """La direction et le responsable des bénévoles prennent aussi des missions, comme un
         bénévole, sans changer d'accès : leur fiche se crée à leur premier passage."""
@@ -68,9 +84,10 @@ class Contexte:
 
     @property
     def gere_les_acces(self) -> bool:
-        """Le propriétaire, ou une direction habilitée sur toutes les campagnes."""
+        """Le propriétaire, ou une direction entière habilitée sur toutes les campagnes. Un membre
+        limité à certains espaces ne donne aucun accès : il s'ouvrirait lui-même le reste."""
         return self.role == Role.PROPRIETAIRE or (
-            self.role == Role.DIRECTION and self.toutes_campagnes
+            self.role == Role.DIRECTION and self.toutes_campagnes and not self.limite
         )
 
 
@@ -114,6 +131,7 @@ async def contexte_sans_exigence(
         membre.structure_id,
         membre.profil_id,
         principal.telephone,
+        frozenset(Espace(e) for e in membre.espaces),
         principal.second_facteur,
     )
 
@@ -126,9 +144,12 @@ def second_code_manquant(ctx: Contexte, parametres: ParametresCampagnes) -> bool
 
 async def contexte(request: Request, ctx: Contexte = Depends(contexte_sans_exigence)) -> Contexte:
     """Qui appelle, pour agir. Si l'installation l'exige, un rôle de coordination connecté sans
-    second code est refusé partout, sauf sur « moi » et sur ses propres données."""
+    second code est refusé partout, sauf sur « moi » et sur ses propres données. Un membre limité à
+    certains espaces n'appelle que leurs routes (`campagnes.droits`)."""
     if second_code_manquant(ctx, request.app.state.parametres):
         raise refus_second_code()
+    if ctx.limite and not droits.permise(ctx.espaces, request.method, request.scope["route"].path):
+        raise HTTPException(status.HTTP_403_FORBIDDEN, REFUS)
     return ctx
 
 

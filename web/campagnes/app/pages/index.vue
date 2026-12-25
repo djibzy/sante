@@ -8,7 +8,7 @@ useSeoMeta({
   description: 'Préparer une campagne de sensibilisation, mobiliser des bénévoles, travailler avec des partenaires et mesurer ce qui a été fait, sans aucune donnée de santé.',
 })
 const { appeler } = useApiCampagnes()
-const { moi, pret, charger, coordonne, utilisateur } = useMoi()
+const { moi, pret, charger, coordonne, utilisateur, ouvre } = useMoi()
 const campagnes = ref<CampagneResume[] | null>(null)
 const demandes = ref<number | null>(null) // demandes en attente
 const erreur = ref('')
@@ -34,6 +34,10 @@ async function ouvrir() {
         ? appeler<PageDemandes>('/api/v1/admin/demandes', { query: { statut: 'en_attente', limite: 1 } })
         : null,
     ])
+    // Une seule campagne, et rien d'autre à gérer : on y entre directement.
+    const seule = liste.filter(c => !estArchivee(c))
+    if (seule.length === 1 && !moi.value?.gere_les_acces && !(moi.value?.annuaire_sans_editeur && ouvre('benevoles')))
+      return navigateTo(adressePage(seule[0]!.reference), { replace: true })
     campagnes.value = liste
     demandes.value = page?.en_attente ?? null
   } catch (e) {
@@ -78,27 +82,13 @@ watch(() => utilisateur.value?.id, ouvrir)
       </p>
       <!-- Sans le second code exigé, rien ne se charge : le tableau de bord ne s'affiche pas à vide. -->
       <template v-if="!moi.second_facteur_manquant">
-      <div v-if="moi.annuaire_sans_editeur" class="alerte alerte-info" role="note">
+      <div v-if="moi.annuaire_sans_editeur && ouvre('benevoles')" class="alerte alerte-info" role="note">
         <p><strong>Personne ne tient encore l'annuaire des bénévoles.</strong> Un seul compte ajoute et corrige les fiches : c'est ce qui évite que deux personnes s'écrasent.</p>
         <div v-if="moi.role === 'proprietaire'" class="boutons">
           <button type="button" class="bouton bouton-petit" @click="tenirLAnnuaire">Je tiens l'annuaire</button>
           <NuxtLink to="/acces?onglet=annuaire">Nommer quelqu'un d'autre</NuxtLink>
         </div>
         <p v-else>Le propriétaire doit nommer ce responsable avant toute fiche.</p>
-      </div>
-      <div class="tuiles">
-        <NuxtLink to="/campagnes" class="carte tuile">
-          <span class="chiffre">{{ campagnes ? enCours : '…' }}</span>
-          <span>campagne{{ enCours > 1 ? 's' : '' }} en cours<template v-if="rangees"> · {{ rangees }} aux archives</template></span>
-        </NuxtLink>
-        <NuxtLink v-if="moi.gere_les_acces" to="/acces" class="carte tuile">
-          <span class="chiffre">{{ demandes ?? '…' }}</span>
-          <span>demande{{ (demandes ?? 0) > 1 ? 's' : '' }} d'accès à examiner</span>
-        </NuxtLink>
-        <NuxtLink to="/annuaire" class="carte tuile">
-          <span class="chiffre">Bénévoles</span>
-          <span>{{ moi.editeur_annuaire ? 'Vous tenez l\'annuaire' : 'Consulter l\'annuaire' }}</span>
-        </NuxtLink>
       </div>
       <div class="entete-page">
         <h2>Campagnes</h2>
@@ -115,6 +105,20 @@ watch(() => utilisateur.value?.id, ouvrir)
         </NuxtLink>
       </div>
       <p v-if="rangees" class="aide"><NuxtLink :to="{ path: '/campagnes', query: { vue: 'archives' } }">Voir les archives ({{ rangees }})</NuxtLink></p>
+      <div class="tuiles">
+        <NuxtLink to="/campagnes" class="carte tuile">
+          <span class="chiffre">{{ campagnes ? enCours : '…' }}</span>
+          <span>campagne{{ enCours > 1 ? 's' : '' }} en cours<template v-if="rangees"> · {{ rangees }} aux archives</template></span>
+        </NuxtLink>
+        <NuxtLink v-if="moi.gere_les_acces" to="/acces" class="carte tuile">
+          <span class="chiffre">{{ demandes ?? '…' }}</span>
+          <span>demande{{ (demandes ?? 0) > 1 ? 's' : '' }} d'accès à examiner</span>
+        </NuxtLink>
+        <NuxtLink v-if="ouvre('benevoles')" to="/annuaire" class="carte tuile">
+          <span class="chiffre">Bénévoles</span>
+          <span>{{ moi.editeur_annuaire ? 'Vous tenez l\'annuaire' : 'Consulter l\'annuaire' }}</span>
+        </NuxtLink>
+      </div>
       </template>
     </template>
 

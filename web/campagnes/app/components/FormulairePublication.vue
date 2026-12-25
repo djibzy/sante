@@ -585,7 +585,7 @@ const message = computed(() => {
           <template v-else>
             <label class="depot">
               <span class="depot-titre">Ajouter vidéos, affiches, sons ou documents</span>
-              <span class="aide">Plusieurs à la fois, {{ MAX_FICHIERS }} au plus. Chaque fichier est classé tout seul : vertical pour TikTok, les Reels, les stories et le statut ; carré pour les publications Facebook et Instagram. Avec le dossier du jour et son fichier des légendes, chaque publication est rangée avec son texte.</span>
+              <span class="aide">Jusqu'à {{ MAX_FICHIERS }} fichiers, ou tout le dossier du jour : chacun se range tout seul par réseau, avec sa légende.</span>
               <input ref="champFichier" type="file" multiple :accept="ACCEPTES" class="cache" @change="ajouter">
             </label>
             <label class="bouton bouton-secondaire bouton-petit importer-dossier">

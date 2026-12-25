@@ -112,6 +112,7 @@ const lireVues = (v: number, minimum: boolean) => (minimum ? 'au moins ' : '') +
         </div>
         <details>
           <summary>Voir le tableau</summary>
+          <div class="tableau-defilant">
           <table>
             <thead><tr><th>Jour</th><th>Vues</th><th>Réactions, partages, commentaires</th></tr></thead>
             <tbody>
@@ -120,6 +121,7 @@ const lireVues = (v: number, minimum: boolean) => (minimum ? 'au moins ' : '') +
               </tr>
             </tbody>
           </table>
+          </div>
         </details>
       </section>
 
@@ -137,7 +139,8 @@ const lireVues = (v: number, minimum: boolean) => (minimum ? 'au moins ' : '') +
         <section class="carte">
           <h4>Par réseau</h4>
           <p v-if="!stats.reseaux.length" class="aide">Rien à répartir pour le moment.</p>
-          <table v-else>
+          <div v-else class="tableau-defilant">
+          <table>
             <thead><tr><th>Réseau</th><th>Publications</th><th>Vues</th><th>Interactions</th></tr></thead>
             <tbody>
               <tr v-for="r in stats.reseaux" :key="r.reseau">
@@ -145,12 +148,14 @@ const lireVues = (v: number, minimum: boolean) => (minimum ? 'au moins ' : '') +
               </tr>
             </tbody>
           </table>
+          </div>
         </section>
       </div>
 
       <section v-if="stats.totaux.mesures.length" class="carte">
         <h4>Tous les compteurs : déclaré et confirmé</h4>
         <p class="aide">« Confirmé » : ce que l'équipe a relu sur la preuve. Le déclaré peut encore bouger.</p>
+        <div class="tableau-defilant">
         <table>
           <thead><tr><th>Compteur</th><th>Déclaré</th><th>Confirmé</th></tr></thead>
           <tbody>
@@ -159,6 +164,7 @@ const lireVues = (v: number, minimum: boolean) => (minimum ? 'au moins ' : '') +
             </tr>
           </tbody>
         </table>
+        </div>
       </section>
     </template>
   </div>
@@ -186,6 +192,7 @@ h3 { display: flex; align-items: center; gap: 8px; }
 .classement li { margin-bottom: 8px; }
 .classement li span { display: block; }
 table { width: 100%; border-collapse: collapse; }
+/* Trois colonnes au moins : au-delà de l'écran, le tableau défile, jamais la page. */
 th, td { text-align: left; padding: 6px 4px; border-bottom: 1px solid var(--bordure); }
 section.carte { margin-bottom: 10px; }
 </style>
