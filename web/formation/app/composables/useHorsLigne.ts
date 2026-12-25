@@ -59,8 +59,15 @@ export function useHorsLigne() {
   async function installer() {
     if (import.meta.dev || !('serviceWorker' in navigator)) return
     try {
-      await navigator.serviceWorker.register('/sw.js')
-      await navigator.serviceWorker.ready
+      const inscrit = await navigator.serviceWorker.register('/sw.js')
+      const nouveau = inscrit.installing ?? inscrit.waiting
+      if (inscrit.active || !nouveau) return
+      // Prête, ou abandonnée si le réseau a coupé : « ready » n'arriverait alors jamais.
+      await new Promise<void>((fini) => {
+        const voir = () => { if (['activated', 'redundant'].includes(nouveau.state)) fini() }
+        nouveau.addEventListener('statechange', voir)
+        voir()
+      })
     } catch { /* navigateur sans service worker : la page doit rester ouverte */ }
   }
 

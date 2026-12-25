@@ -163,7 +163,8 @@ function precision(s: SerieEtudiant): string {
                   <strong>{{ s.titre }}</strong>
                   <span class="aide">{{ precision(s) }}</span>
                   <template v-if="seGarde(s)">
-                    <NuxtLink v-if="estGarde(s.id)" to="/hors-ligne" class="garde">Gardé hors ligne</NuxtLink>
+                    <!-- « Gardé » ne se dit qu'une fois l'application elle-même sur le téléphone. -->
+                    <NuxtLink v-if="estGarde(s.id) && enGarde !== s.id" to="/hors-ligne" class="garde">Gardé hors ligne</NuxtLink>
                     <button v-else type="button" class="garde" :disabled="!!enGarde" :aria-label="`Garder hors ligne : ${s.titre}`" @click="garderHorsLigne(s)">{{ enGarde === s.id ? 'Un instant…' : 'Garder hors ligne' }}</button>
                     <span v-if="refusGarde.serie === s.id" class="aide danger" role="alert">{{ refusGarde.texte }}</span>
                   </template>
