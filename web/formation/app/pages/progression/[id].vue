@@ -3,11 +3,12 @@ import type { Progression } from '~/types/formation'
 
 useSeoMeta({ title: 'Ma progression', robots: 'noindex' })
 const id = useRoute().params.id as string
-const { appeler } = useApiFormation()
+const { appeler, telecharger } = useApiFormation()
 const p = ref<Progression | null>(null)
-const { erreur, ouvrir } = useActions(async () => {
+const { erreur, envoi, agir, ouvrir } = useActions(async () => {
   p.value = await appeler<Progression>(`/api/v1/promotions/${id}/progression`)
 })
+const attestation = () => agir(() => telecharger(`/api/v1/promotions/${id}/attestation.pdf`, 'attestation-yasal-sante.pdf'))
 const lignes = computed(() => p.value && [
   { nom: 'Exercices terminés', faits: p.value.exercices_faits, total: p.value.exercices_total },
   { nom: 'Quiz passés', faits: p.value.quiz_faits, total: p.value.quiz_total },
@@ -21,8 +22,8 @@ const lignes = computed(() => p.value && [
     <AccesCompte @pret="ouvrir">
       <h1>Ma progression</h1>
       <div v-if="erreur" class="alerte alerte-erreur" role="alert">{{ erreur }}</div>
-      <p v-else-if="!p" class="aide" role="status">Chargement…</p>
-      <template v-else>
+      <p v-if="!p && !erreur" class="aide" role="status">Chargement…</p>
+      <template v-if="p">
         <div class="carte bloc">
           <div v-for="l in lignes" :key="l.nom" class="barre">
             <p><span>{{ l.nom }}</span><strong>{{ l.faits }} sur {{ l.total }}</strong></p>
@@ -38,6 +39,11 @@ const lignes = computed(() => p.value && [
           <div><dt>Exposés présentés</dt><dd>{{ p.exposes_faits }}</dd></div>
           <div><dt>Questions retenues</dt><dd>{{ p.questions_retenues }}</dd></div>
         </dl>
+        <div v-if="p.staffs_suivis || p.exposes_faits" class="carte bloc">
+          <h2>Attestation de participation</h2>
+          <p>Vos staffs présentés et suivis, avec leurs dates. Ce n'est pas un diplôme.</p>
+          <button type="button" class="bouton bouton-secondaire" :disabled="envoi" @click="attestation">Télécharger mon attestation</button>
+        </div>
         <p class="aide">Vous et l'équipe voyez cette page, ainsi que la personne désignée par votre école si elle est abonnée.</p>
       </template>
       <p><NuxtLink to="/espace">Retour à mon espace</NuxtLink></p>

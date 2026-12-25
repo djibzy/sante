@@ -152,7 +152,7 @@ onMounted(async () => {
         </div>
         <button type="submit" class="bouton" :disabled="envoi">Changer mon mot de passe</button>
       </form>
-      <section class="carte" aria-labelledby="titre-second-code">
+      <section id="second-code" class="carte" aria-labelledby="titre-second-code">
         <h2 id="titre-second-code">Second code de connexion</h2>
         <CharteSecondFacteur />
       </section>

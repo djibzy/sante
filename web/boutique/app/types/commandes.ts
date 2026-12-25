@@ -1,5 +1,6 @@
 import type { LignePanier } from '~/composables/usePanier'
 import type { EnTete } from '~/types/catalogue'
+import type { CouleurFil, Ecriture } from '~/utils/broderie'
 import type { CleCarte } from '~/utils/cadeaux'
 
 export type Statut =
@@ -14,6 +15,16 @@ export interface Zone {
   nom: string
   frais: number
   delai_jours: number
+  payee_d_avance?: boolean // hors de Bamako : le colis part une fois payé
+  precisions?: string // où et comment le colis arrive
+}
+
+/** La même zone, vue par l'équipe. */
+export interface ZoneGestion extends Zone {
+  payee_d_avance: boolean
+  precisions: string
+  position: number
+  est_active: boolean
 }
 
 export interface LigneChiffree {
@@ -26,6 +37,12 @@ export interface LigneChiffree {
   prix_unitaire: number | null
   montant: number
   personnalisation: string | null
+  fil?: CouleurFil | null // couleur du fil ; vide : l'atelier choisit
+  ecriture?: Ecriture | null
+  couleur?: string | null
+  couleur_hex?: string | null
+  genre?: string | null
+  image?: string | null // photo de l'article dans la couleur choisie
   logo?: string | null // jeton du logo du client, à broder ou imprimer
   emplacement_logo?: string | null
   prix_logo?: number | null // supplément du logo par pièce, compris dans le prix ; vide : à confirmer
@@ -49,6 +66,9 @@ export interface Chiffrage {
   code_promo: string | null // code accepté
   libelle_promo: string | null
   code_refuse: string | null // pourquoi le code saisi ne s'applique pas
+  carte_cadeau?: number // réglé par la carte cadeau saisie, compris dans le total
+  carte_solde_apres?: number | null // ce qui restera sur la carte
+  carte_refusee?: string | null // pourquoi la carte saisie ne s'applique pas
   total: number
   acompte: number // à régler une fois la commande confirmée, non remboursable
   date_estimee: string
@@ -82,6 +102,8 @@ export interface LigneCommande {
   prix_unitaire: number
   montant: number
   personnalisation: string | null
+  fil?: CouleurFil | null
+  ecriture?: Ecriture | null
   logo?: string | null // logo du client (image lue par l'équipe seulement)
   emplacement_logo?: string | null
   en_tete?: EnTete | null // papeterie : en-tête imprimé
@@ -135,6 +157,9 @@ export interface Commande {
   acompte: number // articles faits à la demande, non remboursable
   acompte_restant: number
   acompte_garde: number // annulée par le client : acompte gardé
+  du_au_client: number // payé au-delà de ce que la boutique garde : à rendre
+  zone_payee_d_avance?: boolean
+  zone_precisions?: string | null
   rembourse: number // déjà rendu au client (déduit du montant payé)
   code_promo: string | null
   date_promise: string | null
@@ -184,7 +209,7 @@ export interface PageCommandes {
 export interface Paiement {
   id: string
   montant: number
-  moyen: 'especes' | 'orange_money' | 'moov_money' | 'mobile_money' | 'virement' | 'cheque'
+  moyen: 'especes' | 'orange_money' | 'moov_money' | 'mobile_money' | 'virement' | 'cheque' | 'carte_cadeau'
   reference: string | null
   encaisse_par: string | null // vide : payé en ligne par le client
   encaisse_le: string
@@ -209,7 +234,6 @@ export interface CommandeGestion extends Commande {
   devis_emis_le: string | null
   paiements: Paiement[]
   remboursements: Remboursement[]
-  du_au_client: number // payé au-delà de ce que la boutique garde : à rendre
   historique_complet: (Evenement & { visible_client: boolean })[]
   passages_possibles: Statut[]
   confiee_a?: { id: string, nom: string, libelle: string } | null // partenaire ou membre de l'équipe

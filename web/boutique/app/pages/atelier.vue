@@ -116,6 +116,7 @@ onBeforeUnmount(() => clearInterval(minuterie))
           </div>
           <p class="quoi"><span class="quantite">{{ o.quantite }} ×</span> {{ o.libelle }}</p>
           <p v-if="o.personnalisation" class="texte-a-broder">« {{ o.personnalisation }} »</p>
+          <p v-if="o.finition" class="finition">{{ o.finition }}</p>
           <div v-if="o.logo" class="logo-a-broder">
             <ImageDuFil :chemin="`/api/v1/atelier/ordres/${o.id}/logo`" :description="`Logo du client, ${o.logo}`" class="image-logo" />
             <span>Logo du client : <strong>{{ o.logo }}</strong></span>
@@ -137,6 +138,7 @@ onBeforeUnmount(() => clearInterval(minuterie))
 </template>
 
 <style scoped>
+.ordre .finition { margin: 0; font-weight: 650; }
 .outils { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; margin: 0 0 12px; }
 .outils .aide { margin: 0; }
 .atelier { padding-top: 20px; }

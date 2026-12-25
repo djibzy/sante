@@ -6,10 +6,11 @@ const id = useRoute().params.id as string
 const { appeler } = useApiFormation()
 const classement = ref<Classement | null>(null)
 const erreur = ref('')
+const mois = ref('') // vide : toute l'année
 
 async function charger() {
   try {
-    classement.value = await appeler<Classement>(`/api/v1/promotions/${id}/classement`)
+    classement.value = await appeler<Classement>(`/api/v1/promotions/${id}/classement`, { query: mois.value ? { mois: mois.value } : {} })
   } catch (e) {
     erreur.value = messageErreur(e)
   }
@@ -24,6 +25,11 @@ async function charger() {
       <p v-else-if="!classement" class="aide" role="status">Chargement…</p>
       <p v-else-if="!classement.lignes.length">Le classement s'ouvrira à la fermeture du premier quiz.</p>
       <template v-else>
+        <div v-if="classement.mois_disponibles.length > 1" class="champ mois">
+          <label for="mois">Période</label>
+          <select id="mois" v-model="mois" @change="charger"><option value="">Toute l'année</option><option v-for="m in classement.mois_disponibles" :key="m" :value="m">{{ nomMois(m) }}</option></select>
+          <span class="aide">Chaque mois, tout le monde repart de zéro.</span>
+        </div>
         <p class="aide">
           Total des points sur {{ classement.quiz_comptes }} quiz fermé{{ classement.quiz_comptes > 1 ? 's' : '' }}. À égalité, le plus rapide passe devant.
         </p>
@@ -47,6 +53,7 @@ async function charger() {
 </template>
 
 <style scoped>
+.mois { max-width: 280px; }
 .carte { padding: 4px 12px; }
 .vous { background: var(--primaire-clair); font-weight: 650; }
 .retour { margin-top: 16px; }

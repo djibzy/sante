@@ -30,8 +30,10 @@ useSeoMeta({ title: 'Politique de confidentialité', description: 'Les données 
       <thead><tr><th scope="col">Données</th><th scope="col">Pour quoi faire</th></tr></thead>
       <tbody>
         <tr><td>Compte : nom, numéro de téléphone, langue, mot de passe (gardé sous forme d'empreinte, jamais en clair)</td><td>Vous connecter, retrouver vos commandes, appliquer le prix professionnel</td></tr>
-        <tr><td>Commande ou devis : nom, téléphone, adresse de livraison, établissement, courriel (facultatif), articles, textes à broder, précisions</td><td>Préparer, fabriquer, livrer et facturer ; vous appeler pour confirmer</td></tr>
+        <tr><td>Commande ou devis : nom, téléphone, adresse de livraison, établissement, courriel (facultatif), articles, textes à broder, fil et écriture, précisions</td><td>Préparer, fabriquer, livrer et facturer ; vous appeler pour confirmer</td></tr>
         <tr><td>Cadeau : nom de la personne qui reçoit, son téléphone (facultatif), texte de la carte, donnés par l'acheteur</td><td>Imprimer la carte et remettre le cadeau, rien d'autre ; effacés avec la commande</td></tr>
+        <tr><td>Carte cadeau : nom de l'acheteur et de la personne qui la reçoit (facultatif), montant, solde</td><td>Vendre la carte et la reconnaître au moment de payer</td></tr>
+        <tr><td>Parrainage : votre code, les commandes passées avec lui</td><td>Donner la réduction promise à chacun</td></tr>
         <tr><td>Paiements : montant, moyen, référence de la transaction</td><td>Suivre ce qui est payé et ce qui reste dû</td></tr>
         <tr><td>Avis : note, texte, prénom et initiale du nom</td><td>Aider les autres clients, après relecture</td></tr>
         <tr><td>Adresse IP, dans le journal de sécurité</td><td>Détecter les abus et les intrusions</td></tr>
@@ -79,7 +81,13 @@ useSeoMeta({ title: 'Politique de confidentialité', description: 'Les données 
       Un seul cookie, réservé à votre connexion (illisible par les pages du site). Le panier, la carte d'un cadeau, les
       favoris, les liens de suivi et le catalogue enregistré pour le mode hors ligne restent dans
       la mémoire de votre navigateur ; vous pouvez les effacer à tout moment depuis ses réglages.
-      Aucun cookie publicitaire ni de mesure d'audience.
+      Aucun cookie publicitaire ni de mesure d'audience. Si vous avez un compte, vos favoris y sont aussi
+      gardés, pour vous suivre d'un appareil à l'autre.
+    </p>
+    <p>
+      Nous comptons combien de fois chaque page est ouverte et où les visites s'arrêtent, pour
+      améliorer la boutique. Seul un total par jour est gardé : ni votre adresse, ni votre appareil,
+      ni votre compte. Nous ne pouvons donc pas savoir qui a vu quoi.
     </p>
 
     <h2>Vos droits</h2>

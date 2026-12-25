@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import type { Equipe, Membre } from '~/types/equipe'
+import type { CouleurFil, Ecriture } from '~/utils/broderie'
 import type { ClientDeLaCommande, CommandeGestion, Livreur, Paiement, Statut } from '~/types/commandes'
 import type { ProduitGestion } from '~/types/gestion'
 import { classeStatut } from '~/types/commandes'
@@ -17,14 +18,43 @@ const base = `/api/v1/admin/commandes/${reference}`
 // Le fil se relit quand la commande change (étape franchie, paiement, remboursement).
 const fil = ref<{ charger: () => Promise<void> } | null>(null)
 watch(commande, (nouvelle, ancienne) => {
+  whatsapp.texte = '' // l'étape a pu changer : le message se prépare à nouveau
   if (nouvelle && ancienne) void fil.value?.charger()
 })
 
 const MOYENS: Record<Paiement['moyen'], string> = {
   especes: 'Espèces', orange_money: 'Orange Money', moov_money: 'Moov Money', mobile_money: 'Paiement mobile', virement: 'Virement', cheque: 'Chèque',
+  carte_cadeau: 'Carte cadeau',
 }
-// « Paiement mobile » : réservé aux paiements faits en ligne par le client.
-const MOYENS_EQUIPE = Object.fromEntries(Object.entries(MOYENS).filter(([cle]) => cle !== 'mobile_money'))
+// « Paiement mobile » : réservé aux paiements faits en ligne par le client. Une carte cadeau
+// s'encaisse avec son code.
+const MOYENS_EQUIPE = Object.fromEntries(Object.entries(MOYENS).filter(([cle]) => !['mobile_money', 'carte_cadeau'].includes(cle)))
+// Une carte cadeau ne se change pas en espèces : sa part se remet sur la carte.
+const parCarte = computed(() => {
+  const c = commande.value
+  if (!c) return 0
+  const somme = (liste: { moyen: string, montant: number }[]) => liste.filter(p => p.moyen === 'carte_cadeau').reduce((t, p) => t + p.montant, 0)
+  return somme(c.paiements) - somme(c.remboursements)
+})
+const codeCarte = ref('')
+async function encaisserLaCarte() {
+  if (await executer('/carte-cadeau', 'POST', { code: codeCarte.value })) codeCarte.value = ''
+}
+
+// Message prêt à envoyer, avec un lien de suivi neuf : l'équipe le relit puis l'envoie elle-même.
+const whatsapp = reactive({ numero: '', texte: '' })
+async function preparerWhatsapp() {
+  envoi.value = true
+  erreur.value = ''
+  try {
+    Object.assign(whatsapp, await appeler<{ numero: string, texte: string }>(`${base}/whatsapp`, { method: 'POST' }))
+  } catch (e) {
+    erreur.value = messageErreur(e)
+  } finally {
+    envoi.value = false
+  }
+}
+const envoiWhatsapp = computed(() => `https://wa.me/${whatsapp.numero}?text=${encodeURIComponent(whatsapp.texte)}`)
 
 // Confirmer une commande avec des articles faits à la demande la met en attente de l'acompte.
 const acompteDemande = computed(() => {
@@ -79,6 +109,8 @@ interface LigneEditee {
   quantite: number
   prix_unitaire: number
   personnalisation: string | null
+  fil?: CouleurFil | null
+  ecriture?: Ecriture | null
   logo?: string | null
   emplacement_logo?: string | null
 }
@@ -96,6 +128,8 @@ interface LigneCorrigee {
   quantite: number
   prix_unitaire: number | null
   personnalisation: string | null
+  fil?: CouleurFil | null
+  ecriture?: Ecriture | null
   logo?: string | null
   emplacement_logo?: string | null
 }
@@ -119,7 +153,7 @@ async function ouvrirArticles() {
   }
   articles.lignes = c.lignes.map(l => ({
     produit_id: l.produit_id, variante_id: l.variante_id, libelle: l.libelle, quantite: l.quantite,
-    prix_unitaire: l.prix_unitaire, personnalisation: l.personnalisation,
+    prix_unitaire: l.prix_unitaire, personnalisation: l.personnalisation, fil: l.fil ?? null, ecriture: l.ecriture ?? null,
     logo: l.logo ?? null, emplacement_logo: l.emplacement_logo ?? null,
   }))
   articles.prevenir = true
@@ -148,6 +182,7 @@ async function enregistrerArticles() {
     lignes: articles.lignes.map(l => ({
       produit_id: l.produit_id, variante_id: l.variante_id, quantite: l.quantite,
       prix_unitaire: l.produit_id ? null : l.prix_unitaire, personnalisation: l.personnalisation,
+      fil: l.fil ?? null, ecriture: l.ecriture ?? null,
       libelle: l.produit_id ? null : l.libelle,
       logo: l.logo ?? null, emplacement_logo: l.emplacement_logo ?? null,
     })),
@@ -169,7 +204,7 @@ function preparer(c: CommandeGestion) {
   etape.garder_acompte = true
   devis.lignes = c.lignes.map(l => ({
     produit_id: l.produit_id, variante_id: l.variante_id, libelle: l.libelle,
-    quantite: l.quantite, prix_unitaire: l.prix_unitaire, personnalisation: l.personnalisation,
+    quantite: l.quantite, prix_unitaire: l.prix_unitaire, personnalisation: l.personnalisation, fil: l.fil ?? null, ecriture: l.ecriture ?? null,
     logo: l.logo ?? null, emplacement_logo: l.emplacement_logo ?? null,
   }))
   devis.remise = c.remise
@@ -235,7 +270,7 @@ async function envoyerDevis() {
   await executer('/devis', 'PUT', {
     lignes: devis.lignes.map(l => ({
       produit_id: l.produit_id, variante_id: l.variante_id, quantite: l.quantite, prix_unitaire: l.prix_unitaire,
-      personnalisation: l.personnalisation, libelle: l.produit_id ? null : l.libelle,
+      personnalisation: l.personnalisation, fil: l.fil ?? null, ecriture: l.ecriture ?? null, libelle: l.produit_id ? null : l.libelle,
       logo: l.logo ?? null, emplacement_logo: l.emplacement_logo ?? null,
     })),
     remise: devis.remise,
@@ -316,6 +351,15 @@ watch(verifie, async () => {
                 <a :href="`tel:${commande.telephone}`" class="bouton">Appeler le {{ formaterTelephone(commande.telephone) }}</a>
                 <a :href="lienWhatsapp" target="_blank" rel="noopener" class="bouton bouton-secondaire">WhatsApp</a>
               </div>
+              <div class="prevenir">
+                <button v-if="!whatsapp.texte" type="button" class="bouton bouton-secondaire" :disabled="envoi" @click="preparerWhatsapp">Préparer un message de suivi</button>
+                <template v-else>
+                  <label for="message-suivi">Message pour WhatsApp, avec le lien de suivi</label>
+                  <textarea id="message-suivi" v-model="whatsapp.texte" rows="5" maxlength="1500" />
+                  <a :href="envoiWhatsapp" target="_blank" rel="noopener" class="bouton">Ouvrir dans WhatsApp</a>
+                </template>
+                <p class="aide">Selon l'étape : « Votre tenue est prête », ce qu'il reste à payer, le lien de suivi.</p>
+              </div>
               <p v-if="commande.note_client" class="note-client">« {{ commande.note_client }} »</p>
               <div v-if="client" class="historique-client">
                 <p v-if="!client.autres_commandes" class="aide">Première commande à ce numéro.</p>
@@ -358,7 +402,7 @@ watch(verifie, async () => {
               <div class="table-devis">
                 <div v-for="(l, i) in devis.lignes" :key="i" class="ligne-devis">
                   <input v-if="!l.produit_id" v-model="l.libelle" aria-label="Libellé" placeholder="Libellé de la ligne">
-                  <span v-else>{{ l.libelle }}<small v-if="l.personnalisation">, texte « {{ l.personnalisation }} »</small><small v-if="l.logo">, logo : {{ libelleEmplacement(l.emplacement_logo) }}</small></span>
+                  <span v-else>{{ l.libelle }}<small v-if="l.personnalisation">, texte « {{ l.personnalisation }} »<template v-if="finition(l.fil, l.ecriture)">, {{ finition(l.fil, l.ecriture) }}</template></small><small v-if="l.logo">, logo : {{ libelleEmplacement(l.emplacement_logo) }}</small></span>
                   <label>Qté <input v-model.number="l.quantite" type="number" min="1" inputmode="numeric"></label>
                   <label>Prix <input v-model.number="l.prix_unitaire" type="number" min="0" step="500" inputmode="numeric"></label>
                   <button type="button" class="bouton bouton-discret" @click="devis.lignes.splice(i, 1)">Retirer</button>
@@ -386,7 +430,7 @@ watch(verifie, async () => {
                 <div class="table-devis">
                   <div v-for="(l, i) in articles.lignes" :key="i" class="ligne-devis ligne-article">
                     <input v-if="!l.produit_id" v-model="l.libelle" aria-label="Libellé" placeholder="Libellé de la ligne">
-                    <span v-else>{{ l.libelle.split(' – ')[0] }}<small v-if="l.personnalisation">, texte « {{ l.personnalisation }} »</small><small v-if="l.logo">, logo : {{ libelleEmplacement(l.emplacement_logo) }}</small></span>
+                    <span v-else>{{ l.libelle.split(' – ')[0] }}<small v-if="l.personnalisation">, texte « {{ l.personnalisation }} »<template v-if="finition(l.fil, l.ecriture)">, {{ finition(l.fil, l.ecriture) }}</template></small><small v-if="l.logo">, logo : {{ libelleEmplacement(l.emplacement_logo) }}</small></span>
                     <label v-if="l.produit_id && variantesDe[l.produit_id]?.length">
                       Variante
                       <select v-model="l.variante_id">
@@ -565,8 +609,10 @@ watch(verifie, async () => {
                   <label for="moyen-rendu">Rendu par</label>
                   <select id="moyen-rendu" v-model="remboursement.moyen">
                     <option v-for="(nom, cle) in MOYENS_EQUIPE" :key="cle" :value="cle">{{ nom }}</option>
+                    <option v-if="parCarte > 0" value="carte_cadeau">Sur la carte cadeau</option>
                   </select>
                 </div>
+                <p v-if="parCarte > 0" class="aide">{{ formaterFcfa(parCarte) }} ont été payés avec une carte cadeau : cette part se remet sur la carte.</p>
                 <div class="champ"><label for="ref-rendu">N° de transaction (facultatif)</label><input id="ref-rendu" v-model="remboursement.reference" maxlength="80"></div>
                 <div class="champ"><label for="motif-rendu">Motif (facultatif)</label><input id="motif-rendu" v-model="remboursement.motif" maxlength="200" placeholder="Annulation, trop-perçu…"></div>
                 <label class="case"><input v-model="remboursement.prevenir" type="checkbox"> Prévenir le client par SMS</label>
@@ -589,6 +635,16 @@ watch(verifie, async () => {
                 <button type="submit" class="bouton bouton-large" :disabled="envoi">Enregistrer l'encaissement</button>
                 <p class="aide">Le client reçoit aussitôt un reçu par SMS.</p>
               </form>
+              <form v-if="peutEncaisser" class="encaissement par-carte" @submit.prevent="encaisserLaCarte">
+                <div class="champ">
+                  <label for="code-carte">Le client présente une carte cadeau</label>
+                  <input id="code-carte" v-model="codeCarte" required minlength="4" maxlength="30" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="BIBOU-XXXX-XXXX">
+                </div>
+                <button type="submit" class="bouton bouton-secondaire" :disabled="envoi">Encaisser avec la carte</button>
+              </form>
+              <p v-if="commande.zone_payee_d_avance && commande.reste_a_payer && commande.statut !== 'annulee'" class="alerte alerte-info">
+                Envoi hors de Bamako : le colis part une fois la commande payée en entier.
+              </p>
             </div>
 
           </aside>
@@ -599,6 +655,9 @@ watch(verifie, async () => {
 </template>
 
 <style scoped>
+.prevenir { display: grid; justify-items: start; gap: 6px; }
+.prevenir textarea { width: 100%; padding: 10px; border: 1.5px solid var(--bordure); border-radius: 10px; font: inherit; }
+.encaissement.par-carte { padding-top: 12px; border-top: 1px solid var(--bordure); }
 .ordres .a-verifier { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; justify-content: space-between; padding: 8px 0; border-top: 1px solid var(--bordure); }
 .fiche-gestion { padding-top: 20px; }
 .retour { display: inline-block; margin-bottom: 12px; }

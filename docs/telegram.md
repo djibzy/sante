@@ -65,6 +65,8 @@ donne un nouveau code. Relancez `sudo bash infra/installer.sh --telegram` avec c
   réseau interne (`http://comptes:8000`), avec la clé `CLE_SERVICES` (tirée au hasard par
   `installer.sh`) dans l'en-tête `X-Cle-Service`. Caddy répond 404 à `/interne/*` depuis
   l'extérieur. La réponse ne donne que des nombres (reliés, non reliés).
+- Un service écrit aussi à sa propre équipe : `POST /interne/v1/telegram/equipe`, avec un de ses rôles
+  (le marché : `marche:admin`). Sans personne dans ce rôle, les administrateurs reçoivent le message.
 - Comptes met les messages dans sa boîte d'envoi (`messages_telegram`, migration 0007) ; le
   service `comptes-telegram` les remet, 20 par seconde au plus ; une personne qui a bloqué le bot
   est déliée. Les messages sont effacés après 7 jours et figurent dans « Mes données ».

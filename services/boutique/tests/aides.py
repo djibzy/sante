@@ -59,3 +59,16 @@ async def commander(
     assert reponse.status_code in (200, 201), reponse.text
     donnees: dict[str, Any] = reponse.json()
     return donnees
+
+
+async def avancer(
+    client: AsyncClient, reference: str, entetes: dict[str, str], *etapes: str
+) -> Any:
+    """Fait passer la commande par ces statuts ; rend la dernière vue de la gestion."""
+    reponse = None
+    for etape in etapes:
+        reponse = await client.post(
+            f"/api/v1/admin/commandes/{reference}/statut", json={"statut": etape}, headers=entetes
+        )
+        assert reponse.status_code == 200, reponse.text
+    return reponse.json() if reponse else None

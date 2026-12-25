@@ -61,12 +61,16 @@ async def entrees(session: AsyncSession) -> list[Groupe]:
 
 async def responsables(session: AsyncSession, staff: Staff) -> list[UUID]:
     """Qui prévenir dans l'équipe : la gestion, et la personne qui a retenu ce staff."""
-    comptes = set(
+    comptes = set(await gestion(session))
+    return sorted(comptes | ({staff.decide_par} if staff.decide_par else set()))
+
+
+async def gestion(session: AsyncSession) -> list[UUID]:
+    return list(
         await session.scalars(
             select(MembreEquipe.compte_id).where(MembreEquipe.role == RoleMembre.GESTION)
         )
     )
-    return sorted(comptes | ({staff.decide_par} if staff.decide_par else set()))
 
 
 async def relecteurs(session: AsyncSession) -> list[UUID]:

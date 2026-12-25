@@ -4,6 +4,8 @@ const { lignes, changerQuantite, reprise } = usePanier()
 onBeforeUnmount(() => { reprise.value = null }) // le message ne vaut que pour cette visite
 const { chiffrage, zones, enCours, erreur } = useChiffrage()
 const { cadeau } = useCadeau()
+const { livraison } = usePanier()
+const zone = computed(() => zones.value.find(z => z.id === livraison.value.zone_id) ?? null)
 const monte = ref(false)
 onMounted(() => { monte.value = true })
 
@@ -17,6 +19,7 @@ const numeros = (index: number) => {
   const l = chiffrage.value?.lignes[index]
   return l?.numero_debut ? [l.numero_debut, l.numero_fin ?? l.numero_debut] as const : null
 }
+const estGrave = (l: { rayon_slug: string, slug: string }) => seGrave(l.rayon_slug, l.slug)
 const aLaDemande = (index: number) => !!chiffrage.value?.acompte && !!chiffrage.value.lignes[index]?.a_la_demande
 </script>
 
@@ -39,12 +42,18 @@ const aLaDemande = (index: number) => !!chiffrage.value?.acompte && !!chiffrage.
     <VusRecemment v-if="monte && !lignes.length" />
     <div v-else class="colonnes">
       <ul class="lignes" aria-label="Articles du panier">
-        <li v-for="(ligne, index) in lignes" :key="`${ligne.produit_id}-${ligne.variante_id}-${ligne.personnalisation}-${ligne.logo}-${ligne.emplacement_logo}-${ligne.en_tete?.structure}-${ligne.en_tete?.numero_ordre}-${ligne.numero_debut}`" class="carte ligne">
-          <ChartePictogramme :type="ligne.rayon_slug" :taille="52" />
+        <li v-for="(ligne, index) in lignes" :key="`${ligne.produit_id}-${ligne.variante_id}-${ligne.personnalisation}-${ligne.fil}-${ligne.ecriture}-${ligne.logo}-${ligne.emplacement_logo}-${ligne.en_tete?.structure}-${ligne.en_tete?.numero_ordre}-${ligne.numero_debut}`" class="carte ligne">
+          <VisuelLigne :ligne="ligne" :chiffree="chiffrage?.lignes[index]" />
           <div class="infos">
             <NuxtLink :to="`/produits/${ligne.slug}`" class="nom">{{ ligne.nom }}</NuxtLink>
             <span v-if="ligne.variante" class="aide">{{ ligne.variante }}</span>
-            <span v-if="ligne.personnalisation" class="aide">Texte : « {{ ligne.personnalisation }} »</span>
+            <template v-if="ligne.personnalisation">
+              <EtiquetteBrodee
+                :texte="ligne.personnalisation" :tissu="chiffrage?.lignes[index]?.couleur_hex ?? ligne.couleur_hex"
+                :fil="ligne.fil" :ecriture="ligne.ecriture" :grave="estGrave(ligne)" class="nom-au-panier"
+              />
+              <span v-if="finition(ligne.fil, ligne.ecriture)" class="aide">{{ finition(ligne.fil, ligne.ecriture) }}</span>
+            </template>
             <EnTeteImprime :en-tete="ligne.en_tete" :debut="numeros(index)?.[0]" :fin="numeros(index)?.[1]" />
             <span v-if="ligne.logo" class="aide avec-logo">
               <img v-if="ligne.logo_vignette" :src="ligne.logo_vignette" alt="" width="28" height="28">
@@ -72,8 +81,9 @@ const aLaDemande = (index: number) => !!chiffrage.value?.acompte && !!chiffrage.
         </label>
         <ChoixLivraison :zones="zones" />
         <div v-if="erreur" class="alerte alerte-erreur" role="alert">{{ erreur }}</div>
-        <RecapitulatifPrix :chiffrage="chiffrage" :en-cours="enCours" />
+        <RecapitulatifPrix :chiffrage="chiffrage" :en-cours="enCours" :zone="zone" />
         <CodePromo :chiffrage="chiffrage" />
+        <CarteAUtiliser :chiffrage="chiffrage" />
         <NuxtLink
           to="/commande" class="bouton bouton-large"
           :class="{ desactive: !chiffrage?.commandable }"
@@ -112,6 +122,7 @@ const aLaDemande = (index: number) => !!chiffrage.value?.acompte && !!chiffrage.
 .ligne > :first-child { grid-area: picto; }
 .infos { grid-area: infos; display: grid; gap: 2px; }
 .nom { color: var(--texte); font-weight: 700; text-decoration: none; }
+.infos .nom-au-panier { justify-self: start; margin: 4px 0 2px; }
 .remarque { margin: 6px 0 0; padding: 0.4em 0.7em; font-size: 0.9rem; }
 .quantite { grid-area: quantite; display: flex; align-items: center; gap: 10px; }
 .quantite .bouton { min-height: 40px; width: 40px; padding: 0; font-size: 1.2rem; }

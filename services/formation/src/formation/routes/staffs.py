@@ -28,6 +28,7 @@ from formation.models import (
 )
 from formation.routes import EQUIPE, GESTION, RELECTURE, adresse_ip, parametres
 from formation.routes.etudiant import exiger_notice, vue_inscription
+from formation.routes.exposes import avis
 from formation.schemas import (
     NOTICE_VERSION,
     AnnulationStaff,
@@ -38,6 +39,7 @@ from formation.schemas import (
     GesteStaff,
     InscriptionVue,
     MesStaffs,
+    OrateurVue,
     OuvertureStaffs,
     PromotionVue,
     RelectureStaff,
@@ -94,7 +96,35 @@ def _vue(staff: Staff, *, noms: bool = True) -> StaffVue:
     )
 
 
+def _mon_avis(staff: Staff, moi: Inscription) -> tuple[int | None, str]:
+    if staff.expose is None:
+        return None, ""
+    for orateur in staff.expose.orateurs:
+        if orateur.inscription_id == moi.id:
+            return avis(staff.expose, orateur)
+    return staff.expose.note, staff.expose.appreciation
+
+
+def _orateurs(staff: Staff) -> list[OrateurVue]:
+    """Les notes à part de chaque exposant, pour la gestion."""
+    if staff.expose is None:
+        return []
+    exposants = {e.inscription_id: e.inscription for e in staff.exposants}
+    return [
+        OrateurVue(
+            inscription_id=o.inscription_id,
+            pseudonyme=exposants[o.inscription_id].pseudonyme,
+            nom=exposants[o.inscription_id].nom,
+            note=o.note,
+            appreciation=o.appreciation,
+        )
+        for o in staff.expose.orateurs
+        if o.inscription_id in exposants
+    ]
+
+
 def _pour_exposant(staff: Staff, moi: Inscription) -> StaffExposant:
+    note, appreciation = _mon_avis(staff, moi)
     return StaffExposant(
         **_vue(staff).model_dump(),
         est_auteur=staff.auteur_id == moi.id,
@@ -104,8 +134,8 @@ def _pour_exposant(staff: Staff, moi: Inscription) -> StaffExposant:
         statut_questions=staff.statut_questions,
         motif_questions=staff.motif_questions,
         j_ai_confirme=any(e.confirme_le for e in staff.exposants if e.inscription_id == moi.id),
-        note=staff.expose.note if staff.expose else None,
-        appreciation=staff.expose.appreciation if staff.expose else "",
+        note=note,
+        appreciation=appreciation,
     )
 
 
@@ -158,6 +188,7 @@ async def _pour_equipe(
             expose_id=s.expose_id,
             note=s.expose.note if s.expose and gestion else None,
             appreciation=s.expose.appreciation if s.expose and gestion else "",
+            orateurs=_orateurs(s) if gestion else [],
             presents=presents.get(s.id, 0),
             resultats=resultats[s.id],
         )

@@ -29,4 +29,7 @@ class ParametresProfessionnels(ParametresService):
     # Conservation (professionnels.entretien) : une photo ne sert qu'à la décision.
     photos_jours_apres_decision: int = 30
     refus_jours: int = 90
+    disponible_jours: int = 90  # « Je cherche un poste » s'éteint sans nouvelle de la personne
+    inscrits_jours_apres_formation: int = 60
+    rappel_jours_avant: int = 3  # « Plus que trois jours pour répondre »
     adresses_ip_jours: int = 365

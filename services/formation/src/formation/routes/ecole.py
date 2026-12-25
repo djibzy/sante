@@ -8,9 +8,10 @@ from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from formation import abonnements, acces, passage
+from formation import abonnements, acces, documents, passage, reglages
 from formation.models import (
     Abonnement,
+    Facture,
     GenrePromotion,
     Inscription,
     JournalAudit,
@@ -26,6 +27,7 @@ from formation.schemas import (
     ClasseEcole,
     CodeEcole,
     EcoleVue,
+    FactureVue,
     PaiementVue,
     ProgressionEtudiant,
     PromotionVue,
@@ -87,7 +89,7 @@ async def mes_ecoles(
             id=a.id,
             ecole=a.ecole,
             places=a.places,
-            places_prises=sum(n for _, n in classes[a.id]),
+            places_prises=sum(n for p, n in classes[a.id] if p.archivee_le is None),
             fin=a.fin,
             en_cours=_en_cours(a),
             promotions=[
@@ -210,12 +212,19 @@ async def _vues(session: AsyncSession, liste: list[Abonnement]) -> list[Abonneme
             .order_by(Paiement.enregistre_le.desc(), Paiement.id.desc())
         )
     )
+    factures = list(
+        await session.scalars(
+            select(Facture)
+            .where(Facture.abonnement_id.in_(identifiants))
+            .order_by(Facture.annee.desc(), Facture.rang.desc())
+        )
+    )
     return [
         AbonnementVue(
             id=a.id,
             ecole=a.ecole,
             places=a.places,
-            places_prises=sum(n for _, n in classes[a.id]),
+            places_prises=sum(n for p, n in classes[a.id] if p.archivee_le is None),
             prix_par_etudiant_fcfa=a.prix_par_etudiant_fcfa,
             fin=a.fin,
             en_cours=_en_cours(a),
@@ -230,6 +239,7 @@ async def _vues(session: AsyncSession, liste: list[Abonnement]) -> list[Abonneme
                 ResponsableVue.model_validate(r) for r in responsables if r.abonnement_id == a.id
             ],
             paiements=[PaiementVue.model_validate(p) for p in paiements if p.abonnement_id == a.id],
+            factures=[FactureVue.model_validate(f) for f in factures if f.abonnement_id == a.id],
         )
         for a in liste
     ]
@@ -280,8 +290,7 @@ async def modifier(
     abonnement = await abonnements.verrouiller(session, abonnement_id)
     for champ, valeur in saisie.model_dump().items():
         setattr(abonnement, champ, valeur)
-    prises = await abonnements.acceptes(session, Promotion.abonnement_id == abonnement.id)
-    abonnements.exiger_places(abonnement, prises)
+    abonnements.exiger_places(abonnement, await abonnements.prises(session, abonnement.id))
     _tracer(
         session,
         request,
@@ -308,6 +317,86 @@ async def renouveler_code(
     _tracer(session, request, principal, "abonnement.code", abonnement.id)
     await session.commit()
     return (await _vues(session, [abonnement]))[0]
+
+
+@routeur_equipe.get("/abonnements/{abonnement_id}/devis.pdf", summary="Devis à remettre à l'école")
+async def devis(
+    abonnement_id: UUID,
+    _: Principal = Depends(GESTION),
+    session: AsyncSession = Depends(session_db),
+) -> Response:
+    abonnement = await session.get(Abonnement, abonnement_id)
+    if abonnement is None:
+        raise acces.introuvable("Abonnement")
+    emetteur = await _emetteur(session)
+    return documents.reponse(
+        documents.devis(abonnement, emetteur, passage.maintenant()), "devis.pdf"
+    )
+
+
+async def _emetteur(session: AsyncSession) -> str:
+    texte = (await reglages.lire(session)).emetteur
+    if not texte:
+        raise HTTPException(
+            status.HTTP_409_CONFLICT,
+            "Écrivez d'abord, dans les réglages, qui émet les devis et les factures",
+        )
+    return texte
+
+
+@routeur_equipe.post(
+    "/abonnements/{abonnement_id}/factures",
+    status_code=status.HTTP_201_CREATED,
+    summary="Émettre une facture : son numéro est définitif",
+)
+async def facturer(
+    abonnement_id: UUID,
+    request: Request,
+    principal: Principal = Depends(GESTION),
+    session: AsyncSession = Depends(session_db),
+) -> FactureVue:
+    emetteur = await _emetteur(session)
+    abonnement = await abonnements.verrouiller(session, abonnement_id)
+    instant = passage.maintenant()
+    # Les numéros se suivent sans trou : une seule facture s'écrit à la fois.
+    await session.execute(select(func.pg_advisory_xact_lock(func.hashtext("factures"))))
+    dernier = await session.scalar(
+        select(func.max(Facture.rang)).where(Facture.annee == instant.year)
+    )
+    facture = Facture(
+        abonnement_id=abonnement.id,
+        annee=instant.year,
+        rang=(dernier or 0) + 1,
+        emise_le=instant,
+        emetteur=emetteur,
+        ecole=abonnement.ecole,
+        places=abonnement.places,
+        prix_par_etudiant_fcfa=abonnement.prix_par_etudiant_fcfa,
+        fin=abonnement.fin,
+    )
+    session.add(facture)
+    _tracer(
+        session,
+        request,
+        principal,
+        "abonnement.facture",
+        abonnement.id,
+        {"numero": facture.numero, "total_fcfa": facture.places * facture.prix_par_etudiant_fcfa},
+    )
+    await session.commit()
+    return FactureVue.model_validate(facture)
+
+
+@routeur_equipe.get("/factures/{facture_id}/facture.pdf", summary="Une facture émise")
+async def facture_pdf(
+    facture_id: UUID,
+    _: Principal = Depends(GESTION),
+    session: AsyncSession = Depends(session_db),
+) -> Response:
+    facture = await session.get(Facture, facture_id)
+    if facture is None:
+        raise acces.introuvable("Facture")
+    return documents.reponse(documents.facture(facture), f"{facture.numero}.pdf")
 
 
 @routeur_equipe.delete(
@@ -349,8 +438,7 @@ async def rattacher(
         abonnement = await abonnements.verrouiller(session, nouveau)
         promotion.abonnement_id = nouveau
         await session.flush()
-        prises = await abonnements.acceptes(session, Promotion.abonnement_id == nouveau)
-        abonnements.exiger_places(abonnement, prises)
+        abonnements.exiger_places(abonnement, await abonnements.prises(session, nouveau))
     promotion.abonnement_id = nouveau
     cible = nouveau or ancien
     if cible is not None:

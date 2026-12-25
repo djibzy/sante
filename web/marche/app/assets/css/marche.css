@@ -63,6 +63,12 @@ h3 { font-size: 1.15rem; }
 .titre-section > .aide, .titre-section > a { white-space: nowrap; }
 .liste-nue { list-style: none; margin: 0; padding: 0; }
 
+/* Ce qui s'ouvre d'un geste : la flèche le dit (Safari et Chrome perdent la leur en flex). */
+summary::after { content: ''; width: 8px; height: 8px; margin: -4px 0 0 10px; flex: none; border: solid currentColor; border-width: 0 2px 2px 0; transform: rotate(45deg); }
+details[open] > summary::after { transform: rotate(225deg); margin-top: 4px; }
+summary { list-style: none; }
+summary::-webkit-details-marker { display: none; }
+
 /* Choix à un seul geste (livraison ou retrait, paiement, tri). */
 .choix { display: flex; flex-wrap: wrap; gap: 8px; border: 0; margin: 0; padding: 0; }
 .choix button, .choix a {

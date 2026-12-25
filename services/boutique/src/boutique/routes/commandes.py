@@ -8,7 +8,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response,
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from boutique import papeterie, reglages_vente
+from boutique import cartes_cadeaux, papeterie, reglages_vente
 from boutique.apercu import apercu_actif
 from boutique.atelier import delais
 from boutique.commandes import acces, acompte, operations
@@ -100,6 +100,14 @@ async def chiffrer(
     seuil = (await reglages_vente.lire(session)).livraison_offerte_des
     frais_zone = frais
     frais = reglages_vente.frais_offerts(frais, sous_total - remise, seuil)
+    total = sous_total + frais - remise
+    carte, carte_refusee = None, None
+    if demande.carte_cadeau and demande.carte_cadeau.strip():
+        try:
+            carte = await cartes_cadeaux.trouver(session, demande.carte_cadeau, aujourd_hui())
+        except cartes_cadeaux.CarteRefusee as exc:
+            carte_refusee = str(exc)
+    par_carte = min(carte.solde, total) if carte else 0
     return Chiffrage(
         lignes=[
             LigneChiffree(
@@ -115,6 +123,12 @@ async def chiffrer(
                 prix_unitaire=ligne.prix_unitaire,
                 montant=ligne.montant,
                 personnalisation=ligne.personnalisation,
+                fil=ligne.fil,
+                ecriture=ligne.ecriture,
+                couleur=ligne.couleur,
+                couleur_hex=ligne.couleur_hex,
+                genre=ligne.genre,
+                image=ligne.image,
                 logo=ligne.logo,
                 emplacement_logo=ligne.emplacement_logo,
                 prix_logo=ligne.prix_logo,
@@ -137,8 +151,11 @@ async def chiffrer(
         code_promo=reduction.code if reduction else None,
         libelle_promo=reduction.libelle if reduction else None,
         code_refuse=refus,
-        total=sous_total + frais - remise,
-        acompte=acompte.pour_panier(lignes, sous_total + frais - remise, regle),
+        total=total,
+        carte_cadeau=par_carte,
+        carte_solde_apres=carte.solde - par_carte if carte else None,
+        carte_refusee=carte_refusee,
+        acompte=acompte.pour_panier(lignes, total, regle),
         date_estimee=await delais.estimer(
             session,
             [delais.article(ligne) for ligne in lignes if ligne.commandable],
@@ -174,6 +191,7 @@ async def commander(
         principal=principal,
         adresse_ip=_ip(request),
         code_promo=donnees.code_promo,
+        carte_cadeau=donnees.carte_cadeau,
         cadeau=donnees.cadeau,
     )
     if not nouvelle.creee:

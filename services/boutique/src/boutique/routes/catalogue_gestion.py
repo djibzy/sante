@@ -53,6 +53,7 @@ def _vue(produit: Produit) -> ProduitGestion:
         personnalisable=produit.personnalisable,
         prix_public=produit.prix_public,
         prix_pro=produit.prix_pro,
+        prix_revient=produit.prix_revient,
         delai_jours=produit.delai_jours,
         poste_atelier=produit.poste_atelier,
         seuil_alerte=produit.seuil_alerte,

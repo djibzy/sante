@@ -14,7 +14,7 @@ from sqlalchemy.orm import contains_eager
 from boutique.commandes.cycle import LIBELLES, Moyen, Statut
 from boutique.commandes.pdf import MOYENS
 from boutique.equipe.autorisations import Autorisation, exiger
-from boutique.models import Commande, Facture, JournalAudit, Paiement, Remboursement
+from boutique.models import CarteCadeau, Commande, Facture, JournalAudit, Paiement, Remboursement
 from socle.audit import journaliser
 from socle.db import session_db
 from socle.security import Principal
@@ -58,30 +58,51 @@ async def _factures(session: AsyncSession, debut: datetime, fin: datetime) -> st
 
 
 async def _encaissements(session: AsyncSession, debut: datetime, fin: datetime) -> str:
-    """Entrées et sorties de caisse : un remboursement au client est une ligne négative."""
+    """Entrées et sorties de caisse : un remboursement au client est une ligne négative. Une carte
+    cadeau entre en caisse le jour de sa vente ; ce qu'elle paie ensuite, ou ce qui lui est rendu,
+    ne bouge plus l'argent et n'y figure pas."""
     paiements = await session.execute(
         select(Paiement, Commande.numero, Facture)
         .join(Commande, Commande.id == Paiement.commande_id)
         .outerjoin(Facture, Facture.commande_id == Commande.id)
-        .where(Paiement.encaisse_le >= debut, Paiement.encaisse_le < fin)
+        .where(
+            Paiement.encaisse_le >= debut,
+            Paiement.encaisse_le < fin,
+            Paiement.moyen != Moyen.CARTE_CADEAU,
+        )
     )
     rendus = await session.execute(
         select(Remboursement, Commande.numero, Facture)
         .join(Commande, Commande.id == Remboursement.commande_id)
         .outerjoin(Facture, Facture.commande_id == Commande.id)
-        .where(Remboursement.rembourse_le >= debut, Remboursement.rembourse_le < fin)
+        .where(
+            Remboursement.rembourse_le >= debut,
+            Remboursement.rembourse_le < fin,
+            Remboursement.moyen != Moyen.CARTE_CADEAU,
+        )
     )
-    lignes = [
-        (p.encaisse_le, "Encaissement", numero, facture, p.moyen, p.montant, p.reference)
-        for p, numero, facture in paiements
-    ] + [
-        (r.rembourse_le, "Remboursement", numero, facture, r.moyen, -r.montant, r.reference)
-        for r, numero, facture in rendus
-    ]
+    cartes = await session.scalars(
+        select(CarteCadeau).where(CarteCadeau.cree_le >= debut, CarteCadeau.cree_le < fin)
+    )
+    lignes = (
+        [
+            (p.encaisse_le, "Encaissement", numero, facture, p.moyen, p.montant, p.reference)
+            for p, numero, facture in paiements
+        ]
+        + [
+            (r.rembourse_le, "Remboursement", numero, facture, r.moyen, -r.montant, r.reference)
+            for r, numero, facture in rendus
+        ]
+        + [
+            (c.cree_le, "Carte cadeau vendue", None, None, c.moyen, c.montant, c.reference)
+            for c in cartes
+        ]
+    )
     return en_csv(
         ["Date", "Opération", "Commande", "Facture", "Moyen", "Montant", "Référence"],
         (
-            [le, operation, f"BB-{numero}", facture.reference if facture else None,
+            [le, operation, f"BB-{numero}" if numero else None,
+             facture.reference if facture else None,
              LIBELLES_MOYENS.get(Moyen(moyen), moyen), montant, reference]
             for le, operation, numero, facture, moyen, montant, reference in sorted(
                 lignes, key=lambda ligne: ligne[0]

@@ -5,6 +5,7 @@ import re
 import time
 from typing import Any
 from urllib.parse import urlencode
+from uuid import UUID
 
 import httpx
 import pytest
@@ -569,3 +570,34 @@ async def test_un_bouton_par_ligne() -> None:
     assert recus[1]["reply_markup"] == {"inline_keyboard": [[{"text": "a"}], [{"text": "b"}]]}
     assert "reply_markup" not in recus[2]
     assert recus[2]["message_thread_id"] == 4
+
+
+async def test_un_service_ecrit_a_son_equipe(
+    app: FastAPI, client: AsyncClient, bot: FauxBot, services: str
+) -> None:
+    awa = await inscrire(client)
+    moussa = await inscrire(client, "76 00 00 02", "Moussa Keïta")
+    await relier(app, client, bot, awa)
+
+    async def donner(jetons: dict[str, Any], *roles: str) -> None:
+        async with app.state.sessions() as session:
+            compte = await session.get(Utilisateur, UUID(jetons["utilisateur"]["id"]))
+            assert compte is not None
+            compte.roles = list(roles)
+            await session.commit()
+
+    async def envoyer(role: str = "marche:admin", cle: str = CLE) -> Any:
+        return await client.post(
+            "/interne/v1/telegram/equipe",
+            json={"source": "marche", "role": role, "texte": "Nouvelle boutique à vérifier"},
+            headers={"X-Cle-Service": cle},
+        )
+
+    assert (await envoyer(cle="mauvaise")).status_code == 403
+    assert (await envoyer(role="formation:admin")).status_code == 403
+    assert (await envoyer(role="admin")).status_code == 403
+    assert (await envoyer()).json() == {"relies": 0, "non_relies": 0, "par_sms": 0}
+    await donner(awa, "admin")  # personne n'a le rôle : l'administrateur est prévenu
+    assert (await envoyer()).json()["relies"] == 1
+    await donner(moussa, "marche:admin")  # l'équipe existe : elle seule, même non reliée
+    assert (await envoyer()).json() == {"relies": 0, "non_relies": 1, "par_sms": 0}

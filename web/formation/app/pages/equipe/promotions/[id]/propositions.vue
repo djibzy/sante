@@ -7,19 +7,21 @@ const id = useRoute().params.id as string
 const { appeler } = useApiFormation()
 const propositions = ref<PropositionEquipe[]>([])
 const brouillons = ref<SerieEquipe[]>([])
+const vues = ref<PropositionEquipe[] | null>(null) // déjà triées, lues à la demande
 const serie = ref('')
 const refus = reactive({ question: '', motif: '' })
+const lireVues = () => appeler<PropositionEquipe[]>(`/api/v1/equipe/promotions/${id}/propositions`, { query: { deja_vues: true } })
 const { erreur, message, envoi, charge, agir, ouvrir } = useActions(async () => {
   const [recues, series] = await Promise.all([
     appeler<PropositionEquipe[]>(`/api/v1/equipe/promotions/${id}/propositions`),
     appeler<SerieEquipe[]>(`/api/v1/equipe/promotions/${id}/series`),
   ])
   propositions.value = recues
+  if (vues.value) vues.value = await lireVues()
   brouillons.value = series.filter(s => s.statut !== 'publiee')
   if (!brouillons.value.some(s => s.id === serie.value)) serie.value = brouillons.value[0]?.id ?? ''
 })
-const attente = computed(() => propositions.value.filter(p => p.statut === 'en_attente'))
-const decidees = computed(() => propositions.value.filter(p => p.statut !== 'en_attente'))
+const montrerVues = () => agir(async () => { vues.value = [] })
 
 const decider = (p: PropositionEquipe, body: object, suite: string) => agir(async () => {
   await appeler(`/api/v1/equipe/propositions/${p.id}/decision`, { method: 'POST', body: { ...body } })
@@ -35,8 +37,8 @@ const decider = (p: PropositionEquipe, body: object, suite: string) => agir(asyn
       <h1>Questions reçues</h1>
       <div v-if="erreur" class="alerte alerte-erreur" role="alert">{{ erreur }}</div>
       <div v-if="message" class="alerte alerte-succes" role="status">{{ message }}</div>
-      <p v-if="charge && !attente.length">Aucune question à lire pour le moment.</p>
-      <template v-if="attente.length">
+      <p v-if="charge && !propositions.length">Aucune question à lire pour le moment.</p>
+      <template v-if="propositions.length">
         <div v-if="brouillons.length" class="champ serie">
           <label for="serie">Ajouter les questions retenues à</label>
           <select id="serie" v-model="serie"><option v-for="s in brouillons" :key="s.id" :value="s.id">{{ s.titre }}</option></select>
@@ -44,7 +46,7 @@ const decider = (p: PropositionEquipe, body: object, suite: string) => agir(asyn
         </div>
         <p v-else class="alerte alerte-info">Pour retenir une question, écrivez d'abord une série : elle y sera ajoutée.</p>
       </template>
-      <article v-for="p in attente" :key="p.id" class="carte bloc">
+      <article v-for="p in propositions" :key="p.id" class="carte bloc">
         <p class="aide">{{ p.pseudonyme }} · {{ formaterDateHeure(p.cree_le) }}</p>
         <LectureQuestion :question="p" />
         <form v-if="refus.question === p.id" @submit.prevent="decider(p, { statut: 'refusee', motif: refus.motif }, 'Question non retenue.')">
@@ -59,17 +61,20 @@ const decider = (p: PropositionEquipe, body: object, suite: string) => agir(asyn
           <button type="button" class="bouton bouton-discret danger" @click="refus.question = p.id; refus.motif = ''">Refuser</button>
         </div>
       </article>
-      <template v-if="decidees.length">
-        <h2>Déjà vues</h2>
-        <ul class="carte bloc vues">
-          <li v-for="p in decidees" :key="p.id"><strong>{{ p.statut === 'retenue' ? 'Retenue' : 'Non retenue' }}</strong> · {{ p.enonce }} <span class="aide">({{ p.pseudonyme }})</span></li>
-        </ul>
+      <template v-if="vues">
+        <h2>Questions déjà vues</h2>
+        <p v-if="!vues.length" class="aide">Aucune pour le moment.</p>
+        <article v-for="p in vues" :key="p.id" class="carte bloc">
+          <p><span class="pastille" :class="p.statut === 'retenue' ? 'pastille-succes' : 'pastille-attente'">{{ p.statut === 'retenue' ? 'Retenue' : 'Non retenue' }}</span> <span class="aide">{{ p.pseudonyme }} · {{ formaterDateHeure(p.cree_le) }}</span></p>
+          <LectureQuestion :question="p" />
+          <p v-if="p.motif" class="aide">Votre réponse : {{ p.motif }}</p>
+        </article>
       </template>
+      <button v-else-if="charge" type="button" class="bouton bouton-secondaire" :disabled="envoi" @click="montrerVues">Voir les questions déjà vues</button>
     </AccesCompte>
   </section>
 </template>
 
 <style scoped>
 .serie { max-width: 480px; }
-.vues { padding-left: 2.2em; }
 </style>

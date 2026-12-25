@@ -14,9 +14,9 @@ export function useMarcheFetch<T>(chemin: string | (() => string), options: UseF
   return useFetch(chemin, { baseURL, ...options } as UseFetchOptions<T>)
 }
 
-/** Les photos des vendeurs sont servies par l'API (/medias/…) ; celles de Bibou ont déjà leur
- * adresse complète. */
+/** Les photos des vendeurs et l'image du mannequin sont servies par l'API ; les photos de Bibou ont
+ * déjà leur adresse complète. */
 export function useAdressePhoto() {
   const base = useRuntimeConfig().public.apiMarche
-  return (photo: string) => (photo.startsWith('/medias/') ? `${base}${photo}` : photo)
+  return (photo: string) => (photo.startsWith('/') ? `${base}${photo}` : photo)
 }
