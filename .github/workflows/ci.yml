@@ -116,6 +116,8 @@ jobs:
       # Le marché relit le catalogue de démonstration de Bibou.
       MARCHE_URL_BIBOU: http://localhost:8002
       MARCHE_URL_PUBLIQUE_BIBOU: http://localhost:8002
+      MARCHE_URL_COMPTES: http://localhost:8001
+      MARCHE_CLE_SERVICES: cle-des-parcours-de-l-integration-continue
       # Formation, Professionnels et l'annuaire donnent les rôles de leur équipe à travers Comptes. Clé d'essai, sans valeur.
       COMPTES_CLE_SERVICES: cle-des-parcours-de-l-integration-continue
       FORMATION_CLE_SERVICES: cle-des-parcours-de-l-integration-continue

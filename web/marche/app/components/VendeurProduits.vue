@@ -12,7 +12,13 @@ const { erreur, message, envoi, charge, agir, ouvrir } = useActions(async () => 
 onMounted(ouvrir)
 const deBibou = computed(() => props.boutique.source === 'bibou')
 
-const vierge = () => ({ id: '', nom: '', description: '', categorie: '', prix: '' as number | '', stock: '' as number | '', est_visible: true })
+interface Taille { cle: string, libelle: string, prix: number | '', stock: number | '' }
+const vierge = () => ({ id: '', nom: '', description: '', categorie: '', prix: '' as number | '', stock: '' as number | '', est_visible: true, choix: [] as Taille[] })
+const filtre = ref('')
+const montres = computed(() => {
+  const simple = (t: string) => t.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase()
+  return produits.value.filter(p => simple(p.nom).includes(simple(filtre.value.trim())))
+})
 const saisie = ref<ReturnType<typeof vierge> | null>(null)
 const photo = ref<File | null>(null)
 const apercu = ref('')
@@ -31,19 +37,31 @@ async function editer(p?: ProduitVendeur) {
   aSupprimer.value = false
   message.value = erreur.value = ''
   saisie.value = p
-    ? { id: p.id, nom: p.nom, description: p.description, categorie: p.categorie, prix: p.prix, stock: p.stock ?? '', est_visible: p.est_visible }
+    ? { id: p.id, nom: p.nom, description: p.description, categorie: p.categorie, prix: p.prix, stock: p.stock ?? '', est_visible: p.est_visible, choix: p.choix.map(c => ({ cle: c.cle, libelle: c.libelle, prix: c.prix, stock: c.stock ?? '' })) }
     : vierge()
   await nextTick()
   titre.value?.scrollIntoView({ block: 'start', behavior: 'smooth' })
   titre.value?.focus({ preventScroll: true })
 }
-const corps = (p: { nom: string, description: string, categorie: string, prix: number | '', stock: number | '' | null, est_visible: boolean }) => ({
-  nom: p.nom, description: p.description, categorie: p.categorie, prix: Number(p.prix), est_visible: p.est_visible,
-  stock: p.stock === '' || p.stock === null ? null : Number(p.stock),
+type Saisie = Pick<ReturnType<typeof vierge>, 'nom' | 'description' | 'categorie' | 'prix' | 'est_visible'>
+  & { stock: number | '' | null, choix: { cle: string, libelle: string, prix: number | '', stock: number | '' | null }[] }
+const nombre = (stock: number | '' | null) => (stock === '' || stock === null ? null : Number(stock))
+const corps = (p: Saisie) => ({
+  nom: p.nom, description: p.description, categorie: p.categorie, est_visible: p.est_visible,
+  // Avec des tailles ou des couleurs, prix et stock se tiennent sur chacune.
+  prix: p.choix.length ? Math.min(...p.choix.map(c => Number(c.prix))) : Number(p.prix),
+  stock: p.choix.length ? null : nombre(p.stock),
+  choix: p.choix.map(c => ({ cle: c.cle, libelle: c.libelle, prix: Number(c.prix), stock: nombre(c.stock) })),
 })
+const ajouterTaille = () => {
+  const s = saisie.value!
+  s.choix.push({ cle: '', libelle: '', prix: s.choix.at(-1)?.prix ?? s.prix, stock: s.choix.length ? '' : s.stock })
+}
 
 const enregistrer = () => agir(async () => {
   const s = saisie.value!
+  const noms = s.choix.map(c => c.libelle.trim().toLowerCase())
+  if (new Set(noms).size !== noms.length) throw refus('Deux tailles ou couleurs ont le même nom.')
   const recu = s.id
     ? await appeler<ProduitVendeur>(`/api/v1/vendeur/produits/${s.id}`, { method: 'PUT', body: corps(s) })
     : await appeler<ProduitVendeur>(`/api/v1/vendeur/boutiques/${props.boutique.id}/produits`, { method: 'POST', body: corps(s) })
@@ -96,7 +114,8 @@ const etat = (p: ProduitVendeur) => {
   if (!p.est_disponible) return 'Plus vendu sur Bibou'
   if (!p.est_visible) return 'Masqué'
   if (!p.photo && !deBibou.value) return 'Ajoutez une photo pour le vendre'
-  return p.stock === 0 ? 'Épuisé' : 'En vente'
+  if (!p.est_relu) return 'En attente de relecture par l\'équipe'
+  return p.stock === 0 || (p.choix.length > 0 && p.choix.every(c => c.stock === 0 || !c.disponible)) ? 'Épuisé' : 'En vente'
 }
 </script>
 
@@ -138,20 +157,31 @@ const etat = (p: ProduitVendeur) => {
             <option v-for="(nom, cle) in CATEGORIES" :key="cle" :value="cle">{{ nom }}</option>
           </select>
         </div>
-        <div class="champ">
+        <div v-if="!saisie.choix.length" class="champ">
           <label for="p-prix">Prix (F)</label>
           <input id="p-prix" v-model="saisie.prix" type="number" inputmode="numeric" min="1" max="50000000" required>
         </div>
-        <div class="champ">
+        <div v-if="!saisie.choix.length" class="champ">
           <label for="p-stock">Stock</label>
           <input id="p-stock" v-model="saisie.stock" type="number" inputmode="numeric" min="0" max="1000000" placeholder="Vide : pas de limite">
         </div>
       </div>
+      <fieldset class="tailles">
+        <legend>Tailles ou couleurs (facultatif)</legend>
+        <div v-for="(t, i) in saisie.choix" :key="i" class="taille">
+          <input v-model="t.libelle" :aria-label="`Taille ou couleur ${i + 1}`" required maxlength="60" placeholder="Taille M">
+          <label><span>Prix (F)</span><input v-model="t.prix" :aria-label="`Prix ${i + 1} (F)`" type="number" inputmode="numeric" min="1" max="50000000" required></label>
+          <label><span>Stock</span><input v-model="t.stock" :aria-label="`Stock ${i + 1}`" type="number" inputmode="numeric" min="0" max="1000000" placeholder="Pas de limite"></label>
+          <button type="button" class="bouton bouton-discret danger" :aria-label="`Retirer la taille ou couleur ${i + 1}`" @click="saisie.choix.splice(i, 1)">Retirer</button>
+        </div>
+        <button v-if="saisie.choix.length < 30" type="button" class="bouton bouton-secondaire" @click="ajouterTaille"><Picto nom="plus" /> Ajouter une taille ou une couleur</button>
+      </fieldset>
       <div class="champ">
         <label for="p-description">Description (facultatif)</label>
         <textarea id="p-description" v-model="saisie.description" maxlength="2000" />
       </div>
       <label class="case"><input v-model="saisie.est_visible" type="checkbox"><span>En vente</span></label>
+      <p v-if="boutique.relecture" class="aide">L'équipe relit chaque nouveau produit avant sa mise en vente.</p>
       <p class="aide">Les médicaments ne se vendent pas ici, même par une pharmacie : la loi les réserve au comptoir.</p>
       <div v-if="erreur" class="alerte alerte-erreur" role="alert">{{ erreur }}</div>
       <div class="boutons">
@@ -168,14 +198,19 @@ const etat = (p: ProduitVendeur) => {
       <h2>Mes produits</h2>
       <span v-if="charge" class="aide">{{ pluriel(produits.length, 'produit') }}</span>
     </div>
+    <div v-if="produits.length > 10" class="champ">
+      <label for="p-filtre">Trouver un de mes produits</label>
+      <input id="p-filtre" v-model="filtre" type="search" maxlength="100">
+    </div>
     <p v-if="!charge && !erreur" class="aide" role="status">Chargement…</p>
     <p v-else-if="charge && !produits.length" class="carte vide">Pas encore de produit.</p>
+    <p v-else-if="charge && !montres.length" class="carte vide">Aucun produit avec ce nom.</p>
     <ul v-else class="liste-nue produits">
-      <li v-for="p in produits" :key="p.id" class="carte">
+      <li v-for="p in montres" :key="p.id" class="carte">
         <PhotoProduit :photo="p.photo" :rayon="p.categorie" :taille-picto="30" class="mini" />
         <div>
           <strong>{{ p.nom }}</strong>
-          <p>{{ prixF(p.prix) }}<span class="aide"> · {{ p.stock === null ? 'sans limite de stock' : `stock ${p.stock}` }}</span></p>
+          <p>{{ prixF(p.prix) }}<span class="aide"> · {{ p.choix.length ? `${p.choix.length} choix` : p.stock === null ? 'sans limite de stock' : `stock ${p.stock}` }}</span></p>
           <span class="pastille" :class="etat(p) === 'En vente' ? 'pastille-succes' : p.motif_retrait ? 'pastille-danger' : 'pastille-attente'">{{ etat(p) }}</span>
         </div>
         <button v-if="deBibou" type="button" class="bouton bouton-secondaire" :disabled="envoi" @click="montrer(p)">{{ p.est_visible ? 'Masquer' : 'Montrer' }}</button>
@@ -193,6 +228,15 @@ const etat = (p: ProduitVendeur) => {
 .saisie h2 { margin-bottom: 14px; scroll-margin-top: 140px; outline: none; }
 .avec-photo { display: flex; align-items: center; gap: 14px; margin-bottom: 16px; }
 .apercu { width: 110px; height: 110px; flex: none; }
+.tailles { border: 0; margin: 0 0 1rem; padding: 0; }
+.tailles legend { font-weight: 650; padding: 0; margin-bottom: 8px; }
+.taille { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-bottom: 14px; }
+.taille label { display: grid; font-weight: 400; margin: 0; }
+.taille label span { font-size: 0.9rem; color: var(--texte-doux); }
+.taille input { width: 100%; min-width: 0; min-height: 48px; padding: 0 12px; border: 1px solid var(--contour); border-radius: 10px; font: inherit; color: inherit; background: #fff; }
+.taille > input { grid-column: 1 / -1; }
+.taille .bouton { justify-self: start; }
+@media (min-width: 600px) { .taille { grid-template-columns: minmax(0, 1fr) 130px 110px auto; margin-bottom: 8px; } .taille { align-items: end; } .taille > input { grid-column: auto; } }
 .produits { display: grid; gap: 10px; }
 .produits li { display: grid; grid-template-columns: 64px 1fr; gap: 6px 12px; align-items: center; padding: 12px; }
 .produits li > div { min-width: 0; overflow-wrap: anywhere; }

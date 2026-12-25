@@ -83,6 +83,9 @@ class Voisins:
 
     def __init__(self) -> None:
         self.messages: list[tuple[str, str]] = []  # compte, texte
+        self.equipe: list[str] = []  # messages à toute l'équipe
+        self.sms: list[str] = []
+        self.relies = 1
         self.fiches: list[dict[str, Any]] = []
         self.en_panne = False
         self.ventes: list[tuple[str, list[dict[str, Any]]]] = []  # commande, articles
@@ -95,8 +98,14 @@ class Voisins:
             assert requete.headers["X-Cle-Service"] == "cle"
             corps = json.loads(requete.content)
             assert corps["source"] == "marche"
+            if chemin.endswith("/equipe"):
+                assert corps["role"] == "marche:admin"
+                self.equipe.append(corps["texte"])
+                return httpx.Response(200, json={"relies": 1, "non_relies": 0, "par_sms": 0})
+            if corps.get("texte_sms"):
+                self.sms.append(corps["texte_sms"])
             self.messages += [(m["compte_id"], m["texte"]) for m in corps["messages"]]
-            return httpx.Response(200, json={"relies": 1, "non_relies": 0})
+            return httpx.Response(200, json={"relies": self.relies, "non_relies": 1 - self.relies})
         if chemin.startswith("/interne/v1/ventes-marche/"):
             assert requete.method == "PUT" and requete.headers["X-Cle-Service"] == "cle"
             articles = json.loads(requete.content)["articles"]

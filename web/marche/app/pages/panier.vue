@@ -4,7 +4,9 @@ import type { Commande, PanierChiffre } from '~/types/marche'
 // Le panier et la commande sur un seul écran. Le serveur chiffre tout ; le paiement se fait à la
 // réception, à chaque boutique.
 useSeoMeta({ title: 'Votre panier', robots: 'noindex' })
-const { lignes, mode, restaure, restaurer, changer, retirer, vider, retenirSuivi } = usePanier()
+const {
+  lignes, mode, modes, zones, restaure, restaurer, changer, retirer, vider, retenirSuivi, choisirModeBoutique, choisirZone,
+} = usePanier()
 const { appeler } = useApiMarche()
 const { utilisateur, attendre } = useSession()
 const panier = ref<PanierChiffre | null>(null)
@@ -26,7 +28,7 @@ async function chiffrer() {
   calcul.value = true
   try {
     const recu = await appeler<PanierChiffre>('/api/v1/panier', {
-      method: 'POST', body: { lignes: lignes.value, mode: mode.value },
+      method: 'POST', body: { lignes: lignes.value, mode: mode.value, modes: modes.value, zones: zones.value },
     })
     if (mien !== tour) return // une quantité a encore changé : seule la dernière réponse compte
     if (recu.disparus.length) {
@@ -42,7 +44,7 @@ async function chiffrer() {
   }
 }
 let attente: ReturnType<typeof setTimeout> | undefined
-watch([lignes, mode], () => {
+watch([lignes, mode, modes, zones], () => {
   clearTimeout(attente)
   calcul.value = true
   attente = setTimeout(chiffrer, 250)
@@ -60,6 +62,7 @@ onMounted(async () => {
 })
 onBeforeUnmount(() => clearTimeout(attente))
 
+const aLivrer = computed(() => panier.value?.parts.filter(p => p.mode === 'livraison') ?? [])
 const quantite = (id: string, choix: string | null) =>
   lignes.value.find(l => l.produit_id === id && l.choix === choix)?.quantite ?? 0
 
@@ -68,9 +71,9 @@ async function commander() {
   erreur.value = ''
   envoi.value = true
   const contenu = {
-    lignes: lignes.value, mode: mode.value, paiement: paiement.value,
+    lignes: lignes.value, mode: mode.value, modes: modes.value, zones: zones.value, paiement: paiement.value,
     nom: coordonnees.nom.trim(), telephone: coordonnees.telephone.trim(),
-    adresse: mode.value === 'livraison' ? coordonnees.adresse.trim() : '',
+    adresse: aLivrer.value.length ? coordonnees.adresse.trim() : '',
     total_attendu: panier.value.total,
   }
   try {
@@ -95,7 +98,7 @@ async function commander() {
 
 <template>
   <div>
-    <NuxtLink to="/" class="retour"><Picto nom="retour" /> Boutique</NuxtLink>
+    <NuxtLink to="/" class="retour"><Picto nom="retour" /> Le marché</NuxtLink>
     <h1>Votre panier</h1>
     <div v-if="erreur" ref="alerte" class="alerte alerte-erreur" role="alert">{{ erreur }}</div>
     <p v-if="!restaure || (!panier && calcul)" class="aide" role="status">Calcul du panier…</p>
@@ -109,8 +112,19 @@ async function commander() {
         <section v-for="part in panier.parts" :key="part.boutique.id" class="carte bloc" :aria-label="part.boutique.nom">
           <header>
             <h2><NuxtLink :to="`/boutiques/${part.boutique.slug}`">{{ part.boutique.nom }}</NuxtLink></h2>
-            <span class="aide">{{ mode === 'retrait' ? part.boutique.quartier : part.boutique.delai_livraison ? `Livré en ${part.boutique.delai_livraison}` : '' }}</span>
+            <span class="aide">{{ part.mode === 'retrait' ? part.boutique.quartier : part.boutique.delai_livraison ? `Livré en ${part.boutique.delai_livraison}` : '' }}</span>
           </header>
+          <div v-if="panier.parts.length > 1 || part.probleme" class="choix recevoir" role="group" :aria-label="`Recevoir de ${part.boutique.nom}`">
+            <button v-if="part.boutique.livre" type="button" :aria-pressed="part.mode === 'livraison'" @click="choisirModeBoutique(part.boutique.id, 'livraison')">Me faire livrer</button>
+            <button v-if="part.boutique.retrait" type="button" :aria-pressed="part.mode === 'retrait'" @click="choisirModeBoutique(part.boutique.id, 'retrait')">Aller chercher</button>
+          </div>
+          <div v-if="part.mode === 'livraison' && part.boutique.zones_livraison.length" class="champ">
+            <label :for="`zone-${part.boutique.id}`">Zone de livraison</label>
+            <select :id="`zone-${part.boutique.id}`" :value="part.zone" required @change="choisirZone(part.boutique.id, ($event.target as HTMLSelectElement).value)">
+              <option value="" disabled>Choisir…</option>
+              <option v-for="z in part.boutique.zones_livraison" :key="z.nom" :value="z.nom">{{ z.nom }}, {{ z.prix ? prixF(z.prix) : 'offerte' }}</option>
+            </select>
+          </div>
           <p v-if="part.probleme" class="alerte alerte-erreur">{{ part.probleme }}</p>
           <div v-for="l in part.lignes" :key="`${l.produit_id}${l.choix}`" class="ligne">
             <PhotoProduit :photo="l.photo" :taille-picto="32" class="mini" />
@@ -143,14 +157,14 @@ async function commander() {
           <input id="telephone" v-model="coordonnees.telephone" type="tel" inputmode="tel" autocomplete="tel" placeholder="76 12 34 56" required>
           <span class="aide">Les boutiques vous appellent à ce numéro.</span>
         </div>
-        <div v-if="mode === 'livraison'" class="champ">
+        <div v-if="aLivrer.length" class="champ">
           <label for="adresse">Où livrer ?</label>
           <textarea id="adresse" v-model="coordonnees.adresse" placeholder="Quartier, rue, porte, un repère connu" required minlength="5" maxlength="300" />
         </div>
         <hr>
         <dl>
           <div><dt>Produits</dt><dd>{{ prixF(panier.produits) }}</dd></div>
-          <div v-if="mode === 'livraison'"><dt>Livraison, {{ pluriel(panier.parts.length, 'boutique') }}</dt><dd>{{ prixF(panier.livraison) }}</dd></div>
+          <div v-if="aLivrer.length"><dt>Livraison, {{ pluriel(aLivrer.length, 'boutique') }}</dt><dd>{{ prixF(panier.livraison) }}</dd></div>
           <div class="total"><dt>Total</dt><dd>{{ prixF(panier.total) }}</dd></div>
         </dl>
         <p v-if="!panier.commandable && !calcul" class="alerte alerte-erreur" role="alert">Corrigez d'abord les points en rouge dans le panier.</p>
@@ -167,6 +181,7 @@ async function commander() {
 header { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; padding-bottom: 12px; border-bottom: 1px solid var(--bordure); margin-bottom: 4px; }
 header h2 { font-size: 1.15rem; font-family: var(--police); letter-spacing: 0; }
 header a, .ligne a { color: inherit; text-decoration: none; }
+.recevoir { padding-top: 12px; }
 .ligne { display: grid; grid-template-columns: 72px 1fr; gap: 10px 12px; align-items: center; padding: 14px 0; }
 .ligne + .ligne { border-top: 1px solid var(--bordure); }
 .ligne p { margin: 0; }

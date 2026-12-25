@@ -1,5 +1,6 @@
-"""Ce qui tourne à côté du service : chaque minute, les ventes dites au stock de Bibou ;
-régulièrement, son catalogue relu ; chaque jour, l'entretien des données (marche.donnees).
+"""Ce qui tourne à côté du service : chaque minute, les ventes dites au stock de Bibou et les
+commandes oubliées rappelées (marche.rappels) ; régulièrement, le catalogue de Bibou relu ; chaque
+jour, l'entretien des données (marche.donnees).
 
     python -m marche.taches
 """
@@ -10,7 +11,7 @@ from datetime import date
 
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
-from marche import bibou, donnees
+from marche import bibou, donnees, rappels
 from marche.commandes import maintenant
 from marche.config import ParametresMarche
 from socle.db import creer_moteur, fabrique_sessions
@@ -51,6 +52,7 @@ async def principal() -> None:
         try:
             # Les ventes d'abord : le catalogue relu juste après en tient compte.
             await bibou.dire_les_ventes(sessions, parametres)
+            await rappels.rappeler(sessions, parametres)
             if minutes <= 0:
                 fait_le = await passer(sessions, parametres, fait_le)
                 minutes = parametres.bibou_minutes

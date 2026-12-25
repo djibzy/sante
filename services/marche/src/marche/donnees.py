@@ -75,6 +75,11 @@ async def exporter(session: AsyncSession, compte_id: UUID) -> dict[str, Any]:
         boutiques.append(
             {
                 **BoutiqueVendeur.model_validate(boutique).model_dump(mode="json"),
+                "controle": {
+                    "rccm": boutique.rccm,
+                    "visitee_le": boutique.visitee_le,
+                    "note": boutique.note_controle,
+                },
                 "produits": [
                     ProduitVendeur.model_validate(p).model_dump(mode="json") for p in produits
                 ],
@@ -101,6 +106,7 @@ async def oublier(session: AsyncSession, compte_id: UUID) -> list[str]:
         boutique.statut = StatutBoutique.FERMEE
         boutique.proprietaire_id = None
         boutique.telephone = boutique.adresse = boutique.description = boutique.photo = ""
+        boutique.rccm = boutique.controlee_par = boutique.note_controle = ""
         boutique.latitude = boutique.longitude = None
     # Bibou reste ouverte : ce compte n'est simplement plus celui que l'on prévient.
     await session.execute(

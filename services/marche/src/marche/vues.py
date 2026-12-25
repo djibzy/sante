@@ -27,13 +27,26 @@ def en_vente() -> ColumnElement[bool]:
         Produit.motif_retrait == "",
         # La même règle que Produit.attend_sa_photo.
         or_(Produit.photo != "", Boutique.source == SourceBoutique.BIBOU),
+        Produit.est_relu,
     )
+
+
+def _choix(produit: Produit) -> list[Choix]:
+    """Le stock d'une taille n'est pas montré : seulement s'il en reste."""
+    return [
+        Choix(
+            cle=c["cle"],
+            libelle=c["libelle"],
+            prix=c["prix"],
+            disponible=c["disponible"] and c.get("stock") != 0,
+        )
+        for c in produit.choix
+    ]
 
 
 def est_epuise(produit: Produit) -> bool:
-    return produit.stock == 0 or (
-        bool(produit.choix) and not any(c["disponible"] for c in produit.choix)
-    )
+    choix = _choix(produit)
+    return produit.stock == 0 or (bool(choix) and not any(c.disponible for c in choix))
 
 
 def champs_produit(produit: Produit) -> dict[str, Any]:
@@ -45,7 +58,7 @@ def champs_produit(produit: Produit) -> dict[str, Any]:
         "categorie": produit.categorie,
         "prix": produit.prix,
         "photo": produit.photo,
-        "choix": [Choix.model_validate(c) for c in produit.choix],
+        "choix": _choix(produit),
         "epuise": est_epuise(produit),
         "restant": produit.stock if peu else None,
         "boutique": BoutiqueVue.model_validate(produit.boutique),
