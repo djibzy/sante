@@ -110,7 +110,7 @@ async def mes_rappels(
                     "nature": "preuve",
                     "titre": f"Envoyez la preuve de votre publication ({quand}){limite}",
                     "detail": f"{m.titre} · {actives[m.campagne_id].nom}",
-                    "lien": "/benevole/digital",
+                    "lien": "/benevole/aujourdhui",
                     "mission_id": m.id,
                     "urgent": m.jour < aujourdhui,
                 }
@@ -130,7 +130,7 @@ async def mes_rappels(
                 "titre": f"{quand}{heure} : {m.titre}",
                 "detail": f"{actives[m.campagne_id].nom}{lieu}"
                 + (" · à confirmer" if m.reponse == "" else ""),
-                "lien": "/benevole",
+                "lien": "/benevole/aujourdhui",
                 "mission_id": m.id,
                 "urgent": m.jour == aujourdhui,
             }
@@ -261,7 +261,7 @@ async def mission_dans_l_agenda(
             if mission.heure_fin
             else debut + timedelta(hours=2)
         )
-        lien = "/benevole"
+        lien = "/benevole/aujourdhui"
     else:
         plan = await session.get(PlanDigital, mission.plan_id) if mission.plan_id else None
         ouverture = plan.ouvre_le if plan and plan.ouvre_le else None

@@ -10,7 +10,7 @@ from typing import Any
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from campagnes import digital, engagements, indicateurs, vues
+from campagnes import diffusion, digital, engagements, indicateurs, vues
 from campagnes.comptages import Cumul, composer
 from campagnes.models import Activite, Affectation, Campagne, Contenu
 from campagnes.referentiel import (
@@ -79,6 +79,7 @@ async def calculer(session: AsyncSession, campagne: Campagne) -> dict[str, Any]:
         .group_by(Contenu.statut)
     ):
         contenus[statut_contenu] = nombre
+    publies = (await diffusion.lire(session, [campagne])).jours
     missions: dict[str, dict[str, int]] = {g.value: defaultdict(int) for g in Genre}
     for genre, statut, nombre in await session.execute(
         select(Affectation.genre, Affectation.statut, func.count())
@@ -114,7 +115,8 @@ async def calculer(session: AsyncSession, campagne: Campagne) -> dict[str, Any]:
         "contenus": {
             "nombre": sum(contenus.values()),
             "prets": contenus[StatutContenu.PRET] + contenus[StatutContenu.PUBLIE],
-            "publies": contenus[StatutContenu.PUBLIE],
+            # Un texte est publié quand sa mission s'est ouverte aux bénévoles.
+            "publies": len(publies),
         },
         "missions": {
             genre: [

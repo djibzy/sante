@@ -18,7 +18,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
-from campagnes import bilans, documents, fichiers, horloge, indicateurs, moyens, vues
+from campagnes import bilans, diffusion, documents, fichiers, horloge, indicateurs, moyens, vues
 from campagnes.config import ParametresCampagnes
 from campagnes.models import (
     Action,
@@ -106,6 +106,7 @@ async def rassembler(
     structure = (
         await session.get(Structure, campagne.structure_id) if campagne.structure_id else None
     )
+    publies = (await diffusion.lire(session, [campagne])).jours
     contenus = await session.scalars(
         select(Contenu).where(Contenu.campagne_id == campagne.id).order_by(Contenu.id)
     )
@@ -137,7 +138,7 @@ async def rassembler(
         jour=horloge.aujourd_hui(),
         detail=vues.campagne_detail(campagne, activites, structure, parametres, complet=True),
         activites=[vues.activite(a) for a in activites],
-        contenus=[vues.contenu(c, campagne) for c in contenus],
+        contenus=[vues.contenu(c, campagne, publies.get(c.id)) for c in contenus],
         plans=[
             vues.plan(p, [vues.offre(o, o.contenu, campagne, equipe=True) for o in p.offres])
             for p in plans

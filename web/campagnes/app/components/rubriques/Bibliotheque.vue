@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // La Bibliothèque de la campagne, côté équipe : ce que voient les bénévoles et les partenaires.
-// Les versions, la validation et le calendrier des textes restent dans « Textes et versions ».
-const { reference, campagne, chargerCampagne, erreurCampagne } = useCampagne()
+// Les versions, la validation et le calendrier des textes restent dans « Textes ».
+const { reference, campagne, chargerCampagne } = useCampagne()
 useSeoMeta({ title: 'Bibliothèque', robots: 'noindex' })
 const { quandPret, pilote } = useMoi()
 const pret = ref(false)
@@ -12,15 +12,14 @@ quandPret(async () => {
 </script>
 
 <template>
-  <section class="conteneur">
+  <div class="rubrique">
     <AccesRole :roles="COORDINATION">
-      <EnteteCampagne :campagne="campagne" :reference="reference" :erreur="erreurCampagne" />
       <h2>Bibliothèque</h2>
       <p class="aide">
         Ce qui est publié, par chaîne : YASAL, puis chaque partenaire. Les bénévoles et les partenaires le lisent et le téléchargent sans prendre de mission.
-        <template v-if="pilote"> Pour corriger un texte ou suivre ses versions : <NuxtLink :to="`/campagnes/${reference}/contenus`">Textes et versions</NuxtLink>.</template>
+        <template v-if="pilote"> Pour corriger un texte ou suivre ses versions : <NuxtLink :to="adresseRubrique(reference, 'textes')">Textes</NuxtLink>.</template>
       </p>
       <ListeBibliotheque v-if="pret" :reference="reference" />
     </AccesRole>
-  </section>
+  </div>
 </template>

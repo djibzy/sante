@@ -234,7 +234,7 @@ async def messages_des_preuves(
             f"• {mission.titre} — {quand} ({campagne.nom}, {campagne.reference})"
         )
     entete = "📸 Il manque la preuve de vos publications"
-    lien = f"{adresse_site.rstrip('/')}/benevole/digital" if adresse_site else ""
+    lien = f"{adresse_site.rstrip('/')}/benevole/aujourdhui" if adresse_site else ""
     pied = (
         "Touchez « J'ai publié », collez le lien de votre publication et joignez une capture "
         "d'écran" + (f" : {lien}" if lien else ".") + "\nMerci pour votre engagement !"
@@ -290,7 +290,7 @@ async def _une_fois(
 
 def sms_lendemain(demain: date, adresse_site: str = "") -> str:
     """Le SMS des missions du lendemain : sans titre ni lieu (le détail est dans l'espace)."""
-    lien = f" : {adresse_site.rstrip('/')}/benevole" if adresse_site else "."
+    lien = f" : {adresse_site.rstrip('/')}/benevole/aujourdhui" if adresse_site else "."
     return f"Yasal Campagnes. Rappel : vous avez une mission {jour_en_clair(demain)}{lien}"[:160]
 
 

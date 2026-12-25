@@ -189,6 +189,11 @@ class Campagne(IdMixin, HorodatageMixin, Base):
     bilan_fige: Mapped[dict[str, Any] | None] = mapped_column(JSONB)
     # L'identité de la campagne : ce qui la fait reconnaître sur ses pages et ses documents.
     slogan: Mapped[str] = mapped_column(String(120), nullable=False, default="", server_default="")
+    # Le mot-dièse unique de la campagne, repris par le kit et proposé à chaque publication ; vide :
+    # celui que le kit tire de son nom.
+    mot_diese: Mapped[str] = mapped_column(
+        String(60), nullable=False, default="", server_default=""
+    )
     # « #1b6b45 » ; vide : la couleur de l'organisation. Toujours assez foncée pour un texte blanc.
     couleur: Mapped[str] = mapped_column(String(7), nullable=False, default="", server_default="")
     # Une image déposée dans les fichiers de la campagne. Sans clé étrangère : un fichier retiré

@@ -4,8 +4,8 @@ import type { Contenu } from '~/types/campagnes'
 // Contenus de la campagne : le texte que les bénévoles publieront. Il n'est remis qu'après
 // validation de sa version par la direction (et par le professionnel désigné si la campagne
 // l'exige). Corriger le texte crée une nouvelle version, à faire valider de nouveau.
-const { reference, campagne, chargerCampagne, erreurCampagne } = useCampagne()
-useSeoMeta({ title: 'Textes et versions', robots: 'noindex' })
+const { reference, campagne, chargerCampagne } = useCampagne()
+useSeoMeta({ title: 'Textes', robots: 'noindex' })
 const { appeler } = useApiCampagnes()
 const { quandPret } = useMoi()
 const contenus = ref<Contenu[] | null>(null)
@@ -44,7 +44,7 @@ async function charger() {
 // Le calendrier des publications : dans l'ordre des jours prévus, ce qui n'a pas de date à la fin.
 const calendrier = computed(() => [...(contenus.value ?? [])].sort((a, b) =>
   (a.prevu_le ?? a.publie_le ?? '9999').localeCompare(b.prevu_le ?? b.publie_le ?? '9999')))
-const enRetard = (c: Contenu) => !!c.prevu_le && c.statut !== 'publie' && c.prevu_le < aujourdHui()
+const enRetard = (c: Contenu) => !!c.prevu_le && !c.diffuse_le && c.statut !== 'publie' && c.prevu_le < aujourdHui()
 
 function editer(c: Contenu | null) {
   erreur.value = message.value = ''
@@ -132,11 +132,10 @@ quandPret(() => Promise.all([chargerCampagne(), charger()]), PILOTAGE)
 </script>
 
 <template>
-  <section class="conteneur">
+  <div class="rubrique">
     <AccesRole :roles="PILOTAGE">
-      <EnteteCampagne :campagne="campagne" :reference="reference" :erreur="erreurCampagne" />
       <div class="entete-page">
-        <h2>Textes et versions</h2>
+        <h2>Textes</h2>
         <button v-if="campagne?.ouverte && edite !== 'nouveau'" type="button" class="bouton" @click="editer(null)">Ajouter un contenu</button>
       </div>
       <p class="rappel">Un bénévole ne reçoit que le texte d'une version validée. Les supports (visuel, vidéo) se partagent par un lien public. Les contenus sont rangés dans l'ordre de leur jour prévu : c'est le calendrier des publications.</p>
@@ -239,7 +238,7 @@ quandPret(() => Promise.all([chargerCampagne(), charger()]), PILOTAGE)
         </article>
       </div>
     </AccesRole>
-  </section>
+  </div>
 </template>
 
 <style scoped>

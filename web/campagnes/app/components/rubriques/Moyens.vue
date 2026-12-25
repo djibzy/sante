@@ -4,7 +4,7 @@ import type { LigneBudget, Moyens, Partenariat, Structure } from '~/types/campag
 // Les moyens de la campagne : son budget par poste (prévu, engagé, payé) et ses partenariats
 // (demandé, promis, reçu, prochaine action, contrepartie). Des montants déclarés, en FCFA :
 // l'outil ne paie rien et n'encaisse rien. Réservé au pilotage.
-const { reference, campagne, chargerCampagne, erreurCampagne } = useCampagne()
+const { reference, campagne, chargerCampagne } = useCampagne()
 useSeoMeta({ title: 'Moyens', robots: 'noindex' })
 const { appeler } = useApiCampagnes()
 const { quandPret } = useMoi()
@@ -110,9 +110,8 @@ quandPret(() => Promise.all([chargerCampagne(), charger()]), PILOTAGE)
 </script>
 
 <template>
-  <section class="conteneur">
+  <div class="rubrique">
     <AccesRole :roles="PILOTAGE">
-      <EnteteCampagne :campagne="campagne" :reference="reference" :erreur="erreurCampagne" />
       <div v-if="erreur" class="alerte alerte-erreur" role="alert">{{ erreur }}</div>
       <div v-if="message" class="alerte alerte-succes" role="status">{{ message }}</div>
 
@@ -123,6 +122,7 @@ quandPret(() => Promise.all([chargerCampagne(), charger()]), PILOTAGE)
           <div class="carte tuile"><span class="chiffre">{{ fcfa(moyens.financement.couvert) }}</span><span>couverts par les partenaires (promis ou reçus)</span></div>
           <div class="carte tuile" :class="{ alerte: moyens.financement.a_trouver > 0 }"><span class="chiffre">{{ fcfa(moyens.financement.a_trouver) }}</span><span>restent à trouver</span></div>
           <div class="carte tuile" :class="{ alerte: moyens.financement.solde < 0 }"><span class="chiffre">{{ fcfa(moyens.financement.solde) }}</span><span>en caisse : reçu ({{ fcfa(moyens.financement.recu) }}) moins payé ({{ fcfa(moyens.financement.paye) }})</span></div>
+          <div v-if="moyens.financement.cout_par_participation.valeur !== null" class="carte tuile"><span class="chiffre">{{ fcfa(moyens.financement.cout_par_participation.valeur) }}</span><span>{{ moyens.financement.cout_par_participation.exact ? 'par participation sur le terrain' : 'au plus par participation sur le terrain' }}</span></div>
         </div>
 
         <div class="entete-page section">
@@ -233,7 +233,7 @@ quandPret(() => Promise.all([chargerCampagne(), charger()]), PILOTAGE)
         </div>
       </template>
     </AccesRole>
-  </section>
+  </div>
 </template>
 
 <style scoped>

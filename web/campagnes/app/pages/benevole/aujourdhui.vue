@@ -1,10 +1,10 @@
 <script setup lang="ts">
-import type { ApercuBenevole, EspaceDigital, MissionDigitale, Offre, Plan, Role, SupportMission, SupportsBenevole } from '~/types/campagnes'
+import type { ApercuBenevole, EspaceBenevole, EspaceDigital, MissionDigitale, Offre, Plan, Role, SupportMission, SupportsBenevole } from '~/types/campagnes'
 
-// « Aujourd'hui » : le seul écran dont un bénévole a besoin pendant une campagne digitale. Ses
-// missions du jour, chacune dans le même ordre (MissionBenevole) : il la prend, dit où il publie,
-// prend son kit, copie le texte, publie. Le reste (compteurs, missions de terrain, jours passés)
-// reste à un lien, en bas.
+// « Aujourd'hui » : tout ce qu'un bénévole a à faire, sur un écran (décision D74). Dans l'ordre :
+// ce qu'il publie (un bouton par réseau), le soir ses vues, puis ses rendez-vous de terrain (ceux du
+// jour passent en tête).
+// L'historique, l'attestation, la bibliothèque et le signalement sont dans « Moi ».
 useSeoMeta({ title: 'Aujourd\'hui', robots: 'noindex' })
 const { appeler } = useApiCampagnes()
 const { moi, quandPret } = useMoi()
@@ -20,6 +20,8 @@ const roles = computed<Role[]>(() => apercu.value ? ['proprietaire', 'direction'
 const apercuDe = ref<ApercuBenevole | null>(null)
 const supports = ref<SupportsBenevole | null>(null)
 const note = ref('')
+const terrain = ref<EspaceBenevole | null>(null)
+const { mesReseaux, lus, garder } = useMesReseaux()
 const SANS_EFFET = 'Aperçu : ce bouton ne fait rien ici. Chez un bénévole, il enregistre son geste.'
 
 async function charger() {
@@ -31,12 +33,14 @@ async function charger() {
       supports.value = a.supports
       return
     }
-    const [e, s] = await Promise.all([
+    const [e, s, t] = await Promise.all([
       appeler<EspaceDigital>('/api/v1/espace-benevole/digital'),
       appeler<SupportsBenevole>('/api/v1/espace-benevole/fichiers'),
+      appeler<EspaceBenevole>('/api/v1/espace-benevole'),
     ])
     espace.value = e
     supports.value = s
+    terrain.value = t
   } catch (e) {
     erreur.value = messageApi(e)
   }
@@ -64,12 +68,24 @@ function groupes(c: Campagne): Groupe[] {
       const missions = c.missions.filter(m => ids.has(m.offre_id) && m.jour === jour && m.statut !== 'annulee')
       const libres = offres.some(o => !o.choisie && !o.mission_id)
       if (!missions.length && !(enCours && p.restants && libres)) continue
-      liste.push({ cle: `${p.id}-${cle}`, plan: p, titre: offres[0]!.titre.split(' · ')[0] ?? offres[0]!.titre, offres: offres.map(o => kit(c, o)), missions })
+      liste.push({ cle: `${p.id}-${cle}`, plan: p, titre: offres[0]!.titre, offres: offres.map(o => kit(c, o)), missions })
     }
   }
   return liste.sort((a, b) => Number(!a.missions.length) - Number(!b.missions.length))
 }
-const rien = computed(() => !!espace.value && ouvertes.value.every(c => !groupes(c).length))
+/** Les rendez-vous de terrain à venir : ceux sans réponse d'abord. */
+const rendezVous = computed(() => (terrain.value?.missions ?? [])
+  .filter(m => m.statut !== 'annulee' && m.statut !== 'realisee' && (!m.jour || m.jour >= jour))
+  .sort((a, b) => Number(!!a.reponse) - Number(!!b.reponse) || (a.jour ?? '9999').localeCompare(b.jour ?? '9999')))
+/** Les publications des prochains jours, pour savoir ce qui arrive : elles se publient le jour venu. */
+const aVenir = computed(() => ouvertes.value.flatMap(c => c.plans)
+  .filter(p => p.ouvert && p.jour > jour && p.offres.length)
+  .sort((a, b) => a.jour.localeCompare(b.jour))
+  .slice(0, 5)
+  .map(p => ({ cle: p.id, jour: p.jour, titre: p.offres[0]!.titre, reseaux: [...new Set(p.offres.map(o => o.nom_reseau))].join(', ') })))
+const rien = computed(() => !!espace.value && !rendezVous.value.length && ouvertes.value.every(c => !groupes(c).length))
+/** Le premier jour : trois écrans courts, tant que la question des réseaux n'a pas de réponse. */
+const accueil = computed(() => !apercu.value && lus.value && mesReseaux.value === null && !!espace.value?.campagnes.length)
 
 /** Le kit d'une publication : les fichiers joints à son texte ; sans eux, les vidéos et affiches
  * remises pour la campagne, celles faites pour ce réseau d'abord. */
@@ -86,24 +102,25 @@ function kit(c: Campagne, o: Offre): Offre {
   return { ...o, supports: choisis }
 }
 
-async function prendre(plan: Plan, offres: Offre[]) {
+async function prendre(plan: Plan, offres: Offre[]): Promise<boolean> {
   erreur.value = ''
   if (apercu.value) {
     note.value = SANS_EFFET
-    return
+    return false
   }
-  envoi.value = 'prendre'
   try {
     await appeler('/api/v1/espace-benevole/digital/choix', { method: 'POST', body: { plan_id: plan.id, offres: offres.map(o => o.id) } })
   } catch (e) {
     erreur.value = messageApi(e)
-  } finally {
-    envoi.value = null
     await charger()
+    return false
   }
+  // Relue sans attendre : le partage du téléphone doit s'ouvrir dans la foulée du geste.
+  void charger()
+  return true
 }
 
-/** « J'ai publié » : un seul geste, sans compteur. Les chiffres s'ajoutent plus tard, si l'on veut. */
+/** « J'ai publié » : un seul geste, sans compteur. Les vues se disent le soir. */
 async function publie(m: MissionDigitale) {
   erreur.value = ''
   if (apercu.value) {
@@ -120,12 +137,16 @@ async function publie(m: MissionDigitale) {
     recue.value = m.id
   } catch (e) {
     // Pas de réseau : la marque reste sur le téléphone, avec l'heure du geste, et partira seule.
-    if (estSansReseau(e)) mettreDeCote({ affectation_id: m.id, publie_le: maintenant })
-    else erreur.value = messageApi(e)
-  } finally {
-    envoi.value = null
-    await charger()
+    // Inutile de relire l'écran : ce serait une erreur de plus, alors que le geste est gardé.
+    if (estSansReseau(e)) {
+      mettreDeCote({ affectation_id: m.id, publie_le: maintenant })
+      envoi.value = null
+      return
+    }
+    erreur.value = messageApi(e)
   }
+  envoi.value = null
+  await charger()
 }
 
 const prenom = computed(() => apercu.value ? '' : (moi.value?.nom ?? '').split(/[ ,]/)[0])
@@ -144,6 +165,7 @@ async function rattraper() {
   refusEnvoi.value = refus
   if (parties) {
     reseauRevenu.value = parties
+    erreur.value = ''
     await charger()
   }
 }
@@ -168,7 +190,6 @@ quandPret(async () => {
       <div v-if="erreur" class="alerte alerte-erreur" role="alert">{{ erreur }}</div>
       <p v-if="note" class="alerte alerte-info" role="status">{{ note }}</p>
       <p v-if="!espace && !erreur" class="aide" role="status">Chargement…</p>
-      <MesRappels v-if="!apercu" />
       <p v-if="reseauRevenu" class="alerte alerte-succes" role="status">
         Le réseau est revenu : {{ reseauRevenu }} publication{{ reseauRevenu > 1 ? 's' : '' }} notée{{ reseauRevenu > 1 ? 's' : '' }} sans réseau {{ reseauRevenu > 1 ? 'sont parties' : 'est partie' }}.
       </p>
@@ -176,33 +197,41 @@ quandPret(async () => {
         {{ refusEnvoi.length > 1 ? `${refusEnvoi.length} publications notées sans réseau n'ont pas été enregistrées` : 'Une publication notée sans réseau n\'a pas été enregistrée' }} : {{ refusEnvoi[0] }}
       </p>
 
-      <template v-for="c in ouvertes" :key="c.reference">
-        <MarqueCampagne class="marque-du-jour" :reference="c.reference" :nom="c.nom" :identite="c.identite" niveau="p" :taille="40" />
-        <MissionBenevole
-          v-for="g in groupes(c)" :key="g.cle"
-          :campagne="c.nom" :titre="g.titre" :offres="g.offres" :missions="g.missions"
-          :restants="g.plan.restants ?? 0" :fermeture="g.plan.fermeture" :apercu="!!apercu"
-          :envoi="envoi" :attend="attend" :recue="recue"
-          @prendre="offres => prendre(g.plan, offres)" @publie="publie"
-        />
+      <AccueilBenevole v-if="accueil" @fini="garder" />
+      <template v-else>
+        <MissionTerrain v-for="m in rendezVous.filter(x => x.jour === jour)" :key="m.id" :mission="m" @repondu="charger" />
+        <template v-for="c in ouvertes" :key="c.reference">
+          <MarqueCampagne class="marque-du-jour" :reference="c.reference" :nom="c.nom" :identite="c.identite" niveau="p" :taille="40" />
+          <p v-if="c.en_pause" class="alerte alerte-info" role="note">Cette campagne est en pause : pas de nouvelle publication pour le moment.</p>
+          <MissionBenevole
+            v-for="g in groupes(c)" :key="g.cle"
+            :titre="g.titre" :offres="g.offres" :missions="g.missions" :mes-reseaux="apercu ? null : mesReseaux"
+            :restants="g.plan.restants ?? 0" :fermeture="g.plan.fermeture" :apercu="!!apercu"
+            :envoi="envoi" :attend="attend" :recue="recue" :prendre="offres => prendre(g.plan, offres)"
+            @publie="publie"
+          />
+          <DeclarationDuSoir v-if="!apercu" :missions="c.missions" :campagne="c.reference" @envoye="charger" />
+        </template>
+        <MissionTerrain v-for="m in rendezVous.filter(x => x.jour !== jour)" :key="m.id" :mission="m" @repondu="charger" />
+
+        <section v-if="aVenir.length" class="a-venir" aria-labelledby="titre-a-venir">
+          <h2 id="titre-a-venir">Bientôt à publier</h2>
+          <ul>
+            <li v-for="a in aVenir" :key="a.cle"><strong>{{ a.titre }}</strong> <span class="aide">{{ jourLong(a.jour) }} · {{ a.reseaux }}</span></li>
+          </ul>
+        </section>
+
+        <div v-if="rien" class="carte vide">
+          <h2>Rien à faire aujourd'hui</h2>
+          <p>
+            <template v-for="c in ouvertes.filter(x => prochainJour(x))" :key="c.reference">
+              Prochaine publication {{ jourLong(prochainJour(c)) }}.
+            </template>
+            Vous recevrez un message le matin quand votre publication sera prête.
+          </p>
+        </div>
+        <p v-if="!apercu && moi?.casquette_benevole" class="plus"><NuxtLink to="/benevole">Mes publications, mon attestation, mes réseaux</NuxtLink></p>
       </template>
-
-      <div v-if="rien" class="carte vide">
-        <h2>Rien à publier aujourd'hui</h2>
-        <p>
-          <template v-for="c in ouvertes.filter(x => prochainJour(x))" :key="c.reference">
-            Prochaine publication {{ jourLong(prochainJour(c)) }}.
-          </template>
-          Vous recevrez un message le matin quand votre publication sera prête.
-        </p>
-      </div>
-
-      <nav v-if="!apercu" class="plus" aria-label="Autres pages">
-        <NuxtLink to="/benevole/digital">Le soir : mes compteurs, sur un seul écran</NuxtLink>
-        <NuxtLink to="/benevole">Mes missions de terrain</NuxtLink>
-        <NuxtLink to="/bibliotheque">Bibliothèque : textes et visuels à partager</NuxtLink>
-        <NuxtLink to="/benevole/signalement">Signaler un problème</NuxtLink>
-      </nav>
     </AccesRole>
   </section>
 </template>
@@ -214,5 +243,8 @@ h1 { font-size: 1.6rem; margin-bottom: 0; }
 h2 { font-size: 1.2rem; margin: 0.2rem 0 0.6rem; }
 h3 { font-size: 1.05rem; margin: 0.2rem 0 0.4rem; }
 .vide { padding: 16px; margin: 14px 0; }
-.plus { display: flex; flex-wrap: wrap; gap: 6px 16px; margin-top: 24px; font-size: 0.95rem; }
+.a-venir { margin-top: 22px; }
+.a-venir ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.a-venir .aide { display: block; }
+.plus { margin-top: 24px; }
 </style>

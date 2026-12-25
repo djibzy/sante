@@ -2,7 +2,7 @@
 import type { Bilan } from '~/types/campagnes'
 
 // Le bilan : ce qui était prévu, ce qui est déclaré, ce qui est relu. Des totaux seulement.
-const { reference, campagne, chargerCampagne, erreurCampagne } = useCampagne()
+const { reference, campagne, chargerCampagne } = useCampagne()
 useSeoMeta({ title: 'Bilan', robots: 'noindex' })
 const { appeler, telecharger } = useApiCampagnes()
 const { quandPret } = useMoi()
@@ -57,9 +57,8 @@ quandPret(async () => {
 </script>
 
 <template>
-  <section class="conteneur">
+  <div class="rubrique">
     <AccesRole :roles="PILOTAGE">
-      <EnteteCampagne :campagne="campagne" :reference="reference" :erreur="erreurCampagne" />
       <div class="entete-page">
         <h2>Bilan</h2>
         <div class="boutons actions">
@@ -135,7 +134,7 @@ quandPret(async () => {
         </div>
       </template>
     </AccesRole>
-  </section>
+  </div>
 </template>
 
 <style scoped>

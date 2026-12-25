@@ -12,7 +12,7 @@ from typing import Any
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from campagnes import horloge, vues
+from campagnes import diffusion, horloge, vues
 from campagnes.models import (
     Action,
     Activite,
@@ -230,6 +230,7 @@ async def a_traiter(session: AsyncSession, campagne: Campagne) -> dict[str, Any]
         )
     )
     attendues = (Autorisation.A_DEMANDER, Autorisation.DEMANDEE)
+    publies = (await diffusion.lire(session, [campagne])).jours
     return {
         "actions": {
             "nombre": len(actions),
@@ -259,7 +260,7 @@ async def a_traiter(session: AsyncSession, campagne: Campagne) -> dict[str, Any]
                 session,
                 Contenu,
                 Contenu.campagne_id == campagne.id,
-                Contenu.statut != StatutContenu.PUBLIE,
+                Contenu.id.not_in(publies),
                 Contenu.prevu_le < aujourd_hui,
             ),
         },

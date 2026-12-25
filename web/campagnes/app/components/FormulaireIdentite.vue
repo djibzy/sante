@@ -8,7 +8,7 @@ const emit = defineEmits<{ enregistree: [campagne: Campagne] }>()
 const { appeler, telecharger } = useApiCampagnes()
 const ref_ = computed(() => props.campagne.reference)
 
-const form = reactive({ slogan: '', couleur: '', logo_id: '', signataire_nom: '', signataire_fonction: '' })
+const form = reactive({ slogan: '', mot_diese: '', couleur: '', logo_id: '', signataire_nom: '', signataire_fonction: '' })
 const images = ref<Fichier[]>([])
 const attestationFichier = ref('')
 const nouveau = reactive({ fichier: null as File | null, atteste: false })
@@ -19,7 +19,7 @@ const envoi = ref(false)
 
 function depuisCampagne(c: Campagne) {
   Object.assign(form, {
-    slogan: c.identite.slogan, couleur: c.identite.couleur, logo_id: c.logo_id ?? '',
+    slogan: c.identite.slogan, mot_diese: c.identite.mot_diese ?? '', couleur: c.identite.couleur, logo_id: c.logo_id ?? '',
     signataire_nom: c.signataire_nom ?? '', signataire_fonction: c.signataire_fonction ?? '',
   })
 }
@@ -162,8 +162,13 @@ async function exemple() {
     </fieldset>
 
     <div class="champ">
-      <label for="slogan">Slogan ou mot-dièse</label>
+      <label for="slogan">Slogan</label>
       <input id="slogan" v-model="form.slogan" maxlength="120" placeholder="Informé, protégé : parlons-en">
+    </div>
+    <div class="champ">
+      <label for="mot-diese">Mot-dièse</label>
+      <input id="mot-diese" v-model="form.mot_diese" maxlength="60" placeholder="#ParlonsVIH" autocapitalize="off">
+      <span class="aide">Écrit d'avance dans chaque nouvelle publication, et sur le kit de la campagne.</span>
     </div>
 
     <fieldset>

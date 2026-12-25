@@ -19,7 +19,7 @@ from io import BytesIO
 
 from PIL import Image, ImageDraw, ImageFont
 
-from campagnes import documents
+from campagnes import documents, mots_dieses
 from socle import polices
 
 Couleur = tuple[int, int, int]
@@ -42,6 +42,11 @@ class Habillage:
     ligne1: str = ""
     ligne2: str = ""
     variante: str = "couleur"  # « couleur », « sombre » ou « clair »
+    mot_diese: str = ""  # celui de la campagne ; vide : tiré de son nom
+
+    @property
+    def diese(self) -> str:
+        return self.mot_diese or mots_dieses.du_nom(self.nom)
 
 
 @dataclass(frozen=True)
@@ -176,12 +181,6 @@ def _plaque_logo(
     fond.alpha_composite(copie, (gauche + marge, y + (hauteur - copie.height) // 2))
 
 
-def hashtag(nom: str) -> str:
-    """« Le Relais Rouge » → « #RelaisRouge »."""
-    mots = [m for m in re.split(r"[^\w]+", nom) if m and m.lower() not in {"le", "la", "les"}]
-    return "#" + "".join(m[:1].upper() + m[1:] for m in mots) if mots else ""
-
-
 # --- Les modèles ----------------------------------------------------------------------------
 
 
@@ -199,7 +198,7 @@ def _cadre_story(h: Habillage) -> Image.Image:
     # En bas, la signature sur une plaque, pour se lire sur une vidéo claire comme sombre.
     sombre = h.variante == "sombre"
     plaque, ecrit = (ENCRE, BLANC) if sombre else (BLANC, ENCRE)
-    ligne1 = (h.ligne1 or hashtag(h.nom)).upper()
+    ligne1 = (h.ligne1 or h.diese).upper()
     ligne2 = h.ligne2 or "Je passe le relais"
     police1 = _ajustee(ligne1, 700, 30)
     police2 = _ajustee(ligne2, 700, 40, gras=False)
@@ -232,7 +231,7 @@ def _cadre_carre(h: Habillage) -> Image.Image:
         _pastille(fond, h, (110, 990), 56)
         gauche = 190
     _texte(dessin, (gauche, 940), (h.ligne1 or h.nom).upper(), 1020 - gauche, 50, texte)
-    _texte(dessin, (gauche, 1004), h.ligne2 or h.slogan or hashtag(h.nom), 1020 - gauche, 36,
+    _texte(dessin, (gauche, 1004), h.ligne2 or h.slogan or h.diese, 1020 - gauche, 36,
            texte, gras=False)  # fmt: skip
     return fond
 
@@ -300,7 +299,7 @@ def _carton_fin(h: Habillage) -> Image.Image:
     if h.ligne1 or h.slogan:
         _texte(dessin, (540, y), h.ligne1 or h.slogan, 900, 54, texte, ancre="mt")
         y += 100
-    etiquette = h.ligne2 or hashtag(h.nom)
+    etiquette = h.ligne2 or h.diese
     if etiquette:
         police = _ajustee(etiquette, 760, 60)
         largeur = int(police.getlength(etiquette)) + 90
@@ -334,7 +333,7 @@ def _badge(h: Habillage) -> Image.Image:
     elif logo is not None:
         _plaque_logo(fond, logo, (312, 170, 400, 200), 20)
     _texte(dessin, (512, 450), (h.ligne1 or "Je participe").upper(), 760, 110, texte, ancre="mt")
-    _texte(dessin, (512, 600), h.ligne2 or hashtag(h.nom), 700, 64, texte, ancre="mt")
+    _texte(dessin, (512, 600), h.ligne2 or h.diese, 700, 64, texte, ancre="mt")
     _texte(dessin, (512, 720), h.nom, 560, 44, texte, gras=False, ancre="mt")
     return fond
 
@@ -414,7 +413,7 @@ def _cadre_paysage(h: Habillage) -> Image.Image:
     _pastille(fond, replace(h, variante="clair" if h.variante != "clair" else "couleur"),
               (112, 970), 28)  # fmt: skip
     dessin.text((152, 970), ligne1, font=police, fill=texte, anchor="lm")
-    ligne2 = h.ligne2 or hashtag(h.nom)
+    ligne2 = h.ligne2 or h.diese
     if ligne2:
         police2 = _ajustee(ligne2, 700, 40)
         l2 = int(police2.getlength(ligne2)) + 70
@@ -436,7 +435,7 @@ def _cadre_profil(h: Habillage) -> Image.Image:
                              fill=bloc, outline=BLANC, width=6)  # fmt: skip
     dessin.text((540, 950), ligne1, font=police, fill=texte, anchor="mm")
     _pastille(fond, h, (900, 180), 80)
-    ligne2 = h.ligne2 or hashtag(h.nom)
+    ligne2 = h.ligne2 or h.diese
     if ligne2:
         police2 = _ajustee(ligne2, 420, 36)
         l2 = int(police2.getlength(ligne2)) + 50
@@ -458,7 +457,7 @@ def _coin_story(h: Habillage) -> Image.Image:
     fond = Image.new("RGBA", (1080, 1920), (0, 0, 0, 0))
     bloc, texte, _ = _teintes(h)
     echarpe = Image.new("RGBA", (900, 120), (*bloc, 255))
-    _texte(ImageDraw.Draw(echarpe), (450, 60), (h.ligne1 or hashtag(h.nom)).upper(), 560, 52,
+    _texte(ImageDraw.Draw(echarpe), (450, 60), (h.ligne1 or h.diese).upper(), 560, 52,
            texte, ancre="mm")  # fmt: skip
     tournee = echarpe.rotate(-45, expand=True, resample=Image.Resampling.BICUBIC)
     fond.alpha_composite(tournee, (1080 - tournee.width // 2 - 170, 220 - tournee.height // 2 + 10))
@@ -494,7 +493,7 @@ def _publication_message(h: Habillage) -> Image.Image:
     _symbole(fond, h, (90, 90, 110, 140), texte)
     message = h.ligne1 or h.slogan or "Un message de la campagne, à partager."
     bas = _paragraphe(dessin, f"« {message} »", 540, 330, 900, 560, 92, texte)
-    etiquette = h.ligne2 or hashtag(h.nom)
+    etiquette = h.ligne2 or h.diese
     if etiquette:
         _texte(dessin, (540, bas + 50), etiquette, 860, 52,
                accent if h.variante != "couleur" else BLANC, ancre="mt")  # fmt: skip
@@ -512,7 +511,7 @@ def _publication_chiffre(h: Habillage) -> Image.Image:
            texte if h.variante == "couleur" else accent, ancre="mt")  # fmt: skip
     _paragraphe(dessin, h.ligne2 or "Journée mondiale : faites-vous dépister.", 540, 500, 880,
                 260, 64, texte, gras=False)  # fmt: skip
-    _texte(dessin, (540, 900), f"{h.nom}  {hashtag(h.nom)}".strip(), 900, 40, texte, ancre="mt")
+    _texte(dessin, (540, 900), f"{h.nom}  {h.diese}".strip(), 900, 40, texte, ancre="mt")
     return fond
 
 
@@ -530,7 +529,7 @@ def _banniere(h: Habillage) -> Image.Image:
         _symbole(fond, h, (180, 180, 200, 260), texte)
         gauche = 460
     _texte(dessin, (gauche, 200), (h.ligne1 or h.nom).upper(), 1560 - gauche, 96, texte)
-    _texte(dessin, (gauche, 320), h.ligne2 or h.slogan or hashtag(h.nom), 1560 - gauche, 48,
+    _texte(dessin, (gauche, 320), h.ligne2 or h.slogan or h.diese, 1560 - gauche, 48,
            texte if h.variante == "couleur" else accent, gras=False)  # fmt: skip
     return fond
 
@@ -562,7 +561,7 @@ def _sticker_message(h: Habillage) -> Image.Image:
     _pastille(fond, replace(h, variante="clair" if h.variante != "clair" else "couleur"),
               (150, 200), 82)  # fmt: skip
     _texte(dessin, (260, 150), (h.ligne1 or "Je passe le relais").upper(), 700, 64, texte)
-    _texte(dessin, (260, 232), h.ligne2 or hashtag(h.nom), 700, 40, texte, gras=False)
+    _texte(dessin, (260, 232), h.ligne2 or h.diese, 700, 40, texte, gras=False)
     return fond
 
 
@@ -653,7 +652,7 @@ def archive(h: Habillage) -> bytes:
     d'emploi."""
     sortie = BytesIO()
     with zipfile.ZipFile(sortie, "w", zipfile.ZIP_DEFLATED) as zip_:
-        zip_.writestr("LISEZ-MOI.txt", LISEZ_MOI.format(nom=h.nom, hashtag=hashtag(h.nom)))
+        zip_.writestr("LISEZ-MOI.txt", LISEZ_MOI.format(nom=h.nom, hashtag=h.diese))
         for code in MODELES:
             for variante in VARIANTES:
                 zip_.writestr(

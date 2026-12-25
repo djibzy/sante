@@ -14,6 +14,7 @@ réseaux et le jour qui manquaient au premier, ce qui rattrape aussi les fichier
 """
 
 import hashlib
+from collections.abc import Collection
 from datetime import date, datetime, timedelta
 from pathlib import Path
 from typing import Any
@@ -36,7 +37,7 @@ from fastapi.responses import FileResponse
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from campagnes import acces, fichiers, formats, horloge, legendes, vues
+from campagnes import acces, diffusion, fichiers, formats, horloge, legendes, vues
 from campagnes.acces import Contexte
 from campagnes.config import ParametresCampagnes
 from campagnes.models import Campagne, Contenu, Fichier
@@ -698,12 +699,30 @@ async def _fichier(
     return fichier, await acces.campagne_par_id(session, ctx, fichier.campagne_id)
 
 
-def remis(ctx: Contexte, fichier: Fichier, contenu: Contenu | None, campagne: Campagne) -> bool:
+def remis(
+    ctx: Contexte,
+    fichier: Fichier,
+    contenu: Contenu | None,
+    campagne: Campagne,
+    en_attente: Collection[UUID],
+) -> bool:
     """Ce compte a-t-il le droit de lire ce fichier ? La coordination, tout ; un bénévole ou un
     partenaire, ce qui lui est remis, et seulement d'un contenu dont la version est validée."""
     if ctx.role in COORDINATION:
         return True
     if contenu is not None and not vues.contenu_approuve(contenu, campagne):
+        return False
+    # Les textes en attente (`campagnes.diffusion`) : leur mission s'ouvre plus tard. La chaîne
+    # qui l'a programmée voit déjà le sien.
+    if (
+        contenu is not None
+        and contenu.id in en_attente
+        and not (
+            ctx.role == Role.PARTENAIRE
+            and contenu.structure_id is not None
+            and contenu.structure_id == ctx.structure_id
+        )
+    ):
         return False
     if ctx.role == Role.BENEVOLE:
         return fichier.pour_benevoles and campagne.cycle != Cycle.BROUILLON
@@ -734,7 +753,8 @@ async def telecharger_un_fichier(
     if reference is None:
         raise introuvable("Fichier inconnu")
     contenu = await session.get(Contenu, reference.contenu_id) if reference.contenu_id else None
-    if not remis(ctx, reference, contenu, campagne):
+    attente = await diffusion.lire(session, [campagne])
+    if not remis(ctx, reference, contenu, campagne, attente.en_attente):
         raise introuvable("Fichier inconnu")
     cible = fichiers.chemin(dossier(request), fichier)
     if not await run_in_threadpool(cible.is_file):
@@ -828,10 +848,11 @@ async def supports_de_la_campagne(
         )
     )
     contenus = await _contenus(session, lignes)
+    en_attente = (await diffusion.lire(session, [campagne])).en_attente
     remises = [
         f
         for f in lignes
-        if remis(ctx, f, contenus.get(f.contenu_id) if f.contenu_id else None, campagne)
+        if remis(ctx, f, contenus.get(f.contenu_id) if f.contenu_id else None, campagne, en_attente)
     ]
     return {
         "reference": campagne.reference,

@@ -119,6 +119,10 @@ async def test_les_statistiques_d_une_chaine(client: AsyncClient) -> None:
     seul, _ = await benevole(client, 30, [ref])
     await _publier_et_declarer(client, yasal, seul, 30, {"vues": 50})
 
+    # Rien de confirmé : « 0 », une publication n'est pas une personne.
+    vue = await ok(await client.get(stats, headers=PROPRIETAIRE))
+    assert vue["totaux"]["confirmees"] == {"valeur": 0, "affichage": "0"}
+
     # La direction : la chaîne de YASAL par défaut, et la liste des chaînes de la campagne.
     vue = await ok(await client.get(stats, headers=PROPRIETAIRE))
     assert [c["nom"] for c in vue["chaines"]] == ["YASAL", "Centre Kènèya"]
@@ -145,7 +149,7 @@ async def test_les_statistiques_d_une_chaine(client: AsyncClient) -> None:
     assert not totaux["interactions"]["exact"]
     assert totaux["interactions"]["minimum_connu"] == 5 * 10 + 6 * 5
     assert [r["nom_reseau"] for r in vue["reseaux"]] == ["Facebook"]
-    assert vue["missions"][0]["titre"] == "Parlons-en en famille · Facebook"
+    assert vue["missions"][0]["titre"] == "Parlons-en en famille"
     assert len(vue["serie"]) == 7
 
     # Le partenaire ne voit que sa chaîne, même s'il en demande une autre.

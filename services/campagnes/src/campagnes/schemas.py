@@ -322,10 +322,19 @@ def contraste_blanc(couleur: str) -> float:
     return 1.05 / (luminance + 0.05)
 
 
+def _mot_diese(valeur: str) -> str:
+    """« parlons vih » → « #ParlonsVih » ; un mot déjà d'un seul tenant garde ses majuscules."""
+    mots = [m for m in re.split(r"[^\w]+", valeur) if m]
+    if len(mots) < 2:
+        return f"#{mots[0]}" if mots else ""
+    return "#" + "".join(m[:1].upper() + m[1:] for m in mots)
+
+
 class IdentiteEntree(Entree):
     """Ce qui fait reconnaître la campagne, et qui signe les attestations de ses bénévoles."""
 
     slogan: Annotated[str, StringConstraints(max_length=120), AfterValidator(_propre)] = ""
+    mot_diese: Annotated[str, StringConstraints(max_length=50), AfterValidator(_mot_diese)] = ""
     couleur: Annotated[str, StringConstraints(max_length=7), AfterValidator(_couleur)] = ""
     logo_id: UUID | None = None
     signataire_nom: Nom = ""

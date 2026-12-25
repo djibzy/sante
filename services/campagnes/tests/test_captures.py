@@ -163,7 +163,7 @@ async def test_rappel_des_preuves_manquantes(
     [(compte_id, texte)] = messager.messages  # Awa a déclaré : seul Moussa est relancé
     assert compte_id == UUID(int=12)
     assert "Il manque la preuve" in texte and "aujourd'hui" in texte
-    assert "https://campagnes.exemple.ml/benevole/digital" in texte and "capture" in texte
+    assert "https://campagnes.exemple.ml/benevole/aujourdhui" in texte and "capture" in texte
     assert await rappels.rappeler_les_preuves(app.state.sessions, messager, soir) is None
     # Le lendemain soir, les rapports sont fermés depuis 10 h : la preuve ne passerait plus,
     # elle n'est plus réclamée. La relance passe par le référent, qui peut les rouvrir.

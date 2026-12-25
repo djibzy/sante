@@ -66,8 +66,10 @@ export function useMoi() {
     onMounted(async () => {
       await charger()
       const role = moi.value?.role
+      // Un membre de l'équipe lié à sa fiche ouvre aussi les écrans du bénévole (voir AccesRole).
+      const admis = !roles || (!!role && roles.includes(role)) || (roles.includes('benevole') && !!moi.value?.casquette_benevole)
       // Sans le second code exigé de mon rôle, l'API refuserait tout : rien ne se charge.
-      if (role && (!roles || roles.includes(role)) && !moi.value?.second_facteur_manquant) await action()
+      if (role && admis && !moi.value?.second_facteur_manquant) await action()
     })
   }
 

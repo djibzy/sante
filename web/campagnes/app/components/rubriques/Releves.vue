@@ -3,7 +3,7 @@ import type { PageReleves, Releve } from '~/types/campagnes'
 
 // Relecture des relevés : la direction confirme une déclaration ou ne la retient pas, avec un
 // motif choisi dans une liste. Seul ce qui est relu entre dans les totaux « relus ».
-const { reference, campagne, chargerCampagne, erreurCampagne } = useCampagne()
+const { reference, campagne, chargerCampagne } = useCampagne()
 useSeoMeta({ title: 'Relevés à relire', robots: 'noindex' })
 const route = useRoute()
 const { appeler } = useApiCampagnes()
@@ -87,13 +87,12 @@ watch(() => route.query.statut, () => lister())
 </script>
 
 <template>
-  <section class="conteneur">
+  <div class="rubrique">
     <AccesRole :roles="PILOTAGE">
-      <EnteteCampagne :campagne="campagne" :reference="reference" :erreur="erreurCampagne" />
       <h2>Relevés des bénévoles</h2>
       <p class="rappel">Un relevé est une déclaration : ouvrez le lien public, comparez, puis confirmez ou écartez. Le bénévole peut joindre une capture d'écran : elle n'est visible que par vous et lui, et s'efface avec le relevé.</p>
       <nav class="onglets" aria-label="Filtrer les relevés">
-        <NuxtLink v-for="o in ONGLETS" :key="o.cle" :to="{ query: { statut: o.cle } }" :class="{ actif: o.cle === onglet.cle }">{{ o.titre }}</NuxtLink>
+        <NuxtLink v-for="o in ONGLETS" :key="o.cle" :to="{ query: { voir: 'releves', statut: o.cle } }" :class="{ actif: o.cle === onglet.cle }">{{ o.titre }}</NuxtLink>
       </nav>
       <div v-if="erreur" class="alerte alerte-erreur" role="alert">{{ erreur }}</div>
       <div v-if="message" class="alerte alerte-succes" role="status">{{ message }}</div>
@@ -141,7 +140,7 @@ watch(() => route.query.statut, () => lister())
       </div>
       <div v-if="suivant" class="boutons suite"><button type="button" class="bouton bouton-secondaire" @click="lister(true)">Afficher la suite</button></div>
     </AccesRole>
-  </section>
+  </div>
 </template>
 
 <style scoped>

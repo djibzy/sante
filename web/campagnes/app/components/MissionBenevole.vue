@@ -1,18 +1,15 @@
 <script setup lang="ts">
 import type { MissionDigitale, Offre, PublicationRemise, SupportMission } from '~/types/campagnes'
 
-// Une mission, pour le bénévole, toujours dans le même ordre (décision D52) :
-//   0. il la voit (image, titre, contenu du kit, heure limite) et la prend ;
-//   1. il coche où il publiera : c'est ce que demandera son rapport, le kit reste le même ;
-//   2. le kit, numéroté, chaque fichier une seule fois avec les réseaux qui l'acceptent (une vidéo
-//      9:16 sert à TikTok, aux Reels, aux stories et au statut) ; chaque vidéo a sa miniature à
-//      côté, à regarder et à télécharger dans sa qualité d'origine, un par un ou d'un coup ;
-//   3. le texte à copier : une légende identique sur plusieurs réseaux ne s'écrit qu'une fois,
-//      avec ses mots-dièse et le lien de la page ; les comptes à identifier et leurs liens ;
-//   4. publier, réseau par réseau, puis « C'est publié ».
+// Une mission, pour le bénévole (décision D74) : l'affiche, puis un bouton par réseau.
+//   1. « Publier sur TikTok » : la mission est prise du même geste, le fichier part dans l'appli et
+//      la légende est copiée ;
+//   2. « C'est publié ? Oui » ;
+//   3. le reste (kit numéroté, légendes, comptes à identifier) est replié sous « Voir les fichiers
+//      et le texte ».
+// Un dossier du jour (D53) a plusieurs publications par réseau : le bouton les ouvre dans l'ordre.
 // Aucun fichier n'a d'adresse publique : tout se lit par l'API, avec la session.
 const props = defineProps<{
-  campagne: string
   titre: string
   /** Toutes les offres de la mission (un réseau chacune), avec leurs supports. */
   offres: Offre[]
@@ -21,12 +18,16 @@ const props = defineProps<{
   /** Combien de réseaux il peut encore prendre ; 0 : plus aucun. */
   restants: number
   fermeture: string | null
+  /** Où il publie ; rien : la question n'a pas été posée, tout est montré. */
+  mesReseaux: string[] | null
+  /** Prend ces offres pour lui ; faux si le serveur a refusé. */
+  prendre: (offres: Offre[]) => Promise<boolean>
   apercu?: boolean
   envoi?: string | null
   attend: (id: string) => boolean
   recue?: string | null
 }>()
-const emit = defineEmits<{ prendre: [offres: Offre[]]; publie: [mission: MissionDigitale] }>()
+const emit = defineEmits<{ publie: [mission: MissionDigitale] }>()
 const { appeler, telecharger } = useApiCampagnes()
 
 const erreur = ref('')
@@ -34,14 +35,22 @@ const note = ref('')
 const occupe = ref('')
 const copie = ref('')
 const partagee = ref<string[]>([])
+const textesCopies = ref<string[]>([]) // les offres dont le texte est bien dans le presse-papiers
 
 // --- Avant de la prendre ----------------------------------------------------------------------
 const libres = computed(() => props.offres.filter(o => !o.choisie && !o.mission_id))
 const prises = computed(() => props.missions
   .map(m => ({ m, o: props.offres.find(o => o.id === m.offre_id) }))
   .filter((x): x is { m: MissionDigitale; o: Offre } => !!x.o))
-const choixOuvert = ref(false)
-const reseauxCoches = ref<string[]>([])
+const aMoi = (o: Offre) => !props.mesReseaux || props.mesReseaux.includes(o.reseau)
+/** Ses réseaux d'abord ; les autres restent possibles, plus bas. */
+const proposees = computed(() => props.restants ? libres.value.filter(aMoi) : [])
+const ailleurs = computed(() => props.restants ? libres.value.filter(o => !aMoi(o)) : [])
+/** Ce que montrent le kit et les légendes : ce qu'il a pris, et ce qu'il peut encore prendre. */
+const concernees = computed(() => {
+  const siennes = [...prises.value.map(x => x.o), ...proposees.value]
+  return siennes.length ? siennes : props.offres
+})
 // Un dossier du jour (D53) : chaque réseau et format a ses publications ; le bénévole choisit
 // lui-même ce qu'il publie (« Statut WhatsApp ») et ne voit que cela.
 const avecDossier = computed(() => props.offres.some(o => o.publications?.length))
@@ -51,16 +60,18 @@ function nomOffre(o: Offre) {
   const carrousel = o.format === 'publication' && (o.publications ?? []).some(p => p.fichiers.length > 1)
   return `${o.nom_reseau} · ${carrousel ? 'Carrousel' : o.nom_format}`
 }
-function ouvrirLeChoix() {
-  reseauxCoches.value = avecDossier.value ? [] : libres.value.slice(0, Math.max(props.restants, 1)).map(o => o.id)
-  choixOuvert.value = true
-}
-const tropDeReseaux = computed(() => reseauxCoches.value.length > props.restants)
-function prendre() {
-  const offres = libres.value.filter(o => reseauxCoches.value.includes(o.id))
-  if (!offres.length || tropDeReseaux.value) return
-  emit('prendre', offres)
-  choixOuvert.value = false
+const tropTard = 'Cette mission ne se prend plus : regardez les autres, ou revenez demain.'
+
+/** Le dossier du jour : prendre un réseau ouvre ses publications. */
+async function ouvrirLeDossier(o: Offre) {
+  erreur.value = note.value = ''
+  if (props.apercu) {
+    note.value = `Aperçu : chez un bénévole, ce bouton ouvre les publications ${nomOffre(o)}, une par une.`
+    return
+  }
+  occupe.value = `partage-${o.id}`
+  if (!await props.prendre([o])) erreur.value = tropTard
+  occupe.value = ''
 }
 
 // --- Le kit : les fichiers des réseaux pris (avant : ceux de toute la mission), sans doublon. -----
@@ -117,9 +128,10 @@ const resume = computed(() => {
   const parties = [
     n(estVideo) && `${n(estVideo)} vidéo${n(estVideo) > 1 ? 's' : ''}`,
     n(estImage) && `${n(estImage)} ${avecDossier.value ? 'image' : 'affiche'}${n(estImage) > 1 ? 's' : ''}`,
-    'la légende prête',
+    'texte prêt',
   ].filter(Boolean)
-  return parties.join(', ')
+  const liste = parties.join(', ')
+  return liste.charAt(0).toUpperCase() + liste.slice(1)
 })
 const premiereImage = computed(() => {
   const s = kit.value[0]
@@ -169,7 +181,7 @@ const enListe = (noms: string[]) => noms.length > 1 ? `${noms.slice(0, -1).join(
 /** Les légendes des réseaux pris : une légende identique sur plusieurs réseaux ne s'écrit qu'une fois. */
 const legendes = computed(() => {
   const groupes = new Map<string, { cle: string; texte: string; reseaux: string[] }>()
-  for (const { o } of prises.value.filter(x => valide(x.o))) {
+  for (const o of concernees.value.filter(valide)) {
     const texte = legende(o)
     const g = groupes.get(texte) ?? { cle: `legende-${o.id}`, texte, reseaux: [] }
     g.reseaux.push(o.nom_reseau)
@@ -180,7 +192,7 @@ const legendes = computed(() => {
 /** Les comptes à identifier, une fois chacun, avec le lien de leur profil sur chaque réseau pris. */
 const comptes = computed(() => {
   const parNom = new Map<string, { nom: string; liens: { reseau: string; lien: string }[]; reseaux: string[] }>()
-  for (const { o } of prises.value.filter(x => valide(x.o))) {
+  for (const o of concernees.value.filter(valide)) {
     for (const nom of o.comptes ?? []) {
       const c = parNom.get(nom) ?? { nom, liens: [], reseaux: [] }
       c.reseaux.push(o.nom_reseau)
@@ -193,8 +205,8 @@ const comptes = computed(() => {
 })
 const texteDesComptes = computed(() => comptes.value
   .map(c => [c.nom, ...c.liens.map(l => `${l.reseau} : ${l.lien}`)].join('\n')).join('\n\n'))
-const surFacebook = computed(() => prises.value.some(x => x.o.reseau === 'facebook' && x.o.comptes?.length))
-const consignes = computed(() => [...new Set(prises.value.map(x => x.o.consignes).filter(Boolean))])
+const surFacebook = computed(() => concernees.value.some(o => o.reseau === 'facebook' && o.comptes?.length))
+const consignes = computed(() => [...new Set(concernees.value.map(o => o.consignes).filter(Boolean))])
 const enRevalidation = computed(() => prises.value.filter(x => !valide(x.o)).map(x => x.o.nom_reseau))
 async function copier(cle: string, texte: string) {
   erreur.value = ''
@@ -216,10 +228,19 @@ async function partager(o: Offre, pub?: PublicationRemise, cle = `partage-${o.id
     note.value = `Aperçu : chez un bénévole, ce bouton ouvre ${o.nom_reseau} avec le kit.`
     return
   }
+  // Publier, c'est aussi prendre la mission : les deux partent ensemble.
+  const prise = prises.value.some(x => x.o.id === o.id) ? Promise.resolve(true) : props.prendre([o])
   const texte = pub ? pub.texte : legende(o)
   const copiee = texte ? await copier(`legende-${o.id}`, texte) : false
+  if (copiee && !textesCopies.value.includes(o.id)) textesCopies.value.push(o.id)
+  // Une copie refusée n'arrête rien : le texte part avec le partage, et reste lisible plus bas.
+  erreur.value = ''
   occupe.value = cle
   try {
+    if (!await prise) {
+      erreur.value = tropTard
+      return
+    }
     const supports = pub ? pub.fichiers : (o.supports ?? [])
     const prets = await Promise.all(supports.map(async s =>
       new File([await appeler<Blob>(`/api/v1/fichiers/${s.id}`, { responseType: 'blob' })], s.nom, { type: s.type_mime })))
@@ -230,18 +251,19 @@ async function partager(o: Offre, pub?: PublicationRemise, cle = `partage-${o.id
       } catch (e) {
         // La préparation a pris trop longtemps : le téléphone demande un nouveau toucher.
         if (e instanceof DOMException && e.name === 'NotAllowedError') {
-          note.value = `Tout est prêt : touchez encore « Partager sur ${o.nom_reseau} ».`
+          note.value = `Tout est prêt : touchez encore « Publier sur ${o.nom_reseau} ».`
           return
         }
         if (e instanceof DOMException && e.name === 'AbortError') return
         throw e
       }
-      if (prets.length && copiee) note.value = 'La légende est copiée : collez-la si l\'appli ne l\'a pas mise.'
     } else {
       // Pas de partage sur cet appareil (un ordinateur) : les fichiers se téléchargent.
       for (const s of supports) await telecharger(`/api/v1/fichiers/${s.id}`, s.nom)
       if (o.reseau === 'whatsapp') window.open(`https://wa.me/?text=${encodeURIComponent(texte)}`, '_blank', 'noopener')
-      note.value = `${supports.length ? 'Fichiers téléchargés' : 'Rien à télécharger'}${copiee ? ', texte copié' : ''} : publiez sur ${o.nom_reseau}.`
+      note.value = supports.length
+        ? `Fichiers téléchargés${copiee ? ', texte copié' : ''} : publiez sur ${o.nom_reseau}.`
+        : copiee ? `Texte copié : collez-le sur ${o.nom_reseau}.` : `Copiez le texte, puis collez-le sur ${o.nom_reseau}.`
     }
     if (!partagee.value.includes(o.id)) partagee.value.push(o.id)
   } catch (e) {
@@ -252,40 +274,27 @@ async function partager(o: Offre, pub?: PublicationRemise, cle = `partage-${o.id
 }
 
 const valide = (o: Offre) => !!o.texte_publication
+
+// --- Rien pour ses réseaux : une vidéo se relaie quand même en statut ou à un proche. ---------
+const relais = computed(() => {
+  if (props.apercu || prises.value.length || proposees.value.length || !props.mesReseaux?.includes('whatsapp')) return ''
+  const o = props.offres.find(valide)
+  if (!o) return ''
+  const tiktok = props.offres.find(x => x.lien_tiktok)?.lien_tiktok
+  const texte = [o.texte_publication, tiktok && `Regardez la vidéo et abonnez-vous à notre TikTok : ${tiktok}`].filter(Boolean).join('\n\n')
+  return `https://wa.me/?text=${encodeURIComponent(texte)}`
+})
 </script>
 
 <template>
   <article class="carte mission">
-    <p class="sur-titre">{{ campagne }}</p>
     <h2>{{ titre }}</h2>
 
-    <!-- 0. La mission, avant de la prendre -->
-    <template v-if="!prises.length">
-      <MiniatureVideo v-if="premiereImage" :fichier-id="premiereImage" :nom="`Aperçu de ${titre}`" class="couverture" />
-      <p class="aide">{{ resume }}<template v-if="fermeture && estAujourdHui(fermeture)"> · à prendre avant {{ heureDe(fermeture) }}</template></p>
-      <ul class="pastilles" aria-label="Réseaux de la mission">
-        <li v-for="o in offres" :key="o.id">{{ nomOffre(o) }}</li>
-      </ul>
-      <button v-if="!choixOuvert" type="button" class="bouton bouton-large grand" :disabled="!restants || !libres.length" @click="ouvrirLeChoix">
-        Je prends cette mission
-      </button>
-      <fieldset v-else class="choix-reseaux">
-        <legend>1. Où allez-vous publier ?</legend>
-        <p v-if="avecDossier" class="aide">Cochez ce que vous publierez : vous ne verrez que ces publications, avec leurs fichiers et leurs textes.<template v-if="restants < libres.length">&nbsp;{{ restants }} au plus.</template></p>
-        <p v-else class="aide">Le kit est le même pour tous ; ces réseaux sont ceux que vous déclarerez dans votre rapport.<template v-if="restants < libres.length"> {{ restants }} au plus.</template></p>
-        <label v-for="o in libres" :key="o.id" class="reseau" :class="{ coche: reseauxCoches.includes(o.id) }">
-          <input v-model="reseauxCoches" type="checkbox" :value="o.id">
-          <span>{{ nomOffre(o) }}<template v-if="o.publications?.length">&nbsp;<small>· {{ o.publications.length }} publication{{ o.publications.length > 1 ? 's' : '' }}</small></template></span>
-        </label>
-        <p v-if="tropDeReseaux" class="alerte alerte-erreur" role="alert">Cette mission se publie sur {{ restants }} réseau{{ restants > 1 ? 'x' : '' }} au plus : décochez-en.</p>
-        <button type="button" class="bouton bouton-large grand" :disabled="!reseauxCoches.length || tropDeReseaux || envoi === 'prendre'" @click="prendre">
-          Voir mon kit
-        </button>
-      </fieldset>
-    </template>
+    <MiniatureVideo v-if="premiereImage" :fichier-id="premiereImage" :nom="`Aperçu de ${titre}`" class="couverture" />
+    <p v-if="!prises.length" class="aide">{{ resume }}<template v-if="fermeture && estAujourdHui(fermeture)"> · avant {{ heureDe(fermeture) }}</template></p>
 
     <!-- Un dossier du jour pris : ce que le bénévole a choisi, publication par publication -->
-    <template v-else-if="avecDossier">
+    <template v-if="avecDossier && prises.length">
       <div class="entete-etape">
         <span class="aide">Ce que vous avez choisi, dans l'ordre.</span>
         <button v-if="aTelecharger.length" type="button" class="bouton bouton-petit" :disabled="!!occupe" @click="toutTelecharger">
@@ -329,7 +338,6 @@ const valide = (o: Offre) => !!o.texte_publication
         <div class="publication">
           <div v-if="m.releve" class="fait" role="status">
             <span>✓ {{ recue === m.id ? 'Merci ! C\'est noté.' : 'Publié. Merci !' }}</span>
-            <NuxtLink to="/benevole/digital">Ajouter mes vues et partages (si vous les voyez)</NuxtLink>
           </div>
           <div v-else-if="attend(m.id)" class="fait attente" role="status">
             <span>✓ Noté sur votre téléphone.</span>
@@ -340,19 +348,55 @@ const valide = (o: Offre) => !!o.texte_publication
           </button>
         </div>
       </section>
-      <div v-if="restants && libres.length" class="ajouter">
-        <span class="aide">Publier aussi :</span>
-        <button v-for="o in libres" :key="o.id" type="button" class="bouton bouton-secondaire bouton-petit" :disabled="envoi === 'prendre'" @click="emit('prendre', [o])">
-          + {{ nomOffre(o) }}
-        </button>
-      </div>
     </template>
 
-    <!-- 2 à 4. La mission prise : le kit, le texte, publier -->
-    <template v-else>
+    <!-- Une réponse par réseau pris : est-ce publié ? -->
+    <ul v-if="!avecDossier && prises.length" class="publier">
+      <li v-for="{ m, o } in prises" :key="m.id" class="publication">
+        <div v-if="m.releve" class="fait" role="status">
+          <span>✓ {{ o.nom_reseau }} : {{ recue === m.id ? 'merci, c\'est noté.' : 'publié. Merci !' }}</span>
+        </div>
+        <div v-else-if="attend(m.id)" class="fait attente" role="status">
+          <span>✓ {{ o.nom_reseau }} : noté sur votre téléphone.</span>
+          <span class="aide">Pas de réseau pour l'instant : ce sera envoyé tout seul dès qu'il revient. Revenez avant le {{ formaterDateHeure(m.rapports_jusquau) }}.</span>
+        </div>
+        <template v-else-if="valide(o)">
+          <p class="question">C'est publié sur {{ o.nom_reseau }} ?</p>
+          <p v-if="textesCopies.includes(o.id)" class="aide">Le texte est copié : dans l'appli, appuyez longtemps, puis « Coller ».</p>
+          <p v-else-if="partagee.includes(o.id)" class="aide">Si le texte n'est pas déjà dans l'appli, il est à copier dans « Voir les fichiers et le texte ».</p>
+          <button type="button" class="bouton bouton-large" :disabled="envoi === m.id" @click="emit('publie', m)">Oui, c'est publié</button>
+          <button type="button" class="bouton bouton-secondaire" :disabled="!!occupe" @click="partager(o)">
+            {{ occupe === `partage-${o.id}` ? 'Préparation…' : `Publier sur ${o.nom_reseau}` }}
+          </button>
+        </template>
+        <p v-else class="alerte alerte-info" role="note">{{ o.nom_reseau }} : le texte est en cours de nouvelle validation, attendez avant de publier.</p>
+      </li>
+    </ul>
+
+    <!-- Un bouton par réseau : le premier geste, et souvent le seul. -->
+    <div v-if="proposees.length" class="gestes">
+      <button
+        v-for="(o, i) in proposees" :key="o.id" type="button" class="bouton" :disabled="!!occupe"
+        :class="i || prises.length ? 'bouton-secondaire' : 'bouton-large'"
+        @click="avecDossier ? ouvrirLeDossier(o) : partager(o)"
+      >
+        {{ occupe === `partage-${o.id}` ? 'Préparation…' : `Publier sur ${nomOffre(o)}` }}
+      </button>
+    </div>
+    <p v-else-if="!prises.length && ailleurs.length" class="aide">Cette mission est faite pour {{ enListe([...new Set(ailleurs.map(o => o.nom_reseau))]) }}.</p>
+    <a v-if="relais" class="bouton" :href="relais" target="_blank" rel="noopener noreferrer">Relayer sur WhatsApp</a>
+    <details v-if="ailleurs.length" class="replie">
+      <summary>Publier sur un autre réseau</summary>
+      <div class="gestes">
+        <button v-for="o in ailleurs" :key="o.id" type="button" class="bouton bouton-secondaire" :disabled="!!occupe" @click="avecDossier ? ouvrirLeDossier(o) : partager(o)">Publier sur {{ nomOffre(o) }}</button>
+      </div>
+    </details>
+
+    <details v-if="!avecDossier" class="replie">
+      <summary>Voir les fichiers et le texte</summary>
       <section class="etape" :aria-labelledby="`kit-${offres[0]?.id}`">
         <div class="entete-etape">
-          <h3 :id="`kit-${offres[0]?.id}`">1. Le kit</h3>
+          <h3 :id="`kit-${offres[0]?.id}`">Les fichiers</h3>
           <button v-if="aTelecharger.length" type="button" class="bouton bouton-petit" :disabled="!!occupe" @click="toutTelecharger">
             {{ occupe === 'tout' ? 'Téléchargement…' : `Tout télécharger (${aTelecharger.length} fichier${aTelecharger.length > 1 ? 's' : ''} · ${poids(poidsTotal)})` }}
           </button>
@@ -373,7 +417,7 @@ const valide = (o: Offre) => !!o.texte_publication
       </section>
 
       <section class="etape" :aria-labelledby="`texte-${offres[0]?.id}`">
-        <h3 :id="`texte-${offres[0]?.id}`">2. Le texte à copier</h3>
+        <h3 :id="`texte-${offres[0]?.id}`">Le texte</h3>
         <p v-if="enRevalidation.length" class="alerte alerte-info" role="note">Le texte pour {{ enListe(enRevalidation) }} est en cours de nouvelle validation : attendez avant d'y publier.</p>
         <div v-for="g in legendes" :key="g.cle" class="bloc">
           <div class="entete-bloc">
@@ -400,40 +444,7 @@ const valide = (o: Offre) => !!o.texte_publication
         <p v-for="c in consignes" :key="c" class="aide">{{ c }}</p>
       </section>
 
-      <section class="etape" :aria-labelledby="`publier-${offres[0]?.id}`">
-        <h3 :id="`publier-${offres[0]?.id}`">3. Publier</h3>
-        <p class="aide">Sur chaque réseau : ouvrez l'appli, choisissez la vidéo ou l'affiche, collez la légende, identifiez les comptes, puis publiez.</p>
-        <ul class="publier">
-          <li v-for="{ m, o } in prises" :key="m.id" class="publication">
-            <strong class="reseau-nom">{{ o.nom_reseau }}</strong>
-            <div v-if="m.releve" class="fait" role="status">
-              <span>✓ {{ recue === m.id ? 'Merci ! C\'est noté.' : 'Publié. Merci !' }}</span>
-              <NuxtLink to="/benevole/digital">Ajouter mes vues et partages (si vous les voyez)</NuxtLink>
-            </div>
-            <div v-else-if="attend(m.id)" class="fait attente" role="status">
-              <span>✓ Noté sur votre téléphone.</span>
-              <span class="aide">Pas de réseau pour l'instant : ce sera envoyé tout seul dès qu'il revient. Revenez avant le {{ formaterDateHeure(m.rapports_jusquau) }}.</span>
-            </div>
-            <div v-else-if="valide(o)" class="gestes" :class="{ attendu: partagee.includes(o.id) }">
-              <button type="button" class="bouton" :disabled="!!occupe" @click="partager(o)">
-                {{ occupe === `partage-${o.id}` ? 'Préparation…' : `Partager sur ${o.nom_reseau}` }}
-              </button>
-              <p v-if="partagee.includes(o.id)" class="question">C'est publié sur {{ o.nom_reseau }} ?</p>
-              <button type="button" class="bouton" :class="partagee.includes(o.id) ? '' : 'bouton-secondaire'" :disabled="envoi === m.id" @click="emit('publie', m)">
-                {{ partagee.includes(o.id) ? 'Oui, c\'est publié' : 'J\'ai déjà publié' }}
-              </button>
-            </div>
-          </li>
-        </ul>
-      </section>
-
-      <div v-if="restants && libres.length" class="ajouter">
-        <span class="aide">Publier aussi sur :</span>
-        <button v-for="o in libres" :key="o.id" type="button" class="bouton bouton-secondaire bouton-petit" :disabled="envoi === 'prendre'" @click="emit('prendre', [o])">
-          + {{ o.nom_reseau }}
-        </button>
-      </div>
-    </template>
+    </details>
 
     <div v-if="erreur" class="alerte alerte-erreur" role="alert">{{ erreur }}</div>
     <p v-if="note" class="alerte alerte-info" role="status">{{ note }}</p>
@@ -443,16 +454,10 @@ const valide = (o: Offre) => !!o.texte_publication
 <style scoped>
 .mission { padding: 16px; margin: 14px 0; display: grid; gap: 12px; }
 .mission h2 { font-size: 1.25rem; margin: 0; }
-.sur-titre { margin: 0; }
 .couverture { width: 100%; max-height: 260px; aspect-ratio: auto; object-fit: cover; border-radius: 14px; }
-.pastilles { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; }
-.pastilles li { padding: 4px 12px; border-radius: 999px; background: var(--fond-doux); font-weight: 700; font-size: 0.9rem; }
-.grand { font-size: 1.12rem; padding-block: 14px; }
-.choix-reseaux { display: grid; gap: 8px; margin: 0; padding: 12px; border: 1px solid var(--bordure); border-radius: 14px; }
-.choix-reseaux legend { font-weight: 800; padding: 0 4px; }
-.reseau { display: flex; align-items: center; gap: 10px; min-height: 52px; padding: 0 14px; border: 1.5px solid var(--bordure); border-radius: 12px; font-weight: 700; cursor: pointer; }
-.reseau.coche { border-color: var(--primaire); background: var(--primaire-clair); }
-.reseau input { width: 22px; height: 22px; }
+.replie summary { min-height: 44px; display: flex; align-items: center; font-weight: 650; color: var(--primaire-fonce); cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
+.replie[open] summary { margin-bottom: 8px; }
+.replie .etape + .etape { margin-top: 12px; }
 .etape { display: grid; gap: 10px; padding-top: 10px; border-top: 1px solid var(--bordure); }
 .etape h3 { margin: 0; font-size: 1.08rem; }
 .entete-etape { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
@@ -474,13 +479,8 @@ const valide = (o: Offre) => !!o.texte_publication
 .liens-compte { display: flex; flex-wrap: wrap; gap: 4px 12px; }
 .publier { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
 .publication { display: grid; gap: 8px; padding: 12px; border-radius: 14px; border: 1px solid var(--bordure); }
-.reseau-nom { font-size: 1.05rem; }
 .gestes { display: grid; gap: 8px; }
-.gestes.attendu { padding: 12px; border-radius: 12px; background: var(--primaire-clair); }
 .gestes .bouton { min-height: 50px; border-radius: 999px; }
 .question { margin: 0; font-weight: 800; font-size: 1.1rem; }
 .fait { display: grid; gap: 6px; padding: 12px; border-radius: 8px; background: var(--succes-clair, #e8f5ee); color: var(--succes, #1d7a46); font-weight: 700; }
-.fait a { color: inherit; font-weight: 500; }
-.ajouter { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
-@media (max-width: 380px) { .medias.double { grid-template-columns: 1fr; } }
 </style>

@@ -97,8 +97,8 @@ quandPret(() => lister(), PROPRIETAIRE)
               <td>
                 <strong>{{ e.libelle }}</strong>
                 <span class="aide objet">
-                  <template v-if="e.campagne">{{ e.campagne }}</template>
-                  <template v-if="e.objet && e.objet !== e.campagne"><template v-if="e.campagne"> · </template>{{ e.objet_type }} <span :title="e.objet">{{ abrege(e.objet) }}</span></template>
+                  <template v-if="e.campagne">{{ e.nom_campagne || e.campagne }}</template>
+                  <template v-if="e.objet && e.objet !== e.campagne"><template v-if="e.campagne"> · </template>{{ e.nom_objet || e.objet_type }}<span v-if="!e.nom_objet" :title="e.objet"> {{ abrege(e.objet) }}</span></template>
                 </span>
               </td>
               <td>

@@ -157,6 +157,7 @@ def main() -> int:
         page.get_by_role("button", name="Se connecter").click()
         page.wait_for_url(adresse("campagnes"))
         page.wait_for_load_state("networkidle")
+        page.locator("summary", has_text="Plus").click()
         expect(page.get_by_role("link", name="Journal")).to_be_visible()  # propriétaire
 
         # … vaut pour Bibou et pour Prestations, avec les écrans de leur équipe.

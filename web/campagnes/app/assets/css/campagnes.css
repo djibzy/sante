@@ -111,3 +111,9 @@ a.tuile:hover { border-color: var(--primaire); }
 .bouton-danger { background: var(--danger); }
 .bouton-danger:hover { background: #8f1b12; }
 .bouton-petit { min-height: 38px; padding: 0 1em; font-size: 0.95rem; }
+
+/* Les rubriques d'une page : une ligne à toucher, son nom et à quoi elle sert. */
+.liens-rubriques { list-style: none; margin: 16px 0; padding: 0; display: grid; gap: 8px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr)); }
+.liens-rubriques a { display: grid; gap: 2px; align-content: center; min-height: 60px; height: 100%; padding: 12px 14px; color: inherit; text-decoration: none; }
+.liens-rubriques a:hover strong { color: var(--primaire-fonce); text-decoration: underline; }
+.rubrique.etroite { max-width: 640px; }

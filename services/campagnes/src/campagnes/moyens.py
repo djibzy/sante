@@ -11,13 +11,16 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from campagnes import vues
-from campagnes.models import Campagne, LigneBudget, Partenariat, Structure
+from campagnes.comptages import Cumul, composer
+from campagnes.models import Activite, Campagne, LigneBudget, Partenariat, Structure
 from campagnes.referentiel import (
     LIBELLES_PARTENARIAT,
     LIBELLES_POSTE,
     LIBELLES_SUIVI_PARTENARIAT,
+    NatureActivite,
     NaturePartenariat,
     PosteBudget,
+    StatutActivite,
     StatutPartenariat,
 )
 
@@ -47,6 +50,26 @@ async def partenariats(
         .order_by(Partenariat.id)
     )
     return [(p, s) for p, s in lignes]
+
+
+async def cout_par_participation(
+    session: AsyncSession, campagne: Campagne, paye: int
+) -> dict[str, Any]:
+    """Ce qui est payé, divisé par les participations relevées sur le terrain. Quand le total
+    des participations n'est qu'un minimum connu, le coût est un maximum : « au plus »."""
+    observe = Cumul()
+    for valeur, petit in await session.execute(
+        select(Activite.observe, Activite.observe_petit).where(
+            Activite.campagne_id == campagne.id,
+            Activite.nature == NatureActivite.TERRAIN,
+            Activite.statut == StatutActivite.REALISEE,
+        )
+    ):
+        observe.ajouter(composer(valeur, petit))
+    if not paye or not observe.somme:
+        return {"valeur": None, "exact": False}
+    # Arrondi au franc supérieur : jamais un coût annoncé plus bas qu'il n'est.
+    return {"valeur": -(-paye // observe.somme), "exact": observe.vue()["exact"]}
 
 
 async def tableau(session: AsyncSession, campagne: Campagne) -> dict[str, Any]:
@@ -92,6 +115,7 @@ async def tableau(session: AsyncSession, campagne: Campagne) -> dict[str, Any]:
             "recu": recu,
             "paye": paye,
             "solde": recu - paye,
+            "cout_par_participation": await cout_par_participation(session, campagne, paye),
         },
         "note": NOTE,
     }

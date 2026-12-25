@@ -3,7 +3,7 @@ import type { Action, PlanAction, Risque, Risques } from '~/types/campagnes'
 
 // Le plan d'action de la campagne, étape par étape : qui fait quoi, pour quand, après quoi,
 // avec quelle preuve. Puis ses risques et leurs parades. La direction écrit, la coordination lit.
-const { reference, campagne, chargerCampagne, erreurCampagne } = useCampagne()
+const { reference, campagne, chargerCampagne } = useCampagne()
 useSeoMeta({ title: 'Plan d\'action', robots: 'noindex' })
 const { appeler } = useApiCampagnes()
 const { quandPret, pilote } = useMoi()
@@ -115,9 +115,8 @@ quandPret(() => Promise.all([chargerCampagne(), charger()]), COORDINATION)
 </script>
 
 <template>
-  <section class="conteneur">
+  <div class="rubrique">
     <AccesRole :roles="COORDINATION">
-      <EnteteCampagne :campagne="campagne" :reference="reference" :erreur="erreurCampagne" />
       <div class="entete-page">
         <h2>Plan d'action<template v-if="plan?.actions.length"> · {{ faites }} sur {{ plan.actions.length }} faite{{ faites > 1 ? 's' : '' }}</template></h2>
         <button v-if="modifiable && edite !== 'nouvelle'" type="button" class="bouton" @click="editer(null)">Ajouter une action</button>
@@ -230,7 +229,7 @@ quandPret(() => Promise.all([chargerCampagne(), charger()]), COORDINATION)
         </article>
       </div>
     </AccesRole>
-  </section>
+  </div>
 </template>
 
 <style scoped>

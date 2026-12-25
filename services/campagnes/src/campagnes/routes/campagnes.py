@@ -11,7 +11,7 @@ from fastapi import APIRouter, Depends, Request, status
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from campagnes import acces, horloge, liens, vues
+from campagnes import acces, diffusion, horloge, liens, vues
 from campagnes.acces import Contexte
 from campagnes.comptages import decomposer
 from campagnes.models import Activite, Affectation, Campagne, Contenu, Structure
@@ -557,7 +557,8 @@ async def lister_les_contenus(
     contenus = await session.scalars(
         select(Contenu).where(Contenu.campagne_id == campagne.id).order_by(Contenu.id)
     )
-    return [vues.contenu(c, campagne) for c in contenus]
+    publies = (await diffusion.lire(session, [campagne])).jours
+    return [vues.contenu(c, campagne, publies.get(c.id)) for c in contenus]
 
 
 @routeur.post(

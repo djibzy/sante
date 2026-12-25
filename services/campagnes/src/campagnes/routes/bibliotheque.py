@@ -13,7 +13,7 @@ from fastapi import APIRouter, Depends, Query, Request
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from campagnes import acces, horloge, vues
+from campagnes import acces, diffusion, horloge, vues
 from campagnes.acces import Contexte
 from campagnes.models import Campagne, Contenu, Fichier, Structure
 from campagnes.referentiel import COORDINATION, PILOTAGE, Cycle, Role
@@ -63,6 +63,7 @@ async def bibliotheque(
     for ca in await _campagnes(session, ctx, campagne):
         if ctx.role == Role.BENEVOLE and ca.cycle == Cycle.BROUILLON:
             continue
+        en_attente = (await diffusion.lire(session, [ca])).en_attente
         contenus = [
             c
             for c in await session.scalars(
@@ -71,7 +72,11 @@ async def bibliotheque(
                 .order_by(Contenu.approuve_le.desc().nulls_last(), Contenu.id.desc())
                 .limit(PAR_CAMPAGNE)
             )
-            if vues.contenu_approuve(c, ca)
+            if (
+                vues.contenu_approuve(c, ca)
+                # Programmé pour plus tard : la coordination seule le voit avant l'heure.
+                and (c.id not in en_attente or ctx.role in COORDINATION)
+            )
             or (
                 ctx.role == Role.PARTENAIRE
                 and c.structure_id is not None
@@ -88,7 +93,7 @@ async def bibliotheque(
                 .order_by(Fichier.id)
             ):
                 assert f.contenu_id is not None
-                if remis(ctx, f, par_id[f.contenu_id], ca):
+                if remis(ctx, f, par_id[f.contenu_id], ca, en_attente):
                     fichiers.setdefault(f.contenu_id, []).append(
                         vues.fichier(f, par_id[f.contenu_id], equipe=False)
                     )
