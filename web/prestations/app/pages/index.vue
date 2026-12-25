@@ -53,7 +53,6 @@ const SERVICES = [
         <a v-else :href="s.lien" class="bouton bouton-secondaire">{{ s.action }}</a>
       </article>
     </section>
-    <p class="suite aide">D'autres services aux structures rejoignent bientôt cette page, avec le même interlocuteur et le même compte.</p>
   </div>
 </template>
 
@@ -66,5 +65,4 @@ const SERVICES = [
 .service { padding: 20px; display: grid; gap: 10px; align-content: start; justify-items: start; }
 .service h2 { margin: 0; font-size: 1.25rem; }
 .service p { margin: 0; color: var(--texte-doux); }
-.suite { margin: 0; }
 </style>

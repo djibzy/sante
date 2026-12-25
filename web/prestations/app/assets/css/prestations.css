@@ -76,3 +76,14 @@ h1, h2, h3, .chiffre { font-family: var(--police-titres); font-weight: 600; lett
 
 /* Une information n'a pas la couleur d'une erreur : le rouge de la marque reste à l'accent. */
 .alerte-info { background: var(--primaire-clair); color: var(--primaire-fonce); }
+
+/* Un lien secret à copier, une saisie d'une ligne, un choix : les mêmes sur tous les écrans. */
+.lien-copiable { display: block; width: 100%; padding: 8px; border: 1.5px solid var(--bordure); border-radius: 8px; font: inherit; font-size: 0.85rem; }
+.case { display: inline-flex; align-items: center; gap: 8px; font-weight: 600; min-height: 40px; }
+.case input { width: 20px; height: 20px; flex-shrink: 0; }
+.annexe { padding: 20px; margin-top: 16px; }
+.annexe h2 { margin: 0 0 10px; font-size: 1.15rem; }
+.pile { display: grid; gap: 10px; }
+.pile > p { margin: 0; }
+.liste-simple { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+summary { cursor: pointer; font-weight: 650; min-height: 32px; }

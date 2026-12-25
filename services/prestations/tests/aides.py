@@ -109,3 +109,34 @@ async def journal(app: FastAPI) -> list[str]:
         return list(
             await session.scalars(select(JournalAudit.action).order_by(JournalAudit.cree_le))
         )
+
+
+async def appel(
+    client: AsyncClient,
+    methode: str,
+    chemin: str,
+    corps: Any = None,
+    *,
+    attendu: int = 200,
+    entetes: dict[str, str] | None = GESTION,
+    **parametres: Any,
+) -> Any:
+    """Appelle l'API, vérifie le code, renvoie le contenu ; `entetes=None` : sans connexion."""
+    reponse = await client.request(
+        methode, f"/api/v1{chemin}", json=corps, params=parametres, headers=entetes or {}
+    )
+    assert reponse.status_code == attendu, reponse.text
+    if not reponse.content or "json" not in reponse.headers["content-type"]:
+        return reponse
+    return reponse.json()
+
+
+async def tour_complet(
+    client: AsyncClient, contrat_id: str, jour: date, manque: int = 0, **quantites: int
+) -> str:
+    """Enlève, dépose et rend le même jour ; `manque` : pièces du premier article non rendues."""
+    bon = str((await enlever(client, contrat_id, jour=jour, **quantites))["reference"])
+    await action(client, bon, "depot")
+    premier = next(iter(quantites))
+    await rendre(client, bon, **{**quantites, premier: quantites[premier] - manque})
+    return bon

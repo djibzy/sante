@@ -1,19 +1,33 @@
 <script setup lang="ts">
-import type { Synthese } from '~/types/prestations'
+import type { EnvoiDuMois, Facture, FacturesImpayees, Reglages, Synthese, SyntheseContrat } from '~/types/prestations'
+import { classeFacture } from '~/types/prestations'
 
-// Le mois : ce que doit chaque structure, ce que l'on doit aux partenaires, la marge. Les
-// relevés PDF partent aux structures ; le CSV va au comptable.
+// L'argent : ce que doit chaque structure, ce que l'on doit aux partenaires, la marge ; les
+// factures à envoyer et à encaisser. Le CSV va au comptable.
 useSeoMeta({ title: 'Relevés', robots: 'noindex' })
 const { appeler, telecharger } = useApiPrestations()
 const { verifie, estGestionnaire } = useEquipe()
 const mois = ref(moisCourant())
 const synthese = ref<Synthese | null>(null)
+const impayees = ref<FacturesImpayees | null>(null)
+const reglages = ref<Reglages | null>(null)
+const envoiDuMois = ref<EnvoiDuMois | null>(null)
+const ouverte = ref('') // facture payée ou annulée, dépliée sous le tableau
+const confirmer = ref(false)
+const envoi = ref(false)
 const erreur = ref('')
+const message = ref('')
+const aFacturer = computed(() => (synthese.value?.contrats ?? []).filter(c => !c.prix_manquants && c.chiffre && (!c.facture || (!c.facture.envoyee_le && c.facture.reste))))
+const dansLeMois = computed(() => synthese.value?.contrats.map(c => c.facture).find(f => f?.reference === ouverte.value) ?? null)
 
 async function charger() {
   if (!estGestionnaire.value || !/^\d{4}-\d{2}$/.test(mois.value)) return
   try {
-    synthese.value = await appeler<Synthese>(`/api/v1/admin/releves/${mois.value}`)
+    ;[synthese.value, impayees.value, reglages.value] = await Promise.all([
+      appeler<Synthese>(`/api/v1/admin/releves/${mois.value}`),
+      appeler<FacturesImpayees>('/api/v1/admin/factures/impayees'),
+      reglages.value ?? appeler<Reglages>('/api/v1/admin/reglages'),
+    ])
     erreur.value = ''
   } catch (e) {
     erreur.value = messageErreur(e)
@@ -27,7 +41,29 @@ async function fichier(chemin: string, nom: string) {
     erreur.value = messageErreur(e)
   }
 }
+
+async function agir(action: () => Promise<string>) {
+  erreur.value = message.value = ''
+  envoi.value = true
+  try {
+    message.value = await action()
+    await charger()
+  } catch (e) {
+    erreur.value = messageErreur(e)
+  } finally {
+    envoi.value = confirmer.value = false
+  }
+}
+const facturer = (c: SyntheseContrat) => agir(async () => {
+  const facture = await appeler<Facture>(`/api/v1/admin/contrats/${c.reference}/factures/${mois.value}`, { method: 'POST' })
+  return `Facture ${facture.reference} faite pour ${c.structure}. Elle vous attend dans « À encaisser », prête à envoyer.`
+})
+const envoyerLeMois = () => agir(async () => {
+  envoiDuMois.value = await appeler<EnvoiDuMois>(`/api/v1/admin/releves/${mois.value}/envoi`, { method: 'POST' })
+  return ''
+})
 watch([verifie, mois], charger)
+watch(mois, () => { envoiDuMois.value = null; ouverte.value = '' })
 </script>
 
 <template>
@@ -42,15 +78,49 @@ watch([verifie, mois], charger)
         </div>
       </div>
       <div v-if="erreur" class="alerte alerte-erreur" role="alert">{{ erreur }}</div>
+      <div v-if="message" class="alerte alerte-succes" role="status">{{ message }}</div>
+      <p v-if="reglages && !reglages.mentions_legales" class="alerte alerte-info">
+        Vos numéros RCCM et NIF manquent sur les factures. <NuxtLink to="/equipe/reglages">Les ajouter dans les réglages</NuxtLink>
+      </p>
       <template v-if="synthese">
         <dl class="tuiles">
           <div class="carte"><dt>Montant dû par les structures</dt><dd>{{ formaterFcfa(synthese.chiffre) }}</dd></div>
           <div class="carte"><dt>Coût des partenaires</dt><dd>{{ formaterFcfa(synthese.cout) }}</dd></div>
           <div class="carte"><dt>Marge</dt><dd>{{ formaterFcfa(synthese.marge) }}</dd></div>
+          <div v-if="synthese.marge_nette !== null" class="carte"><dt>Marge après la tournée</dt><dd>{{ formaterFcfa(synthese.marge_nette) }}</dd><dd class="aide">essence et temps : {{ formaterFcfa(synthese.cout_tournee ?? 0) }}</dd></div>
           <div class="carte"><dt>Pièces rendues</dt><dd>{{ synthese.pieces_rendues }}</dd></div>
           <div class="carte" :class="{ alerte: synthese.pieces_manquantes }"><dt>Pièces manquantes</dt><dd>{{ synthese.pieces_manquantes }}</dd></div>
           <div class="carte"><dt>Pièces dehors aujourd'hui</dt><dd>{{ synthese.en_cours }}</dd></div>
         </dl>
+
+        <section v-if="synthese.mois_fini && (aFacturer.length || envoiDuMois)" class="carte annexe" aria-labelledby="titre-envoi">
+          <h2 id="titre-envoi">Factures de {{ synthese.libelle_mois }}</h2>
+          <template v-if="aFacturer.length">
+            <p>{{ aFacturer.length }} structure{{ aFacturer.length > 1 ? 's' : '' }} à facturer.</p>
+            <div v-if="!confirmer" class="boutons"><button type="button" class="bouton" @click="confirmer = true">Tout facturer et envoyer</button></div>
+            <div v-else class="boutons">
+              <span>Une facture numérotée part à {{ aFacturer.map(c => c.structure).join(', ') }}.</span>
+              <button type="button" class="bouton" :disabled="envoi" @click="envoyerLeMois">Oui, envoyer</button>
+              <button type="button" class="bouton bouton-discret" @click="confirmer = false">Non</button>
+            </div>
+          </template>
+          <template v-if="envoiDuMois">
+            <p v-if="!envoiDuMois.envois.length" class="aide">Rien de nouveau à envoyer.</p>
+            <ul class="liste-simple envois">
+              <li v-for="e in envoiDuMois.envois" :key="e.facture.reference" class="pile">
+                <strong>{{ e.facture.structure }} : {{ e.facture.reference }}, {{ formaterFcfa(e.facture.montant) }}</strong>
+                <LienAEnvoyer :lien="e" :libelle="`Lien de la facture ${e.facture.reference}`" />
+              </li>
+            </ul>
+            <p v-for="refus in envoiDuMois.refus" :key="refus" class="alerte alerte-erreur">{{ refus }}</p>
+          </template>
+        </section>
+
+        <h2 id="a-encaisser">À encaisser <span v-if="impayees?.reste" class="aide">{{ formaterFcfa(impayees.reste) }}</span></h2>
+        <p v-if="!impayees?.factures.length" class="aide">Aucune facture en attente de paiement.</p>
+        <div class="liste-cartes">
+          <PanneauFacture v-for="f in impayees?.factures ?? []" :key="f.reference" :facture="f" @change="charger" />
+        </div>
 
         <h2>Par structure</h2>
         <p v-if="!synthese.contrats.length" class="aide">Aucun linge rendu ni forfait ce mois-ci.</p>
@@ -61,7 +131,7 @@ watch([verifie, mois], charger)
                 <th scope="col">Contrat</th><th scope="col">Structure</th><th scope="col" class="nombre">Collectes</th>
                 <th scope="col" class="nombre">Rendues</th><th scope="col" class="nombre">Manquantes</th>
                 <th scope="col" class="nombre">Montant dû</th><th scope="col" class="nombre">Coût</th><th scope="col" class="nombre">Marge</th>
-                <th scope="col"><span class="visuellement-cache">Relevé</span></th>
+                <th scope="col">Facture</th><th scope="col">Relevé</th>
               </tr>
             </thead>
             <tbody>
@@ -71,13 +141,26 @@ watch([verifie, mois], charger)
                   {{ c.structure }}
                   <span v-if="c.prix_manquants" class="pastille pastille-danger">Prix à fixer</span>
                   <span v-if="c.cout_incomplet" class="pastille pastille-accent">Coût incomplet</span>
+                  <span v-if="c.jours_dus !== null && c.jours_dus < c.jours_du_mois" class="aide jours">forfait : {{ c.jours_dus }} jours sur {{ c.jours_du_mois }}</span>
                 </td>
                 <td class="nombre">{{ c.collectes }}</td>
                 <td class="nombre">{{ c.pieces_rendues }}</td>
                 <td class="nombre">{{ c.pieces_manquantes || '–' }}</td>
                 <td class="nombre">{{ formaterFcfa(c.chiffre) }}</td>
                 <td class="nombre">{{ formaterFcfa(c.cout) }}</td>
-                <td class="nombre">{{ formaterFcfa(c.marge) }}</td>
+                <td class="nombre">
+                  {{ formaterFcfa(c.marge) }}
+                  <span v-if="c.marge_nette !== null" class="aide jours">{{ formaterFcfa(c.marge_nette) }} après {{ c.passages }} passage{{ c.passages > 1 ? 's' : '' }}</span>
+                </td>
+                <td>
+                  <template v-if="c.facture">
+                    <span :class="classeFacture(c.facture.etat)">{{ c.facture.libelle_etat }}</span>
+                    <button v-if="!c.facture.reste || c.facture.etat === 'annulee'" type="button" class="bouton bouton-discret" @click="ouverte = c.facture.reference">{{ c.facture.reference }}</button>
+                    <span v-else class="aide jours">{{ c.facture.reference }}</span>
+                  </template>
+                  <button v-else-if="synthese.mois_fini && !c.prix_manquants && c.chiffre" type="button" class="bouton bouton-discret" :disabled="envoi" :aria-label="`Facturer ${c.structure}`" @click="facturer(c)">Facturer</button>
+                  <span v-else class="aide">{{ synthese.mois_fini ? '–' : 'à la fin du mois' }}</span>
+                </td>
                 <td>
                   <button type="button" class="bouton bouton-discret" @click="fichier(`/api/v1/admin/contrats/${c.reference}/releves/${mois}.pdf`, `releve-${c.reference}-${mois}.pdf`)">PDF</button>
                 </td>
@@ -85,6 +168,7 @@ watch([verifie, mois], charger)
             </tbody>
           </table>
         </div>
+        <PanneauFacture v-if="dansLeMois" :key="dansLeMois.reference" :facture="dansLeMois" class="depliee" @change="charger" />
         <p class="aide">« Prix à fixer » : des articles sans prix au contrat ; ajoutez-les au contrat avant d'envoyer le relevé. « Coût incomplet » : un tarif manque chez le partenaire.</p>
 
         <h2>Par partenaire</h2>
@@ -119,5 +203,9 @@ h2 { font-size: 1.2rem; margin-top: 1.6rem; }
 .tuiles dt { color: var(--texte-doux); font-size: 0.88rem; }
 .tuiles dd { margin: 4px 0 0; font-size: 1.35rem; font-weight: 800; font-variant-numeric: tabular-nums; }
 .tuiles .alerte { border-color: var(--danger); background: var(--danger-clair); margin: 0; }
+.tuiles dd.aide { font-size: 0.85rem; font-weight: 400; }
 .tableau .pastille { margin-left: 4px; }
+.jours { display: block; font-size: 0.85rem; white-space: nowrap; }
+.depliee { margin-top: 12px; }
+.envois { margin-top: 12px; gap: 16px; }
 </style>

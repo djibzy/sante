@@ -1,7 +1,27 @@
 // Interface des prestations aux structures de santé : pages publiques (l'offre, la demande) et
 // espace de l'équipe (demandes, contrats, tournée, partenaires, relevés). Aux couleurs de Yasal
 // Santé, la marque mère : la charte commune s'applique telle quelle.
+import { createHash } from 'node:crypto'
+import { readdir, readFile, writeFile } from 'node:fs/promises'
+import { join, relative, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
+
+/** /sw.js : la tournée sans réseau (sw/modele.js), avec la liste des fichiers de cette construction. */
+async function ecrireServiceWorker(dossierPublic: string) {
+  const entrees = await readdir(dossierPublic, { recursive: true, withFileTypes: true })
+  const fichiers = entrees
+    .filter(f => f.isFile())
+    .map(f => `/${relative(dossierPublic, join(f.parentPath, f.name)).split(sep).join('/')}`)
+    // La dernière version publiée se relit toujours ; les licences ne servent pas à l'écran.
+    .filter(chemin => chemin !== '/sw.js' && chemin !== '/_nuxt/builds/latest.json' && !chemin.endsWith('.txt'))
+    .sort()
+  const modele = await readFile(fileURLToPath(new URL('./sw/modele.js', import.meta.url)), 'utf8')
+  const version = createHash('sha256').update(modele).update(fichiers.join('\n')).digest('hex').slice(0, 12)
+  await writeFile(
+    join(dossierPublic, 'sw.js'),
+    modele.replace('__VERSION__', () => version).replace('__FICHIERS__', () => JSON.stringify(fichiers)),
+  )
+}
 
 export default defineNuxtConfig({
   compatibilityDate: '2026-11-01',
@@ -21,6 +41,9 @@ export default defineNuxtConfig({
       siteBoutique: 'http://localhost:3000',
       whatsapp: '', // format international sans « + » (ex. 22376000000)
     },
+  },
+  hooks: {
+    'nitro:build:public-assets': nitro => ecrireServiceWorker(nitro.options.output.publicDir),
   },
   app: {
     head: {

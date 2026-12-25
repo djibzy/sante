@@ -1,4 +1,4 @@
-"""Relevé mensuel en PDF, à remettre à la structure avec la facture : pièces enlevées, rendues et
+"""Relevé mensuel en PDF, ou la facture numérotée qui le fige : pièces enlevées, rendues et
 manquantes article par article, bons de collecte du mois, montant dû. Jamais les coûts des
 partenaires ni la marge."""
 
@@ -8,10 +8,11 @@ from pathlib import Path
 from fpdf import FPDF, FontFace
 from fpdf.table import Table
 
-from prestations.config import ParametresPrestations
 from prestations.etats import Formule
 from prestations.linge import TYPES_STRUCTURE
-from prestations.schemas import Releve
+from prestations.messages import fcfa
+from prestations.reglages import Emetteur
+from prestations.schemas import FactureVue, Releve
 from socle import polices
 from socle.telephones import afficher_telephone
 
@@ -19,10 +20,6 @@ LOGO = Path(__file__).resolve().parent / "ressources" / "yasal-sante.png"
 VERT = (23, 122, 74)
 ENCRE = (21, 36, 29)
 DOUX = (86, 101, 93)
-
-
-def fcfa(montant: int) -> str:
-    return f"{montant:,}".replace(",", " ") + " FCFA"
 
 
 class DocumentReleve(FPDF):
@@ -79,24 +76,46 @@ def _total(pdf: FPDF, intitule: str, valeur: str, fort: bool = False) -> None:
     pdf.cell(30, 8 if fort else 6, valeur, align="R", new_x="LMARGIN", new_y="NEXT")
 
 
-def releve_pdf(releve: Releve, parametres: ParametresPrestations, emis_le: str) -> bytes:
+def releve_pdf(
+    releve: Releve,
+    emetteur: Emetteur,
+    emis_le: str,
+    suite_manquants: str,
+    facture: FactureVue | None = None,
+) -> bytes:
     contrat = releve.contrat
-    pdf = DocumentReleve(f"{parametres.nom_service} – Entretien du linge")
-    pdf.set_title(f"Relevé {releve.libelle_mois} – {contrat.reference}")
+    pied = f"{emetteur.nom} – Entretien du linge"
+    pdf = DocumentReleve(f"{pied} – {facture.reference}" if facture else pied)
+    pdf.set_title(
+        f"Facture {facture.reference}"
+        if facture
+        else f"Relevé {releve.libelle_mois} – {contrat.reference}"
+    )
     pdf.add_page()
 
     pdf.image(LOGO, x=18, y=15, w=46)
     pdf.set_xy(100, 15)
     pdf.set_font("Liberation", "B", 20)
     pdf.set_text_color(*VERT)
-    pdf.cell(92, 9, "Relevé mensuel", align="R", new_x="LEFT", new_y="NEXT")
+    titre = "Relevé mensuel"
+    if facture:
+        titre = "Facture annulée" if facture.etat == "annulee" else "Facture"
+    pdf.cell(92, 9, titre, align="R", new_x="LEFT", new_y="NEXT")
     pdf.set_font("Liberation", "", 10)
     pdf.set_text_color(*ENCRE)
-    for texte in (
+    entete_droite = [
         f"Entretien du linge – {releve.libelle_mois}",
         f"Contrat {contrat.reference}",
         f"Émis le {emis_le}",
-    ):
+    ]
+    if facture:
+        entete_droite = [
+            f"N° {facture.reference}",
+            f"Entretien du linge – {releve.libelle_mois} – contrat {contrat.reference}",
+            f"Émise le {facture.emise_le:%d/%m/%Y}, à régler avant le "
+            f"{facture.echeance_le:%d/%m/%Y}",
+        ]
+    for texte in entete_droite:
         pdf.cell(92, 5, texte, align="R", new_x="LEFT", new_y="NEXT")
 
     haut = 46
@@ -106,7 +125,7 @@ def releve_pdf(releve: Releve, parametres: ParametresPrestations, emis_le: str) 
         haut,
         76,
         "Prestataire",
-        [parametres.nom_service, *parametres.coordonnees.splitlines()],
+        [emetteur.nom, *emetteur.coordonnees.splitlines()],
     )
     fin_droite = _bloc(
         pdf,
@@ -172,7 +191,10 @@ def releve_pdf(releve: Releve, parametres: ParametresPrestations, emis_le: str) 
     pdf.ln(4)
     _total(pdf, "Pièces rendues", str(releve.pieces_rendues))
     if releve.forfait is not None:
-        _total(pdf, f"Forfait de {releve.libelle_mois}", fcfa(releve.forfait))
+        intitule = f"Forfait de {releve.libelle_mois}"
+        if releve.jours_dus is not None and releve.jours_dus < releve.jours_du_mois:
+            intitule = f"Forfait, {releve.jours_dus} jours sur {releve.jours_du_mois}"
+        _total(pdf, intitule, fcfa(releve.forfait))
         if releve.pieces_supplementaires:
             _total(
                 pdf,
@@ -180,7 +202,10 @@ def releve_pdf(releve: Releve, parametres: ParametresPrestations, emis_le: str) 
                 f"{contrat.pieces_incluses} comprises",
                 fcfa(releve.montant_supplement),
             )
-    _total(pdf, "Total du mois", fcfa(releve.total), fort=True)
+    _total(pdf, "Total à payer" if facture else "Total du mois", fcfa(releve.total), fort=True)
+    if facture and facture.paye:
+        _total(pdf, "Déjà payé", fcfa(facture.paye))
+        _total(pdf, "Reste à payer", fcfa(facture.reste))
 
     if releve.pieces_manquantes:
         pdf.ln(2)
@@ -190,8 +215,7 @@ def releve_pdf(releve: Releve, parametres: ParametresPrestations, emis_le: str) 
             0,
             5,
             f"{releve.pieces_manquantes} pièce(s) manquante(s) au retour : elles ne sont pas "
-            "facturées. Nous les recherchons ; une pièce perdue vous sera remplacée ou "
-            "remboursée.",
+            f"facturées. {suite_manquants}",
             new_x="LMARGIN",
             new_y="NEXT",
         )
@@ -219,7 +243,7 @@ def releve_pdf(releve: Releve, parametres: ParametresPrestations, emis_le: str) 
     pdf.set_font("Liberation", "", 8.5)
     pdf.set_text_color(*DOUX)
     mentions = "Montants en francs CFA."
-    if parametres.mentions_legales:
-        mentions += f" {parametres.mentions_legales}"
+    if emetteur.mentions_legales:
+        mentions += f" {emetteur.mentions_legales}"
     pdf.multi_cell(0, 4.5, mentions, new_x="LMARGIN", new_y="NEXT")
     return bytes(pdf.output())

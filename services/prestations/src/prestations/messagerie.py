@@ -5,9 +5,6 @@ gardée). Un message n'est jamais modifié : l'équipe peut le retirer, avec un 
 et son texte est alors effacé. Aucune donnée de santé : l'équipe retire ce qui en contiendrait.
 """
 
-import hashlib
-import hmac
-import secrets
 from datetime import datetime, timedelta
 from typing import Literal
 from uuid import UUID
@@ -17,10 +14,11 @@ from pydantic import BaseModel, Field
 from sqlalchemy import func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from prestations import acces, calendrier, notifications
+from prestations import acces, calendrier, cles, messages, notifications
 from prestations.config import ParametresPrestations
 from prestations.etats import StatutContrat
 from prestations.models import Contrat, JournalAudit, Message
+from prestations.schemas import LienSecret
 from socle.audit import journaliser
 
 TEXTE_MAX = 2000
@@ -57,23 +55,9 @@ class Retrait(BaseModel):
     motif: str = Field(min_length=3, max_length=200)
 
 
-class LienDeSuivi(BaseModel):
-    lien: str
-    sms_envoye: bool
-
-
-def nouvelle_cle() -> str:
-    return secrets.token_urlsafe(24)
-
-
-def empreinte(cle: str) -> str:
-    return hashlib.sha256(cle.encode()).hexdigest()
-
-
 async def pour_la_structure(session: AsyncSession, reference: str, cle: str | None) -> Contrat:
     contrat = await acces.contrat(session, reference)
-    attendue = contrat.empreinte_cle_suivi
-    if not (cle and attendue and hmac.compare_digest(attendue, empreinte(cle))):
+    if not cles.reconnue(cle, contrat.empreinte_cle_suivi):
         # Même réponse qu'une référence inconnue : on ne révèle pas quels contrats existent.
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Lien de suivi invalide")
     return contrat
@@ -104,7 +88,7 @@ def _a_lire(contrat: Contrat, lecteur: Auteur):  # type: ignore[no-untyped-def]
 
 
 async def fil(session: AsyncSession, contrat: Contrat, lecteur: Auteur) -> Fil:
-    messages = (
+    lus = (
         await session.scalars(
             select(Message).where(Message.contrat_id == contrat.id).order_by(Message.cree_le)
         )
@@ -116,7 +100,7 @@ async def fil(session: AsyncSession, contrat: Contrat, lecteur: Auteur) -> Fil:
         reference=contrat.reference,
         structure=contrat.structure,
         ouvert=contrat.statut != StatutContrat.TERMINE,
-        entrees=[entree(m, lecteur) for m in messages],
+        entrees=[entree(m, lecteur) for m in lus],
         a_lire=int(a_lire or 0),
     )
 
@@ -262,19 +246,20 @@ async def envoyer_le_lien(
     *,
     acteur_id: UUID,
     adresse_ip: str | None,
-) -> LienDeSuivi:
+) -> LienSecret:
     """Crée un nouveau lien (l'ancien cesse de marcher) et le texte à la structure par SMS."""
-    cle = nouvelle_cle()
-    contrat.empreinte_cle_suivi = empreinte(cle)
+    cle = cles.nouvelle()
+    contrat.empreinte_cle_suivi = cles.empreinte(cle)
     lien = f"{parametres.url_publique.rstrip('/')}/contrat/{contrat.reference}?cle={cle}"
-    sms = contrat.sms_actifs
+    texte = notifications.lien_de_suivi(parametres.nom_service, contrat, lien)
+    sms = contrat.sms_actifs and parametres.sms_branches
     if sms:
         notifications.deposer(
             session,
             "contrat",
             contrat.id,
             contrat.telephone,
-            notifications.lien_de_suivi(parametres.nom_service, contrat, lien),
+            texte,
         )
     journaliser(
         session,
@@ -287,4 +272,6 @@ async def envoyer_le_lien(
         adresse_ip=adresse_ip,
     )
     await session.commit()
-    return LienDeSuivi(lien=lien, sms_envoye=sms)
+    return LienSecret(
+        lien=lien, whatsapp=messages.whatsapp(contrat.telephone, texte), sms_envoye=sms
+    )

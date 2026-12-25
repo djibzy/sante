@@ -102,6 +102,15 @@ async def test_professionnels_ne_donne_que_ses_roles(app: FastAPI, client: Async
         assert (await changer(client, role, source="professionnels")).status_code == 403
 
 
+async def test_prestations_ne_donne_que_ses_roles(app: FastAPI, client: AsyncClient) -> None:
+    app.state.parametres.cle_services = SecretStr(CLE)
+    await inscrire(client)
+    donne = await changer(client, "prestations:terrain", source="prestations")
+    assert donne.json()["roles"] == ["prestations:terrain"]
+    for role in ("admin", "boutique:admin", "annuaire:admin"):
+        assert (await changer(client, role, source="prestations")).status_code == 403
+
+
 async def test_prix_professionnel_d_un_diplome_verifie(app: FastAPI, client: AsyncClient) -> None:
     compte = (await inscrire(client))["utilisateur"]["id"]
 

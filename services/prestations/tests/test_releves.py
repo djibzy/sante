@@ -114,9 +114,14 @@ async def test_forfait_volume_compris_et_partenaire_au_kilo(
         pieces_incluses=30,
         prix_piece_supplementaire=300,
         tarifs={},
+        debut_le="2026-11-01",
     )
     sans_linge = await contrat(
-        client, structure="Cabinet Sourire", formule="forfait", forfait_mensuel=40_000
+        client,
+        structure="Cabinet Sourire",
+        formule="forfait",
+        forfait_mensuel=40_000,
+        debut_le="2026-11-01",
     )
     await contrat(
         client,
@@ -191,7 +196,7 @@ async def test_pdf_et_csv_pour_la_structure_et_le_comptable(
     assert tableur.status_code == 200
     contenu = tableur.content.decode("utf-8")
     assert contenu.startswith("﻿Contrat;Structure;Formule;Collectes;Pièces rendues;")
-    assert "CT-101;Clinique Pasteur;à la pièce;1;29;1;18300;" in contenu
+    assert "CT-101;Clinique Pasteur;à la pièce;1;29;1;;18300;" in contenu
     assert await journal(app) == [
         "partenaire.ajoute",
         "contrat.cree",

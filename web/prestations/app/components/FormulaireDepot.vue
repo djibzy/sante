@@ -1,12 +1,19 @@
 <script setup lang="ts">
-import type { Collecte, PartenaireResume } from '~/types/prestations'
+import type { Collecte, ContratResume, PartenaireResume } from '~/types/prestations'
 
 // Dépôt chez le partenaire : celui du contrat par défaut ; pesée demandée s'il facture au kilo.
-const props = defineProps<{ collecte: Collecte; partenaires: PartenaireResume[] }>()
-const emit = defineEmits<{ fait: [collecte: Collecte] }>()
-const { appeler } = useApiPrestations()
-const id = `depot-${props.collecte.reference}`
-const partenaireId = ref(props.collecte.partenaire?.id ?? props.collecte.contrat.partenaire?.id ?? '')
+// Un enlèvement pas encore envoyé (sans réseau) se dépose aussi : `apres` porte sa clé.
+const props = defineProps<{
+  reference: string // celle du bon, ou de la saisie en attente
+  contrat: ContratResume
+  partenaire?: PartenaireResume | null
+  partenaires: PartenaireResume[]
+  apres?: string
+}>()
+const emit = defineEmits<{ fait: [collecte: Collecte | null] }>()
+const { envoyer } = useHorsReseau()
+const id = `depot-${props.reference}`
+const partenaireId = ref(props.partenaire?.id ?? props.contrat.partenaire?.id ?? '')
 const poids = ref<number | null>(null)
 const envoi = ref(false)
 const erreur = ref('')
@@ -16,9 +23,13 @@ async function valider() {
   erreur.value = ''
   envoi.value = true
   try {
-    emit('fait', await appeler<Collecte>(`/api/v1/collectes/${props.collecte.reference}/depot`, {
-      method: 'POST',
-      body: { partenaire_id: partenaireId.value || null, poids_kg: poids.value || null },
+    emit('fait', await envoyer({
+      chemin: `/api/v1/collectes/${props.apres ? '{reference}' : props.reference}/depot`,
+      corps: { partenaire_id: partenaireId.value || null, poids_kg: poids.value || null },
+      libelle: `${props.contrat.structure} : déposé chez ${choisi.value?.nom ?? 'le partenaire'}`,
+      contrat: props.contrat.reference,
+      jour: aujourdHui(),
+      apres: props.apres,
     }))
   } catch (e) {
     erreur.value = messageErreur(e)
@@ -41,6 +52,9 @@ async function valider() {
       <label :for="`${id}-poids`">Poids pesé (kg)</label>
       <input :id="`${id}-poids`" v-model.number="poids" type="number" inputmode="decimal" min="0.1" max="9999" step="0.1" required>
     </div>
+    <p v-if="choisi && !choisi.hygiene_verifiee && !choisi.est_interne" class="alerte alerte-info prevenir">
+      Aucune visite d'hygiène n'est notée pour {{ choisi.nom }}. Parlez-en à la gestion avant de lui confier ce linge.
+    </p>
     <div v-if="erreur" class="alerte alerte-erreur" role="alert">{{ erreur }}</div>
     <button type="submit" class="bouton" :disabled="envoi">Déposé chez le partenaire</button>
   </form>
@@ -49,4 +63,5 @@ async function valider() {
 <style scoped>
 .depot { display: grid; gap: 0 12px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr)); align-items: end; }
 .depot .bouton { margin-bottom: 1rem; }
+.prevenir { grid-column: 1 / -1; }
 </style>

@@ -8,7 +8,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from prestations import acces
 from prestations.etats import StatutDemande
 from prestations.linge import Service
-from prestations.models import Contrat, Demande, JournalAudit
+from prestations.models import Contrat, Demande, JournalAudit, ProjetStudio
 from prestations.routes import GESTION, adresse_ip
 from prestations.schemas import DemandeVue, ModificationDemande, PageDemandes
 from prestations.vues import demande_vue
@@ -46,8 +46,9 @@ async def lister(
                 conditions.append(Demande.numero == int(chiffres))
         filtres.append(or_(*conditions))
     resultat = await session.execute(
-        select(Demande, Contrat.numero)
+        select(Demande, Contrat.numero, ProjetStudio.numero)
         .outerjoin(Contrat, Contrat.id == Demande.contrat_id)
+        .outerjoin(ProjetStudio, ProjetStudio.demande_id == Demande.id)
         .where(*filtres)
         .order_by(Demande.cree_le.desc())
         .limit(200)
@@ -58,7 +59,10 @@ async def lister(
     )
     return PageDemandes(
         elements=[
-            demande_vue(demande, f"CT-{numero}" if numero else None) for demande, numero in resultat
+            demande_vue(
+                demande, f"CT-{contrat}" if contrat else None, f"ST-{projet}" if projet else None
+            )
+            for demande, contrat, projet in resultat
         ],
         total=total or 0,
         nouvelles=nouvelles or 0,
@@ -71,7 +75,12 @@ async def _vue(session: AsyncSession, demande: Demande) -> DemandeVue:
         if demande.contrat_id
         else None
     )
-    return demande_vue(demande, f"CT-{numero}" if numero else None)
+    projet = await session.scalar(
+        select(ProjetStudio.numero).where(ProjetStudio.demande_id == demande.id)
+    )
+    return demande_vue(
+        demande, f"CT-{numero}" if numero else None, f"ST-{projet}" if projet else None
+    )
 
 
 @routeur.get("/{reference}", summary="Une demande, pour préparer son contrat")
@@ -94,7 +103,9 @@ async def modifier(
     demande = await acces.demande(session, reference, verrou=True)
     changements = donnees.model_dump(exclude_unset=True, exclude_none=True)
     if "statut" in changements and demande.statut == StatutDemande.SIGNEE:
-        raise HTTPException(status.HTTP_409_CONFLICT, "Demande déjà signée : voir son contrat")
+        raise HTTPException(
+            status.HTTP_409_CONFLICT, "Demande déjà signée : voir son contrat ou son projet"
+        )
     for champ, valeur in changements.items():
         setattr(demande, champ, valeur.strip() if isinstance(valeur, str) else valeur)
     journaliser(
