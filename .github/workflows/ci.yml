@@ -203,7 +203,7 @@ jobs:
           (cd web/formation && PORT=3003 nohup node .output/server/index.mjs > ../../web-formation.log 2>&1 &)
           (cd web/professionnels && PORT=3004 nohup node .output/server/index.mjs > ../../web-professionnels.log 2>&1 &)
           (cd web/marche && PORT=3005 nohup node .output/server/index.mjs > ../../web-marche.log 2>&1 &)
-          (cd web/accueil && PORT=3006 nohup node .output/server/index.mjs > ../../web-accueil.log 2>&1 &)
+          (cd web/accueil && PORT=3006 NUXT_PUBLIC_TELEGRAM_BOT=EssaiBot nohup node .output/server/index.mjs > ../../web-accueil.log 2>&1 &)
           (cd web/annuaire && PORT=3007 nohup node .output/server/index.mjs > ../../web-annuaire.log 2>&1 &)
           for _ in $(seq 60); do
             curl -sf localhost:8001/sante > /dev/null && curl -sf localhost:8002/sante > /dev/null \
