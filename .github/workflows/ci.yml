@@ -283,6 +283,12 @@ jobs:
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
+      - name: Caddy sur la seule adresse locale de cette machine
+        # Certaines machines de GitHub occupent déjà 127.0.0.2:443 : Caddy ne peut alors pas prendre
+        # toutes les adresses. Sur un serveur, il les prend (infra/docker-compose.yml).
+        run: |
+          printf 'services:\n  caddy:\n    ports: !override ["127.0.0.1:80:80", "127.0.0.1:443:443"]\n' \
+            > infra/docker-compose.override.yml
       - name: Installation d'une seule commande (images, bases, Caddy, HTTPS, catalogue d'essai)
         run: sudo bash infra/installer.sh --domaine essai.localhost --demo
       - name: La relancer met à jour sans changer les mots de passe ni la clé
