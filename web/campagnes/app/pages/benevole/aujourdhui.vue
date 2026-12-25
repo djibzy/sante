@@ -77,6 +77,7 @@ function groupes(c: Campagne): Groupe[] {
 const rendezVous = computed(() => (terrain.value?.missions ?? [])
   .filter(m => m.statut !== 'annulee' && m.statut !== 'realisee' && (!m.jour || m.jour >= jour))
   .sort((a, b) => Number(!!a.reponse) - Number(!!b.reponse) || (a.jour ?? '9999').localeCompare(b.jour ?? '9999')))
+const couleurDe = (reference: string) => terrain.value?.campagnes.find(c => c.reference === reference)?.identite?.couleur
 /** Les publications des prochains jours, pour savoir ce qui arrive : elles se publient le jour venu. */
 const aVenir = computed(() => ouvertes.value.flatMap(c => c.plans)
   .filter(p => p.ouvert && p.jour > jour && p.offres.length)
@@ -199,7 +200,7 @@ quandPret(async () => {
 
       <AccueilBenevole v-if="accueil" @fini="garder" />
       <template v-else>
-        <MissionTerrain v-for="m in rendezVous.filter(x => x.jour === jour)" :key="m.id" :mission="m" @repondu="charger" />
+        <MissionTerrain v-for="m in rendezVous.filter(x => x.jour === jour)" :key="m.id" :mission="m" :couleur="couleurDe(m.campagne)" @repondu="charger" />
         <template v-for="c in ouvertes" :key="c.reference">
           <MarqueCampagne class="marque-du-jour" :reference="c.reference" :nom="c.nom" :identite="c.identite" niveau="p" :taille="40" />
           <p v-if="c.en_pause" class="alerte alerte-info" role="note">Cette campagne est en pause : pas de nouvelle publication pour le moment.</p>
@@ -212,12 +213,12 @@ quandPret(async () => {
           />
           <DeclarationDuSoir v-if="!apercu" :missions="c.missions" :campagne="c.reference" @envoye="charger" />
         </template>
-        <MissionTerrain v-for="m in rendezVous.filter(x => x.jour !== jour)" :key="m.id" :mission="m" @repondu="charger" />
+        <MissionTerrain v-for="m in rendezVous.filter(x => x.jour !== jour)" :key="m.id" :mission="m" :couleur="couleurDe(m.campagne)" @repondu="charger" />
 
         <section v-if="terrain?.a_prendre.length" class="missions-a-prendre" aria-labelledby="titre-a-prendre">
           <h2 id="titre-a-prendre">Missions à prendre</h2>
           <ul>
-            <MissionAPrendre v-for="a in terrain.a_prendre" :key="a.id" :activite="a" :plusieurs="terrain.campagnes.length > 1" @prise="charger" />
+            <MissionAPrendre v-for="a in terrain.a_prendre" :key="a.id" :activite="a" :couleur="couleurDe(a.campagne)" :plusieurs="terrain.campagnes.length > 1" @prise="charger" />
           </ul>
         </section>
 
@@ -229,6 +230,7 @@ quandPret(async () => {
         </section>
 
         <div v-if="rien" class="carte vide">
+          <ImageScene scene="fini" class="image" />
           <h2>Rien à faire aujourd'hui</h2>
           <p>
             <template v-for="c in ouvertes.filter(x => prochainJour(x))" :key="c.reference">
@@ -249,12 +251,13 @@ quandPret(async () => {
 h1 { font-size: 1.6rem; margin-bottom: 0; }
 h2 { font-size: 1.2rem; margin: 0.2rem 0 0.6rem; }
 h3 { font-size: 1.05rem; margin: 0.2rem 0 0.4rem; }
-.vide { padding: 16px; margin: 14px 0; }
+.vide { padding: 16px; margin: 14px 0; overflow: hidden; }
+.vide .image { width: calc(100% + 32px); margin: -16px -16px 14px; }
 .a-venir { margin-top: 22px; }
 .a-venir ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
 .a-venir .aide { display: block; }
 .plus { margin-top: 24px; }
 .missions-a-prendre { margin: 22px 0; }
 .missions-a-prendre h2 { margin: 0 0 8px; font-size: 1.25rem; }
-.missions-a-prendre ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.missions-a-prendre ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 16px; }
 </style>

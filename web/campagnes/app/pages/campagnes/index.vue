@@ -42,24 +42,9 @@ quandPret(async () => {
         Aucune campagne en cours ou à venir<template v-if="rangees.length"> : les autres sont dans les archives</template>.
         <template v-if="peutOuvrir">Ouvrez-en une : elle commence en brouillon, rien n'est visible des bénévoles avant son lancement.</template>
       </p>
-      <div class="liste-cartes">
-        <NuxtLink v-for="c in affichees" :key="c.reference" :to="`/campagnes/${c.reference}`" class="carte ligne lien-carte">
-          <header>
-            <h2>{{ c.nom }}</h2>
-            <span class="pastille" :class="{ 'pastille-succes': c.cycle === 'en_cours', 'pastille-accent': c.cycle === 'pret', 'pastille-attente': !['en_cours', 'pret'].includes(c.cycle) }">{{ c.libelle_cycle }}</span>
-          </header>
-          <p v-if="c.theme">{{ c.theme }}</p>
-          <p class="aide">
-            {{ c.reference }} · {{ periode(c.debut_le, c.fin_le) }}<template v-if="c.commune"> · {{ c.commune }}</template> ·
-            {{ c.mode === 'mixte' ? 'terrain et digital' : c.mode === 'physique' ? 'terrain' : 'digital' }}
-          </p>
-        </NuxtLink>
+      <div class="cartes-images">
+        <CarteCampagne v-for="c in affichees" :key="c.reference" :campagne="c" />
       </div>
     </AccesRole>
   </section>
 </template>
-
-<style scoped>
-.lien-carte { text-decoration: none; color: var(--texte); }
-.lien-carte:hover { border-color: var(--primaire); }
-</style>

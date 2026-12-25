@@ -277,6 +277,13 @@ def main() -> int:
         for chemin in ("/", "/confidentialite", "/connexion", "/mot-de-passe-oublie"):
             controle.aller(visiteur, chemin)
             controle.verifier(visiteur, f"visiteur {chemin}")
+        # L'accueil propose trois entrées ; celle choisie suit la personne jusqu'à sa demande.
+        accueil = controle.contexte().new_page()
+        controle.aller(accueil, "/", "entrées de l'accueil")
+        accueil.get_by_role("link", name="Devenir partenaire").click()
+        accueil.wait_for_url(re.compile(r"/inscription\?retour=.*profil(=|%3D)partenaire"))
+        accueil.close()
+
         # Un code donné par l'équipe (sans SMS) se saisit directement.
         visiteur.get_by_label("Numéro de téléphone").fill("76 00 00 00")
         visiteur.get_by_role("button", name="J'ai déjà un code").click()
@@ -1326,6 +1333,7 @@ def main() -> int:
         passer_accueil(dede)
         stand = dede.get_by_role("listitem").filter(has_text="Stand au marché")
         expect(stand).to_contain_text("3 places")
+        expect(stand.locator("svg.image-scene")).to_be_visible()
         controle.verifier(dede, "missions à prendre")
         stand.get_by_role("button", name=re.compile("^Je participe")).click()
         pris = dede.locator("article.terrain", has_text="Marché de Lafiabougou")

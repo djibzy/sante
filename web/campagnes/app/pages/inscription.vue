@@ -32,6 +32,7 @@ async function valider() {
 <template>
   <section class="conteneur formulaire">
     <div class="carte">
+      <ImageScene scene="ensemble" class="image" />
       <h1>Créer un compte</h1>
       <p class="aide">Un seul compte Yasal pour tous nos services. Vous demanderez ensuite votre espace dans Campagnes.</p>
       <div v-if="erreur" class="alerte alerte-erreur" role="alert">{{ erreur }}</div>
@@ -68,5 +69,6 @@ async function valider() {
 <style scoped>
 .formulaire { max-width: 460px; padding-top: 16px; }
 .formulaire .carte { padding: 24px; }
+.formulaire .image { width: calc(100% + 48px); height: 130px; aspect-ratio: auto; margin: -24px -24px 18px; border-radius: calc(var(--rayon) - 1px) calc(var(--rayon) - 1px) 0 0; }
 .bas { margin: 16px 0 0; text-align: center; }
 </style>

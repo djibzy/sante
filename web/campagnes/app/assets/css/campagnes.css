@@ -82,6 +82,8 @@ legend { font-weight: 600; font-size: 0.95rem; padding: 0; margin-bottom: 4px; }
 .onglets a.actif, .onglets button.actif { background: var(--primaire); border-color: var(--primaire); color: #fff; }
 
 .liste-cartes { display: grid; gap: 12px; }
+/* Des cartes à image : une par ligne sur un téléphone, côte à côte sur un ordinateur. */
+.cartes-images { display: grid; gap: 16px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr)); margin-bottom: 16px; }
 .ligne { padding: 14px 16px; display: grid; gap: 4px; }
 .ligne header { display: flex; gap: 10px; align-items: flex-start; justify-content: space-between; }
 .ligne h2, .ligne h3 { margin: 0; font-size: 1.08rem; }

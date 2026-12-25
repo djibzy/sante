@@ -60,6 +60,12 @@ async function tenirLAnnuaire() {
   }
 }
 
+const PRESENTATIONS = {
+  benevole: 'Des missions près de chez vous, avec le lieu, l\'heure et votre référent. Des publications prêtes à partager.',
+  partenaire: 'Les activités que l\'organisateur partage avec vous et les résultats, en totaux. Jamais les noms des bénévoles.',
+  equipe: 'L\'objectif, les messages, les bénévoles, le budget et le bilan au même endroit.',
+}
+
 onMounted(ouvrir)
 watch(() => utilisateur.value?.id, ouvrir)
 </script>
@@ -100,14 +106,8 @@ watch(() => utilisateur.value?.id, ouvrir)
         <NuxtLink v-if="moi.toutes_campagnes && moi.role !== 'responsable_benevoles'" to="/campagnes/nouvelle" class="bouton bouton-secondaire bouton-petit">Ouvrir une campagne</NuxtLink>
       </div>
       <p v-if="campagnes && !actives.length" class="aide">Aucune campagne en cours ou à venir.</p>
-      <div class="liste-cartes">
-        <NuxtLink v-for="c in actives" :key="c.reference" :to="`/campagnes/${c.reference}`" class="carte ligne lien-carte">
-          <header>
-            <h3>{{ c.nom }}</h3>
-            <span class="pastille" :class="{ 'pastille-succes': c.cycle === 'en_cours', 'pastille-accent': c.cycle === 'pret', 'pastille-attente': !['en_cours', 'pret'].includes(c.cycle) }">{{ c.libelle_cycle }}</span>
-          </header>
-          <p class="aide">{{ c.reference }} · {{ periode(c.debut_le, c.fin_le) }}<template v-if="c.commune"> · {{ c.commune }}</template></p>
-        </NuxtLink>
+      <div class="cartes-images">
+        <CarteCampagne v-for="c in actives" :key="c.reference" :campagne="c" niveau="h3" />
       </div>
       <p v-if="rangees" class="aide"><NuxtLink :to="{ path: '/campagnes', query: { vue: 'archives' } }">Voir les archives ({{ rangees }})</NuxtLink></p>
       <div class="tuiles">
@@ -156,6 +156,7 @@ watch(() => utilisateur.value?.id, ouvrir)
         Votre compte est supprimé, et vos données de coordination sont effacées.
       </p>
       <div class="accroche">
+        <ImageScene scene="ensemble" class="grande-image" />
         <h1>Une campagne de sensibilisation, de l'idée au bilan</h1>
         <p class="chapeau">
           Cadrez la campagne, faites valider les messages, mobilisez vos bénévoles sur le terrain et
@@ -166,18 +167,15 @@ watch(() => utilisateur.value?.id, ouvrir)
           <NuxtLink to="/connexion" class="bouton bouton-secondaire">Se connecter</NuxtLink>
         </div>
       </div>
-      <div class="publics">
-        <article class="carte">
-          <h2>Vous organisez</h2>
-          <p>Objectif, public, lieux, dates. Les accords de la direction et du professionnel qui relit les messages sont consignés : une campagne ne se lance pas sans eux.</p>
-        </article>
-        <article class="carte">
-          <h2>Vous êtes bénévole</h2>
-          <p>Vos missions de terrain avec le lieu, l'heure et votre référent. Les publications du jour avec leur texte validé. Vous confirmez, vous publiez, vous déclarez vos compteurs.</p>
-        </article>
-        <article class="carte">
-          <h2>Vous soutenez</h2>
-          <p>Un espace à part : les activités que l'organisateur partage avec vous et les résultats relus, en totaux. Jamais les noms des bénévoles.</p>
+      <h2 class="titre-profils">Comment voulez-vous participer&nbsp;?</h2>
+      <div class="cartes-images">
+        <article v-for="p in PROFILS" :key="p.cle" class="carte profil">
+          <ImageScene :scene="p.scene" />
+          <div class="corps">
+            <h3>{{ p.accroche }}</h3>
+            <p>{{ PRESENTATIONS[p.cle] }}</p>
+            <NuxtLink :to="{ path: '/inscription', query: { retour: `/demande?profil=${p.cle}` } }" class="bouton bouton-secondaire">{{ p.geste }}</NuxtLink>
+          </div>
         </article>
       </div>
       <div class="carte principe">
@@ -195,18 +193,25 @@ watch(() => utilisateur.value?.id, ouvrir)
 
 <style scoped>
 h1 { font-size: clamp(1.6rem, 4.5vw, 2.4rem); }
-.accroche { max-width: 760px; padding: 16px 0 28px; }
+.accroche { padding: 0 0 24px; }
+.grande-image { margin-bottom: 18px; border-radius: var(--rayon); }
+@media (min-width: 860px) {
+  .accroche { display: grid; grid-template-columns: 1fr 1fr; column-gap: 36px; align-content: center; padding-top: 12px; }
+  .grande-image { grid-column: 2; grid-row: 1 / 4; align-self: center; margin: 0; }
+  .accroche h1 { align-self: end; }
+}
 .chapeau { font-size: 1.12rem; color: var(--texte-doux); }
-.publics { display: grid; gap: 14px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr)); }
-.publics .carte, .principe { padding: 20px; }
-.publics h2, .principe h2 { margin: 0 0 8px; font-size: 1.2rem; }
-.publics p { margin: 0; }
+.titre-profils { margin: 8px 0 12px; font-size: 1.4rem; }
+.profil { display: flex; flex-direction: column; padding: 0; overflow: hidden; }
+.profil .corps { flex: 1; display: flex; flex-direction: column; align-items: flex-start; gap: 8px; padding: 16px 18px 18px; }
+.profil h3 { margin: 0; font-size: 1.25rem; }
+.profil p { margin: 0; flex: 1; }
+.principe { padding: 20px; }
+.principe h2 { margin: 0 0 8px; font-size: 1.2rem; }
 .principe { margin-top: 14px; background: var(--primaire-clair); border-color: transparent; box-shadow: none; }
 .attente { max-width: 620px; justify-items: start; }
 .entete-page h2 { margin: 0; }
 .conseil { margin: 0 0 14px; }
-.lien-carte { text-decoration: none; color: var(--texte); }
-.lien-carte:hover { border-color: var(--primaire); }
 .alerte p { margin: 0 0 8px; }
 .alerte p:last-child { margin: 0; }
 </style>

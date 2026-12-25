@@ -15,6 +15,7 @@ async function aller(n: number) {
 
 <template>
   <section class="carte accueil" aria-labelledby="titre-accueil">
+    <ImageScene :scene="(['publier', 'ensemble', 'fini'] as const)[etape - 1]!" class="image" />
     <p class="aide">{{ etape }} sur 3</p>
     <template v-if="etape === 1">
       <h2 id="titre-accueil" ref="titre" tabindex="-1">Voici votre mission</h2>
@@ -42,6 +43,7 @@ async function aller(n: number) {
 
 <style scoped>
 .accueil { display: grid; gap: 14px; padding: 20px; margin: 14px 0; }
+.accueil .image { width: calc(100% + 40px); margin: -20px -20px 0; border-radius: calc(var(--rayon) - 1px) calc(var(--rayon) - 1px) 0 0; }
 .accueil p, .accueil h2 { margin: 0; }
 .accueil h2 { font-size: 1.5rem; }
 .accueil h2:focus { outline: none; }

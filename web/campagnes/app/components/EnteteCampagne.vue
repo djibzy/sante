@@ -31,6 +31,7 @@ const soeurs = computed(() => props.page && ouvre(props.page)
     <div v-if="erreur" class="alerte alerte-erreur" role="alert">{{ erreur }}</div>
     <template v-if="!page">
       <p class="retour"><NuxtLink to="/campagnes">← Campagnes</NuxtLink><span>{{ reference }}</span></p>
+      <ImageScene v-if="campagne" :scene="sceneDeCampagne(campagne.mode)" class="banniere" />
       <div class="identite">
         <LogoCampagne v-if="campagne" :reference="reference" :nom="campagne.nom" :identite="campagne.identite" :version="campagne.revision" :taille="48" />
         <div class="titres">
@@ -66,6 +67,7 @@ const soeurs = computed(() => props.page && ouvre(props.page)
 .retour a { flex: none; display: inline-flex; align-items: center; min-height: 44px; text-decoration: none; }
 .retour a:hover { text-decoration: underline; }
 .retour span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--texte-doux); font-size: 0.9rem; }
+.banniere { height: 132px; aspect-ratio: auto; margin-bottom: 12px; border-radius: var(--rayon); }
 .identite { display: flex; align-items: center; gap: 12px; padding-bottom: 10px; border-bottom: 4px solid var(--campagne); }
 .titres { flex: 1; min-width: 0; }
 .titres h1 { margin: 0; font-size: clamp(1.35rem, 5vw, 1.8rem); line-height: 1.15; overflow-wrap: anywhere; }
@@ -74,6 +76,7 @@ const soeurs = computed(() => props.page && ouvre(props.page)
 .titre-espace { margin: 0; padding-bottom: 8px; border-bottom: 4px solid var(--campagne); font-size: clamp(1.35rem, 5vw, 1.8rem); line-height: 1.15; }
 .soeurs { display: none; }
 @media (min-width: 720px) {
+  .banniere { height: 220px; }
   .soeurs { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
   .soeurs a { display: inline-flex; align-items: center; min-height: 40px; padding: 0 14px; border-radius: 999px; font-weight: 650; color: var(--texte); text-decoration: none; }
   .soeurs a:hover { background: var(--fond-doux); }

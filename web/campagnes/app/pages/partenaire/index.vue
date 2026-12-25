@@ -75,6 +75,7 @@ watch(() => route.query.structure, () => { if (apercu.value) charger() })
         <p class="rappel">{{ espace.structure }} · {{ espace.note }}</p>
         <p v-if="!espace.campagnes.length" class="aide">Aucune campagne n'est partagée avec votre structure pour le moment.</p>
         <article v-for="c in espace.campagnes" :key="c.reference" class="carte fiche">
+          <ImageScene scene="partenaire" :couleur="c.identite?.couleur" class="banniere" />
           <div class="entete-page">
             <MarqueCampagne :reference="c.reference" :nom="c.nom" :identite="c.identite" niveau="h2" :taille="44" />
             <span class="pastille">{{ c.libelle_cycle }}</span>
@@ -159,6 +160,7 @@ watch(() => route.query.structure, () => { if (apercu.value) charger() })
 </template>
 
 <style scoped>
+.banniere { width: calc(100% + 36px); height: 150px; aspect-ratio: auto; margin: -18px -18px 12px; border-radius: calc(var(--rayon) - 1px) calc(var(--rayon) - 1px) 0 0; }
 h1 { font-size: 1.6rem; }
 .fiche .entete-page { margin: 0; }
 h3 { font-size: 1.05rem; margin: 1rem 0 0.3rem; }

@@ -37,7 +37,7 @@ async function lire() {
     const invitation = String(route.query.campagne ?? '').toUpperCase()
     const ouvertes = etat.value.campagnes_ouvertes
     Object.assign(formulaire, {
-      type: d?.type ?? 'benevole',
+      type: d?.type ?? PROFILS.find(p => p.cle === route.query.profil)?.cle ?? 'benevole',
       nom: d?.nom ?? utilisateur.value.nom ?? '',
       prenom: d?.fiche?.prenom ?? prenom,
       famille: d?.fiche?.nom ?? reste.join(' '),
@@ -162,6 +162,18 @@ onMounted(lire)
       <p v-else-if="etat && !etat.peut_demander && !moi?.role" class="alerte alerte-info" role="note">{{ etat.motif }}</p>
 
       <template v-if="etat && afficheFormulaire">
+        <!-- Une seule question d'abord, en images ; la notice et le formulaire suivent. -->
+        <fieldset class="profils">
+          <legend>Comment voulez-vous participer ?</legend>
+          <label v-for="p in PROFILS" :key="p.cle" class="carte profil" :class="{ choisi: formulaire.type === p.cle }">
+            <ImageScene :scene="p.scene" />
+            <input v-model="formulaire.type" type="radio" name="profil" :value="p.cle" :aria-labelledby="`profil-${p.cle}`" :aria-describedby="`aide-${p.cle}`">
+            <span class="textes">
+              <strong :id="`profil-${p.cle}`">{{ p.nom }}</strong>
+              <span :id="`aide-${p.cle}`" class="aide">{{ p.aide }}</span>
+            </span>
+          </label>
+        </fieldset>
         <article class="carte fiche notice" aria-labelledby="titre-notice">
           <h2 id="titre-notice">{{ etat.notice.titre }}</h2>
           <p v-for="(paragraphe, i) in etat.notice.paragraphes" :key="i">{{ paragraphe }}</p>
@@ -170,15 +182,6 @@ onMounted(lire)
         <form class="carte fiche" @submit.prevent="envoyer">
           <h2>Votre demande</h2>
           <p class="rappel">{{ moi?.avertissement ?? 'N\'écrivez jamais d\'information de santé, ni sur vous, ni sur une autre personne.' }}</p>
-          <fieldset>
-            <legend>Je souhaite participer comme</legend>
-            <div class="choix">
-              <label><input v-model="formulaire.type" type="radio" value="benevole"> Bénévole</label>
-              <label><input v-model="formulaire.type" type="radio" value="partenaire"> Partenaire</label>
-              <label><input v-model="formulaire.type" type="radio" value="equipe"> Membre de l'équipe</label>
-            </div>
-          </fieldset>
-
           <div v-if="etat.campagnes_ouvertes.length" class="champ">
             <label for="campagne">Campagne</label>
             <select id="campagne" v-model="formulaire.campagne">
@@ -262,6 +265,21 @@ onMounted(lire)
 .etroit { max-width: 720px; }
 h1 { font-size: 1.6rem; }
 .etat { display: flex; gap: 10px; align-items: center; justify-content: space-between; }
+.profils { display: grid; gap: 10px; margin-bottom: 16px; }
+.profils legend { margin-bottom: 8px; font-family: var(--police-titres); font-size: 1.25rem; }
+.profil { display: grid; grid-template-columns: 116px auto minmax(0, 1fr); align-items: center; gap: 12px; padding: 0 12px 0 0; overflow: hidden; cursor: pointer; }
+.profil .image-scene { height: 100%; min-height: 84px; aspect-ratio: auto; }
+.profil input { width: 22px; height: 22px; margin: 0; accent-color: var(--primaire); }
+.profil .textes { display: grid; gap: 2px; padding: 10px 0; }
+.profil.choisi { border-color: var(--primaire); box-shadow: inset 0 0 0 2px var(--primaire); }
+.profil:focus-within { outline: 3px solid var(--accent); outline-offset: 2px; }
+@media (min-width: 640px) {
+  .profils { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .profil { grid-template-columns: auto minmax(0, 1fr); align-content: start; padding: 0; }
+  .profil .image-scene { grid-column: 1 / -1; height: auto; aspect-ratio: 400 / 220; }
+  .profil input { margin-left: 12px; }
+  .profil .textes { padding-right: 10px; }
+}
 .notice { background: var(--fond-doux); box-shadow: none; }
 .notice p { margin: 0 0 6px; }
 .grille-champs { display: grid; gap: 0 14px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr)); }

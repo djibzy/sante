@@ -291,6 +291,7 @@ const relais = computed(() => {
     <h2>{{ titre }}</h2>
 
     <MiniatureVideo v-if="premiereImage" :fichier-id="premiereImage" :nom="`Aperçu de ${titre}`" class="couverture" />
+    <ImageScene v-else scene="publier" class="couverture" />
     <p v-if="!prises.length" class="aide">{{ resume }}<template v-if="fermeture && estAujourdHui(fermeture)"> · avant {{ heureDe(fermeture) }}</template></p>
 
     <!-- Un dossier du jour pris : ce que le bénévole a choisi, publication par publication -->
