@@ -213,6 +213,9 @@ export const FORMES: Record<string, Trace[]> = {
 }
 /** Couleur du dessin d'un article vendu sans choix de couleur. */
 export const TEINTES_OBJETS: Record<string, string> = { badge: '#1f4fa8', trousse: '#e58fa5', thermometre: '#9fd8c8', calot: '#9fc9ea' }
+/** Un badge se grave, le reste se brode. */
+export const seGrave = (rayon: string, slug: string) => formeArticle(rayon, slug) === 'badge'
+
 // Broderie du nom sur la poitrine (côté cœur), selon la forme.
 export const BRODERIES: Record<string, string> = {
   blouse: 'M56 46h11',

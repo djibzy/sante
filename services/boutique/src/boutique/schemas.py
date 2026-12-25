@@ -226,6 +226,12 @@ class CreationProduit(BaseModel):
     personnalisable: bool = False
     prix_public: int | None = Field(default=None, ge=0)
     prix_pro: int | None = Field(default=None, ge=0)
+    prix_revient: int | None = Field(
+        default=None,
+        ge=0,
+        le=100_000_000,
+        description="Coût de la pièce, jamais public",
+    )
     delai_jours: int = Field(default=7, ge=0, le=120)
     poste_atelier: str | None = Field(default=None, description="broderie, impression…")
     seuil_alerte: int = Field(default=0, ge=0)
@@ -251,6 +257,12 @@ class ModificationProduit(BaseModel):
     personnalisable: bool | None = None
     prix_public: int | None = Field(default=None, ge=0)
     prix_pro: int | None = Field(default=None, ge=0)
+    prix_revient: int | None = Field(
+        default=None,
+        ge=0,
+        le=100_000_000,
+        description="Coût de la pièce, jamais public",
+    )
     delai_jours: int | None = Field(default=None, ge=0, le=120)
     poste_atelier: str | None = None
     seuil_alerte: int | None = Field(default=None, ge=0)
@@ -297,6 +309,7 @@ class ProduitGestion(BaseModel):
     personnalisable: bool
     prix_public: int | None
     prix_pro: int | None
+    prix_revient: int | None
     delai_jours: int
     poste_atelier: str | None
     seuil_alerte: int

@@ -86,6 +86,7 @@ class Moyen(StrEnum):
     MOBILE_MONEY = "mobile_money"  # paiement en ligne dont l'opérateur n'est pas reconnu
     VIREMENT = "virement"
     CHEQUE = "cheque"
+    CARTE_CADEAU = "carte_cadeau"  # carte déjà payée : jamais un nouvel encaissement
 
 
 def passage_autorise(depart: str, arrivee: str) -> bool:

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import type { CouleurFil, Ecriture } from '~/utils/broderie'
 import type { PageProduits, ProduitDetail } from '~/types/catalogue'
 
 // Commande pour une équipe : le même article, une ligne par personne (nom brodé, taille,
@@ -22,10 +23,15 @@ watch(produit, (p) => {
 const teinte = computed(() => produit.value?.couleurs.find(c => c.nom === couleur.value)?.hex ?? null)
 const forme = computed(() => (produit.value ? formeArticle(produit.value.rayon_slug, produit.value.slug) : null))
 
-interface Personne { nom: string, taille: string, quantite: number }
-const vide = (): Personne => ({ nom: '', taille: '', quantite: 1 })
+interface Personne { nom: string, fonction: string, taille: string, quantite: number }
+const vide = (): Personne => ({ nom: '', fonction: '', taille: '', quantite: 1 })
+// Le même fil et la même écriture pour toute l'équipe ; vides, l'atelier choisit.
+const fil = ref<CouleurFil | null>(null)
+const ecriture = ref<Ecriture | null>(null)
+const grave = computed(() => !!produit.value && seGrave(produit.value.rayon_slug, produit.value.slug))
+const exemple = computed(() => personnes.value.map(p => texteBrode(p.nom, p.fonction)).find(Boolean) ?? 'Aminata Traoré, Sage-femme')
 const personnes = ref<Personne[]>([vide(), vide(), vide()])
-const remplies = computed(() => personnes.value.filter(p => p.nom.trim() || p.taille))
+const remplies = computed(() => personnes.value.filter(p => p.nom.trim() || p.fonction.trim() || p.taille))
 const pieces = computed(() => remplies.value.reduce((n, p) => n + (Math.round(p.quantite) || 0), 0))
 function prixPour(taille: string): number | null {
   const p = produit.value
@@ -40,9 +46,11 @@ const tailleDisponible = (taille: string) => !!produit.value?.variantes.some(v =
 // La taille et la quantité sont reconnues en fin de ligne ; le reste est le texte à broder.
 const liste = ref('')
 const importees = ref<number | null>(null)
+const raccourcis = ref<string[]>([]) // textes trop longs pour une ligne brodée, à vérifier
 function importer() {
   const tailles = new Map((produit.value?.tailles ?? []).map(t => [t.toLowerCase(), t]))
   const nouvelles: Personne[] = []
+  raccourcis.value = []
   for (const brute of liste.value.split(/\r?\n/)) {
     const morceaux = brute.split(/[\t;,]/).map(m => m.trim()).filter(Boolean)
     if (!morceaux.length) continue
@@ -51,7 +59,9 @@ function importer() {
     if (morceaux.length > 1 && /^\d{1,3}$/.test(morceaux.at(-1)!)) quantite = Number(morceaux.pop())
     if (morceaux.length > 1 && tailles.has(morceaux.at(-1)!.toLowerCase())) taille = tailles.get(morceaux.pop()!.toLowerCase())!
     else if (morceaux.length > 1 && tailles.has(morceaux[0]!.toLowerCase())) taille = tailles.get(morceaux.shift()!.toLowerCase())!
-    nouvelles.push({ nom: morceaux.join(', ').slice(0, 60), taille, quantite: Math.max(1, Math.min(500, quantite)) })
+    const [nom, fonction] = lignesBrodees(morceaux.join(', '))
+    if (nom.length > SIGNES_PAR_LIGNE || fonction.length > SIGNES_PAR_LIGNE) raccourcis.value.push(nom)
+    nouvelles.push({ nom: nom.slice(0, SIGNES_PAR_LIGNE), fonction: fonction.slice(0, SIGNES_PAR_LIGNE), taille, quantite: Math.max(1, Math.min(500, quantite)) })
   }
   personnes.value = [...remplies.value, ...nouvelles].slice(0, MAX_LIGNES)
   importees.value = nouvelles.length
@@ -92,7 +102,11 @@ function ajouterAuPanier() {
       produit_id: p.id,
       variante_id: variante?.id ?? null,
       quantite: Math.max(1, Math.min(500, Math.round(r.quantite) || 1)),
-      personnalisation: r.nom.trim() || null,
+      personnalisation: texteBrode(r.nom, r.fonction) || null,
+      fil: grave.value ? null : fil.value,
+      ecriture: grave.value ? null : ecriture.value,
+      couleur: couleur.value,
+      couleur_hex: teinte.value,
       slug: p.slug,
       nom: p.nom,
       variante: variante?.libelle ?? null,
@@ -155,13 +169,15 @@ function choisirProduit(nouveau: string) {
         <h2>L'équipe</h2>
         <div class="tableau" role="group" aria-label="Personnes de l'équipe">
           <div class="rangee entete" aria-hidden="true">
-            <span>Texte à broder</span>
+            <span>Nom à {{ grave ? 'graver' : 'broder' }}</span>
+            <span>Fonction</span>
             <span>{{ produit.tailles.length ? 'Taille' : '' }}</span>
             <span>Qté</span>
             <span><span class="visuellement-cache">Retirer</span></span>
           </div>
           <div v-for="(p, i) in personnes" :key="i" class="rangee">
-            <input v-model="p.nom" maxlength="60" :aria-label="`Texte à broder, ligne ${i + 1}`" :placeholder="i === 0 ? 'Aminata Traoré, sage-femme' : 'Nom et fonction à broder'">
+            <input v-model="p.nom" :maxlength="SIGNES_PAR_LIGNE" :aria-label="`Nom, ligne ${i + 1}`" :placeholder="i === 0 ? 'Aminata Traoré' : 'Nom'">
+            <input v-model="p.fonction" :maxlength="SIGNES_PAR_LIGNE" :aria-label="`Fonction, ligne ${i + 1}`" :placeholder="i === 0 ? 'Sage-femme' : 'Fonction'">
             <select v-if="produit.tailles.length" v-model="p.taille" :aria-label="`Taille, ligne ${i + 1}`">
               <option value="">Taille</option>
               <option v-for="t in produit.tailles" :key="t" :value="t" :disabled="!tailleDisponible(t)">{{ t }}</option>
@@ -178,11 +194,16 @@ function choisirProduit(nouveau: string) {
           Ajouter une personne
         </button>
 
+        <ChoixDuFil v-if="!grave" v-model:fil="fil" v-model:ecriture="ecriture" prefixe="equipe" :texte="exemple" :tissu="teinte" />
+
         <details class="coller">
           <summary>Coller une liste (tableur, message)</summary>
           <label for="liste" class="aide">Une personne par ligne : le texte à broder, puis la taille, puis la quantité si plus d'une.</label>
           <textarea id="liste" v-model="liste" rows="5" :placeholder="'Aminata Traoré, sage-femme ; M\nMoussa Diarra ; XL ; 2\nAwa Sidibé, infirmière ; S'" />
           <button type="button" class="bouton bouton-secondaire" :disabled="!liste.trim()" @click="importer">Importer la liste</button>
+          <p v-if="raccourcis.length" class="alerte alerte-info" role="status">
+            Plus de {{ SIGNES_PAR_LIGNE }} signes sur une ligne, texte raccourci à vérifier : {{ raccourcis.join(', ') }}.
+          </p>
           <p v-if="importees !== null" class="aide" role="status">{{ importees }} personne{{ importees > 1 ? 's' : '' }} ajoutée{{ importees > 1 ? 's' : '' }}.</p>
         </details>
       </div>
@@ -214,7 +235,9 @@ function choisirProduit(nouveau: string) {
 .equipe { padding-top: 20px; }
 .intro { color: var(--texte-doux); max-width: 680px; margin: 0 0 16px; }
 .colonnes { display: grid; gap: 14px; }
-@media (min-width: 960px) { .colonnes { grid-template-columns: minmax(0, 1fr) 340px; } .colonnes > :nth-child(2) { grid-row: span 2; } }
+/* L'article en haut sur toute la largeur, puis la liste des noms dans la colonne large et le total
+   à côté : les noms se lisent en entier. */
+@media (min-width: 960px) { .colonnes { grid-template-columns: minmax(0, 1fr) 320px; align-items: start; } .colonnes > .article-choisi { grid-column: 1 / -1; } }
 .bloc { padding: 16px; display: grid; gap: 10px; align-content: start; }
 .bloc h2 { margin: 0; font-size: 1.1rem; }
 .bloc p { margin: 0; }
@@ -239,13 +262,13 @@ function choisirProduit(nouveau: string) {
 .point { width: 16px; height: 16px; border-radius: 50%; box-shadow: inset 0 0 0 1px rgba(23, 21, 58, 0.25); }
 .changer { display: inline-block; margin-top: 8px; font-size: 0.92rem; }
 .tableau { display: grid; gap: 6px; }
-.rangee { display: grid; grid-template-columns: minmax(0, 1fr) 84px 64px 36px; gap: 6px; align-items: center; }
+.rangee { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr) 84px 64px 36px; gap: 6px; align-items: center; }
 .rangee.entete { font-size: 0.82rem; font-weight: 650; color: var(--texte-doux); }
 .qte span { display: none; }
-/* Téléphone : le nom sur toute la largeur, puis la taille et la quantité. */
+/* Téléphone : le nom et la fonction sur toute la largeur, puis la taille et la quantité. */
 @media (max-width: 560px) {
   .rangee { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 40px; padding-bottom: 8px; border-bottom: 1px solid var(--bordure); }
-  .rangee > input:first-child { grid-column: 1 / -1; }
+  .rangee > input { grid-column: 1 / -1; }
   .rangee.entete { display: none; }
   .qte { display: flex; align-items: center; gap: 6px; }
   .qte span { display: inline; font-size: 0.85rem; font-weight: 650; color: var(--texte-doux); }

@@ -8,7 +8,7 @@ const { adresse } = useOutils()
 const { actif: miniApp } = useMiniApp()
 const sitePro = computed(() => (miniApp.value ? '' : adresse('professionnels')))
 // Les promesses faites aux clients n'ont rien à faire dans l'espace de l'équipe ou d'un partenaire.
-const espaceDeTravail = computed(() => /^\/(gestion|atelier|partenaire)(\/|$)/.test(route.path))
+const auTravail = computed(() => espaceDeTravail(route.path))
 </script>
 
 <template>
@@ -17,11 +17,11 @@ const espaceDeTravail = computed(() => /^\/(gestion|atelier|partenaire)(\/|$)/.t
     <BandeauApercu />
     <EnTete />
     <BandeauHorsLigne />
-    <BannieresHaut v-if="!espaceDeTravail" />
+    <BannieresHaut v-if="!auTravail" />
     <main>
       <slot />
     </main>
-    <section v-if="!accueil && !espaceDeTravail" class="reassurance" aria-label="Nos engagements">
+    <section v-if="!accueil && !auTravail" class="reassurance" aria-label="Nos engagements">
       <div class="conteneur reassurance-contenu">
         <div><strong>Brodé à Bamako</strong><span>Dans notre atelier, à votre nom.</span></div>
         <div><strong>Espèces ou mobile money</strong><span>{{ paiement }}</span></div>
@@ -33,7 +33,7 @@ const espaceDeTravail = computed(() => /^\/(gestion|atelier|partenaire)(\/|$)/.t
         <div v-else><strong>Devis pour les structures</strong><span>CSCom, cliniques, écoles, ONG.</span></div>
       </div>
     </section>
-    <BannieresCote v-if="!espaceDeTravail" />
+    <BannieresCote v-if="!auTravail" />
     <PiedDePage />
     <BarreOnglets />
     <TiroirPanier />

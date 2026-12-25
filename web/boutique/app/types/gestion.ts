@@ -24,6 +24,7 @@ export interface ProduitGestion {
   personnalisable: boolean
   prix_public: number | null
   prix_pro: number | null
+  prix_revient: number | null // ce que la pièce coûte à la boutique, jamais public
   delai_jours: number
   poste_atelier: string | null
   seuil_alerte: number

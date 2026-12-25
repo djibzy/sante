@@ -11,6 +11,10 @@ class Ventes(BaseModel):
     panier_moyen: int | None
     encaisse: int = Field(description="Paiements reçus sur la période, FCFA")
     encaisse_par_moyen: dict[str, int]
+    cartes_vendues: int = Field(0, description="Cartes cadeaux vendues, comprises, FCFA")
+    paye_par_carte: int = Field(
+        0, description="Payé avec des cartes cadeaux, déjà encaissées à leur vente, FCFA"
+    )
     encaisse_en_ligne: int
     rembourse: int = Field(0, description="Rendu aux clients sur la période, FCFA")
     a_encaisser: int = Field(description="Reste dû sur les commandes déjà remises, FCFA")
@@ -66,6 +70,47 @@ class CouleurCommandee(BaseModel):
     quantite: int
 
 
+class MargeProduit(BaseModel):
+    produit_slug: str
+    libelle: str
+    quantite: int
+    ventes: int
+    cout: int
+    marge: int
+
+
+class Marge(BaseModel):
+    """Commandes remises sur la période, pour les articles dont le coût est renseigné. Remises
+    déduites, frais de livraison à part."""
+
+    ventes: int = Field(0, description="Ventes des articles au coût connu, remises déduites")
+    cout: int = 0
+    marge: int = 0
+    pieces_sans_cout: int = Field(0, description="Pièces vendues dont le coût manque")
+    produits: list[MargeProduit] = []
+
+
+class Etape(BaseModel):
+    code: str
+    libelle: str
+    nombre: int
+
+
+class PageVisitee(BaseModel):
+    page: str
+    libelle: str
+    produit_slug: str | None = None
+    vues: int
+    sorties: int = Field(description="Visites qui se sont arrêtées sur cette page")
+
+
+class Frequentation(BaseModel):
+    """Visites comptées sans suivre personne (boutique.frequentation)."""
+
+    etapes: list[Etape]
+    pages: list[PageVisitee]
+
+
 class Alertes(BaseModel):
     a_traiter: int = Field(description="Commandes à confirmer et devis demandés")
     acomptes_attendus: int = Field(description="Confirmées, fabrication en attente de l'acompte")
@@ -96,6 +141,8 @@ class TableauDeBord(BaseModel):
         default_factory=list, description="Commandes passées sur la période, hors annulées"
     )
     couleurs: list[CouleurCommandee] = Field(default_factory=list)
+    marge: Marge = Marge()
+    frequentation: Frequentation = Frequentation(etapes=[], pages=[])
     alertes: Alertes
     pas: Literal["jour", "semaine"]
     serie: list[Point] = Field(description="Chiffre d'affaires remis, par jour ou par semaine")

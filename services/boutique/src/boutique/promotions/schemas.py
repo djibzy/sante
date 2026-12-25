@@ -48,5 +48,6 @@ class CodeVue(BaseModel):
     utilisations_max: int | None
     une_fois_par_client: bool
     est_actif: bool
+    origine: Literal["equipe", "parrainage", "recompense"]
     utilisations: int = Field(description="Commandes non annulées qui portent le code")
     remises: int = Field(description="Total des réductions accordées, en FCFA")

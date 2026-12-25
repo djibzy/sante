@@ -9,15 +9,21 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.sql import Subquery
 from sqlalchemy.sql.expression import Exists
 
+from boutique import frequentation
 from boutique.atelier.stock import lignes_de_stock
 from boutique.commandes import remboursements
-from boutique.commandes.cycle import EN_ATTENTE_DE_L_EQUIPE, Statut
+from boutique.commandes.cycle import EN_ATTENTE_DE_L_EQUIPE, Moyen, Statut
 from boutique.indicateurs.schemas import (
     Alertes,
     Clients,
     CouleurCommandee,
     Delais,
     Devis,
+    Etape,
+    Frequentation,
+    Marge,
+    MargeProduit,
+    PageVisitee,
     Point,
     TableauDeBord,
     TailleCommandee,
@@ -29,6 +35,7 @@ from boutique.messagerie import operations as fil
 from boutique.messagerie.etats import Auteur
 from boutique.models import (
     Avis,
+    CarteCadeau,
     Commande,
     EvenementCommande,
     LigneCommande,
@@ -107,17 +114,29 @@ async def _ventes(session: AsyncSession, debut: datetime, fin: datetime) -> Vent
         .where(Commande.cree_le >= debut, Commande.cree_le < fin, ~_issue_d_un_devis())
     )
     par_moyen: dict[str, int] = {}
-    en_ligne = 0
+    en_ligne = par_carte = cartes_vendues = 0
     for moyen, sans_equipe, montant in await session.execute(
         select(Paiement.moyen, Paiement.encaisse_par.is_(None), func.sum(Paiement.montant))
         .where(Paiement.encaisse_le >= debut, Paiement.encaisse_le < fin)
         .group_by(Paiement.moyen, Paiement.encaisse_par.is_(None))
     ):
+        if moyen == Moyen.CARTE_CADEAU:  # l'argent est entré quand la carte a été vendue
+            par_carte += int(montant)
+            continue
         par_moyen[moyen] = par_moyen.get(moyen, 0) + int(montant)
         en_ligne += int(montant) if sans_equipe else 0
+    for moyen, montant in await session.execute(
+        select(CarteCadeau.moyen, func.sum(CarteCadeau.montant))
+        .where(CarteCadeau.cree_le >= debut, CarteCadeau.cree_le < fin)
+        .group_by(CarteCadeau.moyen)
+    ):
+        par_moyen[moyen] = par_moyen.get(moyen, 0) + int(montant)
+        cartes_vendues += int(montant)
     rembourse = await session.scalar(
         select(func.coalesce(func.sum(Remboursement.montant), 0)).where(
-            Remboursement.rembourse_le >= debut, Remboursement.rembourse_le < fin
+            Remboursement.rembourse_le >= debut,
+            Remboursement.rembourse_le < fin,
+            Remboursement.moyen != Moyen.CARTE_CADEAU,  # rendu sur la carte : rien ne sort
         )
     )
     a_encaisser = await session.scalar(
@@ -133,6 +152,8 @@ async def _ventes(session: AsyncSession, debut: datetime, fin: datetime) -> Vent
         encaisse=sum(par_moyen.values()),
         encaisse_par_moyen=par_moyen,
         encaisse_en_ligne=en_ligne,
+        cartes_vendues=cartes_vendues,
+        paye_par_carte=par_carte,
         rembourse=int(rembourse or 0),
         a_encaisser=int(a_encaisser or 0),
         annulees=await _compter_etape(session, Statut.ANNULEE, debut, fin),
@@ -326,6 +347,86 @@ async def _tailles_et_couleurs(
     ]
 
 
+async def _marge(session: AsyncSession, debut: datetime, fin: datetime) -> Marge:
+    """Ce que rapportent les commandes remises : prix payé, remise de la commande répartie sur ses
+    articles, moins le coût de la pièce le jour de la commande."""
+    livree = _etape(Statut.LIVREE)
+    net = func.coalesce(
+        cast(LigneCommande.montant, Float)
+        * (Commande.sous_total - Commande.remise)
+        / func.nullif(Commande.sous_total, 0),
+        0,
+    )
+    connu = LigneCommande.cout_unitaire.is_not(None)
+    requete = (
+        select(
+            Produit.slug,
+            Produit.nom,
+            func.coalesce(func.sum(LigneCommande.quantite).filter(connu), 0),
+            func.coalesce(func.sum(net).filter(connu), 0),
+            func.coalesce(func.sum(LigneCommande.quantite * LigneCommande.cout_unitaire), 0),
+            func.coalesce(func.sum(LigneCommande.quantite).filter(~connu), 0),
+        )
+        .select_from(LigneCommande)
+        .join(Commande, Commande.id == LigneCommande.commande_id)
+        .join(livree, livree.c.commande_id == Commande.id)
+        .join(Produit, Produit.id == LigneCommande.produit_id)
+        .where(livree.c.le >= debut, livree.c.le < fin)
+        .group_by(Produit.id, Produit.slug, Produit.nom)
+    )
+    produits: list[MargeProduit] = []
+    sans_cout = 0
+    for slug, nom, quantite, ventes, cout, manquent in await session.execute(requete):
+        sans_cout += int(manquent)
+        if quantite:
+            produits.append(
+                MargeProduit(
+                    produit_slug=slug,
+                    libelle=nom,
+                    quantite=int(quantite),
+                    ventes=round(ventes),
+                    cout=int(cout),
+                    marge=round(ventes) - int(cout),
+                )
+            )
+    produits.sort(key=lambda p: (-p.marge, p.libelle))
+    return Marge(
+        ventes=sum(p.ventes for p in produits),
+        cout=sum(p.cout for p in produits),
+        marge=sum(p.marge for p in produits),
+        pieces_sans_cout=sans_cout,
+        produits=produits[:10],
+    )
+
+
+async def _frequentation(session: AsyncSession, du: date, au: date) -> Frequentation:
+    totaux = await frequentation.totaux(session, du, au)
+    slugs = [p.removeprefix(frequentation.FICHE) for p in totaux if p.startswith("produit:")]
+    noms = {
+        slug: nom
+        for slug, nom in await session.execute(
+            select(Produit.slug, Produit.nom).where(Produit.slug.in_(slugs))
+        )
+    }
+    pages = []
+    for page, (vues, sorties) in totaux.items():
+        if page in frequentation.ETAPES:
+            continue
+        slug = page.removeprefix(frequentation.FICHE) if page not in frequentation.PAGES else None
+        libelle = noms.get(slug, slug) if slug else frequentation.PAGES[page]
+        pages.append(
+            PageVisitee(page=page, libelle=libelle, produit_slug=slug, vues=vues, sorties=sorties)
+        )
+    pages.sort(key=lambda p: (-p.vues, p.libelle))
+    return Frequentation(
+        etapes=[
+            Etape(code=code, libelle=libelle, nombre=totaux.get(code, (0, 0))[0])
+            for code, libelle in frequentation.ETAPES.items()
+        ],
+        pages=pages[:15],
+    )
+
+
 async def _alertes(session: AsyncSession, aujourd_hui: date) -> Alertes:
     a_traiter = await session.scalar(
         select(func.count())
@@ -413,6 +514,8 @@ async def tableau_de_bord(
             "meilleures_ventes": await _meilleures_ventes(session, debut, fin),
             "tailles": tailles,
             "couleurs": couleurs,
+            "marge": await _marge(session, debut, fin),
+            "frequentation": await _frequentation(session, du, au),
             "alertes": await _alertes(session, aujourd_hui or datetime.now(UTC).date()),
             "pas": pas,
             "serie": serie,

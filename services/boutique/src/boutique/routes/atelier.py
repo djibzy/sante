@@ -8,7 +8,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
 from sqlalchemy import Select, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from boutique import logos
+from boutique import broderie, logos
 from boutique.atelier.delais import charges_par_poste
 from boutique.atelier.etats import LIBELLES_ORDRE, OUVERTS, PASSAGES_ORDRE, EtatOrdre
 from boutique.atelier.etiquettes import Etiquette, etiquettes_pdf
@@ -42,6 +42,7 @@ def _vue(ordre: OrdreFabrication, numero: int, etablissement: str | None, nom: s
         poste=ordre.poste,
         libelle=ordre.libelle,
         personnalisation=ordre.personnalisation,
+        finition=broderie.finition(ordre.fil, ordre.ecriture),
         logo=logos.libelle(ordre.emplacement_logo) if ordre.logo else None,
         quantite=ordre.quantite,
         etat=etat,
@@ -127,6 +128,7 @@ async def etiquettes(
                 client=etablissement or nom,
                 libelle=ordre.libelle,
                 personnalisation=ordre.personnalisation,
+                finition=broderie.finition(ordre.fil, ordre.ecriture),
                 logo=logos.libelle(ordre.emplacement_logo) if ordre.logo else None,
                 quantite=ordre.quantite,
                 poste=nom_poste,

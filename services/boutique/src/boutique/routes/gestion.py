@@ -10,9 +10,23 @@ from sqlalchemy import ColumnElement, func, or_, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from boutique import logos, papeterie
-from boutique.commandes import acces, acompte, cadeau, factures, operations, remboursements
-from boutique.commandes.cycle import LIBELLES, ModeLivraison, Statut, passage_autorise
+from boutique import cartes_cadeaux, logos, papeterie
+from boutique.commandes import (
+    acces,
+    acompte,
+    cadeau,
+    factures,
+    operations,
+    remboursements,
+    whatsapp,
+)
+from boutique.commandes.cycle import (
+    LIBELLES,
+    ModeLivraison,
+    Moyen,
+    Statut,
+    passage_autorise,
+)
 from boutique.commandes.epreuve import reponse_epreuve
 from boutique.commandes.pdf import MOYENS, reponse_devis, reponse_facture
 from boutique.commandes.schemas import (
@@ -26,6 +40,7 @@ from boutique.commandes.schemas import (
     EmissionDevis,
     LigneDevis,
     LivreurVue,
+    MessageWhatsapp,
     ModificationArticles,
     ModificationLivreur,
     ModificationZone,
@@ -50,6 +65,7 @@ from boutique.commandes.tarifs import (
 )
 from boutique.commandes.vues import vue_gestion, vue_resume
 from boutique.config import ParametresBoutique
+from boutique.entretien import ANONYME
 from boutique.equipe.autorisations import Autorisation, exiger
 from boutique.logos import Emplacement
 from boutique.messagerie import operations as fil
@@ -401,16 +417,20 @@ async def rembourser(
         raise HTTPException(_409, "Rien n'est dû au client sur cette commande")
     if donnees.montant > du:
         raise HTTPException(_422, f"Le montant dépasse ce qui est dû au client ({_fcfa(du)})")
-    commande.remboursements.append(
-        Remboursement(
-            montant=donnees.montant,
-            moyen=donnees.moyen,
-            reference=(donnees.reference or "").strip() or None,
-            motif=donnees.motif.strip(),
-            rembourse_par=principal.id,
+    # Une carte cadeau ne se change pas en espèces : sa part revient sur la carte.
+    par_carte = sum(cartes_cadeaux.paye_par_carte(commande).values())
+    if donnees.moyen == Moyen.CARTE_CADEAU:
+        rendu = await cartes_cadeaux.rendre_sur_la_carte(session, commande, du, principal.id)
+        if rendu == 0:
+            raise HTTPException(_409, "Rien n'a été payé avec une carte cadeau")
+        donnees = donnees.model_copy(update={"montant": rendu})
+    elif donnees.montant > commande.montant_paye - par_carte:
+        raise HTTPException(
+            _422,
+            f"{_fcfa(par_carte)} ont été payés avec une carte cadeau : rendez-les sur la carte",
         )
-    )
-    commande.montant_paye -= donnees.montant
+    else:
+        _rendre(commande, donnees, principal.id)
     moyen = MOYENS.get(donnees.moyen, donnees.moyen)
     operations.evenement(
         commande,
@@ -431,6 +451,49 @@ async def rembourser(
     )
     await session.commit()
     return vue_gestion(await acces.charger(session, reference))
+
+
+def _rendre(commande: Commande, donnees: NouveauRemboursement, acteur_id: UUID) -> None:
+    commande.remboursements.append(
+        Remboursement(
+            montant=donnees.montant,
+            moyen=donnees.moyen,
+            reference=(donnees.reference or "").strip() or None,
+            motif=donnees.motif.strip(),
+            rembourse_par=acteur_id,
+        )
+    )
+    commande.montant_paye -= donnees.montant
+
+
+@routeur.post(
+    "/commandes/{reference}/whatsapp",
+    summary="Message prêt à envoyer au client sur WhatsApp, avec son lien de suivi",
+)
+async def prevenir_sur_whatsapp(
+    reference: str,
+    request: Request,
+    principal: Principal = Depends(exiger(Autorisation.COMMANDES_TRAITER, Autorisation.CLIENTS)),
+    session: AsyncSession = Depends(session_db),
+) -> MessageWhatsapp:
+    commande = await acces.charger(session, reference)
+    if commande.telephone == ANONYME:
+        raise HTTPException(_409, "Cette commande est anonymisée : plus personne à prévenir")
+    await acces.verrouiller(session, commande.id)
+    commande = await acces.charger(session, reference)
+    lien = whatsapp.nouveau_lien(commande, _parametres(request).url_publique)
+    texte = whatsapp.texte(commande, lien)
+    journaliser(
+        session,
+        JournalAudit,
+        action="commande.whatsapp",
+        acteur_id=principal.id,
+        objet_type="commande",
+        objet_id=commande.reference,
+        details={"statut": commande.statut},
+    )
+    await session.commit()
+    return MessageWhatsapp(numero=commande.telephone.removeprefix("+"), texte=texte)
 
 
 def _ligne_devis(
@@ -460,6 +523,8 @@ def _ligne_devis(
             prix_unitaire=ligne.prix_unitaire,
             montant=ligne.quantite * ligne.prix_unitaire,
             personnalisation=ligne.personnalisation,
+            fil=ligne.fil,
+            ecriture=ligne.ecriture,
             logo=logo,
             emplacement_logo=emplacement,
             position=position,
@@ -488,7 +553,10 @@ def _ligne_devis(
         quantite=ligne.quantite,
         prix_unitaire=prix,
         montant=ligne.quantite * prix,
+        cout_unitaire=produit.prix_revient,
         personnalisation=ligne.personnalisation if produit.personnalisable else None,
+        fil=ligne.fil if produit.personnalisable else None,
+        ecriture=ligne.ecriture if produit.personnalisable else None,
         logo=logo if produit.personnalisable else None,
         emplacement_logo=emplacement if produit.personnalisable else None,
         en_tete=en_tete,
@@ -741,7 +809,8 @@ async def modifier_zone(
     zone = await session.get(ZoneLivraison, zone_id)
     if zone is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Zone introuvable")
-    changements = donnees.model_dump(exclude_unset=True)
+    # Une case laissée vide ne change rien : aucun de ces champs ne peut être effacé.
+    changements = donnees.model_dump(exclude_unset=True, exclude_none=True)
     for champ, valeur in changements.items():
         setattr(zone, champ, valeur)
     journaliser(

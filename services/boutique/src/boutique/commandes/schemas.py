@@ -5,6 +5,7 @@ from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
+from boutique.broderie import Ecriture, Fil
 from boutique.commandes.cadeau import CadeauDemande, CadeauVue
 from boutique.commandes.cycle import ModeLivraison, ModePaiement, Moyen, Statut
 from boutique.logos import MOTIF_JETON, Emplacement
@@ -21,6 +22,8 @@ class ZonePublique(BaseModel):
     nom: str
     frais: int
     delai_jours: int
+    payee_d_avance: bool = Field(False, description="Hors de Bamako : le colis part une fois payé")
+    precisions: str = Field("", description="Où et comment le colis arrive")
 
 
 class ZoneGestion(ZonePublique):
@@ -33,6 +36,8 @@ class CreationZone(BaseModel):
     nom: str = Field(min_length=2, max_length=120)
     frais: int = Field(ge=0, le=1_000_000)
     delai_jours: int = Field(1, ge=0, le=60)
+    payee_d_avance: bool = False
+    precisions: str = Field("", max_length=200)
     position: int = 0
 
 
@@ -40,6 +45,8 @@ class ModificationZone(BaseModel):
     nom: str | None = Field(None, min_length=2, max_length=120)
     frais: int | None = Field(None, ge=0, le=1_000_000)
     delai_jours: int | None = Field(None, ge=0, le=60)
+    payee_d_avance: bool | None = None
+    precisions: str | None = Field(None, max_length=200)
     position: int | None = None
     est_active: bool | None = None
 
@@ -49,6 +56,8 @@ class LigneDemandee(BaseModel):
     variante_id: UUID | None = None
     quantite: int = Field(ge=1, le=500)
     personnalisation: str | None = Field(None, max_length=200, description="Texte à broder")
+    fil: Fil | None = Field(None, description="Couleur du fil ; vide : l'atelier choisit")
+    ecriture: Ecriture | None = Field(None, description="Écriture ; vide : l'atelier choisit")
     logo: str | None = Field(
         None, pattern=MOTIF_JETON, description="Jeton du logo envoyé (POST /api/v1/logos)"
     )
@@ -69,6 +78,7 @@ class DemandeChiffrage(BaseModel):
     lignes: list[LigneDemandee] = Field(min_length=1, max_length=50)
     livraison: Livraison = Livraison()
     code_promo: str | None = Field(None, max_length=30)
+    carte_cadeau: str | None = Field(None, max_length=30, description="Code d'une carte cadeau")
 
 
 class LigneChiffree(BaseModel):
@@ -82,6 +92,12 @@ class LigneChiffree(BaseModel):
     prix_unitaire: int | None
     montant: int
     personnalisation: str | None
+    fil: Fil | None = None
+    ecriture: Ecriture | None = None
+    couleur: str | None = None
+    couleur_hex: str | None = None
+    genre: str | None = None
+    image: str | None = Field(None, description="Photo de l'article dans la couleur choisie")
     logo: str | None = None
     emplacement_logo: str | None = None
     prix_logo: int | None = Field(
@@ -114,6 +130,9 @@ class Chiffrage(BaseModel):
     libelle_promo: str | None = None
     code_refuse: str | None = Field(None, description="Pourquoi le code saisi ne s'applique pas")
     total: int
+    carte_cadeau: int = Field(0, description="Part du total payée par la carte cadeau")
+    carte_solde_apres: int | None = Field(None, description="Ce qui restera sur la carte")
+    carte_refusee: str | None = Field(None, description="Pourquoi la carte saisie ne paie pas")
     acompte: int = Field(description="À régler une fois la commande confirmée (non remboursable)")
     date_estimee: date
     commandable: bool
@@ -136,6 +155,7 @@ class CreationCommande(BaseModel):
     note: str = Field("", max_length=500)
     mode_paiement: ModePaiement = ModePaiement.A_LA_LIVRAISON
     code_promo: str | None = Field(None, max_length=30)
+    carte_cadeau: str | None = Field(None, max_length=30, description="Code d'une carte cadeau")
     cadeau: CadeauDemande | None = Field(None, description="Commande offerte à quelqu'un")
     cle_suivi: str | None = Field(
         None,
@@ -169,6 +189,8 @@ class LigneVue(BaseModel):
     prix_unitaire: int
     montant: int
     personnalisation: str | None
+    fil: Fil | None = None
+    ecriture: Ecriture | None = None
     logo: str | None = Field(None, description="Logo du client à broder (lu par l'équipe)")
     emplacement_logo: str | None = None
     en_tete: EnTete | None = Field(None, description="Papeterie : en-tête imprimé")
@@ -205,6 +227,8 @@ class CommandeClient(BaseModel):
     etablissement: str | None
     mode_livraison: ModeLivraison
     zone_nom: str | None
+    zone_payee_d_avance: bool = Field(False, description="Le colis part une fois payé en entier")
+    zone_precisions: str = ""
     adresse: str
     mode_paiement: ModePaiement
     lignes: list[LigneVue]
@@ -218,6 +242,7 @@ class CommandeClient(BaseModel):
     acompte_restant: int = Field(description="Part de l'acompte encore à payer")
     acompte_garde: int = Field(description="Commande annulée par le client : acompte gardé")
     rembourse: int = Field(0, description="Déjà rendu au client (déduit du montant payé)")
+    du_au_client: int = Field(0, description="Payé au-delà de ce que la boutique garde : à rendre")
     code_promo: str | None = Field(description="Code de réduction appliqué (montant : remise)")
     date_promise: date | None
     devis_valable_jusqu_au: date | None
@@ -322,7 +347,6 @@ class CommandeGestion(CommandeClient):
     devis_emis_le: datetime | None
     paiements: list[PaiementVue]
     remboursements: list[RemboursementVue]
-    du_au_client: int = Field(description="Payé au-delà de ce que la boutique garde : à rendre")
     historique_complet: list[EvenementGestion]
     passages_possibles: list[Statut]
     confiee_a: Confiee | None = None
@@ -400,6 +424,13 @@ class ArretLivraison(BaseModel):
     livreur_nom: str | None
 
 
+class MessageWhatsapp(BaseModel):
+    """À ouvrir dans WhatsApp par l'équipe, qui le relit avant de l'envoyer."""
+
+    numero: str = Field(description="Chiffres seuls, avec l'indicatif")
+    texte: str
+
+
 class NouveauPaiement(BaseModel):
     montant: int = Field(ge=1, le=100_000_000)
     moyen: Moyen
@@ -410,6 +441,8 @@ class NouveauPaiement(BaseModel):
     def _pas_en_ligne(cls, moyen: Moyen) -> Moyen:
         if moyen == Moyen.MOBILE_MONEY:
             raise ValueError("Réservé aux paiements faits en ligne par le client")
+        if moyen == Moyen.CARTE_CADEAU:
+            raise ValueError("Une carte cadeau s'encaisse avec son code")
         return moyen
 
 
@@ -439,6 +472,8 @@ class LigneARecommander(BaseModel):
     variante_id: UUID | None
     quantite: int
     personnalisation: str | None
+    fil: Fil | None = None
+    ecriture: Ecriture | None = None
     slug: str
     nom: str
     variante: str | None
@@ -477,6 +512,8 @@ class LigneDevis(BaseModel):
     quantite: int = Field(ge=1, le=10_000)
     prix_unitaire: int | None = Field(None, ge=0, le=100_000_000)
     personnalisation: str | None = Field(None, max_length=200)
+    fil: Fil | None = None
+    ecriture: Ecriture | None = None
     logo: str | None = Field(
         None, pattern=MOTIF_JETON, description="Logo déjà envoyé par le client pour cette commande"
     )
