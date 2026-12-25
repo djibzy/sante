@@ -15,6 +15,7 @@ from campagnes.referentiel import (
     FAMILLES_JOURNAL,
     LIBELLES_JOURNAL,
     StatutDemande,
+    StatutProposition,
     StatutReleve,
 )
 
@@ -196,12 +197,14 @@ def test_chaque_action_du_journal_a_son_libelle() -> None:
                 trouvees.add(texte)
     assert len(trouvees) > 60  # la lecture du code a bien trouvé les actions
     assert trouvees - set(LIBELLES_JOURNAL) == set()
-    # Deux actions portent un état dans leur nom.
+    # Des actions portent un état dans leur nom.
     for action in (
         f"digital.{StatutReleve.RELU}",
         f"digital.{StatutReleve.REJETE}",
         f"demande.{StatutDemande.APPROUVEE}",
         f"demande.{StatutDemande.REFUSEE}",
+        f"proposition.{StatutProposition.ACCEPTEE}",
+        f"proposition.{StatutProposition.DECLINEE}",
     ):
         assert action in LIBELLES_JOURNAL
     # Chaque famille a son nom dans le filtre de l'écran.
@@ -209,4 +212,5 @@ def test_chaque_action_du_journal_a_son_libelle() -> None:
     # Aucun libellé qui ne servirait plus.
     assert {a for a in LIBELLES_JOURNAL if a not in trouvees} == {
         "digital.relu", "digital.rejete", "demande.refusee",
+        "proposition.acceptee", "proposition.declinee",
     }  # fmt: skip

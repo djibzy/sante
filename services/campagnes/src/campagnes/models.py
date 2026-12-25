@@ -46,6 +46,7 @@ from campagnes.referentiel import (
     Cycle,
     Ecriture,
     Genre,
+    GenreProposition,
     Gravite,
     Mode,
     ModeChoix,
@@ -70,6 +71,7 @@ from campagnes.referentiel import (
     StatutMission,
     StatutPartenariat,
     StatutPlan,
+    StatutProposition,
     StatutReleve,
     StatutRisque,
     StatutSignalement,
@@ -80,6 +82,7 @@ from socle.db import CONVENTION_NOMMAGE, HorodatageMixin, IdMixin
 from socle.limites import LimiteDebitMixin
 
 TEXTE = 200  # tout texte libre : court, pour ne pas devenir un dossier
+DESCRIPTION = 600
 NOM = 120
 
 
@@ -258,6 +261,10 @@ class Activite(IdMixin, HorodatageMixin, Base):
     heure_debut: Mapped[time | None] = mapped_column(Time)
     heure_fin: Mapped[time | None] = mapped_column(Time)
     lieu: Mapped[str] = mapped_column(String(TEXTE), nullable=False, default="")
+    # Ce que l'on y fera : lu dans le catalogue des missions, avant de s'inscrire.
+    description: Mapped[str] = mapped_column(
+        String(DESCRIPTION), nullable=False, default="", server_default=""
+    )
     responsable: Mapped[str] = mapped_column(String(NOM), nullable=False, default="")
     prevu: Mapped[int | None] = mapped_column(Integer)
     # Combien de bénévoles peuvent s'inscrire d'eux-mêmes. Vide : l'équipe confie les missions.
@@ -922,6 +929,60 @@ class LigneBudget(IdMixin, HorodatageMixin, Base):
     engage: Mapped[int] = mapped_column(BigInteger, nullable=False, default=0)
     paye: Mapped[int] = mapped_column(BigInteger, nullable=False, default=0)
     note: Mapped[str] = mapped_column(String(TEXTE), nullable=False, default="")
+    revision: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
+
+
+class Proposition(IdMixin, HorodatageMixin, Base):
+    """Ce qu'un partenaire propose : prendre part à une mission, ou sa propre campagne. Rien ne
+    s'ouvre ni ne se publie avant la réponse de la direction."""
+
+    __tablename__ = "propositions"
+    __table_args__ = (
+        CheckConstraint(_dans("genre", GenreProposition), name="genre_valide"),
+        CheckConstraint(_dans("statut", StatutProposition), name="statut_valide"),
+        CheckConstraint(_dans("nature", NaturePartenariat), name="nature_valide"),
+        CheckConstraint(
+            "(genre = 'participation') = (activite_id IS NOT NULL)", name="mission_nommee"
+        ),
+        # Une seule proposition vivante par structure et par mission.
+        Index(
+            "uq_propositions_mission",
+            "structure_id",
+            "activite_id",
+            unique=True,
+            postgresql_where=text("statut IN ('en_attente', 'acceptee')"),
+        ),
+        Index("ix_propositions_statut", "statut", "cree_le"),
+    )
+
+    genre: Mapped[str] = mapped_column(String(14), nullable=False)
+    structure_id: Mapped[UUID] = mapped_column(
+        ForeignKey("structures.id", ondelete="RESTRICT"), nullable=False
+    )
+    # Vide une fois le compte effacé : la proposition reste celle de la structure.
+    compte_id: Mapped[UUID | None] = mapped_column(Uuid, index=True)
+    activite_id: Mapped[UUID | None] = mapped_column(ForeignKey("activites.id", ondelete="CASCADE"))
+    # Celle de la mission ; pour une campagne proposée, celle qui a été ouverte.
+    campagne_id: Mapped[UUID | None] = mapped_column(
+        ForeignKey("campagnes.id", ondelete="CASCADE"), index=True
+    )
+    # Ce que la structure apporte, et comment.
+    nature: Mapped[str] = mapped_column(String(14), nullable=False, default=NaturePartenariat.AUTRE)
+    apport: Mapped[str] = mapped_column(String(TEXTE), nullable=False, default="")
+    # La campagne proposée.
+    nom: Mapped[str] = mapped_column(String(TEXTE), nullable=False, default="")
+    theme: Mapped[str] = mapped_column(String(TEXTE), nullable=False, default="")
+    objectif: Mapped[str] = mapped_column(String(TEXTE), nullable=False, default="")
+    public: Mapped[str] = mapped_column(String(TEXTE), nullable=False, default="")
+    commune: Mapped[str] = mapped_column(String(100), nullable=False, default="")
+    debut_le: Mapped[date | None] = mapped_column(Date)
+    fin_le: Mapped[date | None] = mapped_column(Date)
+    statut: Mapped[str] = mapped_column(
+        String(12), nullable=False, default=StatutProposition.EN_ATTENTE
+    )
+    reponse: Mapped[str] = mapped_column(String(TEXTE), nullable=False, default="")
+    decide_par: Mapped[UUID | None] = mapped_column(Uuid)
+    decide_le: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     revision: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
 
 

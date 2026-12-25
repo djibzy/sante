@@ -56,6 +56,13 @@ RESERVEES = {
     "PUT /admin/notice",
     "GET /espace-partenaire",
     "POST /espace-partenaire/partenariats/{partenariat_id}/reponse",
+    "GET /espace-partenaire/catalogue",
+    "GET /espace-partenaire/propositions",
+    "POST /espace-partenaire/participations",
+    "POST /espace-partenaire/campagnes",
+    "POST /espace-partenaire/propositions/{proposition_id}/retrait",
+    "GET /admin/propositions",
+    "POST /admin/propositions/{proposition_id}/reponse",
 }
 PAR_ESPACE: dict[str, tuple[Espace, ...]] = {
     "PUT /campagnes/{reference}/validations": (_C,),

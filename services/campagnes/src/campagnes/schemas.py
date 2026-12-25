@@ -76,6 +76,7 @@ TexteACopier = Annotated[
 Titre = Annotated[str, StringConstraints(min_length=2, max_length=200), AfterValidator(_propre)]
 Nom = Annotated[str, StringConstraints(max_length=120), AfterValidator(_propre)]
 Mot = Annotated[str, StringConstraints(max_length=100), AfterValidator(_propre)]
+Description = Annotated[str, StringConstraints(max_length=600), AfterValidator(_propre)]
 Lien = Annotated[str, StringConstraints(max_length=1500)]
 Revision = Annotated[int, Field(ge=0, le=2_000_000_000)]
 
@@ -383,6 +384,7 @@ class ActiviteEntree(Entree):
     heure_debut: time | None = None
     heure_fin: time | None = None
     lieu: Court = ""
+    description: Description = ""
     responsable: Nom = ""
     prevu: Annotated[int, Field(ge=0, le=1_000_000)] | None = None
     places: Annotated[int, Field(ge=1, le=500)] | None = None
@@ -830,3 +832,31 @@ class SuppressionDefinitive(Entree):
     """La référence de la campagne, retapée : c'est ce qui confirme une suppression sans retour."""
 
     confirmation: str = Field(max_length=40)
+
+
+class ParticipationEntree(Entree):
+    """« Nous voulons y prendre part » : ce que la structure apporte à une mission."""
+
+    activite_id: UUID
+    nature: NaturePartenariat
+    apport: Court = ""
+
+
+class CampagneProposee(Entree):
+    """La campagne de sensibilisation qu'un partenaire voudrait mener."""
+
+    nom: Titre
+    theme: Court = ""
+    objectif: Titre
+    public: Court = ""
+    commune: Mot = ""
+    debut_le: date | None = None
+    fin_le: date | None = None
+    nature: NaturePartenariat = NaturePartenariat.AUTRE
+    apport: Court = ""
+
+
+class ReponseProposition(Entree):
+    reponse: Literal["accepter", "decliner"]
+    note: Court = ""
+    revision_attendue: Revision

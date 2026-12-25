@@ -20,6 +20,7 @@ from campagnes.models import (
     Campagne,
     Contenu,
     Fichier,
+    Membre,
     OffreDigitale,
     Partenariat,
     PlanDigital,
@@ -33,6 +34,7 @@ from campagnes.referentiel import (
     Genre,
     Presence,
     Reponse,
+    Role,
     StatutActivite,
     StatutMission,
     StatutPartenariat,
@@ -155,7 +157,7 @@ OUVERTES = (StatutActivite.A_PREPARER, StatutActivite.CONFIRMEE)
 PLUS_OUVERTE = "Cette mission ne prend plus d'inscription."
 
 
-def _prises() -> Any:
+def places_prises() -> Any:
     """Les places déjà prises d'une activité, missions annulées exclues."""
     return (
         select(func.count())
@@ -178,7 +180,7 @@ async def _a_prendre(
             en_cours.append(c.id)
     if not en_cours:
         return []
-    prises = _prises()
+    prises = places_prises()
     miennes = select(Affectation.activite_id).where(
         Affectation.profil_id == profil.id,
         Affectation.genre == Genre.PHYSIQUE,
@@ -203,6 +205,22 @@ async def _a_prendre(
     ]
 
 
+async def membre_a_rattacher(
+    session: AsyncSession, ctx: Contexte, campagne: Campagne
+) -> Membre | None:
+    """Un bénévole déjà accepté rejoint, en s'inscrivant à une mission, une campagne dont le
+    recrutement est ouvert. Jamais un membre de l'équipe sous sa casquette de bénévole : la
+    campagne s'ajouterait à ses accès de direction."""
+    if not campagne.recrutement_ouvert:
+        return None
+    return await session.scalar(
+        select(Membre)
+        .where(Membre.id == ctx.membre_id, Membre.role == Role.BENEVOLE)
+        .options(selectinload(Membre.campagnes))
+        .with_for_update()
+    )
+
+
 @routeur.post(
     "/espace-benevole/activites/{activite_id}/participation",
     status_code=status.HTTP_201_CREATED,
@@ -219,9 +237,14 @@ async def participer(
     prennent pas la dernière place. « Je ne peux pas » la rend."""
     profil = await fiche_benevole(session, ctx)
     activite = await session.get(Activite, activite_id, with_for_update=True)
-    if activite is None or not ctx.couvre(activite.campagne_id) or activite.places is None:
+    if activite is None or activite.places is None:
         raise introuvable("Mission inconnue")
-    campagne = await acces.campagne_par_id(session, ctx, activite.campagne_id)
+    campagne = await session.get(Campagne, activite.campagne_id)
+    membre = None
+    if campagne is not None and not ctx.couvre(campagne.id):
+        membre = await membre_a_rattacher(session, ctx, campagne)
+    if campagne is None or not (membre or ctx.couvre(campagne.id)):
+        raise introuvable("Mission inconnue")
     mission = await session.scalar(
         select(Affectation)
         .where(
@@ -240,7 +263,7 @@ async def participer(
     passee = activite.jour is None or activite.jour < horloge.aujourd_hui()
     if campagne.cycle != Cycle.EN_COURS or activite.statut not in OUVERTES or passee:
         raise conflit(PLUS_OUVERTE)
-    prises = await session.scalar(select(_prises()).where(Activite.id == activite.id))
+    prises = await session.scalar(select(places_prises()).where(Activite.id == activite.id))
     if (prises or 0) >= activite.places:
         raise conflit("Toutes les places viennent d'être prises. Merci d'avoir voulu aider.")
     await capacite.reserver(
@@ -265,10 +288,16 @@ async def participer(
         revision=1,
     )
     session.add(mission)
+    if membre is not None and campagne not in membre.campagnes:
+        membre.campagnes.append(campagne)
     await session.flush()
     acces.tracer(
         session, ctx, request, "affectation.inscription", "affectation", mission.id,
-        {"campagne": campagne.reference, "activite": str(activite.id)},
+        {
+            "campagne": campagne.reference,
+            "activite": str(activite.id),
+            "campagne_rejointe": membre is not None,
+        },
     )  # fmt: skip
     await session.commit()
     return vues.mission(mission, campagne, activite.lieu, activite.nature)

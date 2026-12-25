@@ -37,11 +37,19 @@ from campagnes.models import (
     JournalAudit,
     Membre,
     Profil,
+    Proposition,
     ReleveDigital,
     Signalement,
     membres_campagnes,
 )
-from campagnes.referentiel import FERMEES, Cycle, Role, StatutDemande, StatutMembre
+from campagnes.referentiel import (
+    FERMEES,
+    Cycle,
+    Role,
+    StatutDemande,
+    StatutMembre,
+    StatutProposition,
+)
 from socle.audit import journaliser
 
 UN_AN = timedelta(days=365)
@@ -88,6 +96,13 @@ async def conserver(
                         ),
                     )
                 )
+            )
+        )
+        # Une proposition de partenaire déclinée ou retirée suit la même règle.
+        await session.execute(
+            delete(Proposition).where(
+                Proposition.statut.in_((StatutProposition.DECLINEE, StatutProposition.RETIREE)),
+                Proposition.modifie_le < limite,
             )
         )
         # Un accès retiré ne sert plus : passé le délai, il s'efface avec la demande qui

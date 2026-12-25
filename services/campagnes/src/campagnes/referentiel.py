@@ -113,18 +113,51 @@ LIBELLES_ACTIVITE = {
 
 
 class NatureActivite(StrEnum):
-    """Ce qu'est une activité : une séance avec le public, une formation des bénévoles, ou un
-    direct en ligne. Le bilan les compte séparément."""
+    """Ce qu'est une activité : une séance avec le public, une formation des bénévoles, la création
+    d'un contenu (affiche, vidéo, texte), ou un direct en ligne. Le bilan les compte séparément."""
 
     TERRAIN = "terrain"
     FORMATION = "formation"
+    CREATION = "creation"
     DIRECT = "direct"
 
 
 LIBELLES_NATURE = {
     NatureActivite.TERRAIN: "Activité de terrain",
     NatureActivite.FORMATION: "Formation des bénévoles",
+    NatureActivite.CREATION: "Création de contenu",
     NatureActivite.DIRECT: "Direct en ligne",
+}
+
+
+class Famille(StrEnum):
+    """Où se passe une mission : la première question que l'on se pose devant le catalogue."""
+
+    TERRAIN = "terrain"
+    EN_LIGNE = "en_ligne"
+
+
+LIBELLES_FAMILLE = {Famille.TERRAIN: "Sur le terrain", Famille.EN_LIGNE: "En ligne"}
+
+
+class TypeMission(StrEnum):
+    """Ce que l'on fait dans une mission. Une activité donne son type par sa nature ; une
+    publication vient d'un plan digital."""
+
+    TERRAIN = "terrain"
+    FORMATION = "formation"
+    CREATION = "creation"
+    PUBLICATION = "publication"
+    DIRECT = "direct"
+
+
+# Le classement du catalogue, dans l'ordre de l'écran : le type, sa famille, son nom.
+CLASSEMENT_MISSIONS = {
+    TypeMission.TERRAIN: (Famille.TERRAIN, "Action de terrain"),
+    TypeMission.FORMATION: (Famille.TERRAIN, "Formation"),
+    TypeMission.CREATION: (Famille.EN_LIGNE, "Création de contenu"),
+    TypeMission.PUBLICATION: (Famille.EN_LIGNE, "Publication"),
+    TypeMission.DIRECT: (Famille.EN_LIGNE, "Direct en ligne"),
 }
 
 
@@ -680,6 +713,27 @@ class NaturePartenariat(StrEnum):
     AUTRE = "autre"
 
 
+class GenreProposition(StrEnum):
+    """Ce qu'un partenaire propose depuis son espace."""
+
+    PARTICIPATION = "participation"  # prendre part à une mission du catalogue
+    CAMPAGNE = "campagne"  # sa propre campagne de sensibilisation
+
+
+class StatutProposition(StrEnum):
+    EN_ATTENTE = "en_attente"
+    ACCEPTEE = "acceptee"
+    DECLINEE = "declinee"
+    RETIREE = "retiree"
+
+
+LIBELLES_PROPOSITION = {
+    StatutProposition.EN_ATTENTE: "En attente de réponse",
+    StatutProposition.ACCEPTEE: "Acceptée",
+    StatutProposition.DECLINEE: "Pas cette fois",
+    StatutProposition.RETIREE: "Retirée",
+}
+
 LIBELLES_PARTENARIAT = {
     NaturePartenariat.FINANCIER: "Financement",
     NaturePartenariat.MATERIEL: "Don de matériel",
@@ -775,6 +829,7 @@ LIBELLES_JOURNAL = {
     "budget.modifie": "Ligne de budget modifiée",
     "budget.supprime": "Ligne de budget supprimée",
     "campagne.creee": "Campagne créée",
+    "campagne.rejointe": "Campagne rejointe par un bénévole",
     "campagne.copiee": "Campagne copiée",
     "journee.retenue": "Journée mondiale retenue pour l'équipe",
     "journee.ecartee": "Journée mondiale écartée",
@@ -832,6 +887,10 @@ LIBELLES_JOURNAL = {
     "partenariat.modifie": "Partenariat modifié",
     "partenariat.reponse": "Réponse d'un partenaire",
     "partenariat.supprime": "Partenariat supprimé",
+    "proposition.envoyee": "Proposition d'un partenaire envoyée",
+    "proposition.retiree": "Proposition retirée par le partenaire",
+    "proposition.acceptee": "Proposition d'un partenaire acceptée",
+    "proposition.declinee": "Proposition d'un partenaire déclinée",
     "profil.cree": "Fiche de bénévole créée",
     "profil.efface": "Fiche de bénévole effacée",
     "profil.import": "Fiches importées d'une liste",
@@ -875,6 +934,7 @@ FAMILLES_JOURNAL = {
     "messagerie": "Salons de discussion",
     "notice": "Notice",
     "partenariat": "Partenariats",
+    "proposition": "Propositions des partenaires",
     "profil": "Fiches de bénévoles",
     "rapport": "Rapports",
     "rappels": "Rappels par Telegram",
