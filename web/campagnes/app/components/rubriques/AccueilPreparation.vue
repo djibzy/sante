@@ -62,15 +62,15 @@ const etapes = computed<Etape[]>(() => {
   const libre = (r: Rubrique, aide: string): Etape => ({ nom: RUBRIQUES[r].nom, lien: vers(r), etat: '', aide })
   const aValider = point.value?.contenus?.a_valider ?? 0
   return [
-    ...(pilote.value && c.ouverte ? [etape('Cadrage', ['cadrage', 'dates', 'canaux'], vers('cadrage'), 'Objectif, public, dates, canaux, logo, couleur et mot-dièse.')] : []),
+    ...(pilote.value && c.ouverte ? [etape('Cadrage', ['cadrage', 'dates', 'canaux'], vers('cadrage'), 'Objectif, dates, logo.')] : []),
     ...(pilote.value
-      ? [{ ...libre('textes', aValider ? `${aValider} à valider.` : 'Les messages, leurs versions et leur relecture.'), etat: aValider ? 'manque' as const : '' as const }]
+      ? [{ ...libre('textes', aValider ? `${aValider} à valider.` : 'Les messages à relire.'), etat: aValider ? 'manque' as const : '' as const }]
       : []),
-    ...(c.mode !== 'digitale' && ouvre('benevoles') ? [etape('Activités de terrain', ['lieux'], vers('activites'), 'Dans l\'espace Bénévoles : les séances, leurs lieux et leurs horaires.')] : []),
-    libre('plan', 'Qui fait quoi, pour quand, et les risques.'),
-    libre('fichiers', 'Vidéos, affiches, sons et documents, rangés par réseau et par jour.'),
-    libre('bibliotheque', 'Ce que bénévoles et partenaires peuvent lire et télécharger.'),
-    ...(ouvre('budget') ? [{ nom: 'Budget et partenaires', lien: adressePage(reference.value, 'budget'), etat: '' as const, aide: 'Dans l\'espace Budget : ce qui est prévu, promis et reçu.' }] : []),
+    ...(c.mode !== 'digitale' && ouvre('benevoles') ? [etape('Activités de terrain', ['lieux'], vers('activites'), 'Séances, lieux, horaires.')] : []),
+    libre('plan', 'Qui fait quoi, et quand.'),
+    libre('fichiers', 'Vidéos, affiches, sons.'),
+    libre('bibliotheque', 'Tout ce qui est publié.'),
+    ...(ouvre('budget') ? [{ nom: 'Budget et partenaires', lien: adressePage(reference.value, 'budget'), etat: '' as const, aide: 'Prévu, promis, reçu.' }] : []),
   ]
 })
 
@@ -192,7 +192,7 @@ quandPret(async () => {
           <details v-if="campagne.ouverte" id="accords" class="carte volet" :open="!accordsFaits">
             <summary>Accords obtenus{{ accordsFaits ? ' : consignés' : ' : à consigner' }}</summary>
           <form v-if="campagne.ouverte" class="fiche-interne" @submit.prevent="consigner">
-            <p class="rappel">Cochez ce qui a réellement été décidé, et citez où la décision est écrite. Ces cases n'ont de valeur que si la référence existe.</p>
+            <p class="rappel">Cochez ce qui est décidé, et citez où c'est écrit.</p>
             <label class="case">
               <input v-model="accords.validation_direction" type="checkbox">
               <span>La direction approuve le lancement.</span>
@@ -221,12 +221,12 @@ quandPret(async () => {
 
           <div class="carte fiche">
             <h2>État : {{ campagne.libelle_cycle }}</h2>
-            <p v-if="campagne.cycle === 'brouillon'">En brouillon, rien n'est proposé aux bénévoles. « Prête » fige les prérequis ; « En cours » ouvre les missions.</p>
+            <p v-if="campagne.cycle === 'brouillon'">Brouillon : rien n'est visible des bénévoles. « En cours » ouvre les missions.</p>
             <p v-else-if="campagne.cycle === 'pret'">La campagne est prête. Lancez-la le jour où les missions commencent.</p>
             <p v-else-if="campagne.cycle === 'en_cours'">La campagne est en cours : missions, relevés et relectures sont ouverts.</p>
-            <p v-else-if="campagne.cycle === 'en_pause'">La campagne est en pause : les bénévoles ne prennent plus de nouvelle mission et ne reçoivent plus de rappel. Vous continuez de préparer ; réactivez-la quand vous êtes prêts.</p>
-            <p v-else-if="campagne.cycle === 'cloturee'">La campagne est clôturée : activités, missions et relevés ne changent plus. Le plan, les indicateurs et l'évaluation se complètent encore, jusqu'à l'archivage.</p>
-            <p v-else>La campagne est archivée : elle ne reçoit plus de modification. Son bilan et son rapport restent consultables.</p>
+            <p v-else-if="campagne.cycle === 'en_pause'">En pause : ni nouvelle mission, ni rappel.</p>
+            <p v-else-if="campagne.cycle === 'cloturee'">Clôturée : seuls le plan, les indicateurs et l'évaluation se complètent encore.</p>
+            <p v-else>Archivée : lecture seule.</p>
             <p v-if="!campagne.prerequis.pret && ['brouillon', 'pret'].includes(campagne.cycle)" class="aide">
               Il manque : {{ campagne.prerequis.manquants.join(' ; ') }}.
             </p>
@@ -249,7 +249,7 @@ quandPret(async () => {
 
         <div v-if="pilote" class="carte fiche">
           <h2>Voir la campagne comme…</h2>
-          <p class="rappel">L'écran d'un bénévole et celui d'un partenaire, tels qu'ils les voient aujourd'hui. Lecture seule : rien n'y est enregistré.</p>
+          <p class="rappel">Leur écran d'aujourd'hui, en lecture seule.</p>
           <div class="boutons">
             <NuxtLink :to="`/benevole/aujourdhui?apercu=${reference}`" class="bouton bouton-secondaire bouton-petit">Voir comme un bénévole</NuxtLink>
             <NuxtLink :to="`/partenaire?apercu=${reference}`" class="bouton bouton-secondaire bouton-petit">Voir comme un partenaire</NuxtLink>
@@ -260,7 +260,7 @@ quandPret(async () => {
           <summary>Copier ou supprimer la campagne</summary>
           <template v-if="moi?.toutes_campagnes">
             <div class="boutons suppression"><button type="button" class="bouton bouton-secondaire" :disabled="envoi" @click="copier">Copier cette campagne</button></div>
-            <p class="aide">Pour repartir de celle-ci : le cadrage, les activités et les textes se recopient dans un brouillon, sans dates, sans bénévoles et sans accords.</p>
+            <p class="aide">La copie reprend cadrage, activités et textes. Ni dates, ni bénévoles, ni accords.</p>
           </template>
           <div v-if="campagne.cycle === 'brouillon'" class="boutons suppression">
             <BoutonSupprimer
@@ -268,7 +268,7 @@ quandPret(async () => {
               question="Supprimer ce brouillon, avec ses activités, ses contenus et ses plans ?" @confirmer="supprimer"
             />
           </div>
-          <p v-if="campagne.cycle === 'brouillon'" class="aide">Un brouillon créé par erreur se supprime tant qu'il n'a ni mission, ni accès, ni demande en attente.</p>
+          <p v-if="campagne.cycle === 'brouillon'" class="aide">Un brouillon se supprime tant qu'il n'a ni mission, ni accès, ni demande.</p>
           <div v-if="proprietaire" class="suppression">
             <button v-if="!suppressionOuverte" type="button" class="bouton bouton-discret" @click="suppressionOuverte = true">Supprimer définitivement cette campagne…</button>
             <form v-else class="definitive" @submit.prevent="supprimerDefinitivement">

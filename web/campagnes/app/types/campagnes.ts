@@ -120,7 +120,7 @@ export interface DecisionsEnLot { acceptees: string[]; refus: { id: string; nom:
 export interface EtatOubli {
   possible: boolean
   motif: string
-  garde: { demande: boolean; acces: boolean; fiche: boolean; missions: number; signalements: number; messages?: number }
+  garde: { demande: boolean; acces: boolean; fiche: boolean; missions: number; signalements: number; messages?: number; propositions?: number; evenements?: number }
 }
 
 export interface BilanImport {
@@ -294,7 +294,7 @@ export interface AttestationVerifiee {
   nom_efface: boolean
 }
 
-export type NatureActivite = 'terrain' | 'formation' | 'direct'
+export type NatureActivite = 'terrain' | 'formation' | 'creation' | 'direct'
 
 export interface Activite {
   id: string
@@ -309,6 +309,8 @@ export interface Activite {
   prevu: number | null
   /** Bénévoles qui peuvent s'inscrire d'eux-mêmes ; vide : l'équipe confie les missions. */
   places: number | null
+  /** Ce que l'on y fera, lu dans le catalogue des missions. */
+  description: string
   observe: Comptage
   preuve: string
   statut: 'a_preparer' | 'confirmee' | 'realisee' | 'reportee' | 'annulee'
@@ -774,6 +776,8 @@ export interface Bilan {
   // Rien (null) dans un bilan figé avant que ces rubriques n'existent.
   formations: (BilanActivites & { benevoles_formes: number }) | null
   directs: BilanActivites | null
+  /** Absent d'un bilan figé avant que la création de contenu ne soit comptée. */
+  creations?: BilanActivites | null
   contenus: { nombre: number; prets: number; publies: number } | null
   avis: BilanAvis | null
   /** Le tableau des indicateurs, figé avec le bilan quand les données nominatives s'effacent. */
@@ -1488,4 +1492,181 @@ export interface Parcours {
   historique: LigneParcours[]
   historique_tronque: boolean
   regle: string
+}
+
+// --- Les deux catalogues (campagnes, missions) et ce que les partenaires proposent ---------------
+
+export type TypeMission = 'terrain' | 'formation' | 'creation' | 'publication' | 'direct'
+export type Famille = 'terrain' | 'en_ligne'
+export type EtatMission = 'ouverte' | 'a_venir' | 'complete' | 'passee'
+export type NaturePartenariat = 'financier' | 'materiel' | 'technique' | 'communication' | 'lieu' | 'autre'
+export type StatutProposition = 'en_attente' | 'acceptee' | 'declinee' | 'retiree'
+
+export interface MissionCatalogue {
+  id: string
+  type: TypeMission
+  libelle_type: string
+  famille: Famille
+  libelle_famille: string
+  titre: string
+  description: string
+  campagne: string
+  nom_campagne: string
+  theme: string
+  couleur: string
+  commune: string
+  langues: string
+  organisateur: string
+  ouverture_le: string | null
+  jour: string
+  /** Le dernier jour d'une publication de longue durée. */
+  fin: string | null
+  heure_debut: string | null
+  heure_fin: string | null
+  etat: EtatMission
+  places: number | null
+  libres: number | null
+  reseaux: string[]
+  offres: { id: string; nom_reseau: string; nom_format: string }[]
+  max_choix?: number
+  /** Vides sans compte. */
+  lieu: string
+  referent: string
+  /** Pour un bénévole ; absent sinon. */
+  inscrit?: boolean
+  /** Pour un partenaire : l'état de ce que sa structure a proposé. */
+  proposition?: StatutProposition | null
+}
+
+export interface CampagneCatalogue {
+  reference: string
+  nom: string
+  theme: string
+  slogan: string
+  objectif: string
+  mode: 'physique' | 'digitale' | 'mixte'
+  couleur: string
+  organisateur: string
+  region: string
+  commune: string
+  langues: string
+  debut_le: string | null
+  fin_le: string | null
+  etat: 'en_cours' | 'a_venir'
+  recrute: boolean
+  missions: number
+  missions_ouvertes: number
+  types: { type: TypeMission; libelle_type: string; famille: Famille; nombre: number }[]
+  rejointe?: boolean
+}
+
+export interface Catalogue {
+  missions: MissionCatalogue[]
+  campagnes: CampagneCatalogue[]
+  types: { cle: TypeMission; libelle: string; famille: Famille; libelle_famille: string }[]
+}
+
+export interface Proposition {
+  id: string
+  genre: 'participation' | 'campagne'
+  libelle_apport: string
+  apport: string
+  nom: string
+  theme: string
+  objectif: string
+  public: string
+  commune: string
+  debut_le: string | null
+  fin_le: string | null
+  statut: StatutProposition
+  libelle_statut: string
+  reponse: string
+  envoyee_le: string
+  revision: number
+  structure: string
+  campagne: string | null
+  nom_campagne: string
+  mission: { id: string; titre: string; libelle_nature: string; jour: string | null; heure_debut: string | null; heure_fin: string | null; lieu: string } | null
+}
+
+/** Une publication de la page d'accueil ; `visible`, `jusqu_au` et `revision` pour l'équipe. */
+export interface Affiche {
+  id: string
+  genre: 'banniere' | 'publication' | 'publicite'
+  libelle_genre: string
+  titre: string
+  texte: string
+  lien: string
+  libelle_lien: string
+  debut_le: string
+  image: string | null
+  visible?: boolean
+  jusqu_au?: string | null
+  revision?: number
+}
+
+export type EspaceEvenement = 'sensibilisation' | 'formation'
+export type GenreEvenement = 'webinaire' | 'expose' | 'live'
+/** Un webinaire, un exposé ou un live, tel que tout le monde le lit. */
+export interface Evenement {
+  id: string
+  espace: EspaceEvenement
+  libelle_espace: string
+  genre: GenreEvenement
+  libelle_genre: string
+  titre: string
+  description: string
+  intervenant: string
+  partenaires: string
+  campagne: string
+  nom_campagne: string
+  couleur: string
+  jour: string
+  heure_debut: string | null
+  heure_fin: string | null
+  lieu: string
+  etat: 'ouvert' | 'complet' | 'passe' | 'annule'
+  libres: number | null
+  inscrit: boolean
+  /** Vide tant que l'on n'est pas inscrit, sauf pour un live. */
+  lien: string
+  compte_rendu: string
+  rediffusion: string
+}
+/** Le même, pour la direction. */
+export interface EvenementGere extends Evenement {
+  places: number | null
+  inscrits: number
+  statut: 'brouillon' | 'annonce' | 'tenu' | 'annule'
+  libelle_statut: string
+  participants: Comptage
+  revision: number
+}
+export interface ChiffreRapport { libelle: string; valeur: string }
+export interface RapportPublic {
+  campagne: string
+  nom_campagne: string
+  theme: string
+  couleur: string
+  commune: string
+  debut_le: string | null
+  fin_le: string | null
+  objectif: string
+  organisateur: string
+  titre: string
+  recit: string
+  appris: string
+  reutiliser: string
+  chiffres: ChiffreRapport[]
+  publie_le: string
+  evenements?: Evenement[]
+}
+export interface RapportEcrit {
+  titre: string
+  recit: string
+  appris: string
+  reutiliser: string
+  publie_le: string | null
+  revision: number | null
+  chiffres: ChiffreRapport[]
 }

@@ -73,7 +73,16 @@ A_COPIER = (
     "relecture_clinique_requise", "objectif_partenaire", "slogan", "couleur",
     "attestation_jours_requis", "attestation_ouverture", "remuneree",
 )  # fmt: skip
-ACTIVITE_A_COPIER = ("titre", "nature", "lieu", "prevu", "places", "materiel", "secours")
+ACTIVITE_A_COPIER = (
+    "titre",
+    "nature",
+    "lieu",
+    "description",
+    "prevu",
+    "places",
+    "materiel",
+    "secours",
+)
 CONTENU_A_COPIER = (
     "titre", "format", "canal", "texte_publication", "mots_cles", "legendes", "comptes",
     "liens_comptes",
@@ -440,7 +449,7 @@ def _controler_activite(donnees: ActiviteEntree) -> None:
 def _remplir_activite(activite: Activite, donnees: ActiviteEntree, ctx: Contexte) -> None:
     for champ in (
         "titre", "nature", "jour", "heure_debut", "heure_fin", "lieu", "responsable", "prevu",
-        "places", "preuve", "statut", "autorisation", "materiel", "secours",
+        "places", "description", "preuve", "statut", "autorisation", "materiel", "secours",
     ):  # fmt: skip
         setattr(activite, champ, getattr(donnees, champ))
     activite.observe, activite.observe_petit = decomposer(donnees.observe)

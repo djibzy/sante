@@ -52,6 +52,15 @@ couleur et son logo (le Relais Rouge reste rouge).
 Deux motifs : le « fil de couture » (ligne pointillée sous l'en-tête, rappel de la broderie) et
 une bordure bogolan en haut du pied de page.
 
+### Images de Yasal Campagnes
+
+Les images sont dessinées dans le code (`web/campagnes/app/utils/scenes.ts`, affichées par
+`ImageScene`) : dix scènes dans un même style plat, sur les tons du thème, sans fichier à télécharger.
+La couleur de la campagne habille les volontaires, les banderoles et les cœurs. Une mission de terrain
+prend sa scène selon sa nature, puis les mots de son titre (stand, causerie, formation, direct). Une
+image est un décor : tout ce qu'elle montre est aussi écrit. Les personnes n'y portent aucun signe de
+maladie ni de statut.
+
 ## Règles
 
 - Le logo garde ses proportions et un espace libre autour de lui au moins égal à la hauteur de

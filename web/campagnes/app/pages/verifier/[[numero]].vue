@@ -35,7 +35,7 @@ onMounted(() => { if (saisie.value) verifier() })
 <template>
   <section class="conteneur etroit">
     <h1>Vérifier une attestation</h1>
-    <p class="rappel">Le numéro est imprimé en haut à droite de l'attestation, sous la forme AT-101-3F9A2C71.</p>
+    <p class="rappel">En haut à droite de l'attestation : AT-101-3F9A2C71.</p>
     <form class="recherche" @submit.prevent="verifier">
       <label for="numero" class="visuellement-cache">Numéro de l'attestation</label>
       <input id="numero" v-model="saisie" required maxlength="24" autocomplete="off" placeholder="AT-101-3F9A2C71" spellcheck="false">
@@ -68,8 +68,7 @@ onMounted(() => { if (saisie.value) verifier() })
         <div><dt>Dernière remise</dt><dd>{{ formaterDate(resultat.emise_le) }}</dd></div>
       </dl>
       <p class="aide">
-        Seuls le prénom et l'initiale du nom sont montrés ici : comparez-les avec le document présenté.
-        Les missions et les heures figurent sur l'attestation elle-même.
+        Comparez le prénom et l'initiale avec le document présenté.
       </p>
     </article>
   </section>

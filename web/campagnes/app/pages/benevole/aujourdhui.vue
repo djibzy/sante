@@ -1,13 +1,14 @@
 <script setup lang="ts">
 import type { ApercuBenevole, EspaceBenevole, EspaceDigital, MissionDigitale, Offre, Plan, Role, SupportMission, SupportsBenevole } from '~/types/campagnes'
 
-// « Aujourd'hui » : tout ce qu'un bénévole a à faire, sur un écran (décision D74). Dans l'ordre :
+// « Mes missions » : tout ce qu'un bénévole a à faire, sur un écran (décision D74). Dans l'ordre :
 // ce qu'il publie (un bouton par réseau), le soir ses vues, ses rendez-vous de terrain (ceux du
 // jour passent en tête), puis les missions de terrain qui cherchent encore du monde.
 // L'historique, l'attestation, la bibliothèque et le signalement sont dans « Moi ».
-useSeoMeta({ title: 'Aujourd\'hui', robots: 'noindex' })
+useSeoMeta({ title: 'Mes missions', robots: 'noindex' })
 const { appeler } = useApiCampagnes()
 const { moi, quandPret } = useMoi()
+const { mesInscriptions } = useEvenements()
 const espace = ref<EspaceDigital | null>(null)
 const erreur = ref('')
 const envoi = ref<string | null>(null) // l'offre ou la mission en cours d'envoi
@@ -77,12 +78,20 @@ function groupes(c: Campagne): Groupe[] {
 const rendezVous = computed(() => (terrain.value?.missions ?? [])
   .filter(m => m.statut !== 'annulee' && m.statut !== 'realisee' && (!m.jour || m.jour >= jour))
   .sort((a, b) => Number(!!a.reponse) - Number(!!b.reponse) || (a.jour ?? '9999').localeCompare(b.jour ?? '9999')))
+const couleurDe = (reference: string) => terrain.value?.campagnes.find(c => c.reference === reference)?.identite?.couleur
 /** Les publications des prochains jours, pour savoir ce qui arrive : elles se publient le jour venu. */
 const aVenir = computed(() => ouvertes.value.flatMap(c => c.plans)
   .filter(p => p.ouvert && p.jour > jour && p.offres.length)
   .sort((a, b) => a.jour.localeCompare(b.jour))
   .slice(0, 5)
   .map(p => ({ cle: p.id, jour: p.jour, titre: p.offres[0]!.titre, reseaux: [...new Set(p.offres.map(o => o.nom_reseau))].join(', ') })))
+/** « Demain, Stand au marché, 8 h » : le rendez-vous accepté des deux prochains jours. */
+const rappel = computed(() => {
+  const m = rendezVous.value.find(x => x.reponse === 'acceptee' && x.jour && x.jour > jour)
+  const dans = m?.jour ? Math.round((Date.parse(m.jour) - Date.parse(jour)) / 86_400_000) : 0
+  if (!m || dans > 2) return ''
+  return `Rappel : ${dans === 1 ? 'demain' : 'après-demain'}, ${m.titre}${m.heure_debut ? `, ${heureCourte(m.heure_debut)}` : ''}.`
+})
 const rien = computed(() => !!espace.value && !rendezVous.value.length && !terrain.value?.a_prendre.length && ouvertes.value.every(c => !groupes(c).length))
 /** Le premier jour : trois écrans courts, tant que la question des réseaux n'a pas de réponse. */
 const accueil = computed(() => !apercu.value && lus.value && mesReseaux.value === null && !!espace.value?.campagnes.length)
@@ -199,7 +208,9 @@ quandPret(async () => {
 
       <AccueilBenevole v-if="accueil" @fini="garder" />
       <template v-else>
-        <MissionTerrain v-for="m in rendezVous.filter(x => x.jour === jour)" :key="m.id" :mission="m" @repondu="charger" />
+        <!-- Le rappel : ce qui approche, avant même d'ouvrir la suite. -->
+        <p v-if="rappel" class="alerte alerte-info rappel-mission" role="note">{{ rappel }}</p>
+        <MissionTerrain v-for="m in rendezVous.filter(x => x.jour === jour)" :key="m.id" :mission="m" :couleur="couleurDe(m.campagne)" @repondu="charger" />
         <template v-for="c in ouvertes" :key="c.reference">
           <MarqueCampagne class="marque-du-jour" :reference="c.reference" :nom="c.nom" :identite="c.identite" niveau="p" :taille="40" />
           <p v-if="c.en_pause" class="alerte alerte-info" role="note">Cette campagne est en pause : pas de nouvelle publication pour le moment.</p>
@@ -212,12 +223,14 @@ quandPret(async () => {
           />
           <DeclarationDuSoir v-if="!apercu" :missions="c.missions" :campagne="c.reference" @envoye="charger" />
         </template>
-        <MissionTerrain v-for="m in rendezVous.filter(x => x.jour !== jour)" :key="m.id" :mission="m" @repondu="charger" />
+        <MissionTerrain v-for="m in rendezVous.filter(x => x.jour !== jour)" :key="m.id" :mission="m" :couleur="couleurDe(m.campagne)" @repondu="charger" />
+
+        <MesEvenements v-if="!apercu" :evenements="mesInscriptions" class="mes-evenements" />
 
         <section v-if="terrain?.a_prendre.length" class="missions-a-prendre" aria-labelledby="titre-a-prendre">
           <h2 id="titre-a-prendre">Missions à prendre</h2>
           <ul>
-            <MissionAPrendre v-for="a in terrain.a_prendre" :key="a.id" :activite="a" :plusieurs="terrain.campagnes.length > 1" @prise="charger" />
+            <MissionAPrendre v-for="a in terrain.a_prendre.slice(0, 3)" :key="a.id" :activite="a" :couleur="couleurDe(a.campagne)" :plusieurs="terrain.campagnes.length > 1" @prise="charger" />
           </ul>
         </section>
 
@@ -229,6 +242,7 @@ quandPret(async () => {
         </section>
 
         <div v-if="rien" class="carte vide">
+          <ImageScene scene="fini" class="image" />
           <h2>Rien à faire aujourd'hui</h2>
           <p>
             <template v-for="c in ouvertes.filter(x => prochainJour(x))" :key="c.reference">
@@ -237,6 +251,7 @@ quandPret(async () => {
             Vous recevrez un message le matin quand votre publication sera prête.
           </p>
         </div>
+        <p v-if="!apercu"><NuxtLink to="/missions" class="bouton bouton-secondaire bouton-large">Trouver une mission</NuxtLink></p>
         <p v-if="!apercu && moi?.casquette_benevole" class="plus"><NuxtLink to="/benevole">Mes publications, mon attestation, mes réseaux</NuxtLink></p>
       </template>
     </AccesRole>
@@ -246,15 +261,17 @@ quandPret(async () => {
 <style scoped>
 .conteneur .marque-du-jour { margin: 14px 0 8px; }
 .etroit { max-width: 560px; }
-h1 { font-size: 1.6rem; margin-bottom: 0; }
+h1 { margin-bottom: 0; }
 h2 { font-size: 1.2rem; margin: 0.2rem 0 0.6rem; }
 h3 { font-size: 1.05rem; margin: 0.2rem 0 0.4rem; }
-.vide { padding: 16px; margin: 14px 0; }
+.vide { padding: 16px; margin: 14px 0; overflow: hidden; }
+.vide .image { width: calc(100% + 32px); margin: -16px -16px 14px; }
 .a-venir { margin-top: 22px; }
 .a-venir ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
 .a-venir .aide { display: block; }
+.conteneur .mes-evenements { margin: 18px 0; }
 .plus { margin-top: 24px; }
 .missions-a-prendre { margin: 22px 0; }
 .missions-a-prendre h2 { margin: 0 0 8px; font-size: 1.25rem; }
-.missions-a-prendre ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.missions-a-prendre ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 16px; }
 </style>

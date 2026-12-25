@@ -360,14 +360,13 @@ async def test_le_proprietaire_regle_le_responsable_de_la_notice(
     assert apres["a_valider"] is False and apres["responsable"] == "Yasal Santé, Bamako"
     assert "yasal@exemple.org" in apres["paragraphes"][-2]
     assert apres["paragraphes"][-1] == "Responsable de ces données : Yasal Santé, Bamako."
-    assert not any("Projet de notice" in p for p in apres["paragraphes"])
     # La notice a changé : une demande faite sur l'ancienne lecture doit la relire.
     assert apres["empreinte"] != avant["notice"]["empreinte"]
     perimee = await client.post(f"{API}/demande", json=corps_demande(avant), headers=awa)
     assert perimee.status_code == 409
     await demander(client, awa)
 
-    # Effacées, les coordonnées reviennent à celles du serveur (vides ici) : notice en projet.
+    # Effacées, les coordonnées reviennent à celles du serveur (vides ici) : le rappel revient.
     videes = await ok(
         await client.put(url, json={"responsable": "", "contact": ""}, headers=PROPRIETAIRE)
     )

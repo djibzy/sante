@@ -13,9 +13,11 @@ from campagnes.models import (
     Action,
     Activite,
     Affectation,
+    Affiche,
     Campagne,
     Contenu,
     DemandeAcces,
+    Evenement,
     Fichier,
     JournalAudit,
     LigneBudget,
@@ -26,6 +28,8 @@ from campagnes.models import (
     Partenariat,
     PlanDigital,
     Profil,
+    Proposition,
+    RapportPublic,
     ReleveDigital,
     Risque,
     Signalement,
@@ -33,16 +37,22 @@ from campagnes.models import (
 )
 from campagnes.referentiel import (
     ACTIONS_OUVERTES,
+    CLASSEMENT_MISSIONS,
     FERMEES,
     FORMATS,
     LIBELLES_ACTION,
     LIBELLES_ACTIVITE,
+    LIBELLES_AFFICHE,
     LIBELLES_AUTORISATION,
     LIBELLES_CONTENU,
     LIBELLES_CYCLE,
     LIBELLES_DEMANDE,
     LIBELLES_DISPONIBILITE,
+    LIBELLES_ESPACE_EVENEMENT,
+    LIBELLES_EVENEMENT,
+    LIBELLES_FAMILLE,
     LIBELLES_FICHIER,
+    LIBELLES_GENRE_EVENEMENT,
     LIBELLES_GRAVITE,
     LIBELLES_JOURNAL,
     LIBELLES_MISSION,
@@ -54,6 +64,7 @@ from campagnes.referentiel import (
     LIBELLES_PLAN,
     LIBELLES_POSTE,
     LIBELLES_PRESENCE,
+    LIBELLES_PROPOSITION,
     LIBELLES_RELEVE,
     LIBELLES_RISQUE,
     LIBELLES_ROLE,
@@ -68,8 +79,12 @@ from campagnes.referentiel import (
     CategorieFichier,
     Cycle,
     Disponibilite,
+    EspaceEvenement,
+    GenreAffiche,
+    GenreEvenement,
     Gravite,
     Mode,
+    ModeChoix,
     MotifRevue,
     NatureActivite,
     NaturePartenariat,
@@ -84,13 +99,16 @@ from campagnes.referentiel import (
     StatutActivite,
     StatutContenu,
     StatutDemande,
+    StatutEvenement,
     StatutMission,
     StatutPartenariat,
     StatutPlan,
+    StatutProposition,
     StatutReleve,
     StatutRisque,
     StatutSignalement,
     TypeDemande,
+    TypeMission,
     cibles_admises,
     mesures_admises,
     nom_reseau,
@@ -168,11 +186,13 @@ def prerequis(c: Campagne, activites: Sequence[Activite]) -> dict[str, Any]:
         ("reference", "Référence des décisions de validation", bool(c.reference_validations)),
     ]
     if c.mode != Mode.DIGITALE:
+        # Créer une affiche ou une vidéo se fait de chez soi : pas de lieu à renseigner.
+        sur_place = [a for a in activites if a.nature != NatureActivite.CREATION]
         controles.append(
             (
                 "lieux",
                 "Lieux de terrain renseignés, au moins une activité avec son lieu",
-                bool(c.lieux.strip() and activites and all(a.lieu.strip() for a in activites)),
+                bool(c.lieux.strip() and sur_place and all(a.lieu.strip() for a in sur_place)),
             )
         )
     if c.mode != Mode.PHYSIQUE:
@@ -270,6 +290,7 @@ def activite(a: Activite) -> dict[str, Any]:
         "responsable": a.responsable,
         "prevu": a.prevu,
         "places": a.places,
+        "description": a.description,
         "observe": composer(a.observe, a.observe_petit),
         "preuve": a.preuve,
         "statut": a.statut,
@@ -297,6 +318,266 @@ def activite_a_prendre(a: Activite, c: Campagne, libres: int) -> dict[str, Any]:
         "lieu": a.lieu,
         "referent": a.responsable,
         "libres": libres,
+    }
+
+
+def _classe(type_: TypeMission) -> dict[str, Any]:
+    famille, libelle = CLASSEMENT_MISSIONS[type_]
+    return {
+        "type": type_,
+        "libelle_type": libelle,
+        "famille": famille,
+        "libelle_famille": LIBELLES_FAMILLE[famille],
+    }
+
+
+def _campagne_de_la_mission(c: Campagne) -> dict[str, Any]:
+    return {
+        "campagne": c.reference,
+        "nom_campagne": c.nom,
+        "theme": c.theme,
+        "couleur": c.couleur,
+        "commune": c.commune,
+        "langues": c.langues,
+        "ouverture_le": c.debut_le,
+    }
+
+
+def activite_du_catalogue(
+    a: Activite, c: Campagne, organisateur: str, etat: str, libres: int, *, connecte: bool
+) -> dict[str, Any]:
+    """Une mission du catalogue. Sans compte, on lit ce qu'une affiche dirait : ni le lieu exact,
+    ni le nom du référent."""
+    return {
+        "id": a.id,
+        **_classe(TypeMission(a.nature)),
+        "titre": a.titre,
+        "description": a.description,
+        **_campagne_de_la_mission(c),
+        "organisateur": organisateur,
+        "jour": a.jour,
+        "fin": None,
+        "heure_debut": a.heure_debut,
+        "heure_fin": a.heure_fin,
+        "etat": etat,
+        "places": a.places,
+        "libres": libres,
+        "reseaux": [],
+        "offres": [],
+        "lieu": a.lieu if connecte else "",
+        "referent": a.responsable if connecte else "",
+    }
+
+
+def publication_du_catalogue(
+    p: PlanDigital,
+    offres: Sequence[OffreDigitale],
+    c: Campagne,
+    organisateur: str,
+    etat: str,
+    *,
+    connecte: bool,
+) -> dict[str, Any]:
+    """Une mission de publication : son titre, ses réseaux et ses jours. Le texte et les fichiers
+    se lisent une fois inscrit."""
+    return {
+        "id": p.id,
+        **_classe(TypeMission.PUBLICATION),
+        "titre": titre_sans_reseau(offres[0].titre, offres[0].reseau),
+        "description": offres[0].consignes if connecte else "",
+        **_campagne_de_la_mission(c),
+        "organisateur": organisateur,
+        "jour": p.jour,
+        "fin": p.fin,
+        "heure_debut": None,
+        "heure_fin": None,
+        "etat": etat,
+        "places": None,
+        "libres": None,
+        "reseaux": list(dict.fromkeys(nom_reseau(o.reseau) for o in offres)),
+        "offres": [
+            {
+                "id": o.id,
+                "nom_reseau": nom_reseau(o.reseau),
+                "nom_format": FORMATS.get(o.format, o.format),
+            }
+            for o in offres
+        ]
+        if connecte
+        else [],
+        "max_choix": p.max_choix if p.mode_choix == ModeChoix.MULTIPLE else 1,
+        "lieu": "",
+        "referent": "",
+    }
+
+
+def campagne_du_catalogue(
+    c: Campagne, organisateur: str, etat: str, missions: Mapping[str, int], ouvertes: int
+) -> dict[str, Any]:
+    """Une campagne en cours ou à venir, telle qu'on l'annonce : rien du cadrage interne.
+    `missions` : combien elle en a, par type."""
+    return {
+        "reference": c.reference,
+        "nom": c.nom,
+        "theme": c.theme,
+        "slogan": c.slogan,
+        "objectif": c.objectif,
+        "mode": c.mode,
+        "couleur": c.couleur,
+        "organisateur": organisateur,
+        "region": c.region,
+        "commune": c.commune,
+        "langues": c.langues,
+        "debut_le": c.debut_le,
+        "fin_le": c.fin_le,
+        "etat": etat,
+        "recrute": c.recrutement_ouvert,
+        "missions": sum(missions.values()),
+        "missions_ouvertes": ouvertes,
+        "types": [
+            {**_classe(type_), "nombre": missions[type_]}
+            for type_ in CLASSEMENT_MISSIONS
+            if missions.get(type_)
+        ],
+    }
+
+
+def affiche(a: Affiche, *, equipe: bool = False) -> dict[str, Any]:
+    """Une publication de la page d'accueil. L'image a une adresse publique, choisie comme telle."""
+    vue: dict[str, Any] = {
+        "id": a.id,
+        "genre": a.genre,
+        "libelle_genre": LIBELLES_AFFICHE[GenreAffiche(a.genre)],
+        "titre": a.titre,
+        "texte": a.texte,
+        "lien": a.lien,
+        "libelle_lien": a.libelle_lien,
+        "debut_le": a.debut_le,
+        "image": (
+            f"/api/v1/accueil/images/{a.id}?v={a.image_version}" if a.image_version else None
+        ),
+    }
+    if equipe:
+        vue |= {"visible": a.visible, "jusqu_au": a.jusqu_au, "revision": a.revision}
+    return vue
+
+
+def evenement(e: Evenement, c: Campagne, inscrits: int, *, inscrit: bool = False) -> dict[str, Any]:
+    """Un événement tel que tout le monde le lit. Hors live, le lien pour rejoindre n'est donné
+    qu'aux personnes inscrites ; ce qui s'est dit ne se lit qu'une fois l'événement tenu."""
+    aujourd_hui = horloge.aujourd_hui()
+    tenu = e.statut == StatutEvenement.TENU
+    if e.statut == StatutEvenement.ANNULE:
+        etat = "annule"
+    elif tenu or e.jour < aujourd_hui:
+        etat = "passe"
+    else:
+        etat = "complet" if e.places is not None and inscrits >= e.places else "ouvert"
+    return {
+        "id": e.id,
+        "espace": e.espace,
+        "libelle_espace": LIBELLES_ESPACE_EVENEMENT[EspaceEvenement(e.espace)],
+        "genre": e.genre,
+        "libelle_genre": LIBELLES_GENRE_EVENEMENT[GenreEvenement(e.genre)],
+        "titre": e.titre,
+        "description": e.description,
+        "intervenant": e.intervenant,
+        "partenaires": e.partenaires,
+        "campagne": c.reference,
+        "nom_campagne": c.nom,
+        "couleur": c.couleur,
+        "jour": e.jour,
+        "heure_debut": e.heure_debut,
+        "heure_fin": e.heure_fin,
+        "lieu": e.lieu,
+        "etat": etat,
+        "libres": None if e.places is None else max(e.places - inscrits, 0),
+        "inscrit": inscrit,
+        "lien": e.lien if etat != "annule" and (inscrit or e.genre == GenreEvenement.LIVE) else "",
+        "compte_rendu": e.compte_rendu if tenu else "",
+        "rediffusion": e.rediffusion if tenu else "",
+    }
+
+
+def evenement_de_l_equipe(e: Evenement, c: Campagne, inscrits: int) -> dict[str, Any]:
+    return {
+        **evenement(e, c, inscrits),
+        "lien": e.lien,
+        "places": e.places,
+        "inscrits": inscrits,
+        "statut": e.statut,
+        "libelle_statut": LIBELLES_EVENEMENT[StatutEvenement(e.statut)],
+        "participants": composer(e.participants, e.participants_petit),
+        "compte_rendu": e.compte_rendu,
+        "rediffusion": e.rediffusion,
+        "revision": e.revision,
+    }
+
+
+def rapport_public(r: RapportPublic, c: Campagne, organisateur: str) -> dict[str, Any]:
+    return {
+        "campagne": c.reference,
+        "nom_campagne": c.nom,
+        "theme": c.theme,
+        "couleur": c.couleur,
+        "commune": c.commune,
+        "debut_le": c.debut_le,
+        "fin_le": c.fin_le,
+        "objectif": c.objectif,
+        "organisateur": organisateur,
+        "titre": r.titre,
+        "recit": r.recit,
+        "appris": r.appris,
+        "reutiliser": r.reutiliser,
+        "chiffres": r.chiffres,
+        "publie_le": r.publie_le,
+    }
+
+
+def proposition_personnelle(p: Proposition) -> dict[str, Any]:
+    """Ce que le partenaire a proposé, et la réponse reçue."""
+    return {
+        "id": p.id,
+        "genre": p.genre,
+        "libelle_apport": LIBELLES_PARTENARIAT[NaturePartenariat(p.nature)],
+        "apport": p.apport,
+        "nom": p.nom,
+        "theme": p.theme,
+        "objectif": p.objectif,
+        "public": p.public,
+        "commune": p.commune,
+        "debut_le": p.debut_le,
+        "fin_le": p.fin_le,
+        "statut": p.statut,
+        "libelle_statut": LIBELLES_PROPOSITION[StatutProposition(p.statut)],
+        "reponse": p.reponse,
+        "envoyee_le": p.cree_le,
+        "revision": p.revision,
+    }
+
+
+def proposition(
+    p: Proposition, structure: str, a: Activite | None, c: Campagne | None
+) -> dict[str, Any]:
+    """Avec la mission visée et la campagne : pour la structure elle-même et pour la direction."""
+    return {
+        **proposition_personnelle(p),
+        "structure": structure,
+        "campagne": c.reference if c else None,
+        "nom_campagne": c.nom if c else "",
+        "mission": (
+            {
+                "id": a.id,
+                "titre": a.titre,
+                "libelle_nature": LIBELLES_NATURE[NatureActivite(a.nature)],
+                "jour": a.jour,
+                "heure_debut": a.heure_debut,
+                "heure_fin": a.heure_fin,
+                "lieu": a.lieu,
+            }
+            if a
+            else None
+        ),
     }
 
 

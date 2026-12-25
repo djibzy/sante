@@ -20,8 +20,6 @@ const erreur = ref('')
 const message = ref('')
 const envoi = ref(false)
 const edite = ref<string | null>(null)
-const champFichier = ref<HTMLInputElement | null>(null)
-const champDossier = ref<HTMLInputElement | null>(null)
 const champMiniature = ref<HTMLInputElement | null>(null)
 const depot = reactive({
   miniature: null as File | null, categorie: 'support', contenu_id: '', pour_benevoles: false,
@@ -86,8 +84,6 @@ async function choisir(evenement: Event) {
   const champ = evenement.target as HTMLInputElement
   // Les fichiers cachés d'un dossier (.DS_Store, Thumbs.db) ne sont pas des supports.
   const tous = [...(champ.files ?? [])].filter(f => !f.name.startsWith('.') && f.name !== 'Thumbs.db')
-  if (champ === champFichier.value && champDossier.value) champDossier.value.value = ''
-  if (champ === champDossier.value && champFichier.value) champFichier.value.value = ''
   viderLeLot()
   depot.miniature = null
   echecs.value = []
@@ -229,7 +225,7 @@ async function deposer() {
     if (!echecs.value.length) {
       viderLeLot()
       Object.assign(depot, { miniature: null, contenu_id: '', atteste: false })
-      for (const champ of [champFichier.value, champDossier.value, champMiniature.value]) if (champ) champ.value = ''
+      if (champMiniature.value) champMiniature.value.value = ''
     }
   } finally {
     envoi.value = false
@@ -360,7 +356,7 @@ quandPret(() => Promise.all([chargerCampagne(), charger()]), COORDINATION)
   <div class="rubrique">
     <AccesRole :roles="COORDINATION">
       <p class="rappel">
-        Supports à diffuser, scripts, quiz, logos, preuves en totaux. Un fichier n'a pas d'adresse publique : il se télécharge ici, selon le rôle.
+        Aucune adresse publique : chacun télécharge selon son rôle.
         <template v-if="liste"> {{ liste.place.fichiers }} fichier{{ liste.place.fichiers > 1 ? 's' : '' }}, {{ poids(liste.place.octets) }} sur {{ poids(liste.place.octets_max) }}.</template>
       </p>
       <div v-if="erreur" class="alerte alerte-erreur" role="alert">{{ erreur }}</div>
@@ -370,14 +366,14 @@ quandPret(() => Promise.all([chargerCampagne(), charger()]), COORDINATION)
         <h3>Déposer des fichiers</h3>
         <div class="grille-champs">
           <div class="champ large">
-            <label for="dossier">Tout un dossier, sans le trier</label>
-            <input id="dossier" ref="champDossier" type="file" webkitdirectory multiple :disabled="analyse || envoi" @change="choisir">
-            <label for="fichier" class="aide">Ou des fichiers :</label>
-            <input id="fichier" ref="champFichier" type="file" multiple accept="image/png,image/jpeg,image/webp,application/pdf,audio/mpeg,audio/mp4,audio/ogg,video/mp4,.m4a,.mp3,.ogg" :disabled="analyse || envoi" @change="choisir">
-            <span class="aide">
-              Glissez la semaine entière : chaque fichier est mesuré, et ses réseaux sont proposés d'après son format (vertical 9:16 : TikTok, Reels, stories, Shorts, statut WhatsApp ; 4:5 ou carré : fils Instagram et Facebook ; horizontal : Facebook, LinkedIn, YouTube ; PDF : LinkedIn) et son nom. Le jour se lit dans le dossier (« J16_Mer-16-dec »). Un fichier présent deux fois ne part qu'une fois ; une couverture devient la miniature de la vidéo de son dossier.
-              {{ liste.types_admis }}, {{ poids(liste.taille_max) }} au plus ({{ poids(liste.video_taille_max) }} pour une vidéo). Une image est réenregistrée sans ses métadonnées (position, appareil).
-            </span>
+            <ImporterFichiers accepte="image/png,image/jpeg,image/webp,application/pdf,audio/mpeg,audio/mp4,audio/ogg,video/mp4,.m4a,.mp3,.ogg" :desactive="analyse || envoi" @choisir="choisir">
+              Image, PDF, son ou vidéo MP4 · {{ poids(liste.taille_max) }} au plus (vidéo : {{ poids(liste.video_taille_max) }})
+            </ImporterFichiers>
+            <EnSavoirPlus titre="Comment ils se rangent">
+              Les réseaux sont proposés d'après le format et le nom du fichier, le jour d'après le dossier (« J16_Mer-16-dec »).
+              Un fichier en double ne part qu'une fois ; une couverture devient la miniature de sa vidéo.
+              Une image perd ses métadonnées (position, appareil).
+            </EnSavoirPlus>
             <span v-if="analyse" class="aide" role="status">Mesure des fichiers et lecture des formats…</span>
             <span v-if="lignes.length || ignores.length || doublons" class="aide" role="status">
               {{ lignes.length }} fichier{{ lignes.length > 1 ? 's' : '' }} à vérifier<template v-if="miniaturesTrouvees">, dont {{ miniaturesTrouvees }} vidéo{{ miniaturesTrouvees > 1 ? 's' : '' }} avec sa miniature</template>.
@@ -391,7 +387,7 @@ quandPret(() => Promise.all([chargerCampagne(), charger()]), COORDINATION)
           <div v-if="uneSeuleVideo && !lignes[0]?.miniature" class="champ large">
             <label for="miniature">Miniature de la vidéo (facultatif)</label>
             <input id="miniature" ref="champMiniature" type="file" accept="image/png,image/jpeg,image/webp" @change="choisirMiniature">
-            <span class="aide">L'image d'aperçu que les bénévoles voient avant de télécharger. La vidéo et sa miniature seront retirées du serveur {{ liste.videos_jours_apres_cloture > 1 ? `${liste.videos_jours_apres_cloture} jours` : 'un jour' }} après la clôture de la campagne.</span>
+            <span class="aide">L'aperçu avant de télécharger. Vidéo et miniature sont retirées {{ liste.videos_jours_apres_cloture > 1 ? `${liste.videos_jours_apres_cloture} jours` : 'un jour' }} après la clôture de la campagne.</span>
           </div>
           <div class="champ">
             <label for="categorie">Rangement</label>
@@ -403,7 +399,7 @@ quandPret(() => Promise.all([chargerCampagne(), charger()]), COORDINATION)
               <option value="">Aucun : fichier de la campagne</option>
               <option v-for="c in contenus" :key="c.id" :value="c.id">{{ c.titre }}</option>
             </select>
-            <span class="aide">Joint à un contenu, le fichier fait partie de sa version : elle sera à valider de nouveau.</span>
+            <span v-if="depot.contenu_id" class="aide">Il sera à valider de nouveau.</span>
           </div>
         </div>
         <template v-if="lignes.length">
@@ -425,7 +421,7 @@ quandPret(() => Promise.all([chargerCampagne(), charger()]), COORDINATION)
       <section v-if="deposable && liste && (aRattraper || rattrapage)" class="carte fiche">
         <h3>Supports déposés sans réseau</h3>
         <template v-if="!rattrapage">
-          <p class="aide">{{ aRattraper }} support{{ aRattraper > 1 ? 's' : '' }} sans réseau {{ aRattraper > 1 ? 'valent' : 'vaut' }} aujourd'hui pour tous. Le site peut les mesurer et proposer leurs réseaux ; vous vérifiez avant d'enregistrer. Pour leur jour, déposez de nouveau le dossier de la semaine : les fichiers déjà là ne sont pas copiés, ils sont complétés.</p>
+          <p class="aide">{{ aRattraper }} support{{ aRattraper > 1 ? 's' : '' }} sans réseau {{ aRattraper > 1 ? 'valent' : 'vaut' }} aujourd'hui pour tous. Pour ajouter leur jour, importez de nouveau le dossier : rien n'est copié deux fois.</p>
           <div class="boutons"><button type="button" class="bouton bouton-secondaire" :disabled="envoi" @click="proposerRattrapage">Proposer leurs réseaux</button></div>
         </template>
         <template v-else>

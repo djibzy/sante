@@ -149,7 +149,7 @@ quandPret(() => Promise.all([chargerCampagne(), charger()]), PILOTAGE)
             <BoutonSupprimer v-if="editePoste !== 'nouveau'" :envoi="envoi" question="Retirer ce poste du budget ?" @confirmer="supprimerPoste" />
           </div>
         </form>
-        <p v-if="!moyens.budget.lignes.length" class="aide">Aucun poste. Ajoutez ce que la campagne coûte : impression, déplacements, matériel, restauration, imprévus.</p>
+        <p v-if="!moyens.budget.lignes.length" class="aide">Aucun poste. Impression, déplacements, matériel, imprévus…</p>
         <div v-else class="tableau-defilant" tabindex="0" role="region" aria-label="Budget par poste">
           <table class="tableau">
             <caption class="visuellement-cache">Budget de la campagne, par poste, en FCFA</caption>
@@ -215,7 +215,7 @@ quandPret(() => Promise.all([chargerCampagne(), charger()]), PILOTAGE)
             <BoutonSupprimer v-if="editeSoutien !== 'nouveau'" :envoi="envoi" question="Retirer ce partenariat ?" @confirmer="supprimerSoutien" />
           </div>
         </form>
-        <p v-if="!moyens.partenariats.lignes.length" class="aide">Aucun partenariat. Notez qui vous sollicitez, ce qui est promis, ce qui est reçu, et ce que vous devez en retour. Le partenaire qui a un accès voit sa propre ligne dans son espace.</p>
+        <p v-if="!moyens.partenariats.lignes.length" class="aide">Aucun partenariat. Notez ce qui est promis, reçu et dû.</p>
         <p v-else class="aide">Demandé : {{ fcfa(moyens.partenariats.totaux.demande) }} · promis : {{ fcfa(moyens.partenariats.totaux.promis) }} · reçu : {{ fcfa(moyens.partenariats.totaux.recu) }} (hors soutiens refusés).</p>
         <div class="liste-cartes">
           <article v-for="p in moyens.partenariats.lignes" :key="p.id" class="carte ligne" :class="{ close: p.statut === 'refuse' || p.statut === 'clos' }">

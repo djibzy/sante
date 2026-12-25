@@ -36,7 +36,6 @@ const erreur = ref('')
 const envoi = ref(false)
 const progression = ref('')
 const publiee = ref<Plan | null>(null)
-const champFichier = ref<HTMLInputElement | null>(null)
 
 type Quand = 'maintenant' | 'programmer'
 const commenceApres = () => !!props.debut && props.debut > aujourdHui()
@@ -542,7 +541,7 @@ const message = computed(() => {
   if (p.statut === 'a_valider') return 'Envoyée pour accord : elle s\'ouvrira aux bénévoles après l\'accord du propriétaire.'
   if (p.statut === 'brouillon') return 'Brouillon enregistré : retrouvez-le dans le calendrier.'
   if (p.etat === 'programme') return 'Programmée : les bénévoles la recevront à l\'heure choisie.'
-  return 'C\'est envoyé : les bénévoles ont le kit dans leur écran « Aujourd\'hui ».'
+  return 'C\'est envoyé : les bénévoles ont le kit dans « Mes missions ».'
 })
 </script>
 
@@ -555,7 +554,7 @@ const message = computed(() => {
         <section class="carte bloc" aria-labelledby="pub-kit">
           <div class="entete-bloc">
             <h3 id="pub-kit">Le kit</h3>
-            <span class="aide">{{ fichiers.length }}/{{ MAX_FICHIERS }}</span>
+            <span v-if="fichiers.length" class="aide">{{ fichiers.length }}/{{ MAX_FICHIERS }}</span>
           </div>
           <ul v-if="fichiers.length" class="kit">
             <li v-for="(f, i) in fichiers" :key="cleFichier(f, i)">
@@ -582,23 +581,15 @@ const message = computed(() => {
               <label class="vignette ajouter-petit">+<input type="file" multiple :accept="ACCEPTES" class="cache" @change="ajouter"></label>
             </li>
           </ul>
-          <template v-else>
-            <label class="depot">
-              <span class="depot-titre">Ajouter vidéos, affiches, sons ou documents</span>
-              <span class="aide">Jusqu'à {{ MAX_FICHIERS }} fichiers, ou tout le dossier du jour : chacun se range tout seul par réseau, avec sa légende.</span>
-              <input ref="champFichier" type="file" multiple :accept="ACCEPTES" class="cache" @change="ajouter">
-            </label>
-            <label class="bouton bouton-secondaire bouton-petit importer-dossier">
-              Importer un dossier
-              <input type="file" webkitdirectory multiple class="cache" @change="ajouter">
-            </label>
-          </template>
-          <p v-if="carrousel" class="aide">Carrousel de {{ imagesDuKit.length }} images : les bénévoles les publient ensemble, dans cet ordre. Les flèches changent l'ordre. Un autre carrousel, avec sa propre légende, se fait dans une autre publication.</p>
+          <ImporterFichiers v-else class="depot" :accepte="ACCEPTES" @choisir="ajouter">
+            Vidéo, image, son ou PDF · {{ MAX_FICHIERS }} au plus
+          </ImporterFichiers>
+          <p v-if="carrousel" class="aide">Carrousel de {{ imagesDuKit.length }} images, publiées ensemble dans cet ordre.</p>
           <p v-for="t in tropDImages" :key="t" class="alerte alerte-info" role="note">{{ t }}</p>
-          <p v-if="lecture" class="aide" role="status">Lecture du kit : chaque fichier est classé par réseau…</p>
+          <p v-if="lecture" class="aide" role="status">Lecture des fichiers…</p>
           <label v-if="fichiers.length" class="case">
             <input v-model="fiche.atteste" type="checkbox">
-            <span>Les personnes qu'on voit dans ce kit (intervenants, équipe) ont accepté d'y apparaître. Il ne donne ni liste de noms, ni information de santé sur une personne.</span>
+            <span>Les personnes visibles ont donné leur accord. Aucun nom en liste, aucune information de santé sur une personne.</span>
           </label>
         </section>
 
@@ -616,12 +607,12 @@ const message = computed(() => {
               <option value="" disabled>Choisir un texte déjà validé…</option>
               <option v-for="c in textes" :key="c.id" :value="c.id">{{ c.titre }}</option>
             </select></div>
-            <p class="aide">Déjà validé : il repart sans nouvelle relecture, avec ses légendes et ses comptes.</p>
+            <p class="aide">Déjà validé : pas de nouvelle relecture.</p>
           </template>
           <template v-else>
             <label for="pub-texte" class="visuellement-cache">Message</label>
             <div class="champ"><textarea id="pub-texte" v-model="fiche.texte" rows="4" maxlength="200" placeholder="Écrivez comme vous le diriez à un ami…" aria-describedby="pub-texte-aide" /></div>
-            <span id="pub-texte-aide" class="aide">{{ fiche.texte.length }}/200 · les bénévoles le partagent tel quel.</span>
+            <span id="pub-texte-aide" class="aide">{{ fiche.texte.length }}/200 </span>
             <label for="pub-mots" class="visuellement-cache">Mots-dièse</label>
             <div class="champ"><input id="pub-mots" v-model="fiche.motsCles" type="text" maxlength="200" placeholder="#ParlonsVIH #Bamako"></div>
           </template>
@@ -634,8 +625,7 @@ const message = computed(() => {
             <button type="button" class="bouton-texte" @click="dossierLu = null">Ne pas s'en servir</button>
           </div>
           <p class="aide">
-            {{ dossierLu.publications.length }} publication{{ dossierLu.publications.length > 1 ? 's' : '' }}, rangées par réseau et par format.
-            Chaque bénévole ne voit que celles du réseau et du format qu'il prend, avec leurs fichiers et leur texte.
+            {{ dossierLu.publications.length }} publication{{ dossierLu.publications.length > 1 ? 's' : '' }}. Chaque bénévole ne voit que celles de son réseau.
           </p>
           <ul class="dossier">
             <li v-for="g in dossierParCible" :key="g.cible">
@@ -701,7 +691,7 @@ const message = computed(() => {
         </section>
 
         <details class="carte bloc plus">
-          <summary>Options <span class="aide">titre, consignes, comptes à identifier, horaires</span></summary>
+          <summary>Options <span class="aide">titre, consignes, comptes, horaires</span></summary>
           <div class="champ">
             <label for="pub-titre">Titre de la mission</label>
             <input id="pub-titre" v-model="fiche.titre" type="text" maxlength="200" :placeholder="titre">
@@ -713,7 +703,7 @@ const message = computed(() => {
         <!-- Les comptes à identifier -->
         <section class="bloc-option" aria-labelledby="pub-comptes">
           <h4 id="pub-comptes">Comptes à identifier</h4>
-          <p class="aide">Les pages publiques à citer : le ministère, vos partenaires, votre page. Jamais une personne sans son accord.</p>
+          <p class="aide">Des pages publiques. Jamais une personne sans son accord.</p>
           <ul v-if="fiche.comptes.length" class="comptes">
             <li v-for="(c, i) in fiche.comptes" :key="`${c.reseau}-${c.nom}`">
               {{ c.nom }}<span v-if="c.reseau !== TOUS" class="sur"> · {{ nomReseau(c.reseau) }}</span>
@@ -844,9 +834,6 @@ const message = computed(() => {
 .entete-bloc { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
 .bouton-texte { min-height: 36px; padding: 0 12px; border: 0; border-radius: 999px; background: var(--primaire-clair); color: var(--primaire-fonce); font: inherit; font-size: 0.9rem; font-weight: 700; cursor: pointer; justify-self: start; }
 .cache { position: absolute; width: 1px; height: 1px; opacity: 0; }
-.depot { position: relative; display: grid; justify-items: center; gap: 6px; padding: 28px 16px; border: 2px dashed var(--bordure); border-radius: 16px; background: var(--fond-doux); text-align: center; cursor: pointer; }
-.depot:focus-within { outline: 3px solid var(--primaire); outline-offset: 2px; }
-.depot-titre { font-weight: 700; color: var(--primaire-fonce); }
 .kit { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(max(104px, min(22%, 150px)), 1fr)); gap: 10px; align-items: start; }
 .kit li { position: relative; display: grid; gap: 4px; }
 .vignette { display: grid; place-items: center; width: 100%; aspect-ratio: 4 / 5; object-fit: cover; border-radius: 12px; border: 1px solid var(--bordure); background: var(--fond-doux); font-weight: 700; color: var(--texte-doux); }
@@ -863,7 +850,6 @@ const message = computed(() => {
 .miniature-video .aide { overflow-wrap: anywhere; }
 .miniature-video label { position: relative; cursor: pointer; }
 .miniature-video .bouton-texte { min-height: 28px; padding: 0 8px; font-size: 0.78rem; }
-.importer-dossier { position: relative; justify-self: start; cursor: pointer; }
 .pastille.convient:not(.choisie) { border-style: dashed; border-color: var(--primaire); }
 .coche-kit { color: var(--primaire); }
 .signalement { margin: 0; padding: 8px 12px; border-radius: 10px; background: #fff6e0; color: #6b4300; font-size: 0.9rem; }

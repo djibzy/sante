@@ -52,7 +52,7 @@ function remplirLesJours() {
       {{ gardees.length }} fichier{{ gardees.length > 1 ? 's' : '' }} retenu{{ gardees.length > 1 ? 's' : '' }}.
       <template v-if="sansReseau"> {{ sansReseau }} sans réseau : {{ sansReseau > 1 ? 'ils vaudront' : 'il vaudra' }} pour tous.</template>
       <template v-if="sansJour"> {{ sansJour }} sans jour.</template>
-      Une pastille pleine est un réseau retenu ; touchez-la pour l'enlever ou la remettre.
+      Touchez un réseau pour l'enlever ou le remettre.
     </p>
     <div v-if="sansJour" class="jour-pour-tous">
       <label for="jour-pour-tous">Jour pour les fichiers qui n'en ont pas</label>

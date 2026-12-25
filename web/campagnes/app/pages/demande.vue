@@ -1,9 +1,9 @@
 <script setup lang="ts">
 import type { Demande, MaDemande } from '~/types/campagnes'
 
-// Demander son espace : la notice se lit avant le formulaire, les cases d'accord sont décochées
-// au départ, et rien n'est accordé avant la décision de la direction. Un bénévole nomme la
-// campagne qu'il rejoint, propose sa fiche et lit la charte ; son numéro est celui de son compte.
+// Demander son espace, une question par page : toucher une réponse avance, la flèche (ou le
+// retour du navigateur) recule, et ce qui est écrit reste. Les cases d'accord sont décochées au
+// départ, et rien n'est accordé avant la décision de la direction. Le numéro est celui du compte.
 useSeoMeta({ title: 'Ma demande d\'espace', robots: 'noindex' })
 const route = useRoute()
 const { appeler } = useApiCampagnes()
@@ -24,7 +24,53 @@ const demande = computed(() => etat.value?.demande ?? null)
 const afficheFormulaire = computed(() => !!etat.value?.peut_demander && (!demande.value || corrige.value))
 const benevole = computed(() => formulaire.type === 'benevole')
 const disponibilites = computed(() => (referentiel.value?.disponibilites ?? []).filter(d => d.cle !== 'indisponible'))
-const campagneChoisie = computed(() => etat.value?.campagnes_ouvertes.find(c => c.reference === formulaire.campagne) ?? null)
+
+type Etape = 'profil' | 'campagne' | 'identite' | 'disponibilites' | 'charte' | 'accord'
+const TITRES: Record<Etape, string> = {
+  profil: 'Comment voulez-vous participer ?', campagne: 'Quelle campagne ?', identite: 'Qui êtes-vous ?',
+  disponibilites: 'Quand êtes-vous disponible ?', charte: 'La charte du bénévole', accord: 'Votre accord',
+}
+const routeur = useRouter()
+const etapes = computed<Etape[]>(() => [
+  'profil',
+  ...(etat.value?.campagnes_ouvertes.length ? ['campagne' as const] : []),
+  'identite',
+  ...(benevole.value ? ['disponibilites' as const, 'charte' as const] : []),
+  'accord',
+])
+// L'étape est dans l'adresse, pour que le retour du téléphone recule d'une page. Une adresse
+// ouverte au milieu, sans les réponses d'avant, repart du début (`debuter`).
+const etape = computed<Etape>(() => etapes.value.find(e => e === route.query.etape) ?? 'profil')
+const rang = computed(() => etapes.value.indexOf(etape.value))
+const titre = ref<HTMLElement | null>(null)
+const vers = (e: Etape) => ({ path: '/demande', query: { ...route.query, etape: e } })
+const suivant = () => routeur.push(vers(etapes.value[rang.value + 1] ?? 'accord'))
+const precedent = () => routeur.push(vers(etapes.value[rang.value - 1] ?? 'profil'))
+function debuter() {
+  // Venu d'un bouton « Devenir bénévole » : la première question a déjà sa réponse.
+  const connu = !demande.value && PROFILS.some(p => p.cle === route.query.profil)
+  return routeur.replace(vers(connu ? etapes.value[1]! : 'profil'))
+}
+function choisir(profil: Demande['type']) {
+  formulaire.type = profil
+  void suivant()
+}
+function prendre(reference: string) {
+  formulaire.campagne = reference
+  void suivant()
+}
+function corriger() {
+  corrige.value = true
+  message.value = ''
+  void debuter()
+}
+watch(etape, async () => {
+  if (!afficheFormulaire.value) return
+  erreur.value = ''
+  await nextTick()
+  window.scrollTo({ top: 0 })
+  titre.value?.focus({ preventScroll: true })
+})
 
 async function lire() {
   await charger()
@@ -37,7 +83,7 @@ async function lire() {
     const invitation = String(route.query.campagne ?? '').toUpperCase()
     const ouvertes = etat.value.campagnes_ouvertes
     Object.assign(formulaire, {
-      type: d?.type ?? 'benevole',
+      type: d?.type ?? PROFILS.find(p => p.cle === route.query.profil)?.cle ?? 'benevole',
       nom: d?.nom ?? utilisateur.value.nom ?? '',
       prenom: d?.fiche?.prenom ?? prenom,
       famille: d?.fiche?.nom ?? reste.join(' '),
@@ -48,6 +94,7 @@ async function lire() {
       disponibilites: [...(d?.fiche?.disponibilites ?? [])],
       accord: false, majeur: false, charte: false,
     })
+    if (afficheFormulaire.value) await debuter()
   } catch (e) {
     erreur.value = messageApi(e)
   }
@@ -109,7 +156,7 @@ onMounted(lire)
     <h1>Ma demande d'espace</h1>
     <p v-if="!pret" class="aide" role="status">Chargement…</p>
     <div v-else-if="!utilisateur" class="carte fiche">
-      <p>Créez d'abord votre compte Yasal, ou connectez-vous : la demande se fait ensuite, ici.</p>
+      <p>Il faut d'abord un compte Yasal.</p>
       <div class="boutons">
         <NuxtLink :to="{ path: '/inscription', query: { retour: route.fullPath } }" class="bouton">Créer un compte</NuxtLink>
         <NuxtLink :to="{ path: '/connexion', query: { retour: route.fullPath } }" class="bouton bouton-secondaire">Se connecter</NuxtLink>
@@ -141,16 +188,15 @@ onMounted(lire)
           Notice lue : version {{ demande.accord.notice_version }}<template v-if="demande.charte_version"> ; charte : version {{ demande.charte_version }}</template>.
         </p>
         <p v-if="demande.statut === 'en_attente' && !moi?.role">
-          La direction de la campagne examine votre demande ; elle peut vous rappeler au numéro de votre compte.
-          Vous serez prévenu par votre référent : revenez sur cette page pour voir la réponse.
+          La direction l'examine et peut vous appeler. La réponse s'affichera ici.
         </p>
-        <p v-else-if="demande.statut === 'en_attente'">Cette demande n'a plus d'objet : votre espace est ouvert. Vous pouvez la retirer.</p>
+        <p v-else-if="demande.statut === 'en_attente'">Votre espace est ouvert : vous pouvez la retirer.</p>
         <p v-if="demande.statut === 'refusee'">
           Votre demande n'a pas été acceptée<template v-if="demande.note_decision"> : « {{ demande.note_decision }} »</template>.
         </p>
         <p v-if="etat?.motif && !moi?.role" class="aide">{{ etat.motif }}</p>
         <div v-if="demande.statut !== 'approuvee'" class="boutons">
-          <button v-if="etat?.peut_demander && !moi?.role" type="button" class="bouton bouton-secondaire" @click="corrige = true">Corriger et renvoyer</button>
+          <button v-if="etat?.peut_demander && !moi?.role" type="button" class="bouton bouton-secondaire" @click="corriger">Corriger et renvoyer</button>
           <button v-if="!retrait" type="button" class="bouton bouton-discret" @click="retrait = true">Retirer ma demande</button>
           <template v-else>
             <span>Effacer votre demande ?</span>
@@ -162,77 +208,85 @@ onMounted(lire)
       <p v-else-if="etat && !etat.peut_demander && !moi?.role" class="alerte alerte-info" role="note">{{ etat.motif }}</p>
 
       <template v-if="etat && afficheFormulaire">
-        <article class="carte fiche notice" aria-labelledby="titre-notice">
-          <h2 id="titre-notice">{{ etat.notice.titre }}</h2>
-          <p v-for="(paragraphe, i) in etat.notice.paragraphes" :key="i">{{ paragraphe }}</p>
-          <p class="aide">Version {{ etat.notice.version }}</p>
-        </article>
-        <form class="carte fiche" @submit.prevent="envoyer">
-          <h2>Votre demande</h2>
-          <p class="rappel">{{ moi?.avertissement ?? 'N\'écrivez jamais d\'information de santé, ni sur vous, ni sur une autre personne.' }}</p>
-          <fieldset>
-            <legend>Je souhaite participer comme</legend>
-            <div class="choix">
-              <label><input v-model="formulaire.type" type="radio" value="benevole"> Bénévole</label>
-              <label><input v-model="formulaire.type" type="radio" value="partenaire"> Partenaire</label>
-              <label><input v-model="formulaire.type" type="radio" value="equipe"> Membre de l'équipe</label>
-            </div>
-          </fieldset>
+        <div class="etapes">
+          <button v-if="rang > 0" type="button" class="retour" aria-label="Étape précédente" @click="precedent">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7" /></svg>
+          </button>
+          <progress :value="rang + 1" :max="etapes.length" aria-hidden="true" />
+          <span class="aide">{{ rang + 1 }} sur {{ etapes.length }}</span>
+        </div>
+        <h2 ref="titre" tabindex="-1" class="question">{{ TITRES[etape] }}</h2>
 
-          <div v-if="etat.campagnes_ouvertes.length" class="champ">
-            <label for="campagne">Campagne</label>
-            <select id="campagne" v-model="formulaire.campagne">
-              <option value="">Je ne sais pas encore</option>
-              <option v-for="c in etat.campagnes_ouvertes" :key="c.reference" :value="c.reference">{{ c.nom }}<template v-if="c.commune"> ({{ c.commune }})</template></option>
-            </select>
-            <MarqueCampagne v-if="campagneChoisie" class="campagne-choisie" :reference="campagneChoisie.reference" :nom="campagneChoisie.nom" :identite="campagneChoisie.identite" niveau="p" :taille="40">
-              <span class="aide">{{ periode(campagneChoisie.debut_le, campagneChoisie.fin_le) }}</span>
-            </MarqueCampagne>
-          </div>
+        <div v-if="etape === 'profil'" class="profils">
+          <button v-for="p in PROFILS" :key="p.cle" type="button" class="carte profil" @click="choisir(p.cle)">
+            <ImageScene :scene="p.scene" />
+            <span class="textes">
+              <strong>{{ p.nom }}</strong>
+              <span class="aide">{{ p.aide }}</span>
+            </span>
+          </button>
+          <button v-if="corrige" type="button" class="bouton bouton-discret" @click="corrige = false">Annuler</button>
+        </div>
 
-          <template v-if="benevole">
-            <div class="grille-champs">
+        <!-- Une campagne se touche, comme le profil : la page suivante s'ouvre aussitôt. -->
+        <div v-else-if="etape === 'campagne'" class="profils campagnes">
+          <button
+            v-for="c in etat.campagnes_ouvertes" :key="c.reference" type="button" class="carte une-campagne"
+            :class="{ choisie: formulaire.campagne === c.reference }" :aria-pressed="formulaire.campagne === c.reference" @click="prendre(c.reference)"
+          >
+            <LogoCampagne :reference="c.reference" :nom="c.nom" :identite="c.identite" :taille="44" />
+            <span class="textes">
+              <strong>{{ c.nom }}</strong>
+              <span class="aide">{{ [c.commune, periode(c.debut_le, c.fin_le)].filter(Boolean).join(' · ') }}</span>
+            </span>
+          </button>
+          <button type="button" class="carte une-campagne" @click="prendre('')">Je ne sais pas encore</button>
+        </div>
+
+        <form v-else class="carte fiche" @submit.prevent="etape === 'accord' ? envoyer() : suivant()">
+          <template v-if="etape === 'identite'">
+            <div v-if="benevole" class="grille-champs">
               <div class="champ">
                 <label for="prenom">Prénom</label>
-                <input id="prenom" v-model="formulaire.prenom" required maxlength="80" autocomplete="given-name">
+                <input id="prenom" v-model="formulaire.prenom" required maxlength="80" autocomplete="given-name" placeholder="Awa">
               </div>
               <div class="champ">
                 <label for="famille">Nom</label>
-                <input id="famille" v-model="formulaire.famille" required maxlength="80" autocomplete="family-name">
+                <input id="famille" v-model="formulaire.famille" required maxlength="80" autocomplete="family-name" placeholder="Traoré">
               </div>
             </div>
-            <p v-if="etat.telephone" class="aide">
-              Votre numéro : {{ formaterTelephone(etat.telephone) }}, celui de votre compte. C'est lui qui servira à vous joindre pour vos missions.
+            <div v-else class="champ">
+              <label for="nom">Prénom et nom</label>
+              <input id="nom" v-model="formulaire.nom" required minlength="2" maxlength="120" autocomplete="name" placeholder="Awa Traoré">
+            </div>
+            <div class="champ">
+              <label for="localite">Quartier ou zone (facultatif)</label>
+              <input id="localite" v-model="formulaire.localite" maxlength="100" placeholder="Lafiabougou">
+            </div>
+            <p v-if="benevole && etat.telephone" class="aide">
+              Votre numéro : {{ formaterTelephone(etat.telephone) }}, celui de votre compte.
             </p>
+            <p class="rappel">{{ moi?.avertissement ?? 'N\'écrivez jamais d\'information de santé, ni sur vous, ni sur une autre personne.' }}</p>
           </template>
-          <div v-else class="champ">
-            <label for="nom">Prénom et nom</label>
-            <input id="nom" v-model="formulaire.nom" required minlength="2" maxlength="120" autocomplete="name">
-          </div>
 
-          <div class="champ">
-            <label for="localite">Quartier ou zone (facultatif)</label>
-            <input id="localite" v-model="formulaire.localite" maxlength="100" placeholder="Lafiabougou">
-          </div>
+          <fieldset v-else-if="etape === 'disponibilites'">
+            <legend>Vos disponibilités (facultatif)</legend>
+            <div class="choix">
+              <label v-for="d in disponibilites" :key="d.cle">
+                <input v-model="formulaire.disponibilites" type="checkbox" :value="d.cle"> {{ d.libelle }}
+              </label>
+            </div>
+          </fieldset>
 
-          <template v-if="benevole">
-            <fieldset>
-              <legend>Quand êtes-vous le plus souvent disponible ? (facultatif)</legend>
-              <div class="choix">
-                <label v-for="d in disponibilites" :key="d.cle">
-                  <input v-model="formulaire.disponibilites" type="checkbox" :value="d.cle"> {{ d.libelle }}
-                </label>
-              </div>
-            </fieldset>
-            <article class="charte" aria-labelledby="titre-charte">
-              <h3 id="titre-charte">{{ etat.charte.titre }}</h3>
+          <template v-else-if="etape === 'charte'">
+            <TexteALire :titre="etat.charte.titre">
               <ol>
                 <li v-for="(engagement, i) in etat.charte.engagements" :key="i">{{ engagement }}</li>
               </ol>
               <p class="aide">
-                Version {{ etat.charte.version }}<template v-if="etat.charte.a_valider"> · projet à faire valider par la direction</template>
+                Version {{ etat.charte.version }}
               </p>
-            </article>
+            </TexteALire>
             <label class="case">
               <input v-model="formulaire.charte" type="checkbox" required>
               <span>{{ etat.charte.texte_accord }}</span>
@@ -243,13 +297,21 @@ onMounted(lire)
             </label>
           </template>
 
-          <label class="case">
-            <input v-model="formulaire.accord" type="checkbox" required>
-            <span>{{ etat.notice.texte_accord }}</span>
-          </label>
+          <template v-else>
+            <TexteALire :titre="etat.notice.titre">
+              <template #essentiel>Votre nom et votre numéro servent à examiner votre demande et à organiser les campagnes. Vous pouvez tout supprimer dans « Mon compte ».</template>
+              <p v-for="(paragraphe, i) in etat.notice.paragraphes" :key="i">{{ paragraphe }}</p>
+              <p class="aide">Version {{ etat.notice.version }}</p>
+            </TexteALire>
+            <label class="case">
+              <input v-model="formulaire.accord" type="checkbox" required>
+              <span>{{ etat.notice.texte_accord }}</span>
+            </label>
+          </template>
+
           <div class="boutons">
-            <button type="submit" class="bouton" :disabled="envoi">Envoyer ma demande</button>
-            <button v-if="corrige" type="button" class="bouton bouton-discret" @click="corrige = false">Annuler</button>
+            <button v-if="etape === 'accord'" type="submit" class="bouton bouton-large" :disabled="envoi">Envoyer ma demande</button>
+            <button v-else type="submit" class="bouton bouton-large">Continuer</button>
           </div>
         </form>
       </template>
@@ -258,14 +320,32 @@ onMounted(lire)
 </template>
 
 <style scoped>
-.champ .campagne-choisie { margin-top: 8px; }
 .etroit { max-width: 720px; }
-h1 { font-size: 1.6rem; }
 .etat { display: flex; gap: 10px; align-items: center; justify-content: space-between; }
-.notice { background: var(--fond-doux); box-shadow: none; }
-.notice p { margin: 0 0 6px; }
+.etapes { display: flex; align-items: center; gap: 10px; min-height: 44px; }
+.etapes progress { flex: 1; height: 6px; border: 0; border-radius: 6px; overflow: hidden; background: var(--sable); appearance: none; }
+.etapes progress::-webkit-progress-bar { background: var(--sable); }
+.etapes progress::-webkit-progress-value { background: var(--primaire); }
+.etapes progress::-moz-progress-bar { background: var(--primaire); }
+.retour { display: grid; place-items: center; width: 44px; height: 44px; margin-left: -8px; padding: 0; border: 0; border-radius: 50%; background: none; color: var(--primaire-fonce); cursor: pointer; }
+.retour:hover { background: var(--primaire-clair); }
+.retour svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+.question { margin: 4px 0 12px; font-size: 1.3rem; outline: none; }
+.profils { display: grid; gap: 10px; }
+.profil { display: grid; grid-template-columns: 116px minmax(0, 1fr); align-items: center; gap: 12px; padding: 0 12px 0 0; overflow: hidden; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.une-campagne { display: flex; align-items: center; gap: 12px; min-height: 64px; padding: 12px 14px; color: inherit; font: inherit; font-weight: 600; text-align: left; cursor: pointer; }
+.une-campagne:hover, .une-campagne.choisie { border-color: var(--primaire); }
+.une-campagne.choisie { box-shadow: inset 0 0 0 1px var(--primaire); }
+.profil .image-scene { height: 100%; min-height: 84px; aspect-ratio: auto; }
+.profil .textes { display: grid; gap: 2px; padding: 10px 0; }
+.une-campagne .textes { display: grid; gap: 2px; }
+.profil:hover { border-color: var(--primaire); }
+@media (min-width: 640px) {
+  .profils { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .profils.campagnes { grid-template-columns: minmax(0, 1fr); }
+  .profil { grid-template-columns: minmax(0, 1fr); align-content: start; padding: 0; }
+  .profil .image-scene { height: auto; aspect-ratio: 400 / 220; }
+  .profil .textes { padding: 0 14px 14px; }
+}
 .grille-champs { display: grid; gap: 0 14px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr)); }
-.charte { background: var(--fond-doux); border-radius: 10px; padding: 12px 16px; }
-.charte h3 { margin: 0 0 6px; font-size: 1.05rem; }
-.charte ol { margin: 0 0 6px; padding-left: 1.3em; display: grid; gap: 4px; }
 </style>

@@ -89,7 +89,7 @@ watch(() => route.query.statut, () => lister())
 <template>
   <div class="rubrique">
     <AccesRole :roles="PILOTAGE">
-      <p class="rappel">Un relevé est une déclaration : ouvrez le lien public, comparez, puis confirmez ou écartez. Le bénévole peut joindre une capture d'écran : elle n'est visible que par vous et lui, et s'efface avec le relevé.</p>
+      <p class="rappel">Ouvrez le lien, comparez, puis confirmez ou écartez.</p>
       <nav class="onglets" aria-label="Filtrer les relevés">
         <NuxtLink v-for="o in ONGLETS" :key="o.cle" :to="{ query: { voir: 'releves', statut: o.cle } }" :class="{ actif: o.cle === onglet.cle }">{{ o.titre }}</NuxtLink>
       </nav>

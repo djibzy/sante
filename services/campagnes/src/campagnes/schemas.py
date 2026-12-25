@@ -20,6 +20,9 @@ from campagnes.referentiel import (
     Cycle,
     Disponibilite,
     Espace,
+    EspaceEvenement,
+    GenreAffiche,
+    GenreEvenement,
     Gravite,
     Mode,
     ModeChoix,
@@ -40,6 +43,7 @@ from campagnes.referentiel import (
     StatutActivite,
     StatutContenu,
     StatutDemande,
+    StatutEvenement,
     StatutMission,
     StatutPartenariat,
     StatutPlan,
@@ -76,6 +80,7 @@ TexteACopier = Annotated[
 Titre = Annotated[str, StringConstraints(min_length=2, max_length=200), AfterValidator(_propre)]
 Nom = Annotated[str, StringConstraints(max_length=120), AfterValidator(_propre)]
 Mot = Annotated[str, StringConstraints(max_length=100), AfterValidator(_propre)]
+Description = Annotated[str, StringConstraints(max_length=600), AfterValidator(_propre)]
 Lien = Annotated[str, StringConstraints(max_length=1500)]
 Revision = Annotated[int, Field(ge=0, le=2_000_000_000)]
 
@@ -383,6 +388,7 @@ class ActiviteEntree(Entree):
     heure_debut: time | None = None
     heure_fin: time | None = None
     lieu: Court = ""
+    description: Description = ""
     responsable: Nom = ""
     prevu: Annotated[int, Field(ge=0, le=1_000_000)] | None = None
     places: Annotated[int, Field(ge=1, le=500)] | None = None
@@ -830,3 +836,95 @@ class SuppressionDefinitive(Entree):
     """La référence de la campagne, retapée : c'est ce qui confirme une suppression sans retour."""
 
     confirmation: str = Field(max_length=40)
+
+
+def _lien_affiche(valeur: str) -> str:
+    """Une page de l'outil (« /missions ») ou une adresse https ; rien d'autre."""
+    if not valeur or re.fullmatch(r"/(?!/)[^\s\\]*", valeur):
+        return valeur
+    try:
+        return liens.lien_public(valeur)
+    except liens.LienInvalide as exc:
+        raise ValueError(str(exc)) from exc
+
+
+class AfficheEntree(Entree):
+    genre: GenreAffiche
+    titre: Titre
+    texte: Description = ""
+    lien: Annotated[Lien, AfterValidator(_lien_affiche)] = ""
+    libelle_lien: Annotated[str, StringConstraints(max_length=40), AfterValidator(_propre)] = ""
+    visible: bool = True
+    debut_le: date | None = None
+    jusqu_au: date | None = None
+    revision_attendue: Revision | None = None
+
+
+def _lien_public(valeur: str) -> str:
+    """Une adresse https, pour rejoindre ou revoir un événement."""
+    if not valeur:
+        return valeur
+    try:
+        return liens.lien_public(valeur)
+    except liens.LienInvalide as exc:
+        raise ValueError(str(exc)) from exc
+
+
+class EvenementEntree(Entree):
+    espace: EspaceEvenement
+    genre: GenreEvenement
+    titre: Titre
+    description: Description = ""
+    intervenant: Court = ""
+    partenaires: Court = ""
+    jour: date
+    heure_debut: time | None = None
+    heure_fin: time | None = None
+    lieu: Court = ""
+    lien: Annotated[Lien, AfterValidator(_lien_public)] = ""
+    places: Annotated[int, Field(ge=1, le=10_000)] | None = None
+    statut: StatutEvenement = StatutEvenement.BROUILLON
+    participants: Comptage = None
+    compte_rendu: Description = ""
+    rediffusion: Annotated[Lien, AfterValidator(_lien_public)] = ""
+    revision_attendue: Revision | None = None
+
+
+Recit = Annotated[str, StringConstraints(max_length=3000), AfterValidator(_propre_sur_lignes)]
+
+
+class RapportEntree(Entree):
+    titre: Titre
+    recit: Recit = ""
+    appris: Recit = ""
+    reutiliser: Recit = ""
+    publier: bool = False
+    revision_attendue: Revision | None = None
+
+
+class ParticipationEntree(Entree):
+    """« Nous voulons y prendre part » : ce que la structure apporte à une mission."""
+
+    activite_id: UUID
+    nature: NaturePartenariat
+    apport: Court = ""
+
+
+class CampagneProposee(Entree):
+    """La campagne de sensibilisation qu'un partenaire voudrait mener."""
+
+    nom: Titre
+    theme: Court = ""
+    objectif: Titre
+    public: Court = ""
+    commune: Mot = ""
+    debut_le: date | None = None
+    fin_le: date | None = None
+    nature: NaturePartenariat = NaturePartenariat.AUTRE
+    apport: Court = ""
+
+
+class ReponseProposition(Entree):
+    reponse: Literal["accepter", "decliner"]
+    note: Court = ""
+    revision_attendue: Revision

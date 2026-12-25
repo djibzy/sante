@@ -30,7 +30,7 @@ function ajuster(ligne: Objectif) {
 <template>
   <form class="carte fiche" @submit.prevent="emit('enregistrer', lignes.map(l => ({ ...l, cible: l.cible === null || (l.cible as unknown) === '' ? null : Number(l.cible) })))">
     <h3>Cibles</h3>
-    <p class="rappel">Une vue n'est pas une personne : fixez des cibles par compteur, sans les additionner entre réseaux.</p>
+    <p class="rappel">Une cible par compteur. Une vue n'est pas une personne.</p>
     <p v-if="!lignes.length" class="aide">Aucune cible fixée.</p>
     <fieldset v-for="(l, i) in lignes" :key="i" class="cible">
       <legend class="visuellement-cache">Cible {{ i + 1 }}</legend>

@@ -73,8 +73,14 @@ watch(() => route.query.structure, () => { if (apercu.value) charger() })
       <p v-if="note" class="alerte alerte-info" role="status">{{ note }}</p>
       <template v-if="espace">
         <p class="rappel">{{ espace.structure }} · {{ espace.note }}</p>
+        <div v-if="!apercu" class="boutons actions">
+          <NuxtLink to="/missions" class="bouton bouton-petit">Prendre part à une mission</NuxtLink>
+          <NuxtLink to="/partenaire/proposer" class="bouton bouton-secondaire bouton-petit">Proposer une campagne</NuxtLink>
+        </div>
+        <MesPropositions v-if="!apercu" />
         <p v-if="!espace.campagnes.length" class="aide">Aucune campagne n'est partagée avec votre structure pour le moment.</p>
         <article v-for="c in espace.campagnes" :key="c.reference" class="carte fiche">
+          <ImageScene scene="partenaire" :couleur="c.identite?.couleur" class="banniere" />
           <div class="entete-page">
             <MarqueCampagne :reference="c.reference" :nom="c.nom" :identite="c.identite" niveau="h2" :taille="44" />
             <span class="pastille">{{ c.libelle_cycle }}</span>
@@ -151,7 +157,7 @@ watch(() => route.query.structure, () => { if (apercu.value) charger() })
               </tbody>
             </table>
           </div>
-          <p class="aide">Ce sont des compteurs déclarés par des bénévoles puis relus. Une vue n'est pas une personne ; les réseaux ne s'additionnent pas.</p>
+          <p class="aide">Chiffres déclarés puis relus. Une vue n'est pas une personne.</p>
         </article>
       </template>
     </AccesRole>
@@ -159,12 +165,13 @@ watch(() => route.query.structure, () => { if (apercu.value) charger() })
 </template>
 
 <style scoped>
-h1 { font-size: 1.6rem; }
+.banniere { width: calc(100% + 36px); height: 150px; aspect-ratio: auto; margin: -18px -18px 12px; border-radius: calc(var(--rayon) - 1px) calc(var(--rayon) - 1px) 0 0; }
 .fiche .entete-page { margin: 0; }
 h3 { font-size: 1.05rem; margin: 1rem 0 0.3rem; }
 th[scope=row] { font-weight: 600; }
 .activites { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
 .activites li { padding: 10px 12px; border: 1px solid var(--bordure); border-radius: 10px; }
 .activites p { margin: 0; }
+.actions { margin-bottom: 14px; }
 .reponse { margin: 8px 0; }
 </style>

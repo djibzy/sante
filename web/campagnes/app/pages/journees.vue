@@ -96,8 +96,7 @@ quandPret(() => charger(), COORDINATION, ['cadrage', 'publications', 'benevoles'
     <AccesRole :roles="COORDINATION" :espaces="['cadrage', 'publications', 'benevoles']">
       <div class="entete-page"><h1>Journées mondiales de la santé</h1></div>
       <p class="rappel">
-        Les dates à ne pas manquer. Choisissez une journée pour voir quand elle revient, ce que l'équipe y a déjà fait,
-        et ouvrir une campagne dessus.
+        Choisissez une date pour ouvrir une campagne.
       </p>
       <div v-if="erreur" class="alerte alerte-erreur" role="alert">{{ erreur }}</div>
 
@@ -184,7 +183,6 @@ quandPret(() => charger(), COORDINATION, ['cadrage', 'publications', 'benevoles'
 </template>
 
 <style scoped>
-h1 { font-size: 1.6rem; }
 .prochaines { list-style: none; margin: 0 0 20px; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 14px; }
 .prochaine { width: 100%; height: 100%; text-align: left; display: flex; flex-direction: column; gap: 8px; padding: 16px; font: inherit; color: inherit; cursor: pointer; border: 1px solid var(--bordure); }
 .prochaine:hover { border-color: var(--primaire); }

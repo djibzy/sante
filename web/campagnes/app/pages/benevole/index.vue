@@ -106,7 +106,7 @@ quandPret(charger, ['benevole'])
         <template v-if="volet.cle === 'publications'">
           <template v-for="c in digital?.campagnes ?? []" :key="c.reference">
             <h2 v-if="(digital?.campagnes.length ?? 0) > 1">{{ c.nom }}</h2>
-            <p v-if="!c.missions.length" class="aide">Pas encore de publication. Elles vous attendent dans <NuxtLink to="/benevole/aujourdhui">Aujourd'hui</NuxtLink>.</p>
+            <p v-if="!c.missions.length" class="aide">Pas encore de publication. Elles vous attendent dans <NuxtLink to="/benevole/aujourdhui">Mes missions</NuxtLink>.</p>
             <div class="liste-cartes">
               <ReleveMission v-for="m in c.missions" :key="m.id" :mission="m" :offre="offreDe(c, m.offre_id)" :ouverte="c.ouverte" @enregistre="chargerLeVolet" />
             </div>
@@ -162,13 +162,13 @@ quandPret(charger, ['benevole'])
             <ul v-if="c.participation.length" class="participation"><li v-for="ligne in c.participation" :key="ligne">{{ ligne }}</li></ul>
             <button type="button" class="bouton" @click="attestation(c)">Télécharger mon attestation (PDF)</button>
             <p class="aide">
-              <template v-if="jusquAu(c)">Téléchargez-la au plus tard le <strong>{{ jusquAu(c) }}</strong> : ensuite, vos missions sont effacées et elle ne peut plus être refaite.</template>
-              <template v-else>Téléchargez-la avant la fin de la conservation : vos missions sont effacées quelques semaines après la campagne.</template>
+              <template v-if="jusquAu(c)">Téléchargez-la au plus tard le <strong>{{ jusquAu(c) }}</strong> : ensuite, elle ne peut plus être refaite.</template>
+              <template v-else>Téléchargez-la vite : vos missions s'effacent quelques semaines après la campagne.</template>
             </p>
           </template>
           <form v-if="c.avis_ouvert && !c.avis_donne" class="avis" @submit.prevent="donnerAvis(c)">
             <h3>Votre avis sur cette campagne</h3>
-            <p class="aide">Quatre questions, une minute. Vos réponses sont comptées sans votre nom ; personne ne peut lire les vôtres.</p>
+            <p class="aide">Quatre questions, une minute, sans votre nom.</p>
             <fieldset v-for="q in engagements?.questions ?? []" :key="q.cle">
               <legend>{{ q.libelle }}</legend>
               <div class="choix">
@@ -203,7 +203,7 @@ quandPret(charger, ['benevole'])
             <div><dt>Rôle</dt><dd>{{ espace.profil.role || 'Non renseigné' }}</dd></div>
             <div><dt>Disponibilités</dt><dd>{{ espace.profil.disponibilites.map(d => d.libelle).join(', ') || 'Non renseignées' }}</dd></div>
           </dl>
-          <p class="aide">C'est tout ce que la coordination garde sur vous. Pour corriger ou faire supprimer votre fiche, voyez votre responsable. {{ espace.avertissement }}</p>
+          <p class="aide">Pour corriger ou supprimer votre fiche, voyez votre responsable. {{ espace.avertissement }}</p>
         </details>
       </template>
       <p v-else-if="!erreur" class="aide" role="status">Chargement…</p>
@@ -213,7 +213,7 @@ quandPret(charger, ['benevole'])
 
 <style scoped>
 .etroit { max-width: 640px; }
-h1 { font-size: 1.7rem; margin: 0 0 12px; }
+h1 { margin: 0 0 12px; }
 h2 { font-size: 1.2rem; margin: 1.6rem 0 0.6rem; }
 .retour { margin: 0 0 8px; font-weight: 650; }
 .bloc { display: grid; gap: 10px; padding: 16px; margin: 0 0 14px; justify-items: start; }

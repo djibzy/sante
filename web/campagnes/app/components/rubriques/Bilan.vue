@@ -71,7 +71,7 @@ quandPret(async () => {
       <div class="carte archive">
         <div>
           <strong>Garder la campagne hors de l'outil</strong>
-          <p class="aide">Une archive ZIP : cadrage, activités, contenus, plan d'action, indicateurs, budget, partenariats, bilan et rapport. Aucune fiche de bénévole, aucune mission nommée.</p>
+          <p class="aide">Toute la campagne en ZIP, sans aucun nom de bénévole.</p>
           <label class="case"><input v-model="avecFichiers" type="checkbox"><span>Joindre les fichiers de la campagne, s'ils ne pèsent pas trop.</span></label>
         </div>
         <button type="button" class="bouton bouton-secondaire" @click="archive">Exporter la campagne (ZIP)</button>
@@ -90,11 +90,12 @@ quandPret(async () => {
             <span>participations observées<template v-if="reserveCumul(bilan.activites.participations_observees)"> ({{ reserveCumul(bilan.activites.participations_observees) }})</template></span>
           </div>
         </div>
-        <template v-if="bilan.directs && bilan.contenus && (bilan.directs.nombre || bilan.contenus.nombre)">
+        <template v-if="bilan.directs && bilan.contenus && (bilan.directs.nombre || bilan.contenus.nombre || bilan.creations?.nombre)">
           <h3>Diffusion</h3>
           <div class="tuiles">
             <div class="carte tuile"><span class="chiffre">{{ bilan.contenus.publies }} / {{ bilan.contenus.nombre }}</span><span>contenu{{ bilan.contenus.nombre > 1 ? 's' : '' }} publié{{ bilan.contenus.nombre > 1 ? 's' : '' }} ({{ bilan.contenus.prets }} validé{{ bilan.contenus.prets > 1 ? 's' : '' }})</span></div>
             <div class="carte tuile"><span class="chiffre">{{ bilan.directs.realisees }} / {{ bilan.directs.nombre }}</span><span>direct{{ bilan.directs.nombre > 1 ? 's' : '' }} en ligne tenu{{ bilan.directs.nombre > 1 ? 's' : '' }}</span></div>
+            <div v-if="bilan.creations?.nombre" class="carte tuile"><span class="chiffre">{{ bilan.creations.realisees }} / {{ bilan.creations.nombre }}</span><span>création{{ bilan.creations.nombre > 1 ? 's' : '' }} de contenu terminée{{ bilan.creations.nombre > 1 ? 's' : '' }}</span></div>
             <div v-if="bilan.directs.nombre" class="carte tuile">
               <span class="chiffre">{{ lireCumul(bilan.directs.participations_observees) }}</span>
               <span>vues ou participations aux directs<template v-if="reserveCumul(bilan.directs.participations_observees)"> ({{ reserveCumul(bilan.directs.participations_observees) }})</template></span>
