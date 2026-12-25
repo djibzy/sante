@@ -75,6 +75,7 @@ PUBLIQUES = [
     "/univers/equipement",
     "/offrir",
 ]
+TEXTES_JURIDIQUES = ("/conditions", "/confidentialite", "/mentions-legales")
 EQUIPE = [
     "/gestion/tableau-de-bord",
     "/gestion",
@@ -219,6 +220,17 @@ def main() -> int:
             if page.evaluate("document.documentElement.scrollWidth") > 391:
                 erreurs.append(f"{chemin} : la page déborde de l'écran du téléphone")
             erreurs.extend(f"{chemin} : accessibilité, {d}" for d in accessibilite(page))
+
+        # Textes juridiques : ni crochets ni « juriste » pour le public ; le suivi est interne.
+        for chemin in TEXTES_JURIDIQUES:
+            courante["chemin"] = chemin
+            page.goto(f"{ADRESSE}{chemin}", wait_until="networkidle")
+            texte_juridique = page.locator("main").inner_text()
+            erreurs.extend(
+                f"{chemin} : « {mot} » se lit sans compte"
+                for mot in ("[", "juriste", "Projet de texte", "compléter")
+                if mot in texte_juridique
+            )
 
         # Téléphone : barre d'onglets en bas de l'accueil, remplacée sur la fiche d'un produit par
         # la barre d'achat, qui ramène au choix de la taille tant qu'il n'est pas fait.
@@ -525,6 +537,13 @@ def main() -> int:
             courante["chemin"] = chemin
             page.goto(f"{ADRESSE}{chemin}", wait_until="networkidle")
             erreurs.extend(f"{chemin} : accessibilité, {d}" for d in accessibilite(page))
+
+        # Ce qui manque aux textes juridiques : l'équipe le voit, sur chaque texte et aux réglages.
+        for chemin in (*TEXTES_JURIDIQUES, "/gestion/reglages"):
+            courante["chemin"] = f"{chemin} (équipe)"
+            page.goto(f"{ADRESSE}{chemin}", wait_until="networkidle")
+            expect(page.locator(".rappel-juridique")).to_contain_text("relire par un juriste")
+            erreurs.extend(f"{chemin} (équipe) : {d}" for d in accessibilite(page))
 
         # Livraison offerte et échanges : réglés par le propriétaire, repris dans les conditions.
         courante["chemin"] = "/gestion/reglages (livraison offerte, échanges)"

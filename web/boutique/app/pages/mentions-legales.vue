@@ -8,16 +8,12 @@ const whatsapp = computed(() => (numeroWhatsapp.value ? `+${numeroWhatsapp.value
   <PageJuridique titre="Mentions légales" mise-a-jour="13 novembre 2026">
     <h2>Éditeur</h2>
     <p>
-      Bibou est une marque de Yasal Santé, [forme juridique et capital], dont le siège est à
-      Bamako, [adresse]. RCCM : [à compléter]. NIF : [à compléter].
+      Bibou est une marque de Yasal Santé, dont le siège est à Bamako.
     </p>
-    <p>Directeur de la publication : [nom et fonction].</p>
     <p>
-      Contact : <template v-if="whatsapp">WhatsApp {{ formaterTelephone(whatsapp) }}, </template>[adresse de courriel].
+      Contact : <template v-if="whatsapp">WhatsApp {{ formaterTelephone(whatsapp) }}, ou </template>la page
+      <NuxtLink to="/contact">Nous contacter</NuxtLink>.
     </p>
-
-    <h2>Hébergement</h2>
-    <p>[Nom de l'hébergeur, adresse, pays].</p>
 
     <h2>Propriété intellectuelle</h2>
     <p>
@@ -27,9 +23,7 @@ const whatsapp = computed(() => (numeroWhatsapp.value ? `+${numeroWhatsapp.value
 
     <h2>Données personnelles</h2>
     <p>
-      Voir la <NuxtLink to="/confidentialite">politique de confidentialité</NuxtLink>. Le
-      traitement des données des clients est déclaré à l'Autorité de protection des données à
-      caractère personnel (APDP) : [numéro de récépissé à compléter].
+      Voir la <NuxtLink to="/confidentialite">politique de confidentialité</NuxtLink>.
     </p>
   </PageJuridique>
 </template>

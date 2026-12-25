@@ -48,8 +48,9 @@ section 8). Les sites ne se voient alors que depuis cet ordinateur, pas depuis u
 - Réglages d'essai : `BOUTIQUE_PAIEMENT_MOBILE=aucun` (le client paie à la livraison, CinetPay
   n'est pas nécessaire pour le pilote), `SMS_FOURNISSEUR=journal` tant que le compte SMS n'est
   pas ouvert (aucun SMS ne part : les messages restent dans la boîte d'envoi).
-- Les textes « Conditions de vente », « Confidentialité » et « Mentions légales » sont des
-  projets : les faire relire avant d'inviter des inconnus, puis `TEXTES_JURIDIQUES_VALIDES=true`.
+- Les textes « Conditions de vente », « Confidentialité » et « Mentions légales » sont à
+  compléter et à faire relire avant d'inviter des inconnus, puis `TEXTES_JURIDIQUES_VALIDES=true`.
+  Rien ne le dit au public ; l'équipe voit ce qui manque dans Gestion, Réglages (Bibou).
 - Dès qu'un vrai client laisse son nom et son numéro, ce sont des données personnelles : limiter
   l'essai à des proches ou à des clients prévenus, et vérifier la déclaration à l'APDP.
 - **Sauvegardes** : `infra/sauvegarde.sh` (chaque nuit) et une copie sur un disque ou un cloud

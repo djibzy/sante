@@ -69,6 +69,7 @@ async function enregistrer(valeur: string) {
         <ReseauxSociaux />
         <PrixDesLogos />
         <CatalogueEssai />
+        <RappelJuridique />
       </template>
     </AccesEquipe>
   </section>
