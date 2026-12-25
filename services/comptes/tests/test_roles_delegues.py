@@ -162,6 +162,7 @@ async def test_lister_l_equipe_d_un_service(app: FastAPI, client: AsyncClient) -
             "nom": "Awa Traoré",
             "telephone": "+22376123456",
             "roles": ["boutique:atelier"],
+            "numero_verifie": False,
         }
     ]
     inconnu = await client.get("/interne/v1/roles?source=ailleurs", headers=entetes)

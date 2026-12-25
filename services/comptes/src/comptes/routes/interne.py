@@ -361,6 +361,7 @@ async def lister_roles(
             nom=c.nom,
             telephone=c.telephone,
             roles=[r for r in c.roles if r in delegues],
+            numero_verifie=c.telephone_verifie,
         )
         for c in comptes
     ]
