@@ -106,7 +106,7 @@ quandPret(charger, ['benevole'])
         <template v-if="volet.cle === 'publications'">
           <template v-for="c in digital?.campagnes ?? []" :key="c.reference">
             <h2 v-if="(digital?.campagnes.length ?? 0) > 1">{{ c.nom }}</h2>
-            <p v-if="!c.missions.length" class="aide">Pas encore de publication. Elles vous attendent dans <NuxtLink to="/benevole/aujourdhui">Aujourd'hui</NuxtLink>.</p>
+            <p v-if="!c.missions.length" class="aide">Pas encore de publication. Elles vous attendent dans <NuxtLink to="/benevole/aujourdhui">Mes missions</NuxtLink>.</p>
             <div class="liste-cartes">
               <ReleveMission v-for="m in c.missions" :key="m.id" :mission="m" :offre="offreDe(c, m.offre_id)" :ouverte="c.ouverte" @enregistre="chargerLeVolet" />
             </div>

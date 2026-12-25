@@ -541,7 +541,7 @@ const message = computed(() => {
   if (p.statut === 'a_valider') return 'Envoyée pour accord : elle s\'ouvrira aux bénévoles après l\'accord du propriétaire.'
   if (p.statut === 'brouillon') return 'Brouillon enregistré : retrouvez-le dans le calendrier.'
   if (p.etat === 'programme') return 'Programmée : les bénévoles la recevront à l\'heure choisie.'
-  return 'C\'est envoyé : les bénévoles ont le kit dans leur écran « Aujourd\'hui ».'
+  return 'C\'est envoyé : les bénévoles ont le kit dans « Mes missions ».'
 })
 </script>
 

@@ -78,7 +78,7 @@ onMounted(async () => {
       <h3 class="titre-historique">Mon historique</h3>
       <p v-if="!parcours.historique.length" class="aide">
         Pas encore de mission. Votre première publication vous attend dans
-        <NuxtLink to="/benevole/aujourdhui">Aujourd'hui</NuxtLink>.
+        <NuxtLink to="/benevole/aujourdhui">Mes missions</NuxtLink>.
       </p>
       <ol v-else class="historique">
         <li v-for="h in historique" :key="h.id" class="ligne-historique">
