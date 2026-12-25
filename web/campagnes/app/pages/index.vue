@@ -8,7 +8,7 @@ useSeoMeta({
   description: 'Préparer une campagne de sensibilisation, mobiliser des bénévoles, travailler avec des partenaires et mesurer ce qui a été fait, sans aucune donnée de santé.',
 })
 const { appeler } = useApiCampagnes()
-const { moi, pret, charger, coordonne, utilisateur, ouvre } = useMoi()
+const { moi, pret, charger, coordonne, utilisateur, ouvre, espaces } = useMoi()
 const campagnes = ref<CampagneResume[] | null>(null)
 const demandes = ref<number | null>(null) // demandes en attente
 const erreur = ref('')
@@ -20,11 +20,16 @@ const rangees = computed(() => (campagnes.value ?? []).filter(estArchivee).lengt
 const enCours = computed(() => (campagnes.value ?? []).filter(c => c.cycle === 'en_cours').length)
 const prenom = computed(() => (moi.value?.nom || utilisateur.value?.nom || '').split(/[ ,]/)[0])
 
+// `ouvrir` part deux fois (à l'affichage, puis quand la session est lue) : la seconde ne ramène
+// jamais ici quelqu'un qui est déjà entré, ce qui annulerait l'ouverture de son espace.
+const routeur = useRouter()
+const entrer = (vers: string) => routeur.currentRoute.value.path === '/' ? navigateTo(vers, { replace: true }) : undefined
+
 async function ouvrir() {
   await charger()
   const role = moi.value?.role
-  if (role === 'benevole') return navigateTo('/benevole/aujourdhui', { replace: true })
-  if (role === 'partenaire') return navigateTo('/partenaire', { replace: true })
+  if (role === 'benevole') return entrer('/benevole/aujourdhui')
+  if (role === 'partenaire') return entrer('/partenaire')
   // Rôle de coordination sans le second code exigé : rien ne se charge, l'écran dit quoi faire.
   if (!coordonne.value || moi.value?.second_facteur_manquant) return
   try {
@@ -37,7 +42,7 @@ async function ouvrir() {
     // Une seule campagne, et rien d'autre à gérer : on y entre directement.
     const seule = liste.filter(c => !estArchivee(c))
     if (seule.length === 1 && !moi.value?.gere_les_acces && !(moi.value?.annuaire_sans_editeur && ouvre('benevoles')))
-      return navigateTo(adressePage(seule[0]!.reference), { replace: true })
+      return entrer(adressePage(seule[0]!.reference, espaces.value.length === 1 ? espaces.value[0] : ''))
     campagnes.value = liste
     demandes.value = page?.en_attente ?? null
   } catch (e) {
