@@ -24,7 +24,7 @@ const equipe = reactive({ titre: '', referent: '', equipe: '', zone: '', habilit
 const activite = computed(() => activites.value.find(a => a.id === choisie.value) ?? null)
 const tenue = computed(() => !!activite.value?.jour && activite.value.jour <= aujourdHui())
 const actives = computed(() => missions.value.filter(m => m.statut !== 'annulee'))
-const TITRES = { terrain: '', formation: 'Participer à la formation', direct: 'Participer au direct' }
+const TITRES = { terrain: '', formation: 'Participer à la formation', creation: 'Création', direct: 'Participer au direct' }
 
 /** Durée prévue d'une mission, en heures arrondies à la demi-heure. */
 function duree(m: Affectation): number | null {

@@ -69,6 +69,5 @@ async function creer(cadrage: Cadrage) {
 
 <style scoped>
 .etroit { max-width: 820px; }
-h1 { font-size: 1.6rem; }
 .journees { margin-bottom: 14px; }
 </style>

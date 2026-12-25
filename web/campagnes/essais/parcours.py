@@ -178,9 +178,9 @@ def inscrire(controle: Controle, nom: str, telephone: str, invitation: str = "")
     """Une personne crée son compte : elle arrive sur la demande d'espace, avec la notice. Avec
     `invitation` (la référence d'une campagne), elle part du lien d'inscription de la campagne."""
     page = controle.contexte().new_page()
-    arrivee = f"{ADRESSE}/demande"
+    arrivee = f"{ADRESSE}/demande?etape=profil"
     if invitation:
-        arrivee = f"{ADRESSE}/demande?campagne={invitation}"
+        arrivee = f"{ADRESSE}/demande?campagne={invitation}&etape=profil"
         controle.aller(page, f"/demande?campagne={invitation}", "lien d'inscription")
         page.get_by_role("link", name="Créer un compte").click()
         page.wait_for_url(re.compile("/inscription"))
@@ -195,31 +195,50 @@ def inscrire(controle: Controle, nom: str, telephone: str, invitation: str = "")
     controle.verifier(page, "inscription")
     page.get_by_role("button", name="Créer mon compte").click()
     page.wait_for_url(arrivee)
-    expect(page.get_by_role("heading", name="Avant de demander votre espace")).to_be_visible()
+    expect(page.get_by_role("heading", name="Comment voulez-vous participer ?")).to_be_visible()
     return page
 
 
 def demander(controle: Controle, page: Page, type_: str, etape: str, campagne: str = "") -> None:
-    bouton = page.get_by_role("button", name="Envoyer ma demande")
-    expect(page.get_by_label(re.compile("J'ai lu cette information"))).not_to_be_checked()
-    page.get_by_label(type_, exact=True).check()
+    """Une question par page : toucher une réponse ouvre la suivante."""
+    suite = page.get_by_role("button", name="Continuer")
+    controle.verifier(page, f"{etape}, profil")
+    page.get_by_role("button", name=re.compile(f"^{type_}")).click()
+    expect(page.get_by_text(re.compile("^2 sur"))).to_be_visible()
+    if page.get_by_role("heading", name="Quelle campagne ?").count():
+        # Le lien d'inscription a déjà désigné la campagne.
+        choisie = page.locator(".une-campagne[aria-pressed=true]")
+        controle.verifier(page, f"{etape}, campagne")
+        if campagne:
+            choisie.click()
+        else:
+            page.get_by_role("button", name="Je ne sais pas encore").click()
     page.get_by_label("Quartier ou zone (facultatif)").fill("Lafiabougou")
-    if campagne:
-        # Le lien d'inscription a déjà choisi la campagne.
-        expect(page.get_by_label("Campagne", exact=True)).to_have_value(campagne)
+    controle.verifier(page, f"{etape}, identité")
+    # La flèche recule d'une page, et ce qui est écrit reste.
+    page.get_by_role("button", name="Étape précédente").click()
+    expect(page.get_by_label("Quartier ou zone (facultatif)")).to_have_count(0)
+    page.go_back()
+    expect(page.get_by_label("Quartier ou zone (facultatif)")).to_have_value("Lafiabougou")
     if type_ == "Bénévole":
         # Sa fiche proposée : prénom et nom repris de son compte, ses disponibilités ; le numéro
         # est celui de son compte. La charte et la majorité sont décochées au départ.
         expect(page.get_by_label("Prénom", exact=True)).not_to_be_empty()
         expect(page.get_by_text("celui de votre compte")).to_be_visible()
+        suite.click()
         page.get_by_label("Matin").check()
-        expect(page.get_by_role("heading", name="Charte du bénévole")).to_be_visible()
+        controle.verifier(page, f"{etape}, disponibilités")
+        suite.click()
+        expect(page.get_by_role("heading", name="Charte du bénévole", exact=True)).to_be_visible()
         expect(page.get_by_label(re.compile("J'ai lu cette charte"))).not_to_be_checked()
         page.get_by_label(re.compile("J'ai lu cette charte")).check()
         page.get_by_label("J'ai 18 ans ou plus.").check()
+        controle.verifier(page, f"{etape}, charte")
+    suite.click()
+    expect(page.get_by_label(re.compile("J'ai lu cette information"))).not_to_be_checked()
     page.get_by_label(re.compile("J'ai lu cette information")).check()
     controle.verifier(page, etape)
-    bouton.click()
+    page.get_by_role("button", name="Envoyer ma demande").click()
     expect(page.locator(".alerte-succes")).to_contain_text("Votre demande est envoyée")
     expect(page.locator(".pastille", has_text="En attente")).to_be_visible()
 
@@ -274,10 +293,10 @@ def main() -> int:
 
         # Un visiteur : la présentation, ce que l'outil garde, les formulaires d'entrée.
         visiteur = controle.contexte().new_page()
-        for chemin in ("/", "/confidentialite", "/connexion", "/mot-de-passe-oublie"):
+        for chemin in ("/", "/decouvrir", "/missions", "/confidentialite", "/connexion", "/mot-de-passe-oublie"):
             controle.aller(visiteur, chemin)
             controle.verifier(visiteur, f"visiteur {chemin}")
-        # L'accueil propose trois entrées ; celle choisie suit la personne jusqu'à sa demande.
+        # Le bouton de l'accueil suit la personne jusqu'à sa demande, profil déjà choisi.
         accueil = controle.contexte().new_page()
         controle.aller(accueil, "/", "entrées de l'accueil")
         accueil.get_by_role("link", name="Devenir partenaire").click()
@@ -877,7 +896,12 @@ def main() -> int:
         expect(mariam.get_by_text("« Précisez votre zone. »")).to_be_visible()
         controle.verifier(mariam, "demande refusée")
         mariam.get_by_role("button", name="Corriger et renvoyer").click()
+        mariam.get_by_role("button", name=re.compile("^Membre de l'équipe")).click()
+        expect(mariam.get_by_text(re.compile("^2 sur"))).to_be_visible()
+        if mariam.get_by_role("heading", name="Quelle campagne ?").count():
+            mariam.get_by_role("button", name="Je ne sais pas encore").click()
         mariam.get_by_label("Quartier ou zone (facultatif)").fill("Hamdallaye")
+        mariam.get_by_role("button", name="Continuer").click()
         mariam.get_by_label(re.compile("J'ai lu cette information")).check()
         mariam.get_by_role("button", name="Envoyer ma demande").click()
         succes(mariam, "Votre demande est envoyée")
@@ -1343,6 +1367,91 @@ def main() -> int:
         expect(proprio.locator("article", has_text="Stand au marché")).to_contain_text(
             f"Dédé Lot{numero}"
         )
+
+        # Les catalogues, sans compte : la campagne, ses missions rangées par type, la fiche d'une
+        # mission. Le lieu exact n'y est pas : il se lit une fois inscrit.
+        controle.aller(visiteur, "/decouvrir", "catalogue des campagnes")
+        visiteur.get_by_label("Rechercher").fill(nom_campagne)
+        visiteur.get_by_role("link", name=nom_campagne, exact=True).click()
+        visiteur.wait_for_url(f"{ADRESSE}/decouvrir/{reference}")
+        expect(visiteur.get_by_role("heading", name="Sur le terrain")).to_be_visible()
+        controle.verifier(visiteur, "une campagne du catalogue")
+        controle.aller(visiteur, f"/missions?type=terrain&campagne={reference}", "missions")
+        controle.verifier(visiteur, "catalogue filtré")
+        visiteur.get_by_role("link", name="Stand au marché", exact=True).click()
+        visiteur.wait_for_url(re.compile(r"/missions/[0-9a-f-]{36}"))
+        expect(visiteur.get_by_role("heading", name="Stand au marché")).to_be_visible()
+        expect(visiteur.get_by_text("Marché de Lafiabougou")).to_have_count(0)
+        controle.verifier(visiteur, "fiche d'une mission")
+
+        # Une mission de création se prend depuis sa fiche, et arrive dans « Mes missions ».
+        controle.aller(proprio, f"{base}/activites", "mission de création")
+        proprio.get_by_role("button", name="Ajouter une activité").click()
+        proprio.get_by_label("Titre").fill("Trois affiches")
+        proprio.get_by_label("Nature").select_option("creation")
+        proprio.get_by_label("À remettre le").fill(
+            (aujourd_hui + timedelta(days=3)).strftime("%d/%m/%Y")
+        )
+        proprio.get_by_label(re.compile("^Bénévoles cherchés")).fill("2")
+        proprio.get_by_role("button", name="Enregistrer").click()
+        succes(proprio, "« Trois affiches » enregistrée")
+        controle.aller(dede, "/missions?type=creation", "missions de création")
+        dede.get_by_role("link", name="Trois affiches", exact=True).first.click()
+        dede.wait_for_url(re.compile(r"/missions/[0-9a-f-]{36}"))
+        dede.get_by_role("button", name="Je m'inscris").click()
+        expect(dede.get_by_text("Inscription confirmée").first).to_be_visible()
+        controle.verifier(dede, "inscrit à une mission de création")
+
+        # Le partenaire prend part à une mission et propose sa campagne ; le propriétaire répond.
+        controle.aller(moussa, "/partenaire", "propositions du partenaire")
+        moussa.get_by_role("link", name="Prendre part à une mission").click()
+        moussa.get_by_role("link", name="Stand au marché", exact=True).first.click()
+        moussa.wait_for_url(re.compile(r"/missions/[0-9a-f-]{36}"))
+        moussa.get_by_label("Précisez (facultatif)").fill("Deux tentes")
+        controle.verifier(moussa, "prendre part à une mission")
+        moussa.get_by_role("button", name="Nous voulons y prendre part").click()
+        expect(moussa.get_by_text("Votre proposition est envoyée").first).to_be_visible()
+        controle.aller(moussa, "/partenaire/proposer", "proposer une campagne")
+        moussa.get_by_label("Nom de la campagne").fill(f"Allaitement {numero}")
+        moussa.get_by_label("Ce que vous voulez changer").fill("Que les mères trouvent de l'aide")
+        controle.verifier(moussa, "proposer une campagne")
+        moussa.get_by_role("button", name="Envoyer ma proposition").click()
+        succes(moussa, "Votre proposition est envoyée")
+        controle.aller(moussa, "/partenaire", "mes propositions")
+        expect(moussa.locator(".mes-propositions .carte")).to_have_count(2)
+        controle.verifier(moussa, "mes propositions")
+        controle.aller(proprio, "/propositions", "propositions à répondre")
+        controle.verifier(proprio, "propositions à répondre")
+        for titre, suite in (
+            (f"Allaitement {numero}", "ouverte en brouillon"),
+            ("Stand au marché", "Le partenariat est noté"),
+        ):
+            carte = proprio.locator("article", has_text=structure).filter(has_text=titre)
+            carte.get_by_role("button", name="Accepter").click()
+            succes(proprio, suite)
+        controle.aller(moussa, "/partenaire", "réponses reçues")
+        expect(
+            moussa.locator(".mes-propositions .pastille", has_text="Acceptée")
+        ).to_have_count(2)
+
+        # La page d'accueil se compose dans l'outil : une publication avec son image, une publicité.
+        controle.aller(proprio, "/page-accueil", "composer l'accueil")
+        for genre, titre in (("Publication", "Journée portes ouvertes"), ("Publicité", "Pagnes")):
+            proprio.get_by_role("button", name="Ajouter", exact=True).click()
+            proprio.get_by_label(genre, exact=True).check()
+            proprio.get_by_label("Titre", exact=True).fill(f"{titre} {numero}")
+            proprio.get_by_label("Image", exact=True).set_input_files(
+                {"name": "photo.png", "mimeType": "image/png", "buffer": IMAGE}
+            )
+            controle.verifier(proprio, f"composer : {genre}")
+            proprio.get_by_role("button", name="Publier", exact=True).click()
+            succes(proprio, "est sur la page d'accueil")
+        controle.verifier(proprio, "page d'accueil composée")
+        controle.aller(visiteur, "/", "accueil avec publications")
+        une = visiteur.locator("article.affiche", has_text=f"Pagnes {numero}")
+        expect(une.get_by_text("Publicité", exact=True)).to_be_visible()
+        expect(une.locator("img")).to_have_js_property("complete", True)
+        controle.verifier(visiteur, "accueil avec publications")
 
         # Le trésorier : un seul espace, le budget. Il y arrive directement ; le reste ne
         # s'affiche pas et ne s'ouvre pas, même par son adresse.

@@ -11,6 +11,7 @@ const { appeler } = useApiCampagnes()
 const { moi, pret, charger, coordonne, utilisateur, ouvre, espaces } = useMoi()
 const campagnes = ref<CampagneResume[] | null>(null)
 const demandes = ref<number | null>(null) // demandes en attente
+const propositions = ref(0) // ce que des partenaires proposent, sans réponse
 const erreur = ref('')
 const message = ref('')
 
@@ -33,10 +34,13 @@ async function ouvrir() {
   // Rôle de coordination sans le second code exigé : rien ne se charge, l'écran dit quoi faire.
   if (!coordonne.value || moi.value?.second_facteur_manquant) return
   try {
-    const [liste, page] = await Promise.all([
+    const [liste, page, proposees] = await Promise.all([
       appeler<CampagneResume[]>('/api/v1/campagnes'),
       moi.value?.gere_les_acces
         ? appeler<PageDemandes>('/api/v1/admin/demandes', { query: { statut: 'en_attente', limite: 1 } })
+        : null,
+      moi.value?.gere_les_acces
+        ? appeler<{ en_attente: number }>('/api/v1/admin/propositions', { query: { limite: 1 } })
         : null,
     ])
     // Une seule campagne, et rien d'autre à gérer : on y entre directement.
@@ -45,6 +49,7 @@ async function ouvrir() {
       return entrer(adressePage(seule[0]!.reference, espaces.value.length === 1 ? espaces.value[0] : ''))
     campagnes.value = liste
     demandes.value = page?.en_attente ?? null
+    propositions.value = proposees?.en_attente ?? 0
   } catch (e) {
     erreur.value = messageApi(e)
   }
@@ -60,18 +65,21 @@ async function tenirLAnnuaire() {
   }
 }
 
-const PRESENTATIONS = {
-  benevole: 'Des missions près de chez vous, des publications prêtes à partager.',
-  partenaire: 'Les activités et les résultats, en totaux.',
-  equipe: 'Du cadrage au bilan, au même endroit.',
-}
-
 onMounted(ouvrir)
 watch(() => utilisateur.value?.id, ouvrir)
 </script>
 
 <template>
-  <section class="conteneur">
+  <!-- Visiteur : la page d'un site, en pleine largeur. -->
+  <div v-if="!utilisateur">
+    <div v-if="$route.query.compte === 'supprime'" class="conteneur">
+      <p class="alerte alerte-succes" role="status">
+        Votre compte est supprimé, et vos données de coordination sont effacées.
+      </p>
+    </div>
+    <AccueilPublic />
+  </div>
+  <section v-else class="conteneur">
     <!-- Coordination : propriétaire, direction, responsable des bénévoles -->
     <template v-if="pret && coordonne && moi">
       <h1>Bonjour {{ prenom }}</h1>
@@ -118,6 +126,14 @@ watch(() => utilisateur.value?.id, ouvrir)
           <span class="chiffre">{{ demandes ?? '…' }}</span>
           <span>demande{{ (demandes ?? 0) > 1 ? 's' : '' }} d'accès à examiner</span>
         </NuxtLink>
+        <NuxtLink v-if="propositions" to="/propositions" class="carte tuile">
+          <span class="chiffre">{{ propositions }}</span>
+          <span>proposition{{ propositions > 1 ? 's' : '' }} de partenaire à lire</span>
+        </NuxtLink>
+        <NuxtLink v-if="moi.gere_les_acces" to="/page-accueil" class="carte tuile">
+          <span class="chiffre">Accueil</span>
+          <span>Images et publications de la page</span>
+        </NuxtLink>
         <NuxtLink v-if="ouvre('benevoles')" to="/annuaire" class="carte tuile">
           <span class="chiffre">Bénévoles</span>
           <span>{{ moi.editeur_annuaire ? 'Vous tenez l\'annuaire' : 'Consulter l\'annuaire' }}</span>
@@ -148,63 +164,10 @@ watch(() => utilisateur.value?.id, ouvrir)
 
     <!-- Connecté, espace en cours de lecture -->
     <p v-else-if="utilisateur" class="aide" role="status">Chargement de votre espace…</p>
-
-    <!-- Visiteur -->
-    <template v-else>
-      <p v-if="$route.query.compte === 'supprime'" class="alerte alerte-succes" role="status">
-        Votre compte est supprimé, et vos données de coordination sont effacées.
-      </p>
-      <div class="accroche">
-        <ImageScene scene="ensemble" class="grande-image" />
-        <h1>Une campagne de sensibilisation, de l'idée au bilan</h1>
-        <p class="chapeau">
-          Préparez, mobilisez, mesurez.
-        </p>
-        <div class="boutons">
-          <NuxtLink to="/inscription" class="bouton">Créer un compte</NuxtLink>
-          <NuxtLink to="/connexion" class="bouton bouton-secondaire">Se connecter</NuxtLink>
-        </div>
-      </div>
-      <h2 class="titre-profils">Comment voulez-vous participer&nbsp;?</h2>
-      <div class="cartes-images">
-        <article v-for="p in PROFILS" :key="p.cle" class="carte profil">
-          <ImageScene :scene="p.scene" />
-          <div class="corps">
-            <h3>{{ p.accroche }}</h3>
-            <p>{{ PRESENTATIONS[p.cle] }}</p>
-            <NuxtLink :to="{ path: '/inscription', query: { retour: `/demande?profil=${p.cle}` } }" class="bouton bouton-secondaire">{{ p.geste }}</NuxtLink>
-          </div>
-        </article>
-      </div>
-      <div class="carte principe">
-        <h2>Ce que l'outil ne recueille jamais</h2>
-        <p>
-          Aucune information de santé, pour personne. Les personnes touchées ne sont que des nombres.
-        </p>
-        <NuxtLink to="/confidentialite">Ce que l'outil garde sur vous</NuxtLink>
-      </div>
-    </template>
   </section>
 </template>
 
 <style scoped>
-h1 { font-size: clamp(1.6rem, 4.5vw, 2.4rem); }
-.accroche { padding: 0 0 24px; }
-.grande-image { margin-bottom: 18px; border-radius: var(--rayon); }
-@media (min-width: 860px) {
-  .accroche { display: grid; grid-template-columns: 1fr 1fr; column-gap: 36px; align-content: center; padding-top: 12px; }
-  .grande-image { grid-column: 2; grid-row: 1 / 4; align-self: center; margin: 0; }
-  .accroche h1 { align-self: end; }
-}
-.chapeau { font-size: 1.12rem; color: var(--texte-doux); }
-.titre-profils { margin: 8px 0 12px; font-size: 1.4rem; }
-.profil { display: flex; flex-direction: column; padding: 0; overflow: hidden; }
-.profil .corps { flex: 1; display: flex; flex-direction: column; align-items: flex-start; gap: 8px; padding: 16px 18px 18px; }
-.profil h3 { margin: 0; font-size: 1.25rem; }
-.profil p { margin: 0; flex: 1; }
-.principe { padding: 20px; }
-.principe h2 { margin: 0 0 8px; font-size: 1.2rem; }
-.principe { margin-top: 14px; background: var(--primaire-clair); border-color: transparent; box-shadow: none; }
 .attente { max-width: 620px; justify-items: start; }
 .entete-page h2 { margin: 0; }
 .conseil { margin: 0 0 14px; }

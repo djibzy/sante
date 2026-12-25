@@ -32,11 +32,15 @@ watch(() => route.fullPath, () => {
             <NuxtLink v-if="moi?.casquette_benevole" to="/benevole/aujourdhui" class="dans-la-barre">Mes missions</NuxtLink>
           </template>
           <template v-else-if="moi?.role === 'benevole'">
-            <!-- Un bénévole a trois pages : Aujourd'hui, Messages, Moi (son compte s'ouvre depuis Moi). -->
-            <NuxtLink to="/benevole/aujourdhui" class="dans-la-barre">Aujourd'hui</NuxtLink>
+            <!-- Un bénévole : ses missions, les catalogues, Messages, Moi (son compte s'ouvre depuis Moi). -->
+            <NuxtLink to="/benevole/aujourdhui" class="dans-la-barre">Mes missions</NuxtLink>
           </template>
           <NuxtLink v-else-if="moi?.role === 'partenaire'" to="/partenaire" class="dans-la-barre">Espace partenaire</NuxtLink>
-          <NuxtLink v-else-if="utilisateur" to="/demande">Ma demande</NuxtLink>
+          <template v-if="!coordonne">
+            <NuxtLink to="/decouvrir" :class="{ 'dans-la-barre': moi?.role }">Campagnes</NuxtLink>
+            <NuxtLink to="/missions" :class="{ 'dans-la-barre': moi?.role }">Missions</NuxtLink>
+          </template>
+          <NuxtLink v-if="utilisateur && !moi?.role" to="/demande">Ma demande</NuxtLink>
           <NuxtLink v-if="moi?.role" to="/messages" class="lien-messages dans-la-barre">
             Messages<span v-if="nonLus" class="pastille-messages" :aria-label="`${nonLus} à lire`">{{ nonLus > 99 ? '99+' : nonLus }}</span>
           </NuxtLink>

@@ -117,5 +117,6 @@ async function valider() {
 .formulaire .carte { padding: 24px; }
 form { display: grid; gap: 4px; }
 form .bouton-discret { justify-self: center; margin-top: 8px; }
-.bas { margin: 16px 0 0; text-align: center; }
+.bas { margin: 10px 0 0; font-size: 0.86rem; text-align: center; white-space: nowrap; }
+.bas a { display: inline-flex; align-items: center; min-height: 40px; }
 </style>

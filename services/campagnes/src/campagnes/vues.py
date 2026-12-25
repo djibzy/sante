@@ -13,6 +13,7 @@ from campagnes.models import (
     Action,
     Activite,
     Affectation,
+    Affiche,
     Campagne,
     Contenu,
     DemandeAcces,
@@ -39,6 +40,7 @@ from campagnes.referentiel import (
     FORMATS,
     LIBELLES_ACTION,
     LIBELLES_ACTIVITE,
+    LIBELLES_AFFICHE,
     LIBELLES_AUTORISATION,
     LIBELLES_CONTENU,
     LIBELLES_CYCLE,
@@ -72,6 +74,7 @@ from campagnes.referentiel import (
     CategorieFichier,
     Cycle,
     Disponibilite,
+    GenreAffiche,
     Gravite,
     Mode,
     ModeChoix,
@@ -429,6 +432,26 @@ def campagne_du_catalogue(
             if missions.get(type_)
         ],
     }
+
+
+def affiche(a: Affiche, *, equipe: bool = False) -> dict[str, Any]:
+    """Une publication de la page d'accueil. L'image a une adresse publique, choisie comme telle."""
+    vue: dict[str, Any] = {
+        "id": a.id,
+        "genre": a.genre,
+        "libelle_genre": LIBELLES_AFFICHE[GenreAffiche(a.genre)],
+        "titre": a.titre,
+        "texte": a.texte,
+        "lien": a.lien,
+        "libelle_lien": a.libelle_lien,
+        "debut_le": a.debut_le,
+        "image": (
+            f"/api/v1/accueil/images/{a.id}?v={a.image_version}" if a.image_version else None
+        ),
+    }
+    if equipe:
+        vue |= {"visible": a.visible, "jusqu_au": a.jusqu_au, "revision": a.revision}
+    return vue
 
 
 def proposition_personnelle(p: Proposition) -> dict[str, Any]:

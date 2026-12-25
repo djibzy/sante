@@ -23,6 +23,7 @@ from sqlalchemy import (
     Identity,
     Index,
     Integer,
+    LargeBinary,
     MetaData,
     Numeric,
     SmallInteger,
@@ -46,6 +47,7 @@ from campagnes.referentiel import (
     Cycle,
     Ecriture,
     Genre,
+    GenreAffiche,
     GenreProposition,
     Gravite,
     Mode,
@@ -929,6 +931,32 @@ class LigneBudget(IdMixin, HorodatageMixin, Base):
     engage: Mapped[int] = mapped_column(BigInteger, nullable=False, default=0)
     paye: Mapped[int] = mapped_column(BigInteger, nullable=False, default=0)
     note: Mapped[str] = mapped_column(String(TEXTE), nullable=False, default="")
+    revision: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
+
+
+class Affiche(IdMixin, HorodatageMixin, Base):
+    """Une publication de la page d'accueil, lisible sans compte. Son image est choisie pour être
+    publique : elle vit ici, à part des fichiers déposés, qui n'ont jamais d'adresse publique."""
+
+    __tablename__ = "affiches"
+    __table_args__ = (
+        CheckConstraint(_dans("genre", GenreAffiche), name="genre_valide"),
+        CheckConstraint("jusqu_au IS NULL OR debut_le <= jusqu_au", name="dates_dans_l_ordre"),
+    )
+
+    genre: Mapped[str] = mapped_column(String(12), nullable=False)
+    titre: Mapped[str] = mapped_column(String(TEXTE), nullable=False)
+    texte: Mapped[str] = mapped_column(String(DESCRIPTION), nullable=False, default="")
+    lien: Mapped[str] = mapped_column(String(1500), nullable=False, default="")
+    libelle_lien: Mapped[str] = mapped_column(String(40), nullable=False, default="")
+    visible: Mapped[bool] = mapped_column(nullable=False, default=True)
+    debut_le: Mapped[date] = mapped_column(Date, nullable=False)
+    # Vide : reste à l'accueil jusqu'à ce qu'on la retire.
+    jusqu_au: Mapped[date | None] = mapped_column(Date)
+    # Réencodée en WebP, sans métadonnée ; lue seulement par la route qui la sert.
+    image: Mapped[bytes | None] = mapped_column(LargeBinary, deferred=True, deferred_raiseload=True)
+    # Change à chaque image : le navigateur peut garder l'ancienne adresse longtemps.
+    image_version: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
     revision: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
 
 

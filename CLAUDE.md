@@ -94,7 +94,8 @@ avec `COMPTES_TEST_DATABASE_URL`, `BOUTIQUE_TEST_DATABASE_URL`, `PRESTATIONS_TES
   sur le serveur, par rôle, par campagne (`campagnes.acces`) et par espace de travail (une nouvelle
   route s'ajoute à la table de `campagnes.droits`) ; une réponse d'API est une
   projection écrite à la main (`campagnes.vues`) ; un fichier déposé n'a jamais d'adresse
-  publique ; chaque action journalisée a son libellé (`referentiel.LIBELLES_JOURNAL`). Voir
+  publique (seule exception : les images de la page d'accueil, `routes/accueil.py`) ; le catalogue
+  public (`routes/catalogue.py`) ne donne ni lieu exact ni référent ; chaque action journalisée a son libellé (`referentiel.LIBELLES_JOURNAL`). Voir
   `docs/campagnes-reprise.md`.
 - **Professionnels** : la photo d'un diplôme ne se lit que par un `professionnels:moderateur` en
   propre ; l'ouverture est journalisée et validée en base avant l'envoi ; jamais dans un journal, un

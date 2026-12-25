@@ -39,7 +39,7 @@ async function valider() {
       <form @submit.prevent="valider">
         <div class="champ">
           <label for="nom">Prénom et nom</label>
-          <input id="nom" v-model="formulaire.nom" autocomplete="name" required minlength="2">
+          <input id="nom" v-model="formulaire.nom" autocomplete="name" placeholder="Awa Traoré" required minlength="2">
         </div>
         <div class="champ">
           <label for="telephone">Numéro de téléphone</label>
@@ -70,5 +70,6 @@ async function valider() {
 .formulaire { max-width: 460px; padding-top: 16px; }
 .formulaire .carte { padding: 24px; }
 .formulaire .image { width: calc(100% + 48px); height: 130px; aspect-ratio: auto; margin: -24px -24px 18px; border-radius: calc(var(--rayon) - 1px) calc(var(--rayon) - 1px) 0 0; }
-.bas { margin: 16px 0 0; text-align: center; }
+.bas { margin: 10px 0 0; font-size: 0.86rem; text-align: center; white-space: nowrap; }
+.bas a { display: inline-flex; align-items: center; min-height: 40px; }
 </style>

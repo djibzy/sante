@@ -713,6 +713,21 @@ class NaturePartenariat(StrEnum):
     AUTRE = "autre"
 
 
+class GenreAffiche(StrEnum):
+    """Ce que l'équipe pose sur la page d'accueil, lisible par tous."""
+
+    BANNIERE = "banniere"  # la grande image du haut
+    PUBLICATION = "publication"
+    PUBLICITE = "publicite"
+
+
+LIBELLES_AFFICHE = {
+    GenreAffiche.BANNIERE: "Grande image",
+    GenreAffiche.PUBLICATION: "Publication",
+    GenreAffiche.PUBLICITE: "Publicité",
+}
+
+
 class GenreProposition(StrEnum):
     """Ce qu'un partenaire propose depuis son espace."""
 
@@ -803,6 +818,10 @@ LIBELLES_JOURNAL = {
     "rappels.envoyes": "Rappels des missions envoyés par Telegram",
     "rappels.matin_envoyes": "Publications du jour annoncées par Telegram",
     "rappels.preuves_envoyes": "Preuves manquantes rappelées par Telegram",
+    "accueil.affiche_creee": "Publication ajoutée à l'accueil",
+    "accueil.affiche_modifiee": "Publication de l'accueil modifiée",
+    "accueil.affiche_image": "Image de l'accueil changée",
+    "accueil.affiche_supprimee": "Publication de l'accueil supprimée",
     "action.creee": "Action du plan créée",
     "action.modifiee": "Action du plan modifiée",
     "action.plan_type": "Plan type proposé",
@@ -935,6 +954,7 @@ FAMILLES_JOURNAL = {
     "notice": "Notice",
     "partenariat": "Partenariats",
     "proposition": "Propositions des partenaires",
+    "accueil": "Page d'accueil",
     "profil": "Fiches de bénévoles",
     "rapport": "Rapports",
     "rappels": "Rappels par Telegram",

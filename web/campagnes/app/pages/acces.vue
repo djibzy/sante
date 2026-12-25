@@ -465,7 +465,6 @@ const textesValides = computed(() => String(useRuntimeConfig().public.textesJuri
 
 <style scoped>
 .avant-ouverture { margin: 4px 0 0; padding-left: 1.2em; }
-h1 { font-size: 1.6rem; }
 .filtres { display: flex; flex-wrap: wrap; gap: 0 16px; align-items: end; }
 .filtres .champ { min-width: min(100%, 240px); }
 .filtres .boutons { margin-bottom: 14px; }

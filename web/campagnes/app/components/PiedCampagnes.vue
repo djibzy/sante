@@ -33,7 +33,7 @@ const liens = computed<Lien[]>(() => {
     choix = [{ nom: 'Espace partenaire', lien: '/partenaire' }, { nom: 'Bibliothèque', lien: '/bibliotheque' }]
   }
   else {
-    choix = [{ nom: 'Accueil', lien: '/' }, { nom: 'Vérifier une attestation', lien: '/verifier' }]
+    choix = [{ nom: 'Campagnes', lien: '/decouvrir' }, { nom: 'Missions', lien: '/missions' }, { nom: 'Vérifier une attestation', lien: '/verifier' }]
   }
   // L'écran déjà ouvert n'a pas besoin de son propre lien.
   return choix.filter(l => l.lien !== route.path && l.lien !== route.fullPath)

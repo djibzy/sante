@@ -213,7 +213,7 @@ quandPret(charger, ['benevole'])
 
 <style scoped>
 .etroit { max-width: 640px; }
-h1 { font-size: 1.7rem; margin: 0 0 12px; }
+h1 { margin: 0 0 12px; }
 h2 { font-size: 1.2rem; margin: 1.6rem 0 0.6rem; }
 .retour { margin: 0 0 8px; font-weight: 650; }
 .bloc { display: grid; gap: 10px; padding: 16px; margin: 0 0 14px; justify-items: start; }

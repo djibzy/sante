@@ -3,7 +3,7 @@
  * campagne (`--campagne`) sur les tenues et les banderoles, rien à télécharger. Ces textes SVG sont
  * les nôtres, jamais une donnée saisie : ils peuvent aller dans `v-html` (ImageScene).
  */
-export type Scene = 'stand' | 'causerie' | 'formation' | 'direct' | 'marche' | 'publier' | 'ensemble' | 'partenaire' | 'equipe' | 'fini'
+export type Scene = 'stand' | 'causerie' | 'formation' | 'direct' | 'creation' | 'marche' | 'publier' | 'ensemble' | 'partenaire' | 'equipe' | 'fini'
 
 const C = 'var(--campagne, var(--primaire))'
 const OR = '#e2a83c'
@@ -75,6 +75,11 @@ const SCENES: Record<Scene, string> = {
     + `<path d="M118 150l-24 58M118 150l24 58M118 150v58" stroke="${BANCO}" stroke-width="6" stroke-linecap="round"/>`
     + telephone(118, 92, `<circle cy="-4" r="17" fill="${C}"/><path d="M-5-13l15 9-15 9z" fill="#fff"/><rect x="-22" y="-54" width="24" height="12" rx="6" fill="#d02038"/><path d="M-18 40h36" stroke="#cbbba5" stroke-width="5" stroke-linecap="round"/>`, .95)
     + coeur(172, 58, 1.3) + coeur(186, 28, .9, OR) + coeur(64, 48, 1.1, OR) + bulle(344, 62, lignes),
+  creation: dedans
+    + `<rect x="118" y="26" width="164" height="104" rx="6" fill="${BANCO}"/><rect x="126" y="34" width="148" height="88" rx="3" fill="#fff"/><path d="M134 42h60v72h-60z" fill="${C}"/>${coeur(164, 80, 1.7, '#fff')}<path d="M206 52h58M206 66h44M206 80h52" stroke="#cbbba5" stroke-width="6" stroke-linecap="round"/><rect x="206" y="96" width="40" height="13" rx="6.5" fill="${OR}"/><path d="M200 130v22" stroke="${BANCO}" stroke-width="10"/>`
+    + personne(66, 206, { peau: 1, tete: 'foulard', bras: [[44, -92], [-20, -50]] })
+    + personne(334, 206, { peau: 2, habit: '#2f7fb0', tete: 'bonnet', foulard: '#fff', bras: [[-34, -78], [20, -52]] })
+    + `<path d="M60 152h280q8 0 8 8v10H52v-10q0-8 8-8z" fill="#a8713f"/><path d="M52 170h296v50H52z" fill="#8f5d32"/><path d="M146 140h34v12h-34z" fill="#fff"/><path d="M222 152v-16h20v16z" fill="${OR}"/><path d="M226 136l-3-16M232 136v-20M238 136l4-15" stroke="${C}" stroke-width="4" stroke-linecap="round"/><g transform="translate(288 120)"><rect x="-20" y="-13" width="40" height="28" rx="5" fill="${BANCO}"/><circle cy="1" r="9" fill="#fff"/><circle cy="1" r="5" fill="${C}"/></g>`,
   marche: dehors + maisons + arbre(368, 176, .8)
     + `<path d="M34 26q86 14 172 0v36q-86 14-172 0z" fill="${C}"/><path d="M60 46q58 7 116 0" stroke="#fff" stroke-width="7" stroke-linecap="round" fill="none"/>`
     + `<path d="M36 20v160M204 20v160" stroke="#7b5334" stroke-width="6" stroke-linecap="round"/>`
@@ -123,6 +128,8 @@ const MOTS: [RegExp, Scene][] = [
 export function sceneDeMission(titre: string, nature = ''): Scene {
   if (/formation/i.test(nature)) return 'formation'
   if (/direct/i.test(nature)) return 'direct'
+  if (/cr[ée]ation/i.test(nature)) return 'creation'
+  if (/publication/i.test(nature)) return 'publier'
   return MOTS.find(([mots]) => mots.test(titre))?.[1] ?? 'marche'
 }
 /** L'image d'une campagne, selon ce qu'elle fait : terrain, digital, ou les deux. */

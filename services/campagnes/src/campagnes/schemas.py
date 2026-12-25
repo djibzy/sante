@@ -20,6 +20,7 @@ from campagnes.referentiel import (
     Cycle,
     Disponibilite,
     Espace,
+    GenreAffiche,
     Gravite,
     Mode,
     ModeChoix,
@@ -832,6 +833,28 @@ class SuppressionDefinitive(Entree):
     """La référence de la campagne, retapée : c'est ce qui confirme une suppression sans retour."""
 
     confirmation: str = Field(max_length=40)
+
+
+def _lien_affiche(valeur: str) -> str:
+    """Une page de l'outil (« /missions ») ou une adresse https ; rien d'autre."""
+    if not valeur or re.fullmatch(r"/(?!/)[^\s\\]*", valeur):
+        return valeur
+    try:
+        return liens.lien_public(valeur)
+    except liens.LienInvalide as exc:
+        raise ValueError(str(exc)) from exc
+
+
+class AfficheEntree(Entree):
+    genre: GenreAffiche
+    titre: Titre
+    texte: Description = ""
+    lien: Annotated[Lien, AfterValidator(_lien_affiche)] = ""
+    libelle_lien: Annotated[str, StringConstraints(max_length=40), AfterValidator(_propre)] = ""
+    visible: bool = True
+    debut_le: date | None = None
+    jusqu_au: date | None = None
+    revision_attendue: Revision | None = None
 
 
 class ParticipationEntree(Entree):

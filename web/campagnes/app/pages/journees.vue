@@ -183,7 +183,6 @@ quandPret(() => charger(), COORDINATION, ['cadrage', 'publications', 'benevoles'
 </template>
 
 <style scoped>
-h1 { font-size: 1.6rem; }
 .prochaines { list-style: none; margin: 0 0 20px; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 14px; }
 .prochaine { width: 100%; height: 100%; text-align: left; display: flex; flex-direction: column; gap: 8px; padding: 16px; font: inherit; color: inherit; cursor: pointer; border: 1px solid var(--bordure); }
 .prochaine:hover { border-color: var(--primaire); }

@@ -61,6 +61,11 @@ RESERVEES = {
     "POST /espace-partenaire/participations",
     "POST /espace-partenaire/campagnes",
     "POST /espace-partenaire/propositions/{proposition_id}/retrait",
+    "GET /admin/affiches",
+    "POST /admin/affiches",
+    "PATCH /admin/affiches/{affiche_id}",
+    "PUT /admin/affiches/{affiche_id}/image",
+    "DELETE /admin/affiches/{affiche_id}",
     "GET /admin/propositions",
     "POST /admin/propositions/{proposition_id}/reponse",
 }

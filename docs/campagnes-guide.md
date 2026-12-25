@@ -204,6 +204,32 @@ partenaire est fermé, le bandeau le dit : le vrai bénévole ou partenaire ne l
 **Mot de passe oublié.** Avec un compte SMS, la personne reçoit un code. Sans, l'exploitant du
 serveur lui lit un code de secours (`docs/exploitation.md`) : elle choisit « J'ai déjà un code ».
 
+### Les catalogues, la page d'accueil et les propositions
+
+**Deux catalogues, lisibles sans compte.** « Campagnes » (`/decouvrir`) montre les campagnes dont les
+inscriptions sont ouvertes ; chacune range ses missions. « Missions » (`/missions`) les montre toutes,
+avec une recherche et des filtres (disponibilité, sur le terrain ou en ligne, type, campagne, commune).
+Cinq types, toujours de la même couleur :
+
+| Famille | Types |
+|---|---|
+| Sur le terrain | Action de terrain, formation |
+| En ligne | Création de contenu, publication, direct |
+
+Une activité entre au catalogue quand elle a un nombre dans **Bénévoles cherchés** (Bénévoles →
+Activités) ; une publication, quand sa journée est lancée. Sans compte, on lit la commune, jamais le
+lieu exact ni le nom du référent. Un bénévole déjà accepté qui s'inscrit à une mission d'une autre
+campagne ouverte la rejoint aussitôt ; une personne sans espace passe par la demande.
+
+**Ce que proposent les partenaires.** Depuis une mission, un partenaire propose d'y prendre part ;
+depuis son espace, il propose sa campagne de sensibilisation. Rien ne s'ouvre sans la réponse du
+propriétaire, dans **Mon espace → Propositions des partenaires** : une participation acceptée devient un
+partenariat promis, une campagne acceptée s'ouvre en brouillon.
+
+**La page d'accueil** se compose dans **Mon espace → Page d'accueil** (propriétaire) : la grande image
+du haut, les publications, les publicités (toujours marquées « Publicité »), avec image, lien et dates.
+Tout y est public.
+
 ## 5. Pendant la campagne
 
 **Cinq espaces.** Une campagne est rangée par métier. Chacun n'ouvre que ses espaces : ce qui ne le
@@ -319,7 +345,7 @@ santé). Seuls le propriétaire et la direction le lisent, dans **Bénévoles �
 campagne : le référent du bénévole peut être concerné. Répondez, puis clôturez : la personne lit
 la réponse dans son espace. Ce n'est pas un numéro d'urgence, et l'écran le dit.
 
-**Rappels dans l'application et alarme.** « Aujourd'hui » montre au bénévole
+**Rappels dans l'application et alarme.** « Mes missions » montre au bénévole
 ce qu'il a à faire : ses missions d'aujourd'hui et de demain, les publications du jour prêtes (ou
 l'heure à laquelle elles ouvriront), les preuves qu'il lui reste à envoyer. Ce sont les mêmes
 rappels que le bot Telegram, calculés à l'ouverture : rien n'est envoyé ni gardé. Sur chaque
@@ -458,7 +484,7 @@ se complètent encore, jusqu'à l'**archivage**, qui fige tout.
 attestations » : le logo (une image déposée, ou les initiales de la campagne), la couleur (une
 teinte assez foncée pour qu'un texte blanc se lise dessus), le slogan ou le mot-dièse, et la
 fonction et le nom de la personne qui signe les attestations. Ils apparaissent en tête des pages
-de la campagne, sur l'écran « Aujourd'hui » des bénévoles, dans l'espace partenaire, sur la page
+de la campagne, sur l'écran « Mes missions » des bénévoles, dans l'espace partenaire, sur la page
 de demande d'espace et sur les attestations. « Voir une attestation d'exemple » télécharge un
 aperçu sans valeur.
 
