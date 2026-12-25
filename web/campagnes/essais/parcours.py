@@ -113,6 +113,12 @@ class Controle:
         largeur = page.viewport_size["width"] if page.viewport_size else 390
         if page.evaluate("document.documentElement.scrollWidth") > largeur + 1:
             self.erreurs.append(f"{etape} : la page déborde de l'écran")
+        # Chaque écran finit par un petit pied de page : deux lignes sur un téléphone.
+        pied = page.locator("footer.pied")
+        if pied.count() != 1:
+            self.erreurs.append(f"{etape} : pas de pied de page")
+        elif (pied.bounding_box() or {"height": 0})["height"] > 120:
+            self.erreurs.append(f"{etape} : le pied de page est trop haut")
         if CAPTURES:
             self.captures += 1
             nom = re.sub(r"[^a-z0-9]+", "-", etape.lower()).strip("-")
@@ -1350,6 +1356,8 @@ def main() -> int:
         expect(oumar.get_by_text("Affiches et dépliants").first).to_be_visible()
         expect(oumar.get_by_role("link", name=re.compile("Tous les espaces"))).to_have_count(0)
         controle.verifier(oumar, "espace du trésorier")
+        # Le pied de page suit la personne : le trésorier n'y voit pas les espaces des autres.
+        expect(oumar.get_by_role("navigation", name="Raccourcis")).to_have_count(0)
         for chemin in (
             f"{base}/benevoles",
             f"{base}/cadrage?voir=textes",
@@ -1370,6 +1378,8 @@ def main() -> int:
         controle.verifier(proprio, "vue d'ensemble")
         portes.nth(2).click()
         proprio.wait_for_url(f"{ADRESSE}{base}/benevoles")
+        raccourcis = proprio.get_by_role("navigation", name="Raccourcis").get_by_role("link")
+        expect(raccourcis).to_have_text(["Cadrage", "Publications", "Budget", "Résultats"])
         proprio.get_by_role("link", name="← Tous les espaces").click()
         proprio.wait_for_url(f"{ADRESSE}{base}")
         for ancienne, nouvelle in (

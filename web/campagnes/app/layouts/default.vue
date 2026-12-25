@@ -56,12 +56,7 @@ watch(() => route.fullPath, () => {
     <main>
       <slot />
     </main>
-    <ChartePied nom="Yasal Campagnes" ici="campagnes" sombre>
-      <p>
-        Aucune donnée de santé n'est demandée ni gardée, pour personne.
-        <NuxtLink to="/confidentialite">Ce que l'outil garde sur vous</NuxtLink>.
-      </p>
-    </ChartePied>
+    <PiedCampagnes />
     <BarreOnglets />
   </div>
 </template>
@@ -82,13 +77,6 @@ main { flex: 1; padding: 24px 0 8px; }
 .menu-plus a { min-height: 44px; display: flex; align-items: center; }
 .liens a:hover { background: var(--primaire-clair); color: var(--primaire-fonce); }
 .liens a.router-link-active { color: var(--primaire-fonce); text-decoration: underline dashed var(--or-du-mali) 2px; text-underline-offset: 8px; }
-/* Pied de page : banco, bordure bogolan, liens en or clair (8,6:1). */
-.page .pied {
-  --texte: var(--coton); --texte-doux: #cfc5b6; --bordure: #3a342e;
-  --primaire: var(--or-clair); --primaire-fonce: var(--or-clair); --primaire-clair: #2e2924;
-  padding-top: 22px; border-top: 0; background: var(--banco); color: var(--coton);
-}
-.page .pied::before { content: ''; display: block; height: 14px; max-width: 1088px; margin: 0 auto 2rem; background: var(--motif-bogolan) repeat-x left center; }
 .lien-messages { display: inline-flex; align-items: center; gap: 6px; }
 .pastille-messages { min-width: 20px; height: 20px; padding: 0 6px; border-radius: 10px; background: var(--accent); color: #fff; font-size: 0.75rem; font-weight: 700; line-height: 20px; text-align: center; }
 /* Sur un téléphone, l'en-tête et ses liens tiennent sur plusieurs lignes : il défile avec la
