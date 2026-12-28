@@ -2,7 +2,6 @@
 const config = useRuntimeConfig()
 const { utilisateur } = useSession()
 const { autorise } = useEquipe()
-const annee = new Date().getFullYear()
 </script>
 
 <template>
@@ -18,15 +17,13 @@ const annee = new Date().getFullYear()
       </div>
     </header>
     <main><slot /></main>
-    <!-- Pas ChartePied, qui présente une marque : l'annuaire est Yasal Santé elle-même. -->
     <footer class="pied">
       <div class="conteneur">
-        <img src="/marque/yasal-sante-blanc.png" alt="Yasal Santé" width="108" height="32">
         <p><strong>L'annuaire des centres de santé</strong> de Bamako.</p>
         <p>Ordre alphabétique, sans note ni place payante. Les mots que vous tapez et votre position ne sont pas enregistrés ; nous comptons seulement les besoins cherchés, sans savoir par qui.</p>
         <CharteOutils ici="annuaire" />
         <p v-if="!utilisateur"><NuxtLink to="/equipe">Espace de l'équipe</NuxtLink></p>
-        <p>© {{ annee }} Yasal Santé</p>
+        <CharteSignature nom="Annuaire" />
       </div>
     </footer>
   </div>
@@ -37,10 +34,10 @@ const annee = new Date().getFullYear()
 main { flex: 1; }
 .barre { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 20px; min-height: 68px; padding-block: 8px; }
 .logo { margin-right: auto; }
-nav { display: flex; gap: 6px; }
-nav a { padding: 10px 8px; color: var(--texte); font-weight: 650; text-decoration: none; }
-nav a:hover, nav a.router-link-active { text-decoration: underline; text-underline-offset: 6px; }
-.pied { padding: 2rem 0 2.5rem; background: var(--banco); color: #cfc5b6; font-size: 0.95rem; }
+.entete nav { display: flex; gap: 6px; }
+.entete nav a { padding: 10px 8px; color: var(--texte); font-weight: 650; text-decoration: none; }
+.entete nav a:hover, .entete nav a.router-link-active { text-decoration: underline; text-underline-offset: 6px; }
+.pied { padding: 2rem 0 1rem; background: var(--banco); color: #cfc5b6; font-size: 0.95rem; }
 .pied p { margin: 0.5em 0 0; }
 .pied strong { color: var(--coton); }
 .pied a { color: var(--or-clair); }

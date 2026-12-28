@@ -96,7 +96,7 @@ onMounted(async () => {
 </script>
 
 <template>
-  <div>
+  <div class="page">
     <CharteBandeauEssai />
     <EnTete />
     <main class="conteneur ecran">
@@ -166,10 +166,13 @@ onMounted(async () => {
         </form>
       </section>
     </main>
+    <PiedAccueil />
   </div>
 </template>
 
 <style scoped>
+.page { min-height: 100vh; display: flex; flex-direction: column; }
+main { flex: 1; }
 .ecran { max-width: 720px; padding-block: 28px 64px; }
 h1 { font-size: 1.9rem; }
 h2 { font-size: 1.5rem; }
