@@ -3,7 +3,7 @@ useSeoMeta({ title: 'Politique de confidentialité', description: 'Les données 
 </script>
 
 <template>
-  <PageJuridique titre="Politique de confidentialité" mise-a-jour="24 décembre 2026">
+  <PageJuridique titre="Politique de confidentialité" mise-a-jour="29 décembre 2026">
     <p>
       Bibou est une boutique de Yasal Santé. Cette page dit quelles données nous recueillons,
       pourquoi, avec qui nous les partageons, combien de temps nous les gardons et comment
@@ -36,6 +36,7 @@ useSeoMeta({ title: 'Politique de confidentialité', description: 'Les données 
         <tr><td>Parrainage : votre code, les commandes passées avec lui</td><td>Donner la réduction promise à chacun</td></tr>
         <tr><td>Paiements : montant, moyen, référence de la transaction</td><td>Suivre ce qui est payé et ce qui reste dû</td></tr>
         <tr><td>Avis : note, texte, prénom et initiale du nom</td><td>Aider les autres clients, après relecture</td></tr>
+        <tr><td>Message laissé dans « Écrire à l'équipe » : votre nom, votre message, votre téléphone (facultatif)</td><td>Vous répondre sur le site, ou vous rappeler si vous le demandez</td></tr>
         <tr><td>Adresse IP, dans le journal de sécurité</td><td>Détecter les abus et les intrusions</td></tr>
       </tbody>
     </table>
@@ -64,6 +65,7 @@ useSeoMeta({ title: 'Politique de confidentialité', description: 'Les données 
       <li>Commandes sans suite (annulées, devis refusés) : anonymisées 3 ans après la dernière modification.</li>
       <li>SMS envoyés : effacés après 3 ans.</li>
       <li>Messages et images échangés avec la boutique sur une commande ou un devis : effacés 3 ans après la fin du dossier (sauf les propositions acceptées, gardées avec la commande). N'y écrivez aucune information de santé.</li>
+      <li>Messages laissés dans « Écrire à l'équipe » : effacés 90 jours après le dernier échange, ou dès que vous effacez la conversation. N'y écrivez aucune information de santé.</li>
       <li>Avis refusés : effacés 30 jours après la décision.</li>
       <li>Photo jointe à une demande de tenue : effacée 30 jours après notre réponse, et au plus tard six mois après l'envoi.</li>
       <li>Appareils connectés : leur nom (« Chrome sur Android ») et leur dernière visite, visibles dans « Mon compte », effacés avec la session.</li>
@@ -79,7 +81,7 @@ useSeoMeta({ title: 'Politique de confidentialité', description: 'Les données 
     </p>
     <p>
       Un seul cookie, réservé à votre connexion (illisible par les pages du site). Le panier, la carte d'un cadeau, les
-      favoris, les liens de suivi et le catalogue enregistré pour le mode hors ligne restent dans
+      favoris, les liens de suivi, la clé de votre conversation avec l'équipe et le catalogue enregistré pour le mode hors ligne restent dans
       la mémoire de votre navigateur ; vous pouvez les effacer à tout moment depuis ses réglages.
       Aucun cookie publicitaire ni de mesure d'audience. Si vous avez un compte, vos favoris y sont aussi
       gardés, pour vous suivre d'un appareil à l'autre.
