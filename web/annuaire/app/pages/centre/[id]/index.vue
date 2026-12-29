@@ -17,6 +17,7 @@ useSeoMeta({
 })
 const jour = rangDuJour()
 const itineraire = lienItineraire(centre)
+const carteOuverte = useCarteOuverte()
 
 const { compterPassage } = usePassages()
 onMounted(() => compterPassage('page', 'fiche'))
@@ -61,7 +62,7 @@ async function signaler() {
         <ul class="services"><li v-for="s in centre.services" :key="s">{{ nomService(s) }}</li></ul>
         <h2>Comment y aller</h2>
         <p>{{ centre.repere ? `${centre.repere}. ` : '' }}{{ lieu }}.</p>
-        <div v-if="itineraire" class="plan">
+        <div v-if="carteOuverte && itineraire" class="plan">
           <LazyCarteBamako :centres="[centre]" petite />
           <a :href="itineraire" class="bouton" target="_blank" rel="noopener">Y aller avec Maps</a>
         </div>

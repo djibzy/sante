@@ -44,6 +44,10 @@ l'équipe montre ce compte.
 
 ## La carte et l'itinéraire
 
+**Éteinte par défaut**, à la demande du fondateur (29 décembre 2026) : le public garde l'annuaire d'avant, sans
+bouton « Carte », ni plan, ni itinéraire dans la liste. Pour l'allumer : `CARTE_ANNUAIRE=true` dans
+`infra/.env`, puis `sudo bash infra/installer.sh`. L'équipe place ses centres dans les deux cas.
+
 - **Carte** (`/?vue=carte`) : le même résultat que la liste, avec les mêmes filtres. Des centres trop
   proches se regroupent sous un nombre ; toucher un repère montre le centre, « Itinéraire » et « Appeler ».
 - **Itinéraire**, dans la liste, sur la carte et sur la fiche : un lien vers Google Maps, qui s'ouvre

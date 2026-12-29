@@ -17,6 +17,8 @@ export default defineNuxtConfig({
       siteEssai: '',
       // « true » : ouvre le guide des symptômes, s'il est relu (voir useGuideSymptomes).
       guideSymptomes: '',
+      // « true » : montre la carte au public (voir useCarteOuverte).
+      carteAnnuaire: '',
       apiAnnuaire: 'http://localhost:8008',
       apiComptes: 'http://localhost:8001',
       siteAccueil: 'http://localhost:3006',

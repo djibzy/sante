@@ -7,7 +7,9 @@ n'écrit aucune erreur dans la console et tient sur un téléphone.
 Les services Comptes et Annuaire, l'interface et deux comptes de l'équipe doivent exister (voir
 .github/workflows/ci.yml).
 
-    python essais/parcours.py        # ANNUAIRE_ADRESSE=http://localhost:3007 par défaut
+    python essais/parcours.py
+        ANNUAIRE_ADRESSE    : http://localhost:3007, lancé avec NUXT_PUBLIC_CARTE_ANNUAIRE=true
+        ANNUAIRE_SANS_CARTE : http://localhost:3017, le même site sans ce réglage
 """
 
 import csv
@@ -22,6 +24,7 @@ from urllib.parse import urlsplit
 from playwright.sync_api import Browser, Page, expect, sync_playwright
 
 ADRESSE = os.environ.get("ANNUAIRE_ADRESSE", "http://localhost:3007")
+SANS_CARTE = os.environ.get("ANNUAIRE_SANS_CARTE", "http://localhost:3017")  # carte éteinte
 GESTION = os.environ.get("ANNUAIRE_GESTION_TELEPHONE", "70 00 00 50")
 VERIFICATRICE = os.environ.get("ANNUAIRE_VERIFICATRICE_TELEPHONE", "70 00 00 51")
 MOT_DE_PASSE = os.environ.get("ANNUAIRE_MOT_DE_PASSE", "annuaire-equipe-2026")
@@ -244,6 +247,21 @@ def parcours(controle: Controle) -> None:
     choisi.get_by_role("button", name="Fermer").click()
     public.get_by_role("button", name="Carte", exact=True).click()
     expect(public.locator(".carte-bamako .cadre")).to_have_count(0)
+
+    controle.etape = "carte éteinte"
+    sans_carte = controle.page()
+    sans_carte.goto(f"{SANS_CARTE}/?vue=carte", wait_until="networkidle")
+    fiche = sans_carte.get_by_role("link", name=nom, exact=True)
+    expect(fiche).to_be_visible()
+    expect(sans_carte.get_by_role("button", name="Carte", exact=True)).to_have_count(0)
+    expect(sans_carte.get_by_role("link", name=f"Itinéraire, {nom}")).to_have_count(0)
+    expect(sans_carte.locator(".carte-bamako")).to_have_count(0)
+    fiche.click()
+    sans_carte.wait_for_url("**/centre/**")
+    expect(sans_carte.get_by_role("link", name="Itinéraire", exact=True)).to_be_visible()
+    expect(sans_carte.get_by_role("link", name="Y aller avec Maps")).to_have_count(0)
+    expect(sans_carte.locator(".carte-bamako")).to_have_count(0)
+    sans_carte.context.close()
 
     controle.etape = "fiche"
     public.get_by_role("link", name=nom, exact=True).click()

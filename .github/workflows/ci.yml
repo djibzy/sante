@@ -204,7 +204,7 @@ jobs:
           (cd web/professionnels && PORT=3004 nohup node .output/server/index.mjs > ../../web-professionnels.log 2>&1 &)
           (cd web/marche && PORT=3005 nohup node .output/server/index.mjs > ../../web-marche.log 2>&1 &)
           (cd web/accueil && PORT=3006 NUXT_PUBLIC_TELEGRAM_BOT=EssaiBot nohup node .output/server/index.mjs > ../../web-accueil.log 2>&1 &)
-          (cd web/annuaire && PORT=3007 nohup node .output/server/index.mjs > ../../web-annuaire.log 2>&1 &)
+          (cd web/annuaire && PORT=3007 NUXT_PUBLIC_CARTE_ANNUAIRE=true nohup node .output/server/index.mjs > ../../web-annuaire.log 2>&1 &)
           for _ in $(seq 60); do
             curl -sf localhost:8001/sante > /dev/null && curl -sf localhost:8002/sante > /dev/null \
               && curl -sf localhost:8003/sante > /dev/null && curl -sf localhost:8004/sante > /dev/null \
@@ -291,13 +291,15 @@ jobs:
       - name: Espace de gestion (accord avant mise en ligne, tâches, droits de chacun)
         run: uv run --with playwright==1.49.1 python web/accueil/essais/gestion.py
       - name: Annuaire de bout en bout (ajout, vérification, recherche, erreur signalée)
-        run: uv run --with playwright==1.49.1 python web/annuaire/essais/parcours.py
-      - name: Guide des symptômes (règles, éteint par défaut, allumé sur un site d'essai)
         run: |
-          (cd web/annuaire && npm run essais)
+          # Second site : guide allumé, carte éteinte (l'inverse du premier).
           (cd web/annuaire && PORT=3017 NUXT_PUBLIC_GUIDE_SYMPTOMES=true NUXT_PUBLIC_SITE_ESSAI=true \
             nohup node .output/server/index.mjs > ../../web-guide.log 2>&1 &)
           for _ in $(seq 30); do curl -sf localhost:3017/ > /dev/null && break; sleep 1; done
+          uv run --with playwright==1.49.1 python web/annuaire/essais/parcours.py
+      - name: Guide des symptômes (règles, éteint par défaut, allumé sur un site d'essai)
+        run: |
+          (cd web/annuaire && npm run essais)
           uv run --with playwright==1.49.1 python web/annuaire/essais/symptomes.py
       - name: Partage des pages publiques et aperçu des liens
         run: uv run --with playwright==1.49.1 python essais/partage.py

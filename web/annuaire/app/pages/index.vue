@@ -10,6 +10,7 @@ useSeoMeta({
 const route = useRoute()
 const config = useRuntimeConfig()
 const guide = useGuideSymptomes()
+const carteOuverte = useCarteOuverte()
 const { appeler } = useApiAnnuaire()
 const { referentiel, panne, nomType, nomCommune, nomService } = await useReferentiel()
 
@@ -36,7 +37,7 @@ const commune = ref(filtres.value.commune)
 watch(filtres, (f) => { texte.value = f.q; commune.value = f.commune })
 
 // La carte est une autre façon de voir le même résultat : elle ne part pas à l'API.
-const carte = computed(() => route.query.vue === 'carte')
+const carte = computed(() => carteOuverte && route.query.vue === 'carte')
 
 /** Un autre filtre ramène à la première page. */
 const aller = (change: Record<string, string>) =>
@@ -149,7 +150,7 @@ const inscrire = computed(() => {
         <p v-if="nuit" class="alerte alerte-info">Voici les centres ouverts la nuit d'après leurs horaires. Le tour de garde des pharmacies change chaque semaine : appelez avant de vous déplacer.</p>
         <div class="filtres" role="group" aria-label="Filtrer">
           <button type="button" :aria-pressed="!!position" :disabled="positionCherchee" @click="position ? oublier() : demander()">{{ positionCherchee ? 'Recherche…' : 'Près de moi' }}</button>
-          <button type="button" :aria-pressed="carte" @click="aller({ vue: carte ? '' : 'carte' })">Carte</button>
+          <button v-if="carteOuverte" type="button" :aria-pressed="carte" @click="aller({ vue: carte ? '' : 'carte' })">Carte</button>
           <button type="button" :aria-pressed="!!filtres.toujours_ouvert" @click="basculer('toujours_ouvert', 'true')">Ouvert 24 h/24</button>
           <button v-for="t in referentiel.types.filter(x => x.nombre || x.code === filtres.type)" :key="t.code" type="button" :aria-pressed="filtres.type === t.code" @click="basculer('type', t.code)">{{ t.nom }}</button>
           <NuxtLink v-if="filtre" to="/#resultats" class="effacer">Tout voir</NuxtLink>

@@ -2,7 +2,8 @@
 import type { Centre } from '~/types/annuaire'
 
 const props = defineProps<{ centre: Centre, type: string, commune: string, services: string, distance?: number | null }>()
-const itineraire = computed(() => lienItineraire(props.centre))
+const carteOuverte = useCarteOuverte()
+const itineraire = computed(() => (carteOuverte ? lienItineraire(props.centre) : ''))
 const aujourdhui = computed(() => props.centre.horaires[rangDuJour()])
 </script>
 
