@@ -52,13 +52,25 @@ couleur et son logo (le Relais Rouge reste rouge).
 Deux motifs : le « fil de couture » (ligne pointillée sous l'en-tête, rappel de la broderie) et
 une bordure bogolan en haut du pied de page.
 
+### Images de Yasal Campagnes
+
+Les images sont dessinées dans le code (`web/campagnes/app/utils/scenes.ts`, affichées par
+`ImageScene`) : dix scènes dans un même style plat, sur les tons du thème, sans fichier à télécharger.
+La couleur de la campagne habille les volontaires, les banderoles et les cœurs. Une mission de terrain
+prend sa scène selon sa nature, puis les mots de son titre (stand, causerie, formation, direct). Une
+image est un décor : tout ce qu'elle montre est aussi écrit. Les personnes n'y portent aucun signe de
+maladie ni de statut.
+
 ## Règles
 
 - Le logo garde ses proportions et un espace libre autour de lui au moins égal à la hauteur de
   la lettre « o ».
 - Pas d'ombre, de contour ni de déformation ; pas de logo bleu sur fond vert ou rouge.
-- Comme « from Meta » : le logo de Bibou paraît seul dans l'en-tête. La mention « par Yasal Santé »
-  se met discrètement tout en bas du pied de page du site, sur les devis et sur les factures.
+- Comme « from Meta » : le logo de Bibou paraît seul dans l'en-tête. La dernière ligne du pied de page
+  de chaque site porte le logo, « Bibou by Yasal » (de même « Formation by Yasal »…) et le copyright :
+  `CharteSignature`, dans la charte. Le nom et « Yasal » sont des liens, comme les autres outils au-dessus.
+  Le pied de page touche le bas de l'écran, même quand la page est courte. Les devis et les factures
+  gardent « une marque de Yasal Santé ».
 - Le texte reste en police du système (aucun téléchargement : forfaits data coûteux). Seule
   exception : les titres de Bibou, de Campagnes et des prestations en Fraunces 600, un seul fichier de 35 Ko,
   latin, servi par chaque site (`public/polices/`, licence OFL jointe), avec Georgia en secours.

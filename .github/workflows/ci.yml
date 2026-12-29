@@ -273,6 +273,8 @@ jobs:
         run: uv run --with playwright==1.49.1 python web/accueil/essais/parcours.py
       - name: Annuaire de bout en bout (ajout, vérification, recherche, erreur signalée)
         run: uv run --with playwright==1.49.1 python web/annuaire/essais/parcours.py
+      - name: Page introuvable et petit téléphone, sur les huit sites
+        run: uv run --with playwright==1.49.1 python essais/pages_introuvables.py
       - name: Journaux des services
         if: failure()
         run: >-
@@ -437,7 +439,8 @@ jobs:
   audit:
     name: Audit des dépendances (vulnérabilités connues)
     runs-on: ubuntu-24.04
-    # Informatif : une alerte ne bloque pas la mise en production, mais doit être lue.
+    # Informatif : une alerte ne bloque pas la mise en production, mais doit être lue. Chaque audit
+    # tourne même si le précédent échoue : sinon une alerte Python cacherait celles des interfaces.
     continue-on-error: true
     steps:
       - uses: actions/checkout@v4
@@ -445,29 +448,38 @@ jobs:
       - name: Python
         run: uv export --frozen --no-dev --no-emit-workspace --format requirements-txt > exigences.txt && uvx pip-audit -r exigences.txt
       - uses: actions/setup-node@v4
+        if: ${{ !cancelled() }}
         with:
           node-version: 22
       - name: Interface de la boutique
+        if: ${{ !cancelled() }}
         working-directory: web/boutique
         run: npm audit --omit=dev --audit-level=high
       - name: Interface des prestations
+        if: ${{ !cancelled() }}
         working-directory: web/prestations
         run: npm audit --omit=dev --audit-level=high
       - name: Interface de Campagnes
+        if: ${{ !cancelled() }}
         working-directory: web/campagnes
         run: npm audit --omit=dev --audit-level=high
       - name: Interface de Formation
+        if: ${{ !cancelled() }}
         working-directory: web/formation
         run: npm audit --omit=dev --audit-level=high
       - name: Interface des Professionnels
+        if: ${{ !cancelled() }}
         working-directory: web/professionnels
         run: npm audit --omit=dev --audit-level=high
       - name: Interface du marché
+        if: ${{ !cancelled() }}
         working-directory: web/marche
         run: npm audit --omit=dev --audit-level=high
       - name: Interface de l'accueil
+        if: ${{ !cancelled() }}
         working-directory: web/accueil
         run: npm audit --omit=dev --audit-level=high
       - name: Interface de l'annuaire
+        if: ${{ !cancelled() }}
         working-directory: web/annuaire
         run: npm audit --omit=dev --audit-level=high

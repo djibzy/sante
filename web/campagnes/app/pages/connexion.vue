@@ -37,10 +37,11 @@ async function valider() {
 <template>
   <section class="conteneur formulaire">
     <div class="carte">
+      <ImageScene scene="ensemble" class="image" />
       <h1>Se connecter</h1>
-      <p class="aide">Votre compte Yasal : le même numéro et le même mot de passe que sur Bibou.</p>
+      <p class="aide">Le même compte que sur Bibou.</p>
       <p v-if="inactivite" class="alerte alerte-info" role="status">
-        Votre session a été fermée après 15 minutes sans activité. Reconnectez-vous : vous reviendrez où vous étiez.
+        Session fermée après 15 minutes sans activité. Reconnectez-vous pour reprendre.
       </p>
       <div v-if="erreur" class="alerte alerte-erreur" role="alert">{{ erreur }}</div>
       <form @submit.prevent="valider">
@@ -66,5 +67,9 @@ async function valider() {
 <style scoped>
 .formulaire { max-width: 460px; padding-top: 16px; }
 .formulaire .carte { padding: 24px; }
-.bas { margin: 14px 0 0; text-align: center; }
+.formulaire .image { width: calc(100% + 48px); height: 130px; aspect-ratio: auto; margin: -24px -24px 18px; border-radius: calc(var(--rayon) - 1px) calc(var(--rayon) - 1px) 0 0; }
+.bas { margin: 0; font-size: 0.86rem; text-align: center; white-space: nowrap; }
+.bas a { display: inline-flex; align-items: center; min-height: 40px; }
+.bas:first-of-type { margin-top: 10px; }
+.formulaire h1 { font-size: 1.3rem; }
 </style>

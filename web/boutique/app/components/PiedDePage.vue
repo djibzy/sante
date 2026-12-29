@@ -1,6 +1,6 @@
 <script setup lang="ts">
-// Pied de page de Bibou : le logo à gauche, quatre colonnes de liens sous leur titre, un trait,
-// puis la ligne du bas (informations légales, plan du site) avec « par Yasal Santé » à droite.
+// Pied de page de Bibou : la boutique en une phrase, quatre colonnes de liens sous leur titre, les
+// informations légales, puis tout en bas le logo « by Yasal » et le copyright.
 // Le site n'existe qu'en français : pas de choix de langue.
 const config = useRuntimeConfig()
 const { numero: numeroWhatsapp } = await useWhatsapp()
@@ -8,7 +8,6 @@ const { coordonnees } = await useReglagesBoutique()
 // Mini-app Telegram : la vente seulement, sans les liens de l'équipe ni des autres services.
 const { actif: miniApp } = useMiniApp()
 const whatsapp = computed(() => numeroWhatsapp.value ? `https://wa.me/${numeroWhatsapp.value}` : null)
-const annee = new Date().getFullYear()
 </script>
 
 <template>
@@ -16,9 +15,6 @@ const annee = new Date().getFullYear()
     <div class="conteneur">
       <div class="haut-pied">
         <div class="marque-pied">
-          <NuxtLink to="/" aria-label="Bibou, accueil de la boutique">
-            <img src="/marque/bibou-blanc.png" alt="Bibou" width="115" height="44" class="logo-pied">
-          </NuxtLink>
           <p class="aide-pied">Tenues médicales brodées à Bamako, kits et papeterie pour les soignants et les structures de santé.</p>
           <a v-if="whatsapp" :href="whatsapp" target="_blank" rel="noopener" class="bouton bouton-sourire whatsapp-pied">Écrire sur WhatsApp</a>
           <LiensReseaux />
@@ -74,8 +70,8 @@ const annee = new Date().getFullYear()
           <NuxtLink to="/plan-du-site">Plan du site</NuxtLink>
           <NuxtLink v-if="!miniApp" to="/gestion">Espace de l'équipe</NuxtLink>
         </nav>
-        <p class="signature-pied">© {{ annee }} Bibou, par <strong>Yasal Santé</strong></p>
       </div>
+      <CharteSignature nom="Bibou" logo="/marque/bibou-blanc.png" :sans-lien-yasal="miniApp" />
     </div>
   </footer>
 </template>
@@ -85,7 +81,7 @@ const annee = new Date().getFullYear()
 .pied-bibou {
   --texte: var(--coton); --texte-doux: #cfc5b6; --bordure: #4a433c;
   --primaire: var(--or-clair); --primaire-fonce: var(--or-clair); --primaire-clair: #2e2924;
-  margin-top: 3rem; padding: 22px 0 2.5rem; background: var(--banco); color: var(--coton);
+  margin-top: 3rem; padding: 22px 0 1rem; background: var(--banco); color: var(--coton);
 }
 .pied-bibou::before {
   content: ''; display: block; height: 14px; max-width: 1088px; margin: 0 auto 2rem;
@@ -94,7 +90,6 @@ const annee = new Date().getFullYear()
 .haut-pied { display: grid; gap: 28px; }
 @media (min-width: 900px) { .haut-pied { grid-template-columns: 240px 1fr; gap: 48px; } }
 .marque-pied { display: grid; gap: 10px; align-content: start; justify-items: start; }
-.logo-pied { height: 44px; width: auto; }
 .aide-pied { margin: 0; color: var(--texte-doux); font-size: 0.92rem; }
 .pied-bibou .whatsapp-pied { min-height: 42px; color: var(--banco); text-decoration: none; }
 .pied-bibou .whatsapp-pied:hover { color: var(--banco); text-decoration: none; }
@@ -112,6 +107,4 @@ const annee = new Date().getFullYear()
 .liens-legaux { display: flex; flex-wrap: wrap; gap: 8px 20px; }
 .liens-legaux a { color: var(--texte); text-decoration: none; }
 .liens-legaux a:hover { color: var(--primaire); text-decoration: underline; }
-.signature-pied { margin: 0; color: var(--texte-doux); font-size: 0.88rem; }
-.signature-pied strong { color: var(--texte); }
 </style>

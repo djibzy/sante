@@ -145,10 +145,10 @@ function envoyer() {
           <option value="partenaire">Partenaire</option>
         </select>
         <span class="aide">
-          <template v-if="fiche.role === 'benevole'">Voit sa fiche et ses missions, rien d'autre.</template>
-          <template v-else-if="fiche.role === 'responsable_benevoles'">Tient l'espace Bénévoles : activités, missions, présences, annuaire de ses campagnes.</template>
-          <template v-else-if="fiche.role === 'direction'">Conduit la campagne : tous les espaces, ou seulement ceux que vous choisissez.</template>
-          <template v-else>Voit seulement ce qui est partagé avec sa structure.</template>
+          <template v-if="fiche.role === 'benevole'">Sa fiche et ses missions, rien d'autre.</template>
+          <template v-else-if="fiche.role === 'responsable_benevoles'">Activités, missions, présences et annuaire.</template>
+          <template v-else-if="fiche.role === 'direction'">Tous les espaces, ou ceux que vous choisissez.</template>
+          <template v-else>Seulement ce qui est partagé avec sa structure.</template>
         </span>
       </div>
       <div class="champ">
@@ -213,7 +213,7 @@ function envoyer() {
       </p>
       <p v-else-if="mode === 'demande' && proposee" class="encart">
         <strong>{{ proposee.prenom }} {{ proposee.nom }}</strong><template v-if="proposee.zone"> · {{ proposee.zone }}</template>
-        <span class="aide">Sa fiche sera créée avec le numéro de son compte et ce qu'elle a indiqué. L'équipe et le rôle se complètent ensuite dans l'annuaire.</span>
+        <span class="aide">Sa fiche sera créée depuis sa demande. Le reste se complète dans l'annuaire.</span>
       </p>
       <p v-if="proposee && !editeur && !trouvee" class="aide">
         Sa fiche n'existe pas encore : le responsable de l'annuaire peut accepter cette demande, ou créer la fiche.
@@ -249,8 +249,7 @@ function envoyer() {
     <fieldset v-if="casquette">
       <legend>Sa fiche de bénévole (facultatif)</legend>
       <p class="aide">
-        Cette personne garde son rôle et prend aussi des missions comme un bénévole (« Mes missions »), sans autre
-        accès. Sans fiche choisie ici, la sienne se crée à son premier passage (ou reprend celle qui porte son numéro).
+        Pour qu'elle prenne aussi des missions. Sans choix, sa fiche se crée toute seule.
       </p>
       <div class="grille-champs">
         <div class="champ">

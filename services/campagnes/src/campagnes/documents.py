@@ -248,6 +248,11 @@ def lignes_participation(participation: dict[str, Any]) -> list[str]:
         if terrain["heures"]:
             ligne += ", " + accorde(terrain["heures"], "heure déclarée", "heures déclarées")
         lignes.append(ligne)
+    creation = participation.get("creation")
+    if creation and creation["missions"]:
+        lignes.append(
+            "Création de contenus : " + accorde(creation["missions"], "mission", "missions")
+        )
     direct = participation["direct"]
     if direct["missions"]:
         lignes.append(
@@ -646,6 +651,11 @@ def _fait(bilan: dict[str, Any]) -> list[tuple[str, str]]:
             ("Formations tenues", f"{formations['realisees']} sur {formations['nombre']}"),
             ("Bénévoles formés", _milliers(formations["benevoles_formes"])),
         ]
+    if (bilan.get("creations") or {}).get("nombre"):
+        creations = bilan["creations"]
+        lignes.append(
+            ("Créations de contenu", f"{creations['realisees']} sur {creations['nombre']}")
+        )
     if bilan.get("directs"):
         directs = bilan["directs"]
         lignes.append(("Directs en ligne tenus", f"{directs['realisees']} sur {directs['nombre']}"))

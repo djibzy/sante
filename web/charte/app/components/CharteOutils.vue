@@ -3,7 +3,7 @@
 // couleurs du pied de page qui le porte.
 import type { Outil } from '../composables/useOutils'
 
-const props = defineProps<{ ici: Outil }>()
+const props = defineProps<{ ici?: Outil }>()
 const { outils } = useOutils()
 const annuaireOuvert = useAnnuaireOuvert()
 const autres = computed(() => outils.filter(o => o.cle !== props.ici && (o.cle !== 'annuaire' || annuaireOuvert.value)))
@@ -23,6 +23,7 @@ const autres = computed(() => outils.filter(o => o.cle !== props.ici && (o.cle !
 .outils-yasal p { margin: 0 0 8px; font-weight: 700; }
 .outils-yasal ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px 20px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 230px), 1fr)); }
 .outils-yasal a { display: grid; align-content: center; min-height: 48px; color: inherit; text-decoration: none; }
-.outils-yasal a:hover strong { text-decoration: underline; }
+.outils-yasal strong { text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 3px; }
+.outils-yasal a:hover strong { text-decoration-thickness: 2px; }
 .outils-yasal span { font-size: 0.88rem; opacity: 0.85; }
 </style>

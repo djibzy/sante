@@ -11,6 +11,7 @@ const { appeler } = useApiCampagnes()
 const { moi, pret, charger, coordonne, utilisateur, ouvre, espaces } = useMoi()
 const campagnes = ref<CampagneResume[] | null>(null)
 const demandes = ref<number | null>(null) // demandes en attente
+const propositions = ref(0) // ce que des partenaires proposent, sans réponse
 const erreur = ref('')
 const message = ref('')
 
@@ -33,10 +34,13 @@ async function ouvrir() {
   // Rôle de coordination sans le second code exigé : rien ne se charge, l'écran dit quoi faire.
   if (!coordonne.value || moi.value?.second_facteur_manquant) return
   try {
-    const [liste, page] = await Promise.all([
+    const [liste, page, proposees] = await Promise.all([
       appeler<CampagneResume[]>('/api/v1/campagnes'),
       moi.value?.gere_les_acces
         ? appeler<PageDemandes>('/api/v1/admin/demandes', { query: { statut: 'en_attente', limite: 1 } })
+        : null,
+      moi.value?.gere_les_acces
+        ? appeler<{ en_attente: number }>('/api/v1/admin/propositions', { query: { limite: 1 } })
         : null,
     ])
     // Une seule campagne, et rien d'autre à gérer : on y entre directement.
@@ -45,6 +49,7 @@ async function ouvrir() {
       return entrer(adressePage(seule[0]!.reference, espaces.value.length === 1 ? espaces.value[0] : ''))
     campagnes.value = liste
     demandes.value = page?.en_attente ?? null
+    propositions.value = proposees?.en_attente ?? 0
   } catch (e) {
     erreur.value = messageApi(e)
   }
@@ -65,7 +70,16 @@ watch(() => utilisateur.value?.id, ouvrir)
 </script>
 
 <template>
-  <section class="conteneur">
+  <!-- Visiteur : la page d'un site, en pleine largeur. -->
+  <div v-if="!utilisateur">
+    <div v-if="$route.query.compte === 'supprime'" class="conteneur">
+      <p class="alerte alerte-succes" role="status">
+        Votre compte est supprimé, et vos données de coordination sont effacées.
+      </p>
+    </div>
+    <AccueilPublic />
+  </div>
+  <section v-else class="conteneur">
     <!-- Coordination : propriétaire, direction, responsable des bénévoles -->
     <template v-if="pret && coordonne && moi">
       <h1>Bonjour {{ prenom }}</h1>
@@ -77,18 +91,17 @@ watch(() => utilisateur.value?.id, ouvrir)
       <div v-if="message" class="alerte alerte-succes" role="status">{{ message }}</div>
       <div v-if="moi.second_facteur_manquant" class="alerte alerte-info" role="note">
         <p>
-          <strong>Activez votre second code de connexion.</strong> Votre rôle voit les données d'autres personnes : vos écrans
-          s'ouvriront dès que votre compte sera protégé par le code d'une application sur votre téléphone.
+          <strong>Activez votre second code de connexion.</strong> Il protège les données des autres et ouvre vos écrans.
         </p>
         <NuxtLink to="/compte#second-code" class="bouton bouton-petit">Activer le second code</NuxtLink>
       </div>
       <p v-else-if="!utilisateur?.second_facteur_actif" class="aide conseil">
-        Conseil : protégez votre compte par un <NuxtLink to="/compte#second-code">second code de connexion</NuxtLink>, vous voyez les données d'autres personnes.
+        Protégez votre compte : <NuxtLink to="/compte#second-code">activer le second code</NuxtLink>.
       </p>
       <!-- Sans le second code exigé, rien ne se charge : le tableau de bord ne s'affiche pas à vide. -->
       <template v-if="!moi.second_facteur_manquant">
       <div v-if="moi.annuaire_sans_editeur && ouvre('benevoles')" class="alerte alerte-info" role="note">
-        <p><strong>Personne ne tient encore l'annuaire des bénévoles.</strong> Un seul compte ajoute et corrige les fiches : c'est ce qui évite que deux personnes s'écrasent.</p>
+        <p><strong>Personne ne tient encore l'annuaire des bénévoles.</strong> Un seul compte tient les fiches.</p>
         <div v-if="moi.role === 'proprietaire'" class="boutons">
           <button type="button" class="bouton bouton-petit" @click="tenirLAnnuaire">Je tiens l'annuaire</button>
           <NuxtLink to="/acces?onglet=annuaire">Nommer quelqu'un d'autre</NuxtLink>
@@ -100,14 +113,8 @@ watch(() => utilisateur.value?.id, ouvrir)
         <NuxtLink v-if="moi.toutes_campagnes && moi.role !== 'responsable_benevoles'" to="/campagnes/nouvelle" class="bouton bouton-secondaire bouton-petit">Ouvrir une campagne</NuxtLink>
       </div>
       <p v-if="campagnes && !actives.length" class="aide">Aucune campagne en cours ou à venir.</p>
-      <div class="liste-cartes">
-        <NuxtLink v-for="c in actives" :key="c.reference" :to="`/campagnes/${c.reference}`" class="carte ligne lien-carte">
-          <header>
-            <h3>{{ c.nom }}</h3>
-            <span class="pastille" :class="{ 'pastille-succes': c.cycle === 'en_cours', 'pastille-accent': c.cycle === 'pret', 'pastille-attente': !['en_cours', 'pret'].includes(c.cycle) }">{{ c.libelle_cycle }}</span>
-          </header>
-          <p class="aide">{{ c.reference }} · {{ periode(c.debut_le, c.fin_le) }}<template v-if="c.commune"> · {{ c.commune }}</template></p>
-        </NuxtLink>
+      <div class="cartes-images">
+        <CarteCampagne v-for="c in actives" :key="c.reference" :campagne="c" niveau="h3" />
       </div>
       <p v-if="rangees" class="aide"><NuxtLink :to="{ path: '/campagnes', query: { vue: 'archives' } }">Voir les archives ({{ rangees }})</NuxtLink></p>
       <div class="tuiles">
@@ -118,6 +125,14 @@ watch(() => utilisateur.value?.id, ouvrir)
         <NuxtLink v-if="moi.gere_les_acces" to="/acces" class="carte tuile">
           <span class="chiffre">{{ demandes ?? '…' }}</span>
           <span>demande{{ (demandes ?? 0) > 1 ? 's' : '' }} d'accès à examiner</span>
+        </NuxtLink>
+        <NuxtLink v-if="propositions" to="/propositions" class="carte tuile">
+          <span class="chiffre">{{ propositions }}</span>
+          <span>proposition{{ propositions > 1 ? 's' : '' }} de partenaire à lire</span>
+        </NuxtLink>
+        <NuxtLink v-if="moi.gere_les_acces" to="/page-accueil" class="carte tuile">
+          <span class="chiffre">Accueil</span>
+          <span>Images et publications de la page</span>
         </NuxtLink>
         <NuxtLink v-if="ouvre('benevoles')" to="/annuaire" class="carte tuile">
           <span class="chiffre">Bénévoles</span>
@@ -133,7 +148,7 @@ watch(() => utilisateur.value?.id, ouvrir)
       <div class="carte fiche attente">
         <template v-if="moi?.demande?.statut === 'en_attente'">
           <h2>Votre demande est en attente</h2>
-          <p>La direction de la campagne l'examine. Vous n'avez rien d'autre à faire pour le moment.</p>
+          <p>La direction l'examine. Rien d'autre à faire.</p>
         </template>
         <template v-else-if="moi?.demande?.statut === 'refusee'">
           <h2>Votre demande n'a pas été acceptée</h2>
@@ -141,7 +156,7 @@ watch(() => utilisateur.value?.id, ouvrir)
         </template>
         <template v-else>
           <h2>Demandez votre espace</h2>
-          <p>Votre compte est créé. Pour participer à une campagne comme bénévole, partenaire ou membre de l'équipe, envoyez votre demande : la direction y répond.</p>
+          <p>Votre compte est créé. Dites-nous comment vous voulez participer.</p>
         </template>
         <NuxtLink to="/demande" class="bouton">{{ moi?.demande ? 'Voir ma demande' : 'Demander mon espace' }}</NuxtLink>
       </div>
@@ -149,64 +164,13 @@ watch(() => utilisateur.value?.id, ouvrir)
 
     <!-- Connecté, espace en cours de lecture -->
     <p v-else-if="utilisateur" class="aide" role="status">Chargement de votre espace…</p>
-
-    <!-- Visiteur -->
-    <template v-else>
-      <p v-if="$route.query.compte === 'supprime'" class="alerte alerte-succes" role="status">
-        Votre compte est supprimé, et vos données de coordination sont effacées.
-      </p>
-      <div class="accroche">
-        <h1>Une campagne de sensibilisation, de l'idée au bilan</h1>
-        <p class="chapeau">
-          Cadrez la campagne, faites valider les messages, mobilisez vos bénévoles sur le terrain et
-          sur les réseaux, travaillez avec vos partenaires, puis mesurez ce qui a été fait.
-        </p>
-        <div class="boutons">
-          <NuxtLink to="/inscription" class="bouton">Créer un compte</NuxtLink>
-          <NuxtLink to="/connexion" class="bouton bouton-secondaire">Se connecter</NuxtLink>
-        </div>
-      </div>
-      <div class="publics">
-        <article class="carte">
-          <h2>Vous organisez</h2>
-          <p>Objectif, public, lieux, dates. Les accords de la direction et du professionnel qui relit les messages sont consignés : une campagne ne se lance pas sans eux.</p>
-        </article>
-        <article class="carte">
-          <h2>Vous êtes bénévole</h2>
-          <p>Vos missions de terrain avec le lieu, l'heure et votre référent. Les publications du jour avec leur texte validé. Vous confirmez, vous publiez, vous déclarez vos compteurs.</p>
-        </article>
-        <article class="carte">
-          <h2>Vous soutenez</h2>
-          <p>Un espace à part : les activités que l'organisateur partage avec vous et les résultats relus, en totaux. Jamais les noms des bénévoles.</p>
-        </article>
-      </div>
-      <div class="carte principe">
-        <h2>Ce que l'outil ne recueille jamais</h2>
-        <p>
-          Aucun statut, résultat de test, diagnostic ou traitement, pour personne : ni pour le
-          public, ni pour les bénévoles. Les personnes touchées par une campagne ne sont comptées
-          que par des nombres, et un nombre de 0 à 4 s'écrit « moins de 5 ».
-        </p>
-        <NuxtLink to="/confidentialite">Ce que l'outil garde sur vous</NuxtLink>
-      </div>
-    </template>
   </section>
 </template>
 
 <style scoped>
-h1 { font-size: clamp(1.6rem, 4.5vw, 2.4rem); }
-.accroche { max-width: 760px; padding: 16px 0 28px; }
-.chapeau { font-size: 1.12rem; color: var(--texte-doux); }
-.publics { display: grid; gap: 14px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr)); }
-.publics .carte, .principe { padding: 20px; }
-.publics h2, .principe h2 { margin: 0 0 8px; font-size: 1.2rem; }
-.publics p { margin: 0; }
-.principe { margin-top: 14px; background: var(--primaire-clair); border-color: transparent; box-shadow: none; }
 .attente { max-width: 620px; justify-items: start; }
 .entete-page h2 { margin: 0; }
 .conseil { margin: 0 0 14px; }
-.lien-carte { text-decoration: none; color: var(--texte); }
-.lien-carte:hover { border-color: var(--primaire); }
 .alerte p { margin: 0 0 8px; }
 .alerte p:last-child { margin: 0; }
 </style>

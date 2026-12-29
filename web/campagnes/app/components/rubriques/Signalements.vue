@@ -71,8 +71,7 @@ quandPret(() => Promise.all([chargerCampagne(), lister()]), PILOTAGE)
         </div>
       </div>
       <p class="rappel">
-        Un bénévole signale ici un danger, un comportement déplacé, un souci de matériel ou d'organisation. Ces messages ne sont lus
-        que par le propriétaire et la direction. Ils s'effacent avec les données nominatives de la campagne. N'y écrivez aucune information de santé.
+        Lus seulement par le propriétaire et la direction. Aucune information de santé.
       </p>
       <div v-if="erreur" class="alerte alerte-erreur" role="alert">{{ erreur }}</div>
       <div v-if="message" class="alerte alerte-succes" role="status">{{ message }}</div>
@@ -98,7 +97,7 @@ quandPret(() => Promise.all([chargerCampagne(), lister()]), PILOTAGE)
             <div class="champ">
               <label :for="`reponse-${s.id}`">Réponse au bénévole</label>
               <textarea :id="`reponse-${s.id}`" v-model="suivi.reponse" rows="3" maxlength="200" :required="suivi.statut === 'clos'" />
-              <span class="aide">La personne la lit dans son espace. Obligatoire pour clore. Aucune information de santé.</span>
+              <span class="aide">Lue par la personne. Obligatoire pour clore. Aucune information de santé.</span>
             </div>
             <div class="boutons">
               <button type="submit" class="bouton" :disabled="envoi">Enregistrer</button>

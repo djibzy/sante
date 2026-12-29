@@ -31,7 +31,7 @@ quandPret(async () => {
         <p v-if="!campagne" class="alerte alerte-info" role="note">Choisissez une campagne depuis votre espace.</p>
         <template v-else>
           <p class="rappel">{{ espace.structure }} · {{ campagne.nom }}</p>
-          <p class="aide">Votre mission s'ouvrira aux bénévoles après l'accord de YASAL. Vous la retrouvez dans la Bibliothèque, marquée « en attente ».</p>
+          <p class="aide">Elle s'ouvrira aux bénévoles après l'accord de YASAL.</p>
           <p v-if="!campagne.ouverte" class="alerte alerte-info" role="note">Cette campagne est clôturée : plus de nouvelle mission.</p>
           <FormulairePublication
             v-else :reference="campagne.reference" :debut="campagne.debut_le" :fin="campagne.fin_le"

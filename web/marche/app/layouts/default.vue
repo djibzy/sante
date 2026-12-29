@@ -42,7 +42,7 @@ const chercher = () => navigateTo({ path: '/recherche', query: texte.value.trim(
     <footer class="pied">
       <div class="conteneur pied-contenu">
         <p><strong>Yasal Santé, la santé se partage</strong></p>
-        <nav aria-label="Autres pages">
+        <nav class="pages" aria-label="Autres pages">
           <NuxtLink to="/commandes">Mes commandes</NuxtLink>
           <NuxtLink to="/vendeur">Espace vendeur</NuxtLink>
           <NuxtLink v-if="utilisateur && autorise" to="/equipe">Équipe</NuxtLink>
@@ -51,6 +51,7 @@ const chercher = () => navigateTo({ path: '/recherche', query: texte.value.trim(
         </nav>
         <p class="note">Chaque boutique vend et livre ses propres produits. Aucun médicament n'est vendu ici : demandez à votre pharmacie.</p>
         <CharteOutils ici="marche" />
+        <CharteSignature nom="Le marché" />
       </div>
     </footer>
   </div>
@@ -74,10 +75,10 @@ main { flex: 1; padding-top: 18px; padding-bottom: 48px; }
 .annonce { position: fixed; inset: 12px 12px auto; z-index: 20; display: grid; justify-items: center; pointer-events: none; }
 .annonce p { margin: 0; padding: 8px 14px; border-radius: 10px; font-size: 0.95rem; background: var(--nuit-profond); color: #fff; pointer-events: auto; box-shadow: 0 6px 24px rgb(20 25 57 / 0.3); }
 .annonce a { color: var(--jaune); font-weight: 700; margin-left: 6px; }
-.pied { background: var(--nuit-profond); color: #fff; padding: 26px 0; }
+.pied { background: var(--nuit-profond); color: #fff; padding: 26px 0 14px; }
 .pied p { margin: 0; }
-.pied nav { display: flex; flex-wrap: wrap; gap: 0 18px; margin: 6px 0; }
-.pied a { color: #fff; min-height: 44px; display: inline-flex; align-items: center; }
+.pages { display: flex; flex-wrap: wrap; gap: 0 18px; margin: 6px 0; }
+.pages a { color: #fff; min-height: 44px; display: inline-flex; align-items: center; }
 .note { color: #c5c9e6; font-size: 0.9rem; }
 @media (min-width: 760px) {
   .entete-contenu { grid-template-columns: auto minmax(0, 1fr) auto; gap: 24px; }

@@ -239,6 +239,12 @@ async def comme_benevole(
     return replace(ctx, role=Role.BENEVOLE, toutes_campagnes=False, campagnes=campagnes)
 
 
+async def est_de_l_equipe(session: AsyncSession, ctx: Contexte) -> bool:
+    """Le contexte d'un bénévole cache parfois une casquette : le rôle donné, lui, est en base."""
+    role = await session.scalar(select(Membre.role).where(Membre.id == ctx.membre_id))
+    return role != Role.BENEVOLE
+
+
 def refuser(message: str = REFUS) -> HTTPException:
     return HTTPException(status.HTTP_403_FORBIDDEN, message)
 

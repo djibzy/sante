@@ -125,11 +125,10 @@ function envoyer() {
   <form class="carte fiche" @submit.prevent="envoyer">
     <h3>{{ plan ? `Plan du ${jourLong(plan.jour)}` : copie ? `Copie du plan du ${jourLong(modele!.jour)}` : 'Nouveau plan' }}</h3>
     <p v-if="copie" class="aide">
-      Mêmes réseaux, formats et consignes. Choisissez le jour : le contenu prévu ce jour-là dans « Textes et versions » est repris
-      sur chaque offre<template v-if="!contenuDuJour"> (aucun contenu validé n'est prévu ce jour : choisissez-le ci-dessous)</template>.
+      Choisissez le jour : son contenu validé est repris<template v-if="!contenuDuJour"> (aucun ce jour-là : choisissez-le ci-dessous)</template>.
     </p>
     <p v-if="!contenus.length" class="alerte alerte-info" role="note">
-      Aucun contenu validé : un plan ne se publie qu'avec des textes validés. Passez par « Textes et versions ».
+      Aucun texte validé. Commencez par « Textes et versions ».
     </p>
     <div class="grille-champs">
       <div class="champ">
@@ -151,11 +150,7 @@ function envoyer() {
     </div>
     <fieldset class="programmation">
       <legend>Programmation (facultatif, heure du Mali)</legend>
-      <p class="aide">
-        Publiez le plan à l'avance : les bénévoles ne le voient qu'à partir de l'heure d'ouverture, et ne peuvent plus
-        choisir à partir de l'heure de fermeture. Sans heure, le plan s'ouvre dès sa publication et ne prend plus de choix
-        à {{ heureCourte(HEURE_FERMETURE) }}, son dernier jour. D'habitude, une mission ouvre à {{ heureCourte(HEURE_OUVERTURE) }}.
-      </p>
+      <p class="aide">Vide : ouvert dès la publication, fermé à {{ heureCourte(HEURE_FERMETURE) }} le dernier jour. D'habitude, ouverture à {{ heureCourte(HEURE_OUVERTURE) }}.</p>
       <div class="grille-champs">
         <div class="champ">
           <label for="plan-ouvre">Ouverture</label>
@@ -168,7 +163,7 @@ function envoyer() {
         <div class="champ">
           <label for="plan-rapports">Rapports acceptés jusqu'au</label>
           <input id="plan-rapports" v-model="fiche.rapports" type="datetime-local" :min="`${fiche.jour}T00:00`" aria-describedby="plan-rapports-aide">
-          <span id="plan-rapports-aide" class="aide">Jusqu'à cette heure, les bénévoles envoient leurs preuves. Vide : le lendemain du dernier jour, à {{ heureCourte(HEURE_FIN_RAPPORTS) }}, juste avant l'ouverture de la mission suivante.</span>
+          <span id="plan-rapports-aide" class="aide">Vide : le lendemain du dernier jour, à {{ heureCourte(HEURE_FIN_RAPPORTS) }}.</span>
         </div>
       </div>
     </fieldset>

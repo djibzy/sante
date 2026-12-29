@@ -21,22 +21,24 @@ export const CLES_ESPACES = Object.keys(ESPACES) as Espace[]
 /** `aussi` : un autre espace en a besoin ; qui n'a que celui-là l'ouvre aussi (l'API est d'accord). */
 interface FicheRubrique { page: Espace; nom: string; aide: string; aussi?: Espace; digital?: boolean; voisines: string[] }
 export const RUBRIQUES = {
-  cadrage: { page: 'cadrage', nom: 'Cadrage et identité', aide: 'Objectif, public, dates, logo et couleur.', voisines: ['plan', 'textes', 'indicateurs'] },
-  plan: { page: 'cadrage', nom: 'Plan d\'action', aide: 'Qui fait quoi, pour quand, et les risques.', voisines: ['cadrage', 'activites', 'budget'] },
-  textes: { page: 'cadrage', nom: 'Textes', aide: 'Les messages, leurs versions et leur relecture.', aussi: 'publications', voisines: ['fichiers', 'publications', 'bibliotheque'] },
-  fichiers: { page: 'cadrage', nom: 'Fichiers', aide: 'Vidéos, affiches, sons et documents.', aussi: 'publications', voisines: ['textes', 'publications', 'bibliotheque'] },
-  bibliotheque: { page: 'cadrage', nom: 'Bibliothèque', aide: 'Ce que bénévoles et partenaires peuvent lire.', aussi: 'publications', voisines: ['textes', 'fichiers'] },
-  calendrier: { page: 'publications', nom: 'Calendrier et cibles', aide: 'Tout ce qui est prévu, et les objectifs de vues.', digital: true, voisines: ['publications', 'textes', 'releves'] },
-  journee: { page: 'publications', nom: 'Envoyer un texte déjà prêt', aide: 'Un texte validé part aux bénévoles aujourd\'hui.', digital: true, voisines: ['textes', 'benevoles'] },
-  releves: { page: 'publications', nom: 'Chiffres déclarés', aide: 'Les vues et partages déclarés le soir.', digital: true, voisines: ['statistiques', 'niveaux'] },
-  niveaux: { page: 'benevoles', nom: 'Bénévoles par niveau', aide: 'Les plus actifs, les nouveaux, qui relancer.', voisines: ['missions', 'releves'] },
-  activites: { page: 'benevoles', nom: 'Activités', aide: 'Causeries, formations, directs, et les places à prendre.', voisines: ['missions', 'presences', 'budget'] },
+  cadrage: { page: 'cadrage', nom: 'Cadrage et identité', aide: 'Objectif, dates, logo.', voisines: ['plan', 'textes', 'indicateurs'] },
+  plan: { page: 'cadrage', nom: 'Plan d\'action', aide: 'Qui fait quoi, et quand.', voisines: ['cadrage', 'activites', 'budget'] },
+  textes: { page: 'cadrage', nom: 'Textes', aide: 'Les messages à relire.', aussi: 'publications', voisines: ['fichiers', 'publications', 'bibliotheque'] },
+  fichiers: { page: 'cadrage', nom: 'Fichiers', aide: 'Vidéos, affiches, sons.', aussi: 'publications', voisines: ['textes', 'publications', 'bibliotheque'] },
+  bibliotheque: { page: 'cadrage', nom: 'Bibliothèque', aide: 'Tout ce qui est publié.', aussi: 'publications', voisines: ['textes', 'fichiers'] },
+  calendrier: { page: 'publications', nom: 'Calendrier et cibles', aide: 'Les dates et les objectifs.', digital: true, voisines: ['publications', 'textes', 'releves'] },
+  journee: { page: 'publications', nom: 'Envoyer un texte déjà prêt', aide: 'Il part aujourd\'hui.', digital: true, voisines: ['textes', 'benevoles'] },
+  evenements: { page: 'publications', nom: 'Événements', aide: 'Webinaires, exposés, lives.', aussi: 'benevoles', voisines: ['textes', 'rapport'] },
+  releves: { page: 'publications', nom: 'Chiffres déclarés', aide: 'Vues et partages du soir.', digital: true, voisines: ['statistiques', 'niveaux'] },
+  niveaux: { page: 'benevoles', nom: 'Bénévoles par niveau', aide: 'Actifs, nouveaux, à relancer.', voisines: ['missions', 'releves'] },
+  activites: { page: 'benevoles', nom: 'Activités', aide: 'Causeries, formations, directs.', voisines: ['missions', 'presences', 'budget'] },
   missions: { page: 'benevoles', nom: 'Missions de terrain', aide: 'Qui fait quoi, et les attestations.', voisines: ['activites', 'presences'] },
-  presences: { page: 'benevoles', nom: 'Équipe et présences', aide: 'Confier une activité à tous et noter qui est venu.', voisines: ['activites', 'missions', 'niveaux'] },
-  signalements: { page: 'benevoles', nom: 'Signalements', aide: 'Les problèmes signalés par les bénévoles.', voisines: ['missions'] },
-  indicateurs: { page: 'resultats', nom: 'Indicateurs', aide: 'Vos objectifs et où vous en êtes.', voisines: ['bilan', 'cadrage'] },
+  presences: { page: 'benevoles', nom: 'Équipe et présences', aide: 'Noter qui est venu.', voisines: ['activites', 'missions', 'niveaux'] },
+  signalements: { page: 'benevoles', nom: 'Signalements', aide: 'Les problèmes à traiter.', voisines: ['missions'] },
+  indicateurs: { page: 'resultats', nom: 'Indicateurs', aide: 'Où vous en êtes.', voisines: ['bilan', 'cadrage'] },
+  rapport: { page: 'resultats', nom: 'Rapport à publier', aide: 'Raconter la campagne à tous.', voisines: ['bilan', 'evenements'] },
   statistiques: { page: 'resultats', nom: 'Statistiques des chaînes', aide: 'Vues par chaîne, réseau et mission.', aussi: 'publications', digital: true, voisines: ['releves', 'bilan'] },
-  bilan: { page: 'resultats', nom: 'Bilan détaillé', aide: 'Tous les totaux, les avis des bénévoles, les exports.', voisines: ['indicateurs', 'budget'] },
+  bilan: { page: 'resultats', nom: 'Bilan détaillé', aide: 'Totaux, avis, exports.', voisines: ['indicateurs', 'budget'] },
 } as const satisfies Record<string, FicheRubrique>
 
 export type Rubrique = keyof typeof RUBRIQUES

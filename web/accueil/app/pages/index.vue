@@ -9,7 +9,7 @@ useSeoMeta({
   ogType: 'website',
   ...(adresse ? { ogUrl: adresse, ogImage: `${adresse}/apercu.jpg`, twitterCard: 'summary_large_image' as const } : {}),
 })
-const { boutique, formation } = useEspaces()
+const { formation } = useEspaces()
 const REVISION = [
   { titre: 'Exercices et quiz', texte: 'Relus par un professionnel de santé.' },
   { titre: 'Examens blancs', texte: 'Toute la copie, en temps limité.' },
@@ -22,11 +22,10 @@ function compter(evenement: MouseEvent) {
   const porte = (evenement.target as Element).closest<HTMLElement>('[data-porte]')?.dataset.porte
   if (porte) compterPassage('porte', porte)
 }
-const annee = new Date().getFullYear()
 </script>
 
 <template>
-  <div @click.capture="compter">
+  <div class="page" @click.capture="compter">
     <CharteBandeauEssai />
     <EnTete />
     <main>
@@ -56,21 +55,13 @@ const annee = new Date().getFullYear()
       <NosServices />
       <UnSeulCompte />
     </main>
-    <footer class="pied sur-fonce">
-      <div class="conteneur">
-        <img src="/marque/yasal-sante-blanc.png" alt="Yasal Santé" width="138" height="41">
-        <nav aria-label="Pied de page">
-          <a :href="boutique('/contact')">Nous écrire</a>
-          <a :href="boutique('/mentions-legales')">Mentions légales</a>
-          <a :href="boutique('/confidentialite')">Confidentialité</a>
-        </nav>
-        <span>© {{ annee }} Yasal Santé, Bamako, Mali</span>
-      </div>
-    </footer>
+    <PiedAccueil />
   </div>
 </template>
 
 <style scoped>
+.page { min-height: 100vh; display: flex; flex-direction: column; }
+main { flex: 1; }
 /* Deux pans de lumière en travers du vert, comme sur un mur de cour. */
 .ouverture {
   overflow: hidden; color: #fff;
@@ -88,10 +79,4 @@ h1 span { white-space: nowrap; }
 ul { margin: 0; padding: 0; list-style: none; }
 li { padding: 14px 0; border-top: 2px dashed #b86f00; }
 li strong { display: block; font-size: 1.12rem; }
-
-.pied { background: var(--banco); color: #d9cfc2; padding: 40px 0 48px; }
-.pied .conteneur { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px 48px; }
-.pied img { width: 138px; height: auto; }
-.pied nav { display: flex; flex-wrap: wrap; gap: 0 26px; }
-.pied a { display: inline-flex; align-items: center; min-height: 44px; color: var(--or-clair); }
 </style>

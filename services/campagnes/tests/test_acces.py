@@ -59,8 +59,9 @@ async def test_notice_accord_puis_decision(app: FastAPI, client: AsyncClient) ->
     lecture = await ok(await client.get(f"{API}/demande", headers=awa))
     lue = lecture["notice"]
     assert lecture["peut_demander"] and lecture["demande"] is None
-    assert lue["a_valider"] and "Projet de notice" in lue["paragraphes"][-1]
     texte = " ".join(lue["paragraphes"])
+    # Ce qui reste à faire valider est un rappel interne, absent du texte lu par le bénévole.
+    assert lue["a_valider"] and "Projet" not in texte and "valider" not in texte
     assert "statut VIH" in texte
     # La notice dit tout ce que l'outil garde d'un bénévole, y compris ce qui est facultatif.
     assert "capture d'écran" in texte and "compte rendu" in texte and "« Messages »" in texte

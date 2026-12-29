@@ -106,9 +106,7 @@ async function exemple() {
   <form class="carte fiche identite-form" @submit.prevent="enregistrer">
     <h2>Identité et attestations</h2>
     <p class="aide">
-      Le logo, la couleur et le slogan font reconnaître la campagne : en tête de ses pages, sur l'écran
-      des bénévoles, sur la page d'inscription et sur les attestations. Enregistrez d'abord, puis
-      téléchargez l'exemple pour voir l'attestation telle qu'elle sera imprimée.
+      Enregistrez, puis téléchargez l'exemple d'attestation.
     </p>
     <div v-if="erreur" class="alerte alerte-erreur" role="alert">{{ erreur }}</div>
     <p v-if="message" class="alerte alerte-succes" role="status">{{ message }}</p>
@@ -168,7 +166,7 @@ async function exemple() {
     <div class="champ">
       <label for="mot-diese">Mot-dièse</label>
       <input id="mot-diese" v-model="form.mot_diese" maxlength="60" placeholder="#ParlonsVIH" autocapitalize="off">
-      <span class="aide">Écrit d'avance dans chaque nouvelle publication, et sur le kit de la campagne.</span>
+      <span class="aide">Repris dans chaque publication.</span>
     </div>
 
     <fieldset>
@@ -183,7 +181,7 @@ async function exemple() {
           <input id="signataire-nom" v-model="form.signataire_nom" maxlength="120" placeholder="Prénom Nom">
         </div>
       </div>
-      <span class="aide">Imprimés au-dessus de la signature et du cachet. Si le professionnel qui relit les messages a donné son accord, son nom figure aussi en bas de l'attestation.</span>
+      <span class="aide">Imprimés au-dessus de la signature.</span>
     </fieldset>
 
     <div class="actions">

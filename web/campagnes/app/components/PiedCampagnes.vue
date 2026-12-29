@@ -1,12 +1,11 @@
 <script setup lang="ts">
-// Petit pied de page : deux lignes, sur tous les écrans. La première change selon la personne et
-// l'écran (les espaces voisins dans une campagne, l'aide du bénévole…) ; la seconde ne change pas.
-// Les autres outils de Yasal Santé s'ouvrent d'un geste, pour ne pas allonger la page.
+// Petit pied de page, sur tous les écrans. La première ligne change selon la personne et l'écran
+// (les espaces voisins dans une campagne, l'aide du bénévole…). Dessous, en tout petit, les autres
+// outils de Yasal Santé, puis la signature, toujours tout en bas.
 const route = useRoute()
 const { moi, pret, coordonne, espaces, ouvre } = useMoi()
 const { outils } = useOutils()
 const annuaireOuvert = useAnnuaireOuvert()
-const annee = new Date().getFullYear()
 
 interface Lien { nom: string; lien: string }
 const liens = computed<Lien[]>(() => {
@@ -33,37 +32,29 @@ const liens = computed<Lien[]>(() => {
     choix = [{ nom: 'Espace partenaire', lien: '/partenaire' }, { nom: 'Bibliothèque', lien: '/bibliotheque' }]
   }
   else {
-    choix = [{ nom: 'Accueil', lien: '/' }, { nom: 'Vérifier une attestation', lien: '/verifier' }]
+    choix = [{ nom: 'Campagnes', lien: '/decouvrir' }, { nom: 'Missions', lien: '/missions' }, { nom: 'Vérifier une attestation', lien: '/verifier' }]
   }
   // L'écran déjà ouvert n'a pas besoin de son propre lien.
   return choix.filter(l => l.lien !== route.path && l.lien !== route.fullPath)
 })
 const autresOutils = computed(() => outils.filter(o => o.cle !== 'campagnes' && (o.cle !== 'annuaire' || annuaireOuvert.value)))
-
-const menuOutils = ref<HTMLDetailsElement | null>(null)
-watch(() => route.fullPath, () => {
-  if (menuOutils.value) menuOutils.value.open = false
-})
 </script>
 
 <template>
   <footer class="pied">
     <div class="bogolan" aria-hidden="true" />
     <div class="conteneur contenu">
-      <nav v-if="liens.length" class="raccourcis" aria-label="Raccourcis">
-        <NuxtLink v-for="l in liens" :key="l.lien" :to="l.lien">{{ l.nom }}</NuxtLink>
-      </nav>
-      <div class="signature">
-        <img src="/marque/yasal-sante-blanc.png" alt="Yasal Santé" width="68" height="20" class="logo">
-        <span class="annee">© {{ annee }}</span>
+      <div v-if="liens.length || route.path !== '/confidentialite'" class="raccourcis">
+        <nav v-if="liens.length" aria-label="Raccourcis">
+          <NuxtLink v-for="l in liens" :key="l.lien" :to="l.lien">{{ l.nom }}</NuxtLink>
+        </nav>
         <NuxtLink v-if="route.path !== '/confidentialite'" to="/confidentialite">Vos données</NuxtLink>
-        <details v-if="autresOutils.length" ref="menuOutils" class="outils">
-          <summary>Nos outils</summary>
-          <ul>
-            <li v-for="o in autresOutils" :key="o.cle"><a :href="o.url">{{ o.nom }}</a></li>
-          </ul>
-        </details>
       </div>
+      <nav v-if="autresOutils.length" class="outils" aria-label="Les autres outils de Yasal Santé">
+        <span>Nos autres outils</span>
+        <a v-for="o in autresOutils" :key="o.cle" :href="o.url" :title="o.pour">{{ o.nom }}</a>
+      </nav>
+      <CharteSignature nom="Campagnes" class="signature" />
     </div>
   </footer>
 </template>
@@ -73,33 +64,29 @@ watch(() => route.fullPath, () => {
 .pied { margin-top: 28px; background: var(--banco); color: #cfc5b6; font-size: 0.88rem; }
 .bogolan { height: 14px; background: var(--motif-bogolan) repeat-x center; }
 .contenu { position: relative; display: flex; flex-direction: column; align-items: center; padding-bottom: 4px; }
-.raccourcis, .signature { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; column-gap: 18px; }
-.pied a, .outils summary { display: inline-flex; align-items: center; min-height: 44px; }
-.pied a { color: inherit; text-decoration: none; }
-.pied a:hover { text-decoration: underline; text-underline-offset: 4px; }
+.raccourcis { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; column-gap: 18px; }
+.raccourcis a, .outils a { display: inline-flex; align-items: center; min-height: 44px; color: inherit; text-decoration: none; }
+.raccourcis a:hover { text-decoration: underline; text-underline-offset: 4px; }
+/* Les raccourcis et « Vos données » passent à la ligne ensemble. */
+.raccourcis nav { display: contents; }
 .raccourcis { column-gap: 14px; font-size: 0.85rem; }
 .raccourcis a { position: relative; color: var(--or-clair); font-weight: 650; }
-/* Sur un téléphone, la signature tient sur une ligne. */
-.signature { column-gap: 12px; font-size: 0.82rem; }
-/* Un point d'or entre deux raccourcis, comme sur le bogolan. Pas sur un écran très étroit ou en
-   grand texte : les liens y passent à la ligne, et un point resterait seul au début. */
-@media (min-width: 22em) {
-  .raccourcis a + a::before { content: ''; position: absolute; left: -9px; width: 4px; height: 4px; border-radius: 50%; background: var(--or-du-mali); }
+/* Plus serrée que sur les autres sites : ce pied de page reste petit. */
+.contenu .signature { margin-top: 0; padding-top: 0; font-size: 0.82rem; }
+/* Un point d'or entre deux raccourcis, comme sur le bogolan. Pas sur un téléphone ni en grand
+   texte : les liens y passent à la ligne, et un point resterait seul au début. */
+@media (min-width: 45em) {
+  .raccourcis a + a::before, .raccourcis nav + a::before { content: ''; position: absolute; left: -9px; width: 4px; height: 4px; border-radius: 50%; background: var(--or-du-mali); }
 }
-@media (max-width: 21.99em) { .annee { display: none; } }
-.logo { height: 20px; width: auto; }
-.outils summary { cursor: pointer; list-style: none; gap: 6px; }
-.outils summary::-webkit-details-marker { display: none; }
-.outils summary::after { content: ''; width: 6px; height: 6px; border: solid currentColor; border-width: 2px 2px 0 0; transform: translateY(2px) rotate(-45deg); }
-.outils[open] summary::after { transform: translateY(-2px) rotate(135deg); }
-/* La liste s'ouvre au-dessus du pied de page : la page ne s'allonge pas. */
-.outils ul {
-  position: absolute; right: 16px; bottom: calc(100% + 4px); z-index: 20; margin: 0; padding: 6px 16px; list-style: none;
-  border: 1px solid #3a342e; border-radius: 14px; background: var(--banco); box-shadow: var(--ombre);
-}
-.outils li a { width: 100%; color: var(--coton); }
+/* Une invitation discrète : petits caractères, sous un filet. Les lignes gardent 28 px au doigt. */
+.outils { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; column-gap: 14px; width: 100%; padding: 5px 0 6px; border-top: 1px solid #3a342e; font-size: 0.78rem; }
+.outils span { opacity: 0.8; }
+.outils a { min-height: 28px; text-decoration: underline; text-underline-offset: 3px; }
+/* Sur un téléphone, tout tient en moins de 200 px (essais/parcours.py). */
+@media (max-width: 719.98px) { .raccourcis a { min-height: 32px; } .contenu .signature :deep(a) { min-height: 36px; } }
+@media (max-width: 359.98px) { .contenu .outils { padding: 2px 0; } .contenu .signature :deep(a) { min-height: 34px; } }
 @media (min-width: 720px) {
-  .contenu { flex-direction: row; justify-content: space-between; gap: 24px; }
-  .signature { margin-left: auto; column-gap: 18px; }
+  .contenu { flex-flow: row wrap; justify-content: space-between; gap: 0 24px; }
+  .outils { width: auto; margin-left: auto; column-gap: 20px; border-top: 0; }
 }
 </style>

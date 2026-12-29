@@ -15,8 +15,8 @@ quandPret(async () => {
   <div class="rubrique">
     <AccesRole :roles="COORDINATION">
       <p class="aide">
-        Ce qui est publié, par chaîne : YASAL, puis chaque partenaire. Les bénévoles et les partenaires le lisent et le téléchargent sans prendre de mission.
-        <template v-if="pilote"> Pour corriger un texte ou suivre ses versions : <NuxtLink :to="adresseRubrique(reference, 'textes')">Textes</NuxtLink>.</template>
+        Tout ce qui est publié, ouvert aux bénévoles et aux partenaires.
+        <template v-if="pilote"> Corriger un texte : <NuxtLink :to="adresseRubrique(reference, 'textes')">Textes</NuxtLink>.</template>
       </p>
       <ListeBibliotheque v-if="pret" :reference="reference" />
     </AccesRole>

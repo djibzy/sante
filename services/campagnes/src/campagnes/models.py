@@ -23,6 +23,7 @@ from sqlalchemy import (
     Identity,
     Index,
     Integer,
+    LargeBinary,
     MetaData,
     Numeric,
     SmallInteger,
@@ -45,7 +46,11 @@ from campagnes.referentiel import (
     CategorieFichier,
     Cycle,
     Ecriture,
+    EspaceEvenement,
     Genre,
+    GenreAffiche,
+    GenreEvenement,
+    GenreProposition,
     Gravite,
     Mode,
     ModeChoix,
@@ -66,10 +71,12 @@ from campagnes.referentiel import (
     StatutActivite,
     StatutContenu,
     StatutDemande,
+    StatutEvenement,
     StatutMembre,
     StatutMission,
     StatutPartenariat,
     StatutPlan,
+    StatutProposition,
     StatutReleve,
     StatutRisque,
     StatutSignalement,
@@ -80,6 +87,8 @@ from socle.db import CONVENTION_NOMMAGE, HorodatageMixin, IdMixin
 from socle.limites import LimiteDebitMixin
 
 TEXTE = 200  # tout texte libre : court, pour ne pas devenir un dossier
+DESCRIPTION = 600
+RECIT = 3000  # un rapport public, écrit par la direction pour être lu
 NOM = 120
 
 
@@ -258,6 +267,10 @@ class Activite(IdMixin, HorodatageMixin, Base):
     heure_debut: Mapped[time | None] = mapped_column(Time)
     heure_fin: Mapped[time | None] = mapped_column(Time)
     lieu: Mapped[str] = mapped_column(String(TEXTE), nullable=False, default="")
+    # Ce que l'on y fera : lu dans le catalogue des missions, avant de s'inscrire.
+    description: Mapped[str] = mapped_column(
+        String(DESCRIPTION), nullable=False, default="", server_default=""
+    )
     responsable: Mapped[str] = mapped_column(String(NOM), nullable=False, default="")
     prevu: Mapped[int | None] = mapped_column(Integer)
     # Combien de bénévoles peuvent s'inscrire d'eux-mêmes. Vide : l'équipe confie les missions.
@@ -922,6 +935,168 @@ class LigneBudget(IdMixin, HorodatageMixin, Base):
     engage: Mapped[int] = mapped_column(BigInteger, nullable=False, default=0)
     paye: Mapped[int] = mapped_column(BigInteger, nullable=False, default=0)
     note: Mapped[str] = mapped_column(String(TEXTE), nullable=False, default="")
+    revision: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
+
+
+class Affiche(IdMixin, HorodatageMixin, Base):
+    """Une publication de la page d'accueil, lisible sans compte. Son image est choisie pour être
+    publique : elle vit ici, à part des fichiers déposés, qui n'ont jamais d'adresse publique."""
+
+    __tablename__ = "affiches"
+    __table_args__ = (
+        CheckConstraint(_dans("genre", GenreAffiche), name="genre_valide"),
+        CheckConstraint("jusqu_au IS NULL OR debut_le <= jusqu_au", name="dates_dans_l_ordre"),
+    )
+
+    genre: Mapped[str] = mapped_column(String(12), nullable=False)
+    titre: Mapped[str] = mapped_column(String(TEXTE), nullable=False)
+    texte: Mapped[str] = mapped_column(String(DESCRIPTION), nullable=False, default="")
+    lien: Mapped[str] = mapped_column(String(1500), nullable=False, default="")
+    libelle_lien: Mapped[str] = mapped_column(String(40), nullable=False, default="")
+    visible: Mapped[bool] = mapped_column(nullable=False, default=True)
+    debut_le: Mapped[date] = mapped_column(Date, nullable=False)
+    # Vide : reste à l'accueil jusqu'à ce qu'on la retire.
+    jusqu_au: Mapped[date | None] = mapped_column(Date)
+    # Réencodée en WebP, sans métadonnée ; lue seulement par la route qui la sert.
+    image: Mapped[bytes | None] = mapped_column(LargeBinary, deferred=True, deferred_raiseload=True)
+    # Change à chaque image : le navigateur peut garder l'ancienne adresse longtemps.
+    image_version: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    revision: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
+
+
+class Evenement(IdMixin, HorodatageMixin, Base):
+    """Un rendez-vous ouvert au public : webinaire, exposé, live. Il se cadre dans une campagne et
+    n'est annoncé que si elle est prête. « participants » suit la règle des petits nombres."""
+
+    __tablename__ = "evenements"
+    __table_args__ = (
+        CheckConstraint(_dans("espace", EspaceEvenement), name="espace_valide"),
+        CheckConstraint(_dans("genre", GenreEvenement), name="genre_valide"),
+        CheckConstraint(_dans("statut", StatutEvenement), name="statut_valide"),
+        CheckConstraint("participants IS NULL OR participants >= 5", name="pas_de_petit_nombre"),
+        CheckConstraint(
+            "NOT (participants_petit AND participants IS NOT NULL)", name="participants_coherents"
+        ),
+        Index("ix_evenements_campagne", "campagne_id", "jour"),
+        Index("ix_evenements_jour", "jour"),
+    )
+
+    campagne_id: Mapped[UUID] = mapped_column(
+        ForeignKey("campagnes.id", ondelete="CASCADE"), nullable=False
+    )
+    espace: Mapped[str] = mapped_column(String(16), nullable=False)
+    genre: Mapped[str] = mapped_column(String(12), nullable=False)
+    titre: Mapped[str] = mapped_column(String(TEXTE), nullable=False)
+    description: Mapped[str] = mapped_column(String(DESCRIPTION), nullable=False, default="")
+    # Qui parle, et avec qui l'événement s'organise : lus par tous, avec l'accord de chacun.
+    intervenant: Mapped[str] = mapped_column(String(TEXTE), nullable=False, default="")
+    partenaires: Mapped[str] = mapped_column(String(TEXTE), nullable=False, default="")
+    jour: Mapped[date] = mapped_column(Date, nullable=False)
+    heure_debut: Mapped[time | None] = mapped_column(Time)
+    heure_fin: Mapped[time | None] = mapped_column(Time)
+    # Une salle, ou le nom de la page qui diffuse.
+    lieu: Mapped[str] = mapped_column(String(TEXTE), nullable=False, default="")
+    # Pour rejoindre. Hors live, seules les personnes inscrites le reçoivent.
+    lien: Mapped[str] = mapped_column(String(1500), nullable=False, default="")
+    places: Mapped[int | None] = mapped_column(Integer)
+    statut: Mapped[str] = mapped_column(
+        String(12), nullable=False, default=StatutEvenement.BROUILLON
+    )
+    # Après : combien sont venus, ce qui s'est dit, où le revoir.
+    participants: Mapped[int | None] = mapped_column(Integer)
+    participants_petit: Mapped[bool] = mapped_column(nullable=False, default=False)
+    compte_rendu: Mapped[str] = mapped_column(String(DESCRIPTION), nullable=False, default="")
+    rediffusion: Mapped[str] = mapped_column(String(1500), nullable=False, default="")
+    revision: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
+
+
+class InscriptionEvenement(IdMixin, HorodatageMixin, Base):
+    """Une personne inscrite à un événement : son compte et son nom, rien d'autre. S'efface trente
+    jours après l'événement (campagnes.conservation)."""
+
+    __tablename__ = "inscriptions_evenements"
+    __table_args__ = (
+        UniqueConstraint("evenement_id", "compte_id", name="uq_inscriptions_evenements"),
+        Index("ix_inscriptions_evenements_compte", "compte_id"),
+    )
+
+    evenement_id: Mapped[UUID] = mapped_column(
+        ForeignKey("evenements.id", ondelete="CASCADE"), nullable=False
+    )
+    compte_id: Mapped[UUID] = mapped_column(Uuid, nullable=False)
+    nom: Mapped[str] = mapped_column(String(NOM), nullable=False, default="")
+
+
+class RapportPublic(IdMixin, HorodatageMixin, Base):
+    """Le rapport d'une campagne, écrit pour être lu et réutilisé par tous. Ses chiffres sont figés
+    à la publication : des totaux, jamais une personne."""
+
+    __tablename__ = "rapports_publics"
+
+    campagne_id: Mapped[UUID] = mapped_column(
+        ForeignKey("campagnes.id", ondelete="CASCADE"), nullable=False, unique=True
+    )
+    titre: Mapped[str] = mapped_column(String(TEXTE), nullable=False)
+    recit: Mapped[str] = mapped_column(String(RECIT), nullable=False, default="")
+    appris: Mapped[str] = mapped_column(String(RECIT), nullable=False, default="")
+    reutiliser: Mapped[str] = mapped_column(String(RECIT), nullable=False, default="")
+    chiffres: Mapped[list[dict[str, str]]] = mapped_column(JSONB, nullable=False, default=list)
+    # Vide : un brouillon, que seule la direction lit.
+    publie_le: Mapped[date | None] = mapped_column(Date)
+    revision: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
+
+
+class Proposition(IdMixin, HorodatageMixin, Base):
+    """Ce qu'un partenaire propose : prendre part à une mission, ou sa propre campagne. Rien ne
+    s'ouvre ni ne se publie avant la réponse de la direction."""
+
+    __tablename__ = "propositions"
+    __table_args__ = (
+        CheckConstraint(_dans("genre", GenreProposition), name="genre_valide"),
+        CheckConstraint(_dans("statut", StatutProposition), name="statut_valide"),
+        CheckConstraint(_dans("nature", NaturePartenariat), name="nature_valide"),
+        CheckConstraint(
+            "(genre = 'participation') = (activite_id IS NOT NULL)", name="mission_nommee"
+        ),
+        # Une seule proposition vivante par structure et par mission.
+        Index(
+            "uq_propositions_mission",
+            "structure_id",
+            "activite_id",
+            unique=True,
+            postgresql_where=text("statut IN ('en_attente', 'acceptee')"),
+        ),
+        Index("ix_propositions_statut", "statut", "cree_le"),
+    )
+
+    genre: Mapped[str] = mapped_column(String(14), nullable=False)
+    structure_id: Mapped[UUID] = mapped_column(
+        ForeignKey("structures.id", ondelete="RESTRICT"), nullable=False
+    )
+    # Vide une fois le compte effacé : la proposition reste celle de la structure.
+    compte_id: Mapped[UUID | None] = mapped_column(Uuid, index=True)
+    activite_id: Mapped[UUID | None] = mapped_column(ForeignKey("activites.id", ondelete="CASCADE"))
+    # Celle de la mission ; pour une campagne proposée, celle qui a été ouverte.
+    campagne_id: Mapped[UUID | None] = mapped_column(
+        ForeignKey("campagnes.id", ondelete="CASCADE"), index=True
+    )
+    # Ce que la structure apporte, et comment.
+    nature: Mapped[str] = mapped_column(String(14), nullable=False, default=NaturePartenariat.AUTRE)
+    apport: Mapped[str] = mapped_column(String(TEXTE), nullable=False, default="")
+    # La campagne proposée.
+    nom: Mapped[str] = mapped_column(String(TEXTE), nullable=False, default="")
+    theme: Mapped[str] = mapped_column(String(TEXTE), nullable=False, default="")
+    objectif: Mapped[str] = mapped_column(String(TEXTE), nullable=False, default="")
+    public: Mapped[str] = mapped_column(String(TEXTE), nullable=False, default="")
+    commune: Mapped[str] = mapped_column(String(100), nullable=False, default="")
+    debut_le: Mapped[date | None] = mapped_column(Date)
+    fin_le: Mapped[date | None] = mapped_column(Date)
+    statut: Mapped[str] = mapped_column(
+        String(12), nullable=False, default=StatutProposition.EN_ATTENTE
+    )
+    reponse: Mapped[str] = mapped_column(String(TEXTE), nullable=False, default="")
+    decide_par: Mapped[UUID | None] = mapped_column(Uuid)
+    decide_le: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     revision: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
 
 

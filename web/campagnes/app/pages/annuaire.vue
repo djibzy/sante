@@ -166,9 +166,9 @@ quandPret(() => lister(), COORDINATION, ['benevoles'])
       </div>
       <p class="rappel">
         <template v-if="page?.total !== null && page?.total !== undefined">{{ page.total }} fiche{{ page.total > 1 ? 's' : '' }} sur {{ nombre(page.plafond) }} au plus. </template>
-        <template v-if="page?.editeur">Vous tenez l'annuaire : vous seul ajoutez et corrigez les fiches.</template>
-        <template v-else-if="moi?.annuaire_sans_editeur">Personne ne tient encore l'annuaire : le propriétaire doit nommer son responsable (page d'accueil ou « Accès »).</template>
-        <template v-else>Seul le responsable nommé de l'annuaire ajoute et corrige les fiches.</template>
+        <template v-if="page?.editeur">Vous tenez l'annuaire.</template>
+        <template v-else-if="moi?.annuaire_sans_editeur">Personne ne tient encore l'annuaire : le propriétaire doit nommer son responsable.</template>
+        <template v-else>Seul son responsable corrige les fiches.</template>
       </p>
       <div v-if="erreur" class="alerte alerte-erreur" role="alert">{{ erreur }}</div>
       <div v-if="message" class="alerte alerte-succes" role="status">{{ message }}</div>
@@ -176,8 +176,7 @@ quandPret(() => lister(), COORDINATION, ['benevoles'])
       <form v-if="importe" class="carte fiche" @submit.prevent="importer">
         <h2>Importer une liste</h2>
         <p class="rappel">
-          Collez les lignes de votre tableur, ou choisissez un fichier CSV. Colonnes : prénom, nom, téléphone, zone, équipe,
-          disponibilités, rôle. Une première ligne de titres est reconnue. Aucune information de santé.
+          Colonnes : prénom, nom, téléphone, zone, équipe, disponibilités, rôle. Aucune information de santé.
         </p>
         <div class="champ">
           <label for="liste">Lignes à importer</label>
@@ -198,7 +197,7 @@ quandPret(() => lister(), COORDINATION, ['benevoles'])
         </div>
         <p class="aide" role="status">
           {{ lues.lignes.length }} ligne{{ lues.lignes.length > 1 ? 's' : '' }} lue{{ lues.lignes.length > 1 ? 's' : '' }}<template v-if="lues.entete">, sans compter la ligne de titres</template>.
-          Un numéro déjà dans l'annuaire n'est pas ajouté une seconde fois. Quand une de ces personnes demandera son espace, sa fiche sera reconnue par son numéro.
+          Un numéro déjà connu n'est pas ajouté deux fois.
         </p>
         <div v-if="bilanImport && (bilanImport.erreurs.length || bilanImport.doublons.length)" class="alerte alerte-info" role="note">
           <p v-if="bilanImport.doublons.length">Déjà dans l'annuaire (lignes {{ bilanImport.doublons.join(', ') }}) : laissées de côté.</p>
@@ -215,7 +214,7 @@ quandPret(() => lister(), COORDINATION, ['benevoles'])
 
       <form v-if="edite" class="carte fiche" @submit.prevent="enregistrer">
         <h2>{{ courante ? `${courante.prenom} ${courante.nom}` : 'Nouvelle fiche' }}</h2>
-        <p class="rappel">Huit informations de coordination, pas une de plus. Aucune information de santé, même si le bénévole vous en parle.</p>
+        <p class="rappel">Aucune information de santé, même si le bénévole vous en parle.</p>
         <div class="grille-champs">
           <div class="champ"><label for="prenom">Prénom</label><input id="prenom" v-model="fiche.prenom" required maxlength="80"></div>
           <div class="champ"><label for="nom">Nom</label><input id="nom" v-model="fiche.nom" required maxlength="80"></div>
@@ -247,10 +246,10 @@ quandPret(() => lister(), COORDINATION, ['benevoles'])
             <button v-if="efface" type="button" class="bouton bouton-discret" @click="efface = false">Non</button>
           </template>
         </div>
-        <p v-if="courante" class="aide">
-          Une personne peut demander l'effacement de sa fiche. Sans mission, la fiche disparaît. Avec des missions, elle est vidée :
-          plus de nom ni de numéro, ses missions à venir sont annulées, celles du passé restent sans nom. Un accès actif se retire d'abord, dans « Accès ».
-        </p>
+        <EnSavoirPlus v-if="courante" titre="Si la personne demande l'effacement">
+          Sans mission, la fiche disparaît. Avec des missions, elle perd nom et numéro : celles à venir sont annulées,
+          celles du passé restent sans nom. Un accès actif se retire d'abord, dans « Accès ».
+        </EnSavoirPlus>
       </form>
 
       <form class="filtres" role="search" @submit.prevent="lister()">

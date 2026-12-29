@@ -54,8 +54,7 @@ async function enregistrer(ouverte?: boolean) {
   <form class="carte fiche attestation-form" @submit.prevent="enregistrer()">
     <h2>Quand l'attestation se débloque</h2>
     <p class="aide">
-      Un jour compte dès qu'une présence est notée ou qu'une publication est déclarée. Le bénévole voit
-      sa progression dans son espace, avec un message qui l'encourage à aller jusqu'au bout.
+      Un jour compte dès une présence notée ou une publication déclarée.
     </p>
     <div v-if="erreur" class="alerte alerte-erreur" role="alert">{{ erreur }}</div>
     <p v-if="message" class="alerte alerte-succes" role="status">{{ message }}</p>
@@ -64,9 +63,9 @@ async function enregistrer(ouverte?: boolean) {
       <label for="jours-requis">Jours de participation pour débloquer l'attestation</label>
       <input id="jours-requis" v-model.number="form.jours_requis" type="number" min="1" :max="duree ?? 366" required>
       <span class="aide">
-        <template v-if="duree">La campagne dure {{ duree }} jours. Par exemple 8 sur {{ duree }} : un bénévole qui a tenu 8 jours obtient son attestation.</template>
-        <template v-else>Renseignez les dates de la campagne pour voir sa durée.</template>
-        1 : dès une première mission tenue.
+        <template v-if="duree">Sur {{ duree }} jours de campagne.</template>
+        <template v-else>Donnez d'abord ses dates à la campagne.</template>
+        
       </span>
     </div>
 
@@ -82,9 +81,9 @@ async function enregistrer(ouverte?: boolean) {
       <legend>Campagne rémunérée</legend>
       <label class="case">
         <input v-model="form.remuneree" type="checkbox">
-        <span>Les bénévoles de cette campagne sont rémunérés (par un partenaire ou par l'organisation) : ceux qui ont le plus de points passent d'abord.</span>
+        <span>Bénévoles rémunérés : ceux qui ont le plus de points passent d'abord.</span>
       </label>
-      <span class="aide">La liste des bénévoles prioritaires s'affiche alors dans l'onglet Bénévoles. L'outil ne gère pas les paiements.</span>
+      <span class="aide">La liste s'affiche dans Bénévoles. Aucun paiement ici.</span>
     </fieldset>
 
     <div class="actions">
@@ -96,7 +95,7 @@ async function enregistrer(ouverte?: boolean) {
     </div>
     <p v-if="campagne.attestation?.ouverture === 'manuelle'" class="aide">
       {{ campagne.attestation.ouverte_le ? `Téléchargements ouverts depuis le ${jourLong(campagne.attestation.ouverte_le.slice(0, 10))}.` : 'Téléchargements fermés pour le moment.' }}
-      La coordination peut toujours remettre l'attestation d'un bénévole qui a atteint le seuil.
+      
     </p>
   </form>
 </template>

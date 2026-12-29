@@ -316,7 +316,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', fermer))
   .burger { display: block; }
   .menu { display: none; }
   .ligne-haute { gap: 6px; flex-wrap: wrap; min-height: 0; padding-top: 8px; padding-bottom: 10px; }
-  .ligne-haute .recherche-entete { order: 10; flex: 1 0 100%; max-width: none; margin: 2px 0 0; }
+  .ligne-haute .recherche-entete { order: 10; flex: 1 0 100%; min-width: 0; max-width: none; margin: 2px 0 0; }
   .espace { display: none; }
   .lien-whatsapp { min-width: 46px; padding: 0; justify-content: center; }
   .lien-whatsapp .long { display: none; }

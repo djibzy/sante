@@ -2,9 +2,9 @@
 import {
   LazyRubriquesAccueilEquipe, LazyRubriquesAccueilJour, LazyRubriquesAccueilPreparation, LazyRubriquesAccueilPublier,
   LazyRubriquesAccueilResultats, LazyRubriquesActivites, LazyRubriquesBibliotheque, LazyRubriquesBilan,
-  LazyRubriquesCadrage, LazyRubriquesCalendrier, LazyRubriquesFichiers, LazyRubriquesIndicateurs, LazyRubriquesJournee,
+  LazyRubriquesCadrage, LazyRubriquesCalendrier, LazyRubriquesEvenements, LazyRubriquesFichiers, LazyRubriquesIndicateurs, LazyRubriquesJournee,
   LazyRubriquesMissions, LazyRubriquesMoyens, LazyRubriquesNiveaux, LazyRubriquesPlan, LazyRubriquesPresences,
-  LazyRubriquesReleves, LazyRubriquesSignalements, LazyRubriquesStatistiques, LazyRubriquesTextes,
+  LazyRubriquesRapport, LazyRubriquesReleves, LazyRubriquesSignalements, LazyRubriquesStatistiques, LazyRubriquesTextes,
 } from '#components'
 
 // Un espace d'une campagne (ou sa vue d'ensemble) : l'en-tête et son retour, puis l'essentiel de
@@ -26,6 +26,7 @@ const ACCUEILS: Record<PageEquipe, Component> = {
 }
 const COMPOSANTS: Record<Rubrique, Component> = {
   journee: LazyRubriquesJournee,
+  evenements: LazyRubriquesEvenements,
   releves: LazyRubriquesReleves,
   signalements: LazyRubriquesSignalements,
   calendrier: LazyRubriquesCalendrier,
@@ -35,6 +36,7 @@ const COMPOSANTS: Record<Rubrique, Component> = {
   niveaux: LazyRubriquesNiveaux,
   indicateurs: LazyRubriquesIndicateurs,
   statistiques: LazyRubriquesStatistiques,
+  rapport: LazyRubriquesRapport,
   bilan: LazyRubriquesBilan,
   cadrage: LazyRubriquesCadrage,
   plan: LazyRubriquesPlan,

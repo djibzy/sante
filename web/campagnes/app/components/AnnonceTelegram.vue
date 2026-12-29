@@ -56,7 +56,7 @@ async function envoyer() {
       <div class="champ">
         <label for="annonce-texte">Message</label>
         <textarea id="annonce-texte" v-model="texte" rows="4" maxlength="500" required />
-        <span class="aide">{{ texte.length }}/500. Aucune information de santé ni sur une personne : le message part dans Telegram.</span>
+        <span class="aide">{{ texte.length }}/500. Aucune information de santé ni sur une personne.</span>
       </div>
       <div class="boutons">
         <button type="submit" class="bouton" :disabled="envoi || !texte.trim()">Envoyer l'annonce</button>

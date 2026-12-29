@@ -19,8 +19,7 @@ const permis = computed(() => !!moi.value?.role && ouvreUnDe(props.espaces) && (
   <div v-else-if="permis && moi?.second_facteur_manquant" class="carte refus">
     <h1>Activez votre second code</h1>
     <p>
-      Votre rôle ({{ moi.libelle_role }}) voit les données d'autres personnes : la connexion doit se faire avec un
-      second code, donné par une application sur votre téléphone. Cela prend deux minutes.
+      Votre rôle ({{ moi.libelle_role }}) voit les données d'autres personnes. Deux minutes suffisent, avec votre téléphone.
     </p>
     <NuxtLink to="/compte#second-code" class="bouton">Activer le second code</NuxtLink>
   </div>
@@ -28,7 +27,7 @@ const permis = computed(() => !!moi.value?.role && ouvreUnDe(props.espaces) && (
   <div v-else class="carte refus">
     <template v-if="!utilisateur">
       <h1>Connectez-vous</h1>
-      <p>Cet écran demande un compte Yasal et un accès donné par la direction de la campagne.</p>
+      <p>Cet écran demande un compte et un accès.</p>
       <NuxtLink :to="{ path: '/connexion', query: { retour: route.fullPath } }" class="bouton">Se connecter</NuxtLink>
     </template>
     <template v-else-if="erreurMoi">
@@ -38,7 +37,7 @@ const permis = computed(() => !!moi.value?.role && ouvreUnDe(props.espaces) && (
     </template>
     <template v-else-if="!moi?.role">
       <h1>Votre espace n'est pas encore ouvert</h1>
-      <p>Un compte ne donne aucun accès à lui seul : la direction de la campagne répond à votre demande.</p>
+      <p>La direction doit d'abord accepter votre demande.</p>
       <NuxtLink to="/demande" class="bouton">Voir ma demande</NuxtLink>
     </template>
     <template v-else>

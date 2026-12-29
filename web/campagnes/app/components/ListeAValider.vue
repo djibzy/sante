@@ -136,7 +136,7 @@ onMounted(charger)
 
     <section v-if="missions.length && campagne.ouverte">
       <h3>Missions à publier ({{ missions.length }})</h3>
-      <p class="aide">Envoyées par la direction. Elles s'ouvrent aux bénévoles avec votre accord, et leur texte est validé du même geste.</p>
+      <p class="aide">Votre accord valide aussi leur texte et les ouvre aux bénévoles.</p>
       <ul class="liste">
         <li v-for="p in missions" :key="p.id" class="ligne-texte">
           <div class="tete">
@@ -155,7 +155,7 @@ onMounted(charger)
 
     <section v-if="contenus.length && campagne.ouverte">
       <h3>Textes à valider ({{ contenus.length }})</h3>
-      <p class="aide">Un bénévole ne reçoit un texte qu'une fois que vous avez confirmé qu'il est juste. Lisez-le, puis validez.</p>
+      <p class="aide">Lisez, puis validez : le bénévole le reçoit ensuite.</p>
       <ul class="liste">
         <li v-for="c in textesVus" :key="c.id" class="ligne-texte">
           <div class="tete">
@@ -179,8 +179,7 @@ onMounted(charger)
     <section v-if="releves.length && campagne.ouverte">
       <h3>Chiffres déclarés par les bénévoles ({{ releves.length }}{{ plusDeReleves ? ' et plus' : '' }})</h3>
       <p class="aide">
-        Le soir, chaque bénévole indique combien de vues et de partages sa publication a eus. Ce n'est qu'une déclaration :
-        quand vous la confirmez, elle compte dans les résultats de la campagne. Si un chiffre vous paraît faux, ouvrez la publication pour comparer.
+        Confirmés, ils comptent dans les résultats. Un doute ? Ouvrez la publication.
       </p>
       <div class="boutons">
         <button type="button" class="bouton" :disabled="envoi" @click="confirmer(releves)">Tout confirmer ({{ releves.length }})</button>

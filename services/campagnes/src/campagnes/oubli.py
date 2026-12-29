@@ -23,12 +23,15 @@ from campagnes.models import (
     AvisDonne,
     Campagne,
     DemandeAcces,
+    Evenement,
+    InscriptionEvenement,
     Membre,
     MessageConversation,
     Profil,
+    Proposition,
     Signalement,
 )
-from campagnes.referentiel import Role, StatutSignalement
+from campagnes.referentiel import Role, StatutProposition, StatutSignalement
 
 
 async def blocage(session: AsyncSession, ctx: Contexte) -> str:
@@ -71,6 +74,14 @@ async def etat(session: AsyncSession, ctx: Contexte) -> dict[str, Any]:
         .select_from(MessageConversation)
         .where(MessageConversation.auteur_compte == ctx.compte_id)
     )
+    propositions = await session.scalar(
+        select(func.count()).select_from(Proposition).where(Proposition.compte_id == ctx.compte_id)
+    )
+    evenements = await session.scalar(
+        select(func.count())
+        .select_from(InscriptionEvenement)
+        .where(InscriptionEvenement.compte_id == ctx.compte_id)
+    )
     motif = await blocage(session, ctx)
     return {
         "possible": not motif,
@@ -82,6 +93,8 @@ async def etat(session: AsyncSession, ctx: Contexte) -> dict[str, Any]:
             "missions": missions,
             "signalements": signalements or 0,
             "messages": messages or 0,
+            "propositions": propositions or 0,
+            "evenements": evenements or 0,
         },
     }
 
@@ -144,6 +157,15 @@ async def donnees(session: AsyncSession, ctx: Contexte) -> dict[str, Any]:
         .where(AvisDonne.compte_id == ctx.compte_id)
         .order_by(Campagne.numero)
     )
+    propositions = await session.scalars(
+        select(Proposition).where(Proposition.compte_id == ctx.compte_id).order_by(Proposition.id)
+    )
+    evenements = await session.execute(
+        select(Evenement.titre, Evenement.jour, InscriptionEvenement.nom)
+        .join(InscriptionEvenement, InscriptionEvenement.evenement_id == Evenement.id)
+        .where(InscriptionEvenement.compte_id == ctx.compte_id)
+        .order_by(Evenement.jour, Evenement.id)
+    )
     return {
         "compte_id": ctx.compte_id,
         "demande": vues.demande(demande, propre=True) if demande else None,
@@ -151,6 +173,8 @@ async def donnees(session: AsyncSession, ctx: Contexte) -> dict[str, Any]:
         "fiche": vues.profil_personnel(profil) if profil else None,
         "missions": missions,
         "signalements": [vues.signalement(s, c) for s, c in signalements],
+        "propositions": [vues.proposition_personnelle(p) for p in propositions],
+        "evenements": [{"titre": t, "jour": j, "nom": n} for t, j, n in evenements],
         # Vos réponses ne sont pas gardées avec votre nom : seulement le fait d'avoir répondu.
         "avis_donnes": [f"CA-{numero}" for numero in avis],
         "messages": await messagerie.mes_messages(session, ctx.compte_id),
@@ -188,6 +212,20 @@ async def effacer(session: AsyncSession, ctx: Contexte, request: Request) -> dic
         update(Signalement)
         .where(Signalement.auteur_compte == ctx.compte_id)
         .values(auteur_compte=None, profil_id=None)
+    )
+    # Une proposition sans réponse part avec son auteur ; une proposition décidée reste celle de la
+    # structure, sans compte.
+    await session.execute(
+        delete(Proposition).where(
+            Proposition.compte_id == ctx.compte_id,
+            Proposition.statut != StatutProposition.ACCEPTEE,
+        )
+    )
+    await session.execute(
+        update(Proposition).where(Proposition.compte_id == ctx.compte_id).values(compte_id=None)
+    )
+    await session.execute(
+        delete(InscriptionEvenement).where(InscriptionEvenement.compte_id == ctx.compte_id)
     )
     await session.execute(delete(AvisDonne).where(AvisDonne.compte_id == ctx.compte_id))
     # Les messages écrits restent à leur place dans les fils, sans texte ni nom.

@@ -17,5 +17,5 @@ const OUTILS: { cle: Outil, nom: string, pour: string }[] = [
 export function useOutils() {
   const domaine = String(useRuntimeConfig().public.domaine || '')
   const adresse = (cle: Outil) => (domaine ? `https://${cle}.${domaine}` : '')
-  return { outils: domaine ? OUTILS.map(o => ({ ...o, url: adresse(o.cle) })) : [], adresse }
+  return { outils: domaine ? OUTILS.map(o => ({ ...o, url: adresse(o.cle) })) : [], adresse, racine: domaine ? `https://${domaine}` : '' }
 }
