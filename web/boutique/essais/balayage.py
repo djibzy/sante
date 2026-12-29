@@ -497,8 +497,9 @@ def main() -> int:
         expect(tiroir).to_be_visible()
         expect(tiroir).to_contain_text("Votre panier : 1 article")
         expect(tiroir.get_by_role("heading", name="Complétez la tenue")).to_be_visible()
-        # Contrastes mesurés une fois le tiroir entré (fondu de 0,2 s).
-        page.evaluate("Promise.allSettled(document.getAnimations().map(a => a.finished))")
+        # Contrastes mesurés une fois le tiroir entré (fondu de 0,2 s). La classe est posée dès
+        # l'ouverture : à la première image, le fondu n'est pas encore dans getAnimations().
+        expect(page.locator(".tiroir-enter-active")).to_have_count(0)
         erreurs.extend(f"panier sur le côté : accessibilité, {d}" for d in accessibilite(page))
         page.keyboard.press("Escape")
         expect(tiroir).to_have_count(0)
