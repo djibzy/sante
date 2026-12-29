@@ -38,6 +38,7 @@ let rafraichissementEnCours: Promise<void> | null = null
 
 export function useSession() {
   const config = useRuntimeConfig()
+  const simulation = useSimulation()
   const jeton = useState<string | null>('jeton', () => null)
   const utilisateur = useState<Utilisateur | null>('utilisateur', () => null)
   const prete = useState('session-prete', () => false)
@@ -174,9 +175,15 @@ export function useSession() {
     await appeler('/api/v1/auth/suppression', { mot_de_passe: motDePasse })
   }
 
+  /** « Voir comme » : la session de l'onglet est celle du personnage. Un visiteur n'en a pas. */
+  async function reprendreSimulation() {
+    const { jeton_acces, utilisateur: visage } = await simulation.ouvrir()
+    if (visage) ouvrir({ jeton_acces, utilisateur: visage })
+    else fermer()
+  }
+
   function rafraichir(): Promise<void> {
-    rafraichissementEnCours ??= appeler<ReponseJetons>('/api/v1/auth/rafraichir')
-      .then(ouvrir)
+    rafraichissementEnCours ??= (simulation.etat.value ? reprendreSimulation() : appeler<ReponseJetons>('/api/v1/auth/rafraichir').then(ouvrir))
       .catch(fermer)
       .finally(() => {
         prete.value = true
@@ -191,6 +198,7 @@ export function useSession() {
   }
 
   async function deconnexion() {
+    if (simulation.etat.value) return simulation.quitter() // jamais la vraie session
     try {
       await appeler('/api/v1/auth/deconnexion')
     } finally {

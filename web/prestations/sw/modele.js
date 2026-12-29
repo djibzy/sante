@@ -35,7 +35,7 @@ self.addEventListener('activate', (evenement) => {
 self.addEventListener('fetch', (evenement) => {
   const requete = evenement.request
   const url = new URL(requete.url)
-  if (requete.method !== 'GET' || url.origin !== self.location.origin) return
+  if (requete.method !== 'GET' || url.origin !== self.location.origin || url.searchParams.has('simulation')) return
   if (requete.mode === 'navigate') {
     if (/^\/equipe(\/|$)/.test(url.pathname)) evenement.respondWith(ecran(requete, url))
   } else if (GARDES.has(url.pathname)) {
