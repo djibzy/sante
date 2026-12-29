@@ -239,8 +239,13 @@ def commander(c: Controle, page: Page) -> str:
     c.verifier(page, "produit")
     page.get_by_role("button", name="Envoyer à l'équipe").click()
     expect(page.get_by_text("va regarder ce produit")).to_be_visible()
-    partage = page.get_by_role("link", name="Partager sur WhatsApp").get_attribute("href") or ""
+    page.get_by_role("button", name="Partager").click()
+    fenetre = page.get_by_role("dialog", name="Partager")
+    partage = fenetre.get_by_role("link", name="Envoyer sur WhatsApp").get_attribute("href") or ""
     assert partage.startswith("https://wa.me/?text=") and "produits" in partage
+    expect(fenetre.get_by_role("button", name="Mettre en statut")).to_be_enabled()
+    c.verifier(page, "partager un produit")
+    fenetre.get_by_role("button", name="Fermer").click()
     page.get_by_role("link", name=BOUTIQUE).click()
     expect(page.get_by_text("Boutique vérifiée")).to_be_visible()
     c.verifier(page, "boutique")

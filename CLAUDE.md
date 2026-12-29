@@ -107,6 +107,9 @@ avec `COMPTES_TEST_DATABASE_URL`, `BOUTIQUE_TEST_DATABASE_URL`, `PRESTATIONS_TES
   inventée ; une fiche ne paraît qu'après la confirmation de ses six points. Les autres sites ne montrent
   l'annuaire que lorsqu'il a assez de centres (`useAnnuaireOuvert`) ; les visites se comptent par jour,
   sans rien garder sur la personne.
+- **Partage** : `ChartePartager` ne se pose que sur une page ouverte à tous, sans rien d'une personne ; la page
+  s'ajoute à la liste de `essais/partage.py`. Jamais un compte, une commande, un résultat ni le guide des
+  symptômes. L'aperçu d'un lien se lit sans script : le titre et l'image viennent du serveur (`useSeoMeta`).
 - **Asynchrone** : relations SQLAlchemy en `lazy="raise"`, chargées explicitement
   (`selectinload`, `contains_eager`).
 - **Chaque changement arrive avec ses tests** ; ruff, mypy et pytest doivent passer.

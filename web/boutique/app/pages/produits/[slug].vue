@@ -442,6 +442,8 @@ useHead(() => {
           {{ formaterNote(produit.note_moyenne) }} ({{ produit.nombre_avis }} avis)
         </a>
         <p class="resume">{{ produit.resume }}</p>
+        <!-- Ni prix ni choix : le nom et l'adresse de l'article seulement. Un article d'essai ne se partage pas. -->
+        <ChartePartager v-if="!produit.est_essai" :titre="produit.nom" detail="Chez Bibou, par Yasal Santé" :photo="produit.images[0] ? adresse(produit.images[0].url) : null" class="bouton-discret" />
 
         <template v-if="produit.vendable_en_ligne">
           <p class="prix">

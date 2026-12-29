@@ -101,6 +101,7 @@ const prochains = computed(() => groupes.value?.flatMap(g => g.prochains.map(s =
         </label>
         <button type="submit" class="bouton bouton-large" :disabled="envoi">Envoyer ma demande</button>
       </form>
+      <ChartePartager v-if="groupes.length" titre="Les staffs de Yasal Santé" detail="Exposés, exercices et corrections entre étudiants en santé, dans Telegram." libelle="Inviter un camarade" />
       <template v-if="prochains.length">
         <h2>Bientôt</h2>
         <ul class="prochains">
