@@ -7,6 +7,7 @@ from comptes.coffre import Coffre, lire_cle
 from comptes.config import ParametresComptes
 from comptes.jetons import Signataire
 from comptes.routes import (
+    acces,
     aide,
     appareils,
     auth,
@@ -35,6 +36,7 @@ def creer_app(parametres: ParametresComptes | None = None) -> FastAPI:
             auth.routeur,
             second_facteur.routeur,
             telegram.routeur,
+            acces.routeur,
             numero.routeur,
             appareils.routeur,
             donnees.routeur,

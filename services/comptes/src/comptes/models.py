@@ -204,7 +204,36 @@ class LiaisonTelegram(IdMixin, Base):
     )
     chat_id: Mapped[int] = mapped_column(BigInteger, unique=True, nullable=False)
     nom_telegram: Mapped[str] = mapped_column(String(120), nullable=False)
+    # Le numéro de ce Telegram, donné par Telegram lui-même (« Partager mon numéro »). Il ouvre le
+    # compte comme le numéro du compte : la personne se connecte avec l'un ou l'autre.
+    telephone: Mapped[str | None] = mapped_column(String(20), unique=True)
     relie_le: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), nullable=False
+    )
+
+
+class AccesTelegram(IdMixin, Base):
+    """Créer son compte, ou retrouver son mot de passe, par Telegram (comptes.acces). Le navigateur
+    garde le jeton, le bot vérifie le numéro et donne le code : il faut les deux. Seules leurs
+    empreintes sont gardées ; la ligne s'efface le lendemain (comptes.entretien)."""
+
+    __tablename__ = "acces_telegram"
+
+    jeton_empreinte: Mapped[str] = mapped_column(String(64), unique=True, nullable=False)
+    telephone: Mapped[str] = mapped_column(String(20), index=True, nullable=False)
+    # La mini-app d'où vient la demande : le bot propose d'y revenir.
+    espace: Mapped[str | None] = mapped_column(String(20))
+    chat_id: Mapped[int | None] = mapped_column(BigInteger, index=True)
+    nom_telegram: Mapped[str | None] = mapped_column(String(120))
+    prouve_le: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # Vrai : Telegram a donné ce numéro. Faux : ce Telegram était déjà relié au compte.
+    par_contact: Mapped[bool] = mapped_column(nullable=False, default=False, server_default=false())
+    code_empreinte: Mapped[str | None] = mapped_column(String(64))
+    essais: Mapped[int] = mapped_column(nullable=False, default=0, server_default="0")
+    envois: Mapped[int] = mapped_column(nullable=False, default=0, server_default="0")
+    expire_le: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    utilise_le: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    cree_le: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), nullable=False
     )
 

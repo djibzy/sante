@@ -205,7 +205,7 @@ export function useSession() {
   }
 
   return {
-    jeton, utilisateur, prete, connexion, connexionTelegram, lierTelegram, inscription, demanderCode, reinitialiser, changerMotDePasse,
+    jeton, utilisateur, prete, appelerComptes: appeler, ouvrir, connexion, connexionTelegram, lierTelegram, inscription, demanderCode, reinitialiser, changerMotDePasse,
     mesDonnees, verifierAvantSuppression, supprimerCompte, fermer, rafraichir, attendre, deconnexion, aLeRole,
     preparerSecondFacteur, activerSecondFacteur, retirerSecondFacteur,
     vientDeSInscrire, etatNumero, demanderNumero, confirmerNumero, corrigerNom, appareils, deconnecterAppareil, sessionOuverte,

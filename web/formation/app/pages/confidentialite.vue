@@ -31,6 +31,7 @@ const { reglages } = useReglagesPublics()
     </ul>
     <p>Dans le groupe Telegram de votre promotion, les autres membres voient ce que votre profil Telegram montre. Vous pouvez y cacher votre numéro, dans les réglages de Telegram.</p>
     <p><strong>Dans le groupe Telegram des staffs</strong>, le bot ne garde rien de ce qui s'écrit ou s'enregistre. Il note seulement les boutons que vous touchez : « Je suis là » et vos réponses à l'exercice. Les meilleurs résultats y paraissent avec le pseudonyme.</p>
+    <p>Si vous créez votre compte avec Telegram, ou si vous partagez votre numéro avec le bot, nous gardons le numéro de ce Telegram pour vous reconnaître et vous laisser vous connecter avec. Il s'efface quand vous déliez Telegram, sauf si c'est aussi le numéro de votre compte.</p>
     <p>Si votre compte est relié au bot Telegram, il vous prévient : inscription acceptée, série publiée, quiz bientôt fermé, correction disponible, exposé du lendemain, paiement reçu, fin prochaine de votre pack, question retirée. Après sept jours sans exercice, il vous écrit une fois ; vous pouvez l'arrêter dans <NuxtLink to="/compte">votre compte</NuxtLink>.</p>
     <p><strong>Sur votre téléphone</strong>, les exercices que vous gardez hors ligne et vos réponses en attente d'envoi restent dans le navigateur. Se déconnecter les efface.</p>
     <h2>Combien de temps</h2>

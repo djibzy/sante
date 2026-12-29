@@ -29,11 +29,49 @@ class NumeroPris(Exception):
     pass
 
 
-async def pris(session: AsyncSession, telephone: str, sauf: UUID) -> bool:
-    autre = await session.scalar(
-        select(Utilisateur.id).where(Utilisateur.telephone == telephone, Utilisateur.id != sauf)
+async def trouver(
+    session: AsyncSession, telephone: str, *, verrou: bool = False
+) -> Utilisateur | None:
+    """Le compte qui s'ouvre avec ce numéro : celui du compte, sinon celui du Telegram relié."""
+    par_compte = select(Utilisateur).where(Utilisateur.telephone == telephone)
+    par_telegram = (
+        select(Utilisateur)
+        .join(LiaisonTelegram, LiaisonTelegram.utilisateur_id == Utilisateur.id)
+        .where(LiaisonTelegram.telephone == telephone)
     )
-    return autre is not None
+    for requete in (par_compte, par_telegram):
+        if verrou:
+            requete = requete.with_for_update(of=Utilisateur)
+        utilisateur: Utilisateur | None = await session.scalar(requete)
+        if utilisateur is not None:
+            return utilisateur
+    return None
+
+
+async def pris(session: AsyncSession, telephone: str, sauf: UUID | None = None) -> bool:
+    autre = await trouver(session, telephone)
+    return autre is not None and autre.id != sauf
+
+
+async def noter_celui_du_telegram(
+    session: AsyncSession, liaison: LiaisonTelegram, telephone: str
+) -> bool:
+    """Telegram vient de donner le numéro de cette conversation : il ouvre aussi le compte relié.
+    Faux si c'est déjà le numéro d'un autre compte. La preuve la plus récente l'emporte sur une
+    ancienne liaison."""
+    titulaire = await session.scalar(
+        select(Utilisateur.id).where(Utilisateur.telephone == telephone)
+    )
+    if titulaire is not None and titulaire != liaison.utilisateur_id:
+        return False
+    await session.execute(
+        update(LiaisonTelegram)
+        .where(LiaisonTelegram.telephone == telephone, LiaisonTelegram.id != liaison.id)
+        .values(telephone=None)
+    )
+    liaison.telephone = telephone
+    await session.flush()
+    return True
 
 
 async def demande_en_cours(session: AsyncSession, utilisateur: Utilisateur) -> str | None:
@@ -90,6 +128,9 @@ async def poser(
     )
     details = {"moyen": moyen}
     if ancien != telephone:
+        if await pris(session, telephone, utilisateur.id):
+            await session.rollback()
+            raise NumeroPris
         utilisateur.telephone = telephone
         details["ancien"] = ancien
         try:

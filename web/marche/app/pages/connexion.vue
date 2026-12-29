@@ -42,6 +42,7 @@ async function valider() {
         <div class="champ">
           <label for="telephone">Numéro de téléphone</label>
           <input id="telephone" v-model="telephone" type="tel" inputmode="tel" autocomplete="tel" placeholder="76 12 34 56" required>
+          <span class="aide">Celui de votre compte, ou celui du Telegram que vous y avez relié.</span>
         </div>
         <div class="champ">
           <label for="mot-de-passe">Mot de passe</label>

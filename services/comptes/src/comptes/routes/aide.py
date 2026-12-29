@@ -133,7 +133,7 @@ async def rechercher(
 ) -> Fiche:
     """En POST : un numéro n'a rien à faire dans l'adresse d'une page ni dans un journal d'accès."""
     telephone = _numero(request, demande.telephone)
-    u = await session.scalar(select(Utilisateur).where(Utilisateur.telephone == telephone))
+    u = await numero.trouver(session, telephone)
     if u is None or not u.est_actif:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Aucun compte à ce numéro")
     _tracer(session, request, principal, u, "aide.compte_ouvert")

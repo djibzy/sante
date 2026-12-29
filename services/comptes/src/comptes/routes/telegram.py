@@ -8,10 +8,10 @@ from typing import Any
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
 from pydantic import BaseModel, Field
-from sqlalchemy import delete, select
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from comptes import codes
+from comptes import codes, liaisons
 from comptes import telegram as bot
 from comptes.config import ROLES_EQUIPE
 from comptes.models import JournalAudit, LiaisonTelegram, Utilisateur
@@ -32,6 +32,7 @@ class EtatTelegram(BaseModel):
     bot: str | None = None
     relie: bool = False
     nom_telegram: str | None = None
+    telephone: str | None = None  # le numéro de ce Telegram : il ouvre aussi le compte
     relie_le: datetime | None = None
     sms: bool = False  # un code peut-il partir par SMS ? Sinon l'écran ne le promet pas
 
@@ -80,6 +81,7 @@ async def etat(
         bot=p.telegram_bot or None,
         relie=liaison is not None,
         nom_telegram=liaison.nom_telegram if liaison else None,
+        telephone=liaison.telephone if liaison else None,
         relie_le=liaison.relie_le if liaison else None,
         sms=codes.sms_en_place(request.app),
     )
@@ -148,10 +150,10 @@ async def delier(
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
-def _utilisateur_telegram(request: Request, donnees: MiniApp) -> dict[str, Any]:
+def utilisateur_telegram(request: Request, init_data: str) -> dict[str, Any]:
     p = _parametres(request)
     utilisateur = bot.verifier_init_data(
-        p.telegram_jeton.get_secret_value(), donnees.init_data, p.telegram_mini_app_secondes
+        p.telegram_jeton.get_secret_value(), init_data, p.telegram_mini_app_secondes
     )
     if utilisateur is None:
         raise HTTPException(
@@ -175,7 +177,7 @@ async def connexion_mini_app(
     """La conversation privée avec le bot porte le numéro de l'utilisateur Telegram : un compte
     relié s'ouvre donc sans mot de passe. Pas un compte de l'équipe, ni un compte protégé par un
     second code : ceux-là passent par la connexion habituelle."""
-    tg = _utilisateur_telegram(request, donnees)
+    tg = utilisateur_telegram(request, donnees.init_data)
     liaison = await session.scalar(
         select(LiaisonTelegram).where(LiaisonTelegram.chat_id == tg["id"])
     )
@@ -216,21 +218,10 @@ async def lier_depuis_la_mini_app(
 ) -> EtatTelegram:
     """Connectée dans la mini-app, la personne relie ce Telegram à son compte sans lien à
     ouvrir : la signature de Telegram prouve le Telegram, la session prouve le compte."""
-    tg = _utilisateur_telegram(request, donnees)
+    tg = utilisateur_telegram(request, donnees.init_data)
     utilisateur = await _compte(session, principal)
     chat_id = int(str(tg["id"]))
-    await session.execute(
-        delete(LiaisonTelegram).where(
-            (LiaisonTelegram.chat_id == chat_id)
-            | (LiaisonTelegram.utilisateur_id == utilisateur.id)
-        )
-    )
-    await session.flush()
-    session.add(
-        LiaisonTelegram(
-            utilisateur_id=utilisateur.id, chat_id=chat_id, nom_telegram=bot.nom_affiche(tg)
-        )
-    )
+    await liaisons.poser(session, utilisateur, chat_id, bot.nom_affiche(tg))
     journaliser(
         session,
         JournalAudit,

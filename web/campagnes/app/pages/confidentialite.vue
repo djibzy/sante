@@ -66,8 +66,8 @@ const valides = computed(() => String(config.public.textesJuridiquesValides) ===
             <td>Un salon est lu par la coordination et par les personnes de la campagne à qui il est ouvert (bénévoles ou partenaires) ; un message privé, par vous et la personne de la coordination à qui vous écrivez. L'auteur d'un message et la coordination voient combien de personnes l'ont lu, sans leurs noms.</td>
           </tr>
           <tr>
-            <th scope="row">Si vous reliez votre compte au bot Telegram : le lien entre votre compte et votre conversation Telegram, et les messages que le bot vous envoie</th>
-            <td>Vous envoyer vos rappels, les annonces de la coordination et vos codes de connexion. C'est facultatif, et vous pouvez délier Telegram depuis « Mon compte ». L'alerte d'un nouveau message n'en porte jamais le texte. Ces envois passent par Telegram, un service extérieur à Yasal Santé.</td>
+            <th scope="row">Si vous reliez votre compte au bot Telegram : le lien entre votre compte et votre conversation Telegram, le numéro de ce Telegram si vous le partagez, et les messages que le bot vous envoie</th>
+            <td>Vous envoyer vos rappels, les annonces de la coordination et vos codes de connexion, et vous laisser vous connecter avec ce numéro. C'est facultatif, et vous pouvez délier Telegram depuis « Mon compte ». L'alerte d'un nouveau message n'en porte jamais le texte. Ces envois passent par Telegram, un service extérieur à Yasal Santé.</td>
             <td>Le service des comptes Yasal, seul à savoir quel compte est relié. Les messages envoyés sont effacés après 7 jours.</td>
           </tr>
           <tr>

@@ -8,6 +8,7 @@ interface EtatTelegram {
   bot: string | null
   relie: boolean
   nom_telegram: string | null
+  telephone: string | null
   relie_le: string | null
   sms: boolean
 }
@@ -78,6 +79,7 @@ onMounted(charger)
       </p>
       <p class="aide">
         Vos codes de connexion arrivent dans votre conversation avec @{{ etat.bot }}, ainsi que vos rappels.
+        <template v-if="etat.telephone">Vous pouvez aussi vous connecter avec le numéro de ce Telegram, le {{ etat.telephone }}.</template>
         Ce n'est pas votre Telegram ? Déliez-le tout de suite.
       </p>
       <div>
