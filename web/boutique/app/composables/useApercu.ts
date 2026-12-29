@@ -12,7 +12,9 @@ export function useApercu() {
     sameSite: 'lax', maxAge: 60 * 60 * 24 * 30, default: () => null,
     encode: valeur => valeur ?? '', decode: valeur => valeur ?? null,
   })
-  const demande = computed(() => cookie.value === '1')
+  // « Voir comme » a ses propres articles : l'aperçu du vrai compte n'y entre pas.
+  const { etat: simulation } = useSimulation()
+  const demande = computed(() => cookie.value === '1' && !simulation.value)
   const { aLeRole } = useSession()
   // Bandeau et commande simulée : seulement pour une personne de la gestion connectée.
   const actif = computed(() => demande.value && aLeRole('boutique:admin'))

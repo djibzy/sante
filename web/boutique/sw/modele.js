@@ -44,10 +44,24 @@ self.addEventListener('activate', (evenement) => {
   })())
 })
 
+/** « Voir comme » : ses pages et ses exemples ne se mêlent jamais à ce que l'appareil garde. Un
+ * exemple gardé à la même adresse remplacerait le vrai catalogue hors ligne. */
+function estSimulee(requete, url) {
+  if (url.searchParams.has('simulation')) return true
+  const corps = (requete.headers.get('Authorization') ?? '').split('.')[1]
+  if (!corps) return false
+  try {
+    return JSON.parse(atob(corps.replace(/-/g, '+').replace(/_/g, '/'))).aud === 'sante-simulation'
+  } catch {
+    return false
+  }
+}
+
 self.addEventListener('fetch', (evenement) => {
   const requete = evenement.request
   if (requete.method !== 'GET') return
   const url = new URL(requete.url)
+  if (estSimulee(requete, url)) return
   const ici = url.origin === self.location.origin
   if (requete.mode === 'navigate') {
     if (ici && !PAGES_PRIVEES.test(url.pathname) && !OUTILS.test(url.pathname)) evenement.respondWith(page(evenement, url))

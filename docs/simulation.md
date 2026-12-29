@@ -49,5 +49,8 @@ ouverture, applique la règle du second code et écrit `simulation.ouverte` dans
 
 - Le bot Telegram n'est pas simulé ici : il a son propre mode d'essai (`comptes.essai`).
 - « Mon compte » (mot de passe, second code, numéro) ne se change pas dans la simulation.
-- Bibou se branche dans un lot séparé.
+- Dans Bibou, les outils de dessin (papeterie, mockups) gardent la simulation : `outils/reglages.js`
+  met leur mémoire dans l'onglet et affiche le bandeau. Le mode aperçu du vrai compte n'y entre pas.
+  Une photo importée par Excel ou un message vocal enregistré dans la simulation y reste, mais ne
+  s'affiche pas.
 - Ce que l'on publie dans la simulation y reste : publier pour de vrai se fait avec son propre compte.

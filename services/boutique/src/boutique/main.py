@@ -42,11 +42,27 @@ from boutique.routes import (
     tenues,
     vitrine,
 )
+from boutique.simulation import EXEMPLES
 from socle.application import creer_application
+from socle.simulation import SCHEMA as SIMULATION
+from socle.simulation import avec_simulation
 
 
 def creer_app(parametres: ParametresBoutique | None = None) -> FastAPI:
+    """Bibou, et la copie d'essai où le gestionnaire devient un client ou un partenaire."""
     p = parametres or ParametresBoutique()
+    application = avec_simulation(_creer(p), _creer, EXEMPLES)
+    # Une photo envoyée dans la simulation se voit dans la simulation, dans son propre dossier.
+    essais = Path(p.dossier_medias) / SIMULATION / photos.SOUS_DOSSIER
+    application.mount(
+        f"/medias/{SIMULATION}/{photos.SOUS_DOSSIER}",
+        StaticFiles(directory=essais, check_dir=False),
+        name="medias-simulation",
+    )
+    return application
+
+
+def _creer(p: ParametresBoutique) -> FastAPI:
     application = creer_application(
         service="boutique",
         titre="Boutique : catalogue et commandes",

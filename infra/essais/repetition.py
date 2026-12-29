@@ -205,6 +205,7 @@ def main() -> int:
         expect(page.get_by_role("heading", name="Le marché")).to_be_visible()
         onglet = contexte.new_page()
         for site, chemin, attendu in (
+            ("boutique", "/partenaire?simulation=partenaire", "Fatou Exemple, Infirmière"),
             ("marche", "/vendeur?simulation=vendeur", "Pharmacie Exemple"),
             ("annuaire", "/equipe?simulation=gestion", "CSCom Exemple 1"),
             ("campagnes", "/partenaire?simulation=partenaire", "Mains propres (exemple)"),

@@ -37,6 +37,8 @@ export default defineNuxtConfig({
       nomMarque: 'Bibou',
       // « true » sur un site d'essai : un bandeau le dit sur chaque page (CharteBandeauEssai).
       siteEssai: '',
+      // « Voir comme » (docs/simulation.md) : le nom de ce site dans socle/personnages.py.
+      outil: 'boutique',
       apiBoutique: 'http://localhost:8002',
       apiComptes: 'http://localhost:8001',
       // L'API de Campagnes, si elle est en service : supprimer son compte depuis Bibou y efface
