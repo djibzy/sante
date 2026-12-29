@@ -2,10 +2,9 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
-import { FORMES } from '../app/utils/corps-formes.ts'
 import { AGES, CORPULENCES, SYMPTOMES, ZONES } from '../app/utils/symptomes-contenu.ts'
 import type { Grossesse, Sexe } from '../app/utils/symptomes-contenu.ts'
-import { dangersPour, intimeSurLeCorps, orienter, orienterDanger, signesPour, suivreCorps, symptomesPour } from '../app/utils/symptomes.ts'
+import { dangersPour, intimeSurLeCorps, orienter, orienterDanger, signesPour, symptomesPour } from '../app/utils/symptomes.ts'
 import type { Profil } from '../app/utils/symptomes.ts'
 
 const PROFILS: Profil[] = AGES.flatMap(a => (['femme', 'homme'] as Sexe[]).flatMap(sexe =>
@@ -96,15 +95,4 @@ test('la corpulence monte le niveau, ne le baisse jamais, et se dit au soignant'
   assert.equal(niveau({ age: 'nourrisson', corpulence: 'tres-maigre' }, 'autre'), 'urgence')
   assert.equal(niveau({}, 'vertiges'), 'semaine')
   assert.equal(niveau({ corpulence: 'obese' }, 'vertiges'), 'jour')
-})
-
-test('les zones suivent le corps choisi, sans sortir de l\'image', () => {
-  assert.equal(suivreCorps(390, 480, 'moyenne'), 390)
-  assert.ok(suivreCorps(390, 480, 'obese') > 430 && suivreCorps(390, 480, 'tres-maigre') < 380)
-  assert.equal(suivreCorps(300, 480, 'obese'), 300)
-  assert.equal(suivreCorps(390, 480, 'obese') + suivreCorps(210, 480, 'obese'), 600)
-  for (const c of Object.keys(FORMES)) for (let y = 0; y <= 1200; y += 40) for (let x = 0; x <= 600; x += 40) {
-    const arrivee = suivreCorps(x, y, c as Profil['corpulence'])
-    assert.ok(arrivee >= 0 && arrivee <= 600, `${c} ${x},${y} : ${arrivee}`)
-  }
 })

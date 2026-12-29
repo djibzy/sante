@@ -79,7 +79,7 @@ def profil(
     page.get_by_label(sexe).check()
     if enceinte:
         page.get_by_role("group", name="Est-elle enceinte ?").get_by_label(enceinte).check()
-    page.get_by_role("group", name="Le corps le plus proche").get_by_label(corps).check()
+    page.get_by_role("group", name="Son corps est plutôt").get_by_label(corps).check()
     page.get_by_role("button", name="Continuer").click()
 
 
@@ -168,12 +168,11 @@ def parcours(controle: Controle) -> None:
     page = ouvrir(controle, envois)
     page.get_by_label("18 à 64 ans").check()
     page.get_by_label("Un homme").check()
-    expect(page.locator(".corpulences img")).to_have_count(5)
-    page.get_by_role("group", name="Le corps le plus proche").get_by_label("Très forte").check()
+    page.get_by_role("group", name="Son corps est plutôt").get_by_label("Très forte").check()
     controle.verifier(page, "guide-corpulences")
     page.get_by_role("button", name="Continuer").click()
     page.get_by_role("button", name="Aucun de ces signes").click()
-    expect(page.locator(".image img")).to_have_attribute("src", "/corps/homme-obese.webp")
+    expect(page.locator(".image img")).to_have_attribute("src", "/corps/homme.webp")
     controle.verifier(page, "guide-corps-obese")
     page.get_by_role("button", name="Tête, yeux, bouche").click()
     page.get_by_role("button", name="Vertiges, malaise").click()

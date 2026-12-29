@@ -1,5 +1,4 @@
 // Le calcul du guide des symptômes : des règles lisibles, dans le téléphone, sans rien envoyer.
-import { FORMES, PAS_FORMES } from './corps-formes.ts'
 import { CONSEILS_CORPULENCE, DANGERS, MAJEURS, SYMPTOMES, ZONES } from './symptomes-contenu.ts'
 import type { Age, Condition, Corpulence, Grossesse, Niveau, Sexe, Symptome, Zone } from './symptomes-contenu.ts'
 
@@ -82,16 +81,4 @@ export function orienter(p: Profil, s: Symptome, coches: string[], tresFort: boo
   else if (service === 'consultation' && enceinte && p.grossesse === 'oui') service = 'maternite'
   if (niveau === 'urgence') service = 'urgences'
   return { niveau, services: [...new Set([service, 'consultation'])], raisons }
-}
-
-/** De combien un point du corps (image de 600 × 1200) s'écarte pour suivre une autre corpulence. */
-export function suivreCorps(x: number, y: number, corpulence: Corpulence): number {
-  const forme = FORMES[corpulence]
-  if (!forme) return x
-  const ligne = Math.min(y / PAS_FORMES, forme.length - 1.001)
-  const colonne = Math.min(Math.abs(x - 300) / PAS_FORMES, forme[0]!.length - 1.001)
-  const [l, c] = [Math.floor(ligne), Math.floor(colonne)]
-  const en = (i: number) => forme[i]![c]! + (forme[i]![c + 1]! - forme[i]![c]!) * (colonne - c)
-  const ecart = en(l) + (en(l + 1) - en(l)) * (ligne - l)
-  return Math.round(x) + Math.sign(x - 300) * Math.round(ecart)
 }

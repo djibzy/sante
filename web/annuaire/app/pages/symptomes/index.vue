@@ -114,10 +114,9 @@ function repondre() {
         <label class="option"><input v-model="grossesse" type="radio" name="grossesse" value="non">Non</label>
         <label class="option"><input v-model="grossesse" type="radio" name="grossesse" value="peut-etre">Peut-être</label>
       </fieldset>
-      <fieldset v-if="age && sexe" class="corpulences" :class="{ images: intimeSurLeCorps(profil) }">
-        <legend>Le corps le plus proche</legend>
+      <fieldset v-if="age && sexe">
+        <legend>Son corps est plutôt</legend>
         <label v-for="c in CORPULENCES" :key="c.code" class="option">
-          <img v-if="intimeSurLeCorps(profil)" :src="`/corps/${sexe}${c.code === 'moyenne' ? '' : `-${c.code}`}.webp`" alt="" width="600" height="1200">
           <input v-model="corpulence" type="radio" name="corpulence" :value="c.code">
           <span>{{ c.nom }}<small v-if="c.aide">{{ c.aide }}</small></span>
         </label>
@@ -140,7 +139,7 @@ function repondre() {
       <h1 ref="titre" tabindex="-1">Où est le problème ?</h1>
       <p class="intro">Touchez l'endroit sur le corps, ou choisissez dans la liste.</p>
       <div class="deux">
-        <CorpsAToucher :sexe="profil.sexe" :corpulence="profil.corpulence" :intime="intimeSurLeCorps(profil)" @choisir="choisirZone" />
+        <CorpsAToucher :sexe="profil.sexe" :intime="intimeSurLeCorps(profil)" @choisir="choisirZone" />
         <ul class="choix">
           <li v-for="z in ZONES" :key="z.code"><button type="button" @click="choisirZone(z.code)">{{ nomZone(z.code, profil) }}</button></li>
         </ul>
@@ -214,9 +213,6 @@ legend { margin-bottom: 8px; padding: 0; font-weight: 700; font-size: 1.1rem; }
 .option:has(:checked) { border-color: var(--primaire); background: var(--primaire-clair); }
 .option input { width: 22px; height: 22px; flex-shrink: 0; margin: 0; accent-color: var(--primaire); }
 .option small { display: block; color: var(--texte-doux); font-weight: 500; font-size: .92rem; }
-.images { grid-template-columns: repeat(5, minmax(0, 1fr)); }
-.images .option { flex-direction: column; gap: 6px; padding: 6px 6px 12px; text-align: center; line-height: 1.2; }
-.images img { width: 100%; height: auto; border-radius: 8px; }
 .bouton { min-height: 52px; }
 .bouton-danger { background: var(--danger); color: #fff; }
 .deux { display: grid; grid-template-columns: minmax(0, 340px) minmax(0, 1fr); gap: 28px; align-items: start; }
@@ -234,9 +230,5 @@ legend { margin-bottom: 8px; padding: 0; font-weight: 700; font-size: 1.1rem; }
 .partir { margin: 0; padding-left: 1.2em; }
 .aide { margin-top: 20px; }
 .fin { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; }
-@media (max-width: 700px) {
-  .images { gap: 4px; }
-  .images .option { padding: 4px 2px 10px; font-size: .84rem; }
-  .images small { display: none; }
-  .deux { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 700px) { .deux { grid-template-columns: minmax(0, 1fr); } }
 </style>

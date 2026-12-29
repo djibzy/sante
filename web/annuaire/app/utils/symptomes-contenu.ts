@@ -57,7 +57,7 @@ const MINEURS: Age[] = ['nourrisson', 'petit', 'enfant', 'ado']
 const FECONDES: Age[] = ['ado', 'adulte']
 const DES_12_ANS: Age[] = ['ado', 'adulte', 'aine']
 
-/** Ce que l'on voit, sans balance : la personne choisit le corps le plus proche du sien. */
+/** Ce que l'on voit, sans balance. Le corps dessiné ne change pas. */
 export const CORPULENCES: { code: Corpulence, nom: string, aide: string }[] = [
   { code: 'tres-maigre', nom: 'Très maigre', aide: 'on voit les os' },
   { code: 'mince', nom: 'Mince', aide: '' },

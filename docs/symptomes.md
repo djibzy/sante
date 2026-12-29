@@ -42,8 +42,9 @@ aujourd'hui, dans les prochains jours. On garde toujours le plus haut.
 
 ## Le poids et la malnutrition
 
-La personne choisit, sans balance, le corps le plus proche du sien : très maigre, mince, moyen, fort, très
-fort (obésité). Avant 18 ans, le choix se fait avec des mots, sans image. Il ne fait que monter le niveau :
+La personne dit, sans balance, comment est son corps : très maigre, mince, moyen, fort, très fort
+(obésité). Le mannequin affiché reste le même pour tous : des corps déformés selon le poids ont été essayés
+puis retirés (29 décembre 2026). Ce choix ne fait que monter le niveau :
 
 - très maigre : « aujourd'hui » au moins ; « maintenant » avant 3 mois, ou avant 12 ans avec un signe coché,
   une très forte gêne, une fièvre, une diarrhée, des vomissements, une toux ou un essoufflement ;
@@ -74,9 +75,6 @@ vrai problème à cet endroit, ou avoir subi une violence. Les images sont habil
 ## Les images
 
 `public/corps/` : la femme et l'homme de Bibou (D71), générés par IA, aucune personne réelle.
-Chaque corpulence est la même photo, élargie ou amincie par `outils/corps.py`, qui écrit aussi
-`app/utils/corps-formes.ts` : les zones à toucher suivent le corps choisi. Pour une nouvelle corpulence,
-ajouter une ligne au script et à `CORPULENCES`, puis le relancer.
 
 ## Essais
 
