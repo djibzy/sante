@@ -13,6 +13,8 @@ const autres = computed(() => (catalogue.value?.missions ?? [])
   .filter(m => m.campagne === mission.value?.campagne && m.id !== mission.value?.id && m.etat !== 'passee').slice(0, 3))
 useSeoMeta({ title: () => mission.value?.titre ?? 'Mission' })
 
+await useApercu('mission', String(route.params.id))
+
 const demande = computed(() => `/demande?profil=benevole&campagne=${mission.value?.campagne ?? ''}`)
 const envoi = ref(false)
 const refus = ref('')
@@ -99,6 +101,8 @@ const proposer = () => envoyer(() => appeler('/api/v1/espace-partenaire/particip
             <p v-if="!utilisateur" class="aide">Déjà un espace ? <NuxtLink :to="{ path: '/connexion', query: { retour: route.fullPath } }">Se connecter</NuxtLink></p>
           </template>
           <p v-if="refus" class="alerte alerte-erreur" role="alert">{{ refus }}</p>
+          <!-- Ni le lieu ni le référent : un visiteur sans compte ne les voit pas. -->
+          <ChartePartager v-if="campagne?.recrute && mission.etat !== 'passee'" :titre="mission.titre" :detail="`Mission bénévole, ${jourLong(mission.jour)}, campagne ${mission.nom_campagne}`" libelle="Partager la mission" class="bouton-large" />
         </aside>
         <div class="texte">
           <template v-if="mission.description">

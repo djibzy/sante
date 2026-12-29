@@ -523,6 +523,7 @@ services:
     logging: *journaux
     environment:
       NUXT_ANNUAIRE_INTERNE: http://annuaire:8000
+      NUXT_API_CAMPAGNES_INTERNE: http://campagnes:8000
       NUXT_PUBLIC_API_CAMPAGNES: https://campagnes.${DOMAINE}
       NUXT_PUBLIC_API_COMPTES: https://comptes.${DOMAINE}
       NUXT_PUBLIC_API_BOUTIQUE: https://boutique.${DOMAINE}

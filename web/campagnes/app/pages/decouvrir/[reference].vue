@@ -18,6 +18,8 @@ const familles = computed(() => {
 })
 const { evenements } = useEvenements()
 const rendezVous = computed(() => (evenements.value ?? []).filter(e => e.campagne === reference.value && aVenir(e)))
+await useApercu('campagne', reference.value)
+
 const demande = computed(() => `/demande?profil=benevole&campagne=${reference.value}`)
 
 const envoi = ref(false)
@@ -67,6 +69,8 @@ async function rejoindre() {
           <NuxtLink v-else-if="!moi?.role && campagne.recrute" :to="utilisateur ? demande : { path: '/inscription', query: { retour: demande } }" class="bouton bouton-large">Je rejoins la campagne</NuxtLink>
           <p v-else-if="partenaire" class="aide">Choisissez une mission pour y prendre part avec votre structure.</p>
           <p v-if="refus" class="alerte alerte-erreur" role="alert">{{ refus }}</p>
+          <!-- Sans recrutement ouvert, un visiteur ne trouverait pas la campagne : son lien ne se partage pas. -->
+          <div v-if="campagne.recrute" class="partager"><ChartePartager :titre="campagne.nom" :detail="campagne.slogan || campagne.theme" libelle="Partager la campagne" class="bouton-large" /></div>
         </aside>
         <div>
           <section v-if="campagne.objectif">
@@ -111,6 +115,7 @@ async function rejoindre() {
 .cote dt { color: var(--texte-doux); font-size: 0.82rem; }
 .cote dd { margin: 0; font-weight: 600; }
 .cote p { margin: 0; }
+.partager { margin-top: 10px; }
 .inscrit { color: var(--succes); font-weight: 650; }
 .famille h3 { margin: 14px 0 8px; padding-bottom: 6px; border-bottom: 1px solid var(--bordure); font-size: 1.12rem; }
 .titre-type { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; margin: 0 0 8px; }

@@ -125,6 +125,9 @@ avec `COMPTES_TEST_DATABASE_URL`, `BOUTIQUE_TEST_DATABASE_URL`, `PRESTATIONS_TES
 - **Simulation** : exemples visiblement inventés (« Exemple »), jamais une vraie personne ; une nouvelle
   adresse de service se nomme `url_…` et une clé est un `SecretStr`, pour être coupées dans la
   simulation ; un nouvel écran important reçoit son exemple.
+- **Partage** : `ChartePartager` ne se pose que sur une page ouverte à tous, sans rien d'une personne ; la page
+  s'ajoute à la liste de `essais/partage.py`. Jamais un compte, une commande, un résultat ni le guide des
+  symptômes. L'aperçu d'un lien se lit sans script : le titre et l'image viennent du serveur (`useSeoMeta`).
 - **Asynchrone** : relations SQLAlchemy en `lazy="raise"`, chargées explicitement
   (`selectinload`, `contains_eager`).
 - **Chaque changement arrive avec ses tests** ; ruff, mypy et pytest doivent passer.

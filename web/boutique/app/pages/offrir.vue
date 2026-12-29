@@ -80,6 +80,7 @@ const ETAPES = [
           <div class="appels">
             <a href="#coffrets" class="bouton">Voir les coffrets</a>
             <a href="#carte" class="bouton bouton-secondaire">Écrire ma carte</a>
+            <ChartePartager titre="Offrir à une infirmière, un infirmier" detail="Coffrets et petits cadeaux à leur nom, par Bibou." class="bouton-discret" />
           </div>
         </div>
         <BoiteCadeau :objets="VITRINE" class="boite-ouverture" />

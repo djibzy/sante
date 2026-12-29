@@ -299,6 +299,8 @@ jobs:
             nohup node .output/server/index.mjs > ../../web-guide.log 2>&1 &)
           for _ in $(seq 30); do curl -sf localhost:3017/ > /dev/null && break; sleep 1; done
           uv run --with playwright==1.49.1 python web/annuaire/essais/symptomes.py
+      - name: Partage des pages publiques et aperçu des liens
+        run: uv run --with playwright==1.49.1 python essais/partage.py
       - name: Page introuvable et petit téléphone, sur les huit sites
         run: uv run --with playwright==1.49.1 python essais/pages_introuvables.py
       - name: Journaux des services
