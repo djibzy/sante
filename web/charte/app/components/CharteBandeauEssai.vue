@@ -6,6 +6,7 @@ const essai = computed(() => String(useRuntimeConfig().public.siteEssai ?? '') =
 </script>
 
 <template>
+  <CharteSimulation />
   <p v-if="essai" class="bandeau-essai" role="note">
     <strong>Site d'essai.</strong> Ce que vous saisissez ici sert aux essais et sera effacé avant l'ouverture.
   </p>

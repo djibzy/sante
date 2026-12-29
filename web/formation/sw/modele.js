@@ -33,7 +33,7 @@ self.addEventListener('activate', (evenement) => {
 self.addEventListener('fetch', (evenement) => {
   const requete = evenement.request
   const url = new URL(requete.url)
-  if (requete.method !== 'GET' || url.origin !== self.location.origin) return
+  if (requete.method !== 'GET' || url.origin !== self.location.origin || url.searchParams.has('simulation')) return
   if (requete.mode === 'navigate') evenement.respondWith(page(requete, url))
   else if (FICHIERS.includes(url.pathname)) evenement.respondWith(fichier(requete))
 })

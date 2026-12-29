@@ -17,14 +17,20 @@ from prestations.routes import (
     studio,
     suivi,
 )
+from prestations.simulation import EXEMPLES
 from socle.application import creer_application
+from socle.simulation import avec_simulation
 
 
 def creer_app(parametres: ParametresPrestations | None = None) -> FastAPI:
+    return avec_simulation(_creer(parametres or ParametresPrestations()), _creer, EXEMPLES)
+
+
+def _creer(parametres: ParametresPrestations) -> FastAPI:
     return creer_application(
         service="prestations",
         titre="Prestations : services aux structures de santé",
-        parametres=parametres or ParametresPrestations(),
+        parametres=parametres,
         routeurs=[
             public.routeur,
             collectes.routeur,

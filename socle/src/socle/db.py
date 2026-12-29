@@ -2,6 +2,7 @@
 
 from collections.abc import AsyncIterator
 from datetime import datetime
+from typing import Any
 from uuid import UUID
 
 from fastapi import Request
@@ -50,12 +51,15 @@ class HorodatageMixin:
     )
 
 
-def creer_moteur(url: str, *, pool: bool = True) -> AsyncEngine:
+def creer_moteur(url: str, *, pool: bool = True, schema: str = "") -> AsyncEngine:
     """`hide_parameters` : une erreur de base ne recopie jamais les valeurs envoyées (un nom, un
-    numéro) dans le message, donc dans les journaux du serveur."""
+    numéro) dans le message, donc dans les journaux du serveur. `schema` : le seul lu."""
+    options: dict[str, Any] = {"hide_parameters": True}
+    if schema:
+        options["connect_args"] = {"server_settings": {"search_path": schema}}
     if pool:
-        return create_async_engine(url, pool_pre_ping=True, hide_parameters=True)
-    return create_async_engine(url, poolclass=NullPool, hide_parameters=True)
+        return create_async_engine(url, pool_pre_ping=True, **options)
+    return create_async_engine(url, poolclass=NullPool, **options)
 
 
 def fabrique_sessions(moteur: AsyncEngine) -> async_sessionmaker[AsyncSession]:
