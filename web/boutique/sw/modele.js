@@ -6,6 +6,7 @@
  * - Pages : réseau d'abord (4 secondes), sinon la copie gardée, sinon le catalogue enregistré.
  * - Catalogue public (rayons, métiers, produits, avis, zones) : réseau d'abord, sinon la copie.
  * - Photos : gardées à la première vue (les 120 dernières).
+ * - Outils de création (/outils/) : jamais gardés, la page s'ouvrirait sans ses scripts.
  * - Jamais gardé : suivi des commandes, compte, espace de l'équipe, et tout envoi (POST…).
  */
 const VERSION = '__BIBOU_VERSION__'
@@ -20,6 +21,7 @@ const DELAI_RESEAU = 4000
 const PHOTOS_MAX = 120
 const API_PUBLIQUE = /^\/api\/v1\/(rayons|metiers|zones-livraison|produits)(\/|$)/
 const PAGES_PRIVEES = /^\/(suivi|mes-commandes|mon-compte|mot-de-passe-oublie|gestion|atelier|connexion|inscription)(\/|$)/
+const OUTILS = /^\/outils(\/|$)/
 const MESSAGE_HORS_LIGNE = "Vous êtes hors ligne, et cette page n'est pas enregistrée sur votre téléphone."
 
 self.addEventListener('install', (evenement) => {
@@ -48,7 +50,7 @@ self.addEventListener('fetch', (evenement) => {
   const url = new URL(requete.url)
   const ici = url.origin === self.location.origin
   if (requete.mode === 'navigate') {
-    if (ici && !PAGES_PRIVEES.test(url.pathname)) evenement.respondWith(page(evenement, url))
+    if (ici && !PAGES_PRIVEES.test(url.pathname) && !OUTILS.test(url.pathname)) evenement.respondWith(page(evenement, url))
   } else if (ici && GARDES_A_L_INSTALLATION.has(url.pathname)) {
     evenement.respondWith(fichier(requete))
   } else if (API_PUBLIQUE.test(url.pathname) && !url.searchParams.has('apercu')) {

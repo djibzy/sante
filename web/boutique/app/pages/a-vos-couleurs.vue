@@ -189,6 +189,8 @@ watch([palette, nom, murChoisi], () => { copie.value = false }, { deep: true })
       </p>
     </header>
 
+    <LienOutil :vers="OUTIL_MOCKUPS" titre="Voir mon nom sur la blouse" texte="Votre nom, votre fonction et votre logo sur nos modèles, en photo." />
+
     <div class="carte etape">
       <h2><span class="numero">1</span> Votre logo</h2>
       <div class="depot">

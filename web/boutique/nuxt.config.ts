@@ -11,6 +11,7 @@ async function ecrireServiceWorker(dossierPublic: string) {
     .filter(f => f.isFile())
     .map(f => `/${relative(dossierPublic, join(f.parentPath, f.name)).split(sep).join('/')}`)
     .filter(chemin => chemin !== '/sw.js' && !chemin.startsWith('/.well-known/')
+      && !chemin.startsWith('/outils/') // environ 28 Mo : chargés seulement par qui les ouvre
       && chemin !== '/_nuxt/builds/latest.json') // dernière version publiée : toujours relue
     .sort()
   const modele = await readFile(fileURLToPath(new URL('./sw/modele.js', import.meta.url)), 'utf8')
@@ -55,7 +56,13 @@ export default defineNuxtConfig({
       sitePrestations: 'http://localhost:3001',
       // « true » une fois les textes juridiques validés par un juriste : retire le rappel fait à l'équipe.
       textesJuridiquesValides: '',
+      // « true » : montre les liens vers les outils de création (public/outils/, docs/outils-bibou.md).
+      outilsOuverts: '',
     },
+  },
+  routeRules: {
+    // Leurs fichiers gardent le même nom d'une version à l'autre : le navigateur les revérifie.
+    '/outils/**': { headers: { 'cache-control': 'no-cache' } },
   },
   hooks: {
     'nitro:build:public-assets': nitro => ecrireServiceWorker(nitro.options.output.publicDir),

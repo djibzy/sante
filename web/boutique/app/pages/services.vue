@@ -21,6 +21,7 @@ const SERVICES = [
         <h2>{{ s.titre }}</h2>
         <p>{{ s.texte }}</p>
         <NuxtLink :to="s.lien" class="bouton bouton-secondaire">{{ s.action }}</NuxtLink>
+        <LienOutil v-if="s.id === 'papeterie'" :vers="OUTIL_PAPETERIE" titre="Créer ma papeterie" texte="Logo, PDF à imprimer, imprimé à refaire." />
       </article>
     </div>
     <StructuresClientes />

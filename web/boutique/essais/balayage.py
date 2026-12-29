@@ -195,6 +195,80 @@ def poids(navigateur: Browser, chemin: str) -> int:
     return total
 
 
+# Pages où un lien mène à un outil (public/outils/), quand le serveur les ouvre (OUTILS_OUVERTS).
+OUTILS_OUVERTS = os.environ.get("BIBOU_OUTILS_OUVERTS", "") == "true"
+PAPETERIE = "/outils/papeterie/index.html"
+MOCKUPS = "/outils/mockups/index.html"
+LIENS_OUTILS = {
+    "/univers/papeterie": PAPETERIE,
+    "/produits/ordonnancier-a5": f"{PAPETERIE}?doc=ordonnance",
+    "/services": PAPETERIE,
+    "/broderie": MOCKUPS,
+    "/tenues-medicales": MOCKUPS,
+    "/a-vos-couleurs": MOCKUPS,
+    "/rayons/blouses-medicales": MOCKUPS,
+    "/rayons/tuniques": MOCKUPS,
+    "/produits/blouse-medicale-brodee": MOCKUPS,
+    "/plan-du-site": MOCKUPS,
+}
+
+
+def outils_de_creation(navigateur: Browser, noter: Callable[[str], None]) -> list[str]:
+    """Les outils s'ouvrent sans erreur ni appel extérieur, ne pèsent pas sur l'installation hors
+    ligne, et leurs liens ne se montrent que si le serveur le demande."""
+    erreurs: list[str] = []
+    contexte = navigateur.new_context(viewport={"width": 390, "height": 844})
+    contexte.on("console", lambda m: noter(m.text) if m.type == "error" else None)
+    page = contexte.new_page()
+    page.on("pageerror", lambda e: noter(f"exception : {e}"))
+
+    def appel(adresse: str) -> None:
+        if adresse.startswith("http") and not adresse.startswith(ADRESSE):
+            noter(f"appel extérieur : {adresse}")
+
+    if "/outils/papeterie" in page.request.get(f"{ADRESSE}/sw.js").text():
+        erreurs.append("sw.js : les outils seraient téléchargés par chaque visiteur")
+    for chemin, vers in LIENS_OUTILS.items():
+        page.goto(f"{ADRESSE}{chemin}", wait_until="networkidle")
+        liens = page.locator(f'main a[href="{vers}"]').count()
+        if bool(liens) != OUTILS_OUVERTS:
+            erreurs.append(
+                f"{chemin} : {liens} lien(s) vers {vers}, outils ouverts={OUTILS_OUVERTS}"
+            )
+
+    # Un onglet neuf : en quittant une page du site, l'autre envoie sa mesure de visite à l'API.
+    page = contexte.new_page()
+    page.on("pageerror", lambda e: noter(f"exception : {e}"))
+    page.on("request", lambda r: appel(r.url))
+    for outil, retour in (
+        (PAPETERIE, "/univers/papeterie"),
+        (MOCKUPS, "/"),
+    ):
+        reponse = page.goto(f"{ADRESSE}{outil}", wait_until="networkidle")
+        if reponse is None or not reponse.ok:
+            erreurs.append(f"{outil} : la page ne répond pas")
+            continue
+        if reponse.headers.get("cache-control") != "no-cache":
+            erreurs.append(f"{outil} : cache-control {reponse.headers.get('cache-control')}")
+        if page.evaluate("document.documentElement.scrollWidth") > 391:
+            erreurs.append(f"{outil} : la page déborde de l'écran du téléphone")
+        lien = page.get_by_role("link", name="Retour à la boutique")
+        expect(lien).to_have_attribute("href", retour)
+        if outil == MOCKUPS:
+            # Une case vide de la liste des modèles s'écrivait « null » (MODIFICATIONS-SITE.md).
+            expect(page.locator("#modeles .grilleM button").first).to_be_visible()
+            if "null" in page.locator("body").inner_text():
+                erreurs.append(f"{outil} : « null » se lit dans la page")
+    # Le client ne peut pas déclarer lui-même son numéro d'Ordre vérifié.
+    page.goto(f"{ADRESSE}{PAPETERIE}?doc=ordonnance", wait_until="networkidle")
+    page.get_by_role("button", name="Voir l’exemple").click()
+    page.locator("summary", has_text="Prescripteur").click()
+    expect(page.locator("#numeroOrdre")).to_be_visible()
+    expect(page.locator("#verifie")).to_be_hidden()
+    contexte.close()
+    return erreurs
+
+
 def main() -> int:
     erreurs: list[str] = []
     with sync_playwright() as p:
@@ -260,6 +334,9 @@ def main() -> int:
             )
         ).to_be_visible()
         bureau.context.close()
+
+        courante["chemin"] = "outils de création"
+        erreurs.extend(outils_de_creation(navigateur, noter))
 
         # Le nom écrit à l'accueil se brode sur la tenue, puis suit le client jusqu'à la fiche.
         courante["chemin"] = "nom brodé à l'accueil"

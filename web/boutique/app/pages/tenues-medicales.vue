@@ -24,6 +24,7 @@ const tenues = computed(() => (rayons.value ?? []).filter(r => r.univers === 'te
         <span>Wax, essentielle, confort : nos séries.</span>
       </NuxtLink>
     </div>
+    <LienOutil :vers="OUTIL_MOCKUPS" titre="Voir mon nom sur la blouse" texte="Votre nom, votre fonction et votre logo sur nos modèles, en photo." />
     <h2>Par type</h2>
     <div class="tuiles">
       <NuxtLink v-for="r in tenues" :key="r.slug" :to="`/rayons/${r.slug}`" class="tuile">
