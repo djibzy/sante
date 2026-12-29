@@ -121,7 +121,7 @@ def ecrire(navigateur: Browser, equipe: Page, erreurs: list[str]) -> None:
     adresses: list[str] = []
     page.on("request", lambda r: adresses.append(r.url))
     page.goto(ADRESSE, wait_until="networkidle")
-    page.get_by_role("link", name="Écrire à l'équipe").click()
+    page.get_by_role("link", name="Écrire à l'équipe", exact=True).click()
     page.wait_for_url("**/ecrire")
     controler(page, "écrire à l'équipe", erreurs)
     if CAPTURES:
