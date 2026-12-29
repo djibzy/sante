@@ -209,6 +209,24 @@ class LiaisonTelegram(IdMixin, Base):
     )
 
 
+class CompteEssai(IdMixin, Base):
+    """Un compte de test du propriétaire (comptes.essai) : un par mode, sans aucun rôle."""
+
+    __tablename__ = "comptes_essai"
+    __table_args__ = (UniqueConstraint("proprietaire_id", "mode", name="uq_comptes_essai_mode"),)
+
+    utilisateur_id: Mapped[UUID] = mapped_column(
+        ForeignKey("utilisateurs.id", ondelete="CASCADE"), unique=True, nullable=False
+    )
+    proprietaire_id: Mapped[UUID] = mapped_column(
+        ForeignKey("utilisateurs.id", ondelete="CASCADE"), nullable=False
+    )
+    mode: Mapped[str] = mapped_column(String(20), nullable=False)
+    cree_le: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), nullable=False
+    )
+
+
 class MessageTelegram(IdMixin, Base):
     """Boîte d'envoi du bot : un message qu'un produit (Campagnes…) adresse à un compte relié.
     Le service comptes-telegram l'envoie, au rythme permis par Telegram, puis le garde quelques
