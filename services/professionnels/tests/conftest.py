@@ -5,7 +5,7 @@ from collections.abc import AsyncIterator, Iterator
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
-from uuid import uuid4
+from uuid import UUID, uuid4
 
 import httpx
 import jwt
@@ -24,6 +24,7 @@ from sqlalchemy.pool import NullPool
 from professionnels import horloge as horloge_du_service
 from professionnels.config import ParametresProfessionnels
 from professionnels.main import creer_app
+from socle.publication import GENRES
 
 URL = os.environ.get(
     "PROFESSIONNELS_TEST_DATABASE_URL",
@@ -39,7 +40,11 @@ CLE_PUBLIQUE = (
 
 
 def jeton(
-    roles: list[str] | None = None, nom: str = "Awa Diallo", telephone: str = ""
+    roles: list[str] | None = None,
+    nom: str = "Awa Diallo",
+    telephone: str = "",
+    publie: list[str] | None = None,
+    compte: UUID | None = None,
 ) -> dict[str, str]:
     """En-tête d'autorisation avec un jeton signé comme le ferait le service Comptes."""
     maintenant = datetime.now(UTC)
@@ -47,12 +52,14 @@ def jeton(
         {
             "iss": "comptes",
             "aud": "sante",
-            "sub": str(uuid4()),
+            "sub": str(compte or uuid4()),
             "iat": maintenant,
             "exp": maintenant + timedelta(minutes=15),
             "name": nom,
             "lang": "fr",
             "roles": roles or [],
+            # L'équipe des tests publie seule ; tests/test_accords.py essaie l'inverse.
+            "publie": sorted(GENRES) if publie is None else publie,
             "phone_number": telephone,
             "amr": ["pwd"],
         },
@@ -91,7 +98,8 @@ async def app() -> AsyncIterator[FastAPI]:
     yield application
     await application.state.moteur.dispose()
     await _executer(
-        "TRUNCATE profils, annonces, messages, groupes, exclusions_groupes, reglages, "
+        "TRUNCATE demandes_publication, "
+        "profils, annonces, messages, groupes, exclusions_groupes, reglages, "
         "membres_equipe, journal_audit, limites_debit RESTART IDENTITY CASCADE"
     )
 

@@ -12,6 +12,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
 from professionnels import acces, effectif, horloge
+from professionnels.accords import ACCORDS, GENRE
 from professionnels.messager import annoncer
 from professionnels.models import (
     Annonce,
@@ -416,15 +417,26 @@ async def creer(
     principal: Principal = Depends(GESTION),
     session: AsyncSession = Depends(session_db),
 ) -> AnnonceEquipe:
+    """Sans le droit de publier seul, l'annonce est gardée « proposée » et part à la direction."""
     verifier(saisie)
+    seul = principal.publie_seul(GENRE)
     annonce = Annonce(
         **champs(saisie),
-        statut=StatutAnnonce.PUBLIEE,
-        publiee_le=horloge.maintenant(),
+        statut=StatutAnnonce.PUBLIEE if seul else StatutAnnonce.PROPOSEE,
+        publiee_le=horloge.maintenant() if seul else None,
         auteur=None,
     )
     session.add(annonce)
     await session.flush()
+    if not seul:
+        tracer(
+            session, request, principal, "annonce.preparee", "annonce", annonce.id,
+            titre=annonce.titre,
+        )  # fmt: skip
+        await session.commit()
+        await ACCORDS.exiger(
+            request, session, principal, "annonce.publication", annonce.id, annonce.titre
+        )
     tracer(
         session, request, principal, "annonce.publiee", "annonce", annonce.id, titre=annonce.titre
     )
@@ -443,6 +455,10 @@ async def corriger(
 ) -> AnnonceEquipe:
     annonce = await trouver(session, annonce_id)
     verifier(saisie, annonce.date_limite)
+    if annonce.statut == StatutAnnonce.PUBLIEE:
+        await ACCORDS.exiger(
+            request, session, principal, "annonce.correction", annonce.id, saisie.titre, saisie
+        )
     if saisie.date_limite != annonce.date_limite:
         annonce.rappel_envoye_le = None  # une nouvelle date a droit à son rappel
     if saisie.type == TypeAnnonce.EMPLOI:
@@ -470,6 +486,9 @@ async def publier(
         raise HTTPException(
             status.HTTP_409_CONFLICT, "La date limite est passée : corrigez-la avant de publier"
         )
+    await ACCORDS.exiger(
+        request, session, principal, "annonce.publication", annonce.id, annonce.titre
+    )
     premiere = annonce.publiee_le is None
     annonce.statut = StatutAnnonce.PUBLIEE
     annonce.motif = ""
@@ -503,6 +522,9 @@ async def mettre_en_avant(
         )
     if saisie.jusqu_au and saisie.jusqu_au < horloge.maintenant().date():
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "Cette date est déjà passée")
+    await ACCORDS.exiger(
+        request, session, principal, "annonce.mise_en_avant", annonce.id, annonce.titre, saisie
+    )
     annonce.mise_en_avant_jusqu_au = saisie.jusqu_au
     action = "annonce.mise_en_avant" if saisie.jusqu_au else "annonce.plus_en_avant"
     tracer(session, request, principal, action, "annonce", annonce.id, titre=annonce.titre)

@@ -13,6 +13,8 @@ export default defineNuxtConfig({
     // La boutique s'ouvre aussi dans Telegram sur le web, dans un cadre de ce site.
     cadresParents: 'https://web.telegram.org',
     public: {
+      // « Voir comme » (docs/simulation.md) : le nom de ce site dans socle/personnages.py.
+      outil: 'marche',
       // « true » sur un site d'essai : un bandeau le dit sur chaque page (CharteBandeauEssai).
       siteEssai: '',
       apiMarche: 'http://localhost:8007',

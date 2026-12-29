@@ -32,6 +32,7 @@ from annuaire.referentiel import MOTIFS_SIGNALEMENT, TYPES
 from socle.audit import JournalAuditMixin
 from socle.db import CONVENTION_NOMMAGE, HorodatageMixin, IdMixin
 from socle.limites import LimiteDebitMixin
+from socle.publication import DemandePublicationMixin
 
 
 class StatutCentre(StrEnum):
@@ -182,6 +183,10 @@ class Compteur(IdMixin, Base):
     commune: Mapped[str] = mapped_column(String(20), nullable=False, default="")
     nombre: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
     sans_reponse: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+
+
+class DemandePublication(DemandePublicationMixin, Base):
+    """Une mise en ligne qui attend l'accord de la direction (socle.publication)."""
 
 
 class JournalAudit(JournalAuditMixin, Base):

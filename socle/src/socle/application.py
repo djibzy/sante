@@ -14,6 +14,7 @@ from socle.db import creer_moteur, fabrique_sessions
 from socle.journaux import configurer_journaux
 from socle.security import VerificateurJetons
 from socle.settings import ParametresService
+from socle.simulation import Aiguillage
 
 journal = logging.getLogger("socle.application")
 
@@ -44,11 +45,15 @@ def creer_application(
     fermé à l'arrêt du service.
     """
     configurer_journaux(service)
-    moteur = creer_moteur(parametres.database_url, pool=parametres.db_pool)
+    moteur = creer_moteur(
+        parametres.database_url, pool=parametres.db_pool, schema=parametres.db_schema
+    )
 
     @asynccontextmanager
     async def cycle_de_vie(_: FastAPI) -> AsyncIterator[None]:
         yield
+        if (bac := getattr(app.state, "simulation", None)) is not None:
+            await bac.fermer()
         await moteur.dispose()
 
     app = FastAPI(title=titre, version=version, lifespan=cycle_de_vie)
@@ -62,6 +67,8 @@ def creer_application(
         else None
     )
 
+    # Avant CORS, qui l'entoure : une réponse de la simulation passe aussi par lui.
+    app.add_middleware(Aiguillage, principale=app)
     if parametres.cors_origines:
         app.add_middleware(
             CORSMiddleware,

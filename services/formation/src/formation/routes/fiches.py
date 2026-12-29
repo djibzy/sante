@@ -8,6 +8,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from formation import acces, passage, staffs
+from formation.accords import ACCORDS
 from formation.messager import annoncer
 from formation.models import Fiche, JournalAudit, StatutFiche
 from formation.routes import EQUIPE, GESTION, RELECTURE, adresse_ip, parametres
@@ -188,6 +189,7 @@ async def publier(
         raise HTTPException(
             status.HTTP_409_CONFLICT, "Un professionnel de santé doit d'abord relire cette fiche"
         )
+    await ACCORDS.exiger(request, session, principal, "fiche.publication", fiche.id, fiche.titre)
     fiche.statut = StatutFiche.PUBLIEE
     _tracer(session, request, principal, "fiche.publiee", fiche)
     await session.commit()

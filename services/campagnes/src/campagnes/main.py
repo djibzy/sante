@@ -6,6 +6,7 @@ from fastapi import FastAPI, Request, Response
 
 from campagnes.config import ParametresCampagnes
 from campagnes.routes import (
+    accords,
     accueil,
     annonces,
     apercus,
@@ -38,14 +39,20 @@ from campagnes.routes import (
     suppressions,
     tableau,
 )
+from campagnes.simulation import EXEMPLES
 from socle.application import creer_application
+from socle.simulation import avec_simulation
 
 
 def creer_app(parametres: ParametresCampagnes | None = None) -> FastAPI:
+    return avec_simulation(_creer(parametres or ParametresCampagnes()), _creer, EXEMPLES)
+
+
+def _creer(parametres: ParametresCampagnes) -> FastAPI:
     app = creer_application(
         service="campagnes",
         titre="Campagnes : préparer, coordonner et évaluer une campagne de sensibilisation",
-        parametres=parametres or ParametresCampagnes(),
+        parametres=parametres,
         routeurs=[
             habilitations.routeur,
             campagnes.routeur,
@@ -53,6 +60,7 @@ def creer_app(parametres: ParametresCampagnes | None = None) -> FastAPI:
             classement.routeur,
             tableau.routeur,
             missions_digitales.routeur,
+            accords.routeur,
             bibliotheque.routeur,
             statistiques.routeur,
             captures.routeur,

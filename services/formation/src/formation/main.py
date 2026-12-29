@@ -2,6 +2,7 @@
 
 from fastapi import FastAPI
 
+from formation import accords
 from formation.config import ParametresFormation
 from formation.routes import (
     communaute,
@@ -24,14 +25,20 @@ from formation.routes import (
     series,
     staffs,
 )
+from formation.simulation import EXEMPLES
 from socle.application import creer_application
+from socle.simulation import avec_simulation
 
 
 def creer_app(parametres: ParametresFormation | None = None) -> FastAPI:
+    return avec_simulation(_creer(parametres or ParametresFormation()), _creer, EXEMPLES)
+
+
+def _creer(parametres: ParametresFormation) -> FastAPI:
     return creer_application(
         service="formation",
         titre="Formation : espace des étudiants en santé",
-        parametres=parametres or ParametresFormation(),
+        parametres=parametres,
         routeurs=[
             etudiant.routeur,
             quiz.routeur,
@@ -51,6 +58,7 @@ def creer_app(parametres: ParametresFormation | None = None) -> FastAPI:
             fiches.routeur,
             medias.routeur,
             pilotage.routeur,
+            accords.routeur,
             reglages.routeur,
             interne.routeur,
         ],

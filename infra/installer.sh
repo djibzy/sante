@@ -15,6 +15,7 @@
 #   sudo bash infra/installer.sh                      mise à jour (après « git pull ») et vérification
 #   sudo bash infra/installer.sh --etat               vérification seule
 #   sudo bash infra/installer.sh --equipe "76 12 34 56"            rôles de l'équipe pour un compte créé sur le site
+#   sudo bash infra/installer.sh --direction "76 12 34 56"         la direction : tous les rôles, et l'espace de gestion
 #   sudo bash infra/installer.sh --code-de-secours "76 12 34 56"   mot de passe oublié : un code à lire à la personne
 #   sudo bash infra/installer.sh --sans-second-code "76 12 34 56"  téléphone perdu : retire le second code du compte
 #   sudo bash infra/installer.sh --remise-a-zero      efface TOUTES les données et les secrets (site d'essai seulement)
@@ -50,6 +51,7 @@ while [ $# -gt 0 ]; do
     --domaine) domaine="${2:?--domaine attend un nom}"; shift 2 ;;
     --email) email="${2:?--email attend une adresse}"; shift 2 ;;
     --equipe) telephone="${2:?--equipe attend un numéro de téléphone}"; action="equipe"; shift 2 ;;
+    --direction) telephone="${2:?--direction attend un numéro de téléphone}"; action="direction"; shift 2 ;;
     --code-de-secours) telephone="${2:?--code-de-secours attend un numéro de téléphone}"; action="code-de-secours"; shift 2 ;;
     --sans-second-code) telephone="${2:?--sans-second-code attend un numéro de téléphone}"; action="sans-second-code"; shift 2 ;;
     --etat) action="etat"; shift ;;
@@ -234,13 +236,16 @@ if [ "$action" = "etat" ]; then
   exit 0
 fi
 
-if [ "$action" = "equipe" ]; then
+if [ "$action" = "equipe" ] || [ "$action" = "direction" ]; then
   dire "Rôles de l'équipe pour le compte $telephone"
+  # « admin » approuve les publications et tient l'espace de gestion (docs/espace-de-gestion.md).
+  if [ "$action" = "direction" ]; then ROLES_EQUIPE="$ROLES_EQUIPE admin"; fi
   for role in $ROLES_EQUIPE; do
     compose exec -T comptes python -m comptes.outils attribuer-role --telephone "$telephone" --role "$role" \
       || arreter "rôle non donné. Le compte $telephone existe-t-il ? Créez-le d'abord sur https://campagnes.$domaine/inscription. Les services tournent-ils ? sudo bash infra/installer.sh --etat"
   done
   note "Fait. Déconnectez-vous du site puis reconnectez-vous : les écrans de l'équipe apparaissent."
+  if [ "$action" = "direction" ]; then note "Votre espace de gestion : https://$domaine/gestion"; fi
   exit 0
 fi
 
@@ -535,7 +540,7 @@ cat << FIN
 
   Ensuite :
   1. Créez votre compte sur https://campagnes.$domaine/inscription (mot de passe de 12 caractères au moins).
-  2. Donnez-lui les rôles de l'équipe :   sudo bash infra/installer.sh --equipe "votre numéro"
+  2. Donnez-lui la direction :            sudo bash infra/installer.sh --direction "votre numéro"
   3. Déconnectez-vous, reconnectez-vous, puis suivez docs/campagnes-guide.md.
   4. Activez votre second code (Mon compte), puis :   sudo bash infra/installer.sh --exiger-second-code
   5. Fermez SSH aux mots de passe :   sudo bash infra/installer.sh --securiser-ssh   (docs/securiser-serveur.md)

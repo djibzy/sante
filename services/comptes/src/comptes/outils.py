@@ -4,6 +4,7 @@ uv run python -m comptes.outils generer-cles
 uv run python -m comptes.outils creer-admin --telephone "76 12 34 56" --nom "Prénom Nom"
 uv run python -m comptes.outils attribuer-role --telephone "76 12 34 56" --role boutique:admin
 uv run python -m comptes.outils retirer-role --telephone "76 12 34 56" --role boutique:pro
+uv run python -m comptes.outils autoriser-publication --telephone "76123456" --genre annuaire:fiche
 uv run python -m comptes.outils code-de-secours --telephone "76 12 34 56"
 uv run python -m comptes.outils retirer-second-facteur --telephone "76 12 34 56"
 uv run python -m comptes.outils entretien   (durées de conservation, chaque nuit)
@@ -26,6 +27,7 @@ from comptes.entretien import entretenir
 from comptes.models import JetonRafraichissement, JournalAudit, Utilisateur
 from socle.audit import journaliser
 from socle.db import creer_moteur, fabrique_sessions
+from socle.publication import GENRES
 from socle.security import ROLE_ADMIN
 from socle.telephones import normaliser_telephone
 
@@ -115,6 +117,41 @@ async def changer_role(
             )
             await session.commit()
             return list(utilisateur.roles)
+    finally:
+        await moteur.dispose()
+
+
+async def autoriser_publication(
+    telephone_brut: str, genres: list[str], *, database_url: str | None = None
+) -> list[str]:
+    """Ce que cette personne met en ligne sans l'accord de la direction. Remplace la liste."""
+    if inconnus := set(genres) - set(GENRES):
+        raise ValueError(f"Inconnu : {', '.join(sorted(inconnus))} (connus : {', '.join(GENRES)})")
+    p = ParametresComptes()
+    telephone = normaliser_telephone(telephone_brut, p.region_telephone)
+    moteur = creer_moteur(database_url or p.database_url, pool=False)
+    try:
+        async with fabrique_sessions(moteur)() as session:
+            utilisateur = await session.scalar(
+                select(Utilisateur).where(Utilisateur.telephone == telephone).with_for_update()
+            )
+            if utilisateur is None:
+                raise LookupError(f"Aucun compte pour {telephone}")
+            avant, utilisateur.publications = utilisateur.publications, sorted(set(genres))
+            journaliser(
+                session,
+                JournalAudit,
+                action="gestion.publications",
+                objet_type="utilisateur",
+                objet_id=utilisateur.id,
+                details={
+                    "avant": avant,
+                    "apres": utilisateur.publications,
+                    "par": "ligne de commande",
+                },
+            )
+            await session.commit()
+            return list(utilisateur.publications)
     finally:
         await moteur.dispose()
 
@@ -231,6 +268,12 @@ def main(argv: list[str] | None = None) -> None:
         sous = commandes.add_parser(nom, help=aide)
         sous.add_argument("--telephone", required=True)
         sous.add_argument("--role", required=True, choices=sorted(ROLES_CONNUS))
+    publier = commandes.add_parser(
+        "autoriser-publication",
+        help="Ce qu'une personne met en ligne sans l'accord de la direction",
+    )
+    publier.add_argument("--telephone", required=True)
+    publier.add_argument("--genre", action="append", default=[], choices=sorted(GENRES))
     secours = commandes.add_parser(
         "code-de-secours", help="Code pour un mot de passe oublié, à lire à la personne (sans SMS)"
     )
@@ -257,6 +300,9 @@ def main(argv: list[str] | None = None) -> None:
             "Compte protégé par un second code : il lui sera demandé aussi. Si elle n'a plus son "
             "téléphone, lancez d'abord « retirer-second-facteur »."
         )
+    elif arguments.commande == "autoriser-publication":
+        genres = asyncio.run(autoriser_publication(arguments.telephone, arguments.genre))
+        print(f"{arguments.telephone} publie sans accord : {', '.join(genres) or 'rien'}")
     elif arguments.commande == "retirer-second-facteur":
         retire = asyncio.run(retirer_second_facteur(arguments.telephone))
         print(

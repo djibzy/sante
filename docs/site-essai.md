@@ -56,11 +56,11 @@ change pas.
 
 1. Sur votre téléphone ou votre ordinateur, ouvrez l'adresse de Campagnes affichée par
    l'installation, puis **Créer un compte** (mot de passe de 12 caractères au moins).
-2. Sur la machine, donnez à ce compte les rôles de l'équipe (propriétaire de Campagnes, gestion de
-   Bibou et de Prestations) :
+2. Sur la machine, donnez à ce compte la direction (tous les rôles, et
+   l'[espace de gestion](espace-de-gestion.md)) :
 
    ```bash
-   sudo bash infra/installer.sh --equipe "76 12 34 56"
+   sudo bash infra/installer.sh --direction "76 12 34 56"
    ```
 
 3. Déconnectez-vous du site puis reconnectez-vous : les écrans de l'équipe apparaissent.
@@ -96,6 +96,7 @@ Toutes ces commandes se lancent sur la machine, dans le dossier `sante`.
 |---|---|
 | Vérifier que tout répond | `sudo bash infra/installer.sh --etat` |
 | Recevoir une nouvelle version | `git pull && sudo bash infra/installer.sh` |
+| Donner la direction (accords, espace de gestion) | `sudo bash infra/installer.sh --direction "76 12 34 56"` |
 | Donner les rôles de l'équipe à un autre compte | `sudo bash infra/installer.sh --equipe "76 12 34 56"` |
 | Mot de passe oublié : un code à lire à la personne | `sudo bash infra/installer.sh --code-de-secours "76 12 34 56"` |
 | Téléphone perdu : retirer le second code d'un compte | `sudo bash infra/installer.sh --sans-second-code "76 12 34 56"` |
