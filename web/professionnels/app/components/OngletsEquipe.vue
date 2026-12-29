@@ -7,6 +7,7 @@ const onglets = computed<{ vers: string, nom: string, nombre?: number, quoi?: st
     ? [
         { vers: '/equipe', nom: 'Diplômes', nombre: attente.value.diplomes, quoi: 'à vérifier' },
         { vers: '/equipe/canal', nom: 'Canal', nombre: attente.value.signales, quoi: 'à lire' },
+        { vers: '/equipe/groupes', nom: 'Groupes', nombre: attente.value.groupes, quoi: 'à traiter' },
       ]
     : []),
   ...(estGestionnaire.value

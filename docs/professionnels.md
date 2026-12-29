@@ -33,6 +33,36 @@ Un modérateur peut suspendre un accès, puis le rétablir. Il traite les messag
   de métier range, il ne cache rien : tout membre vérifié peut le lire. Pas de photo : celle d'une plaie
   est une donnée de santé, interdite ici.
 
+## Les groupes anonymes
+
+`/groupes` : des professionnels vérifiés s'entraident sans se nommer. Le canal, lui, reste sous son nom.
+Aucun groupe n'existe à l'installation : un modérateur ouvre le premier dans « Équipe », « Groupes ». Un
+membre peut en proposer un.
+
+- **Un numéro, pas un nom.** « Membre 2 » vaut dans une seule discussion : on ne suit personne d'une
+  discussion à l'autre. Le métier ne se montre que si la personne le veut et si cinq membres au moins
+  l'exercent.
+- **Aucun patient.** On pose une question générale, on ne raconte pas un cas. Chaque message demande de
+  le confirmer ; le serveur refuse un téléphone, une adresse e-mail, une date précise ou « Mme X ». Ce
+  filtre attrape un oubli, pas toute allusion.
+- **Signaler.** « Il parle d'un patient » cache le message tout de suite ; un autre motif, au troisième
+  signalement. Un modérateur le garde ou le retire. Il ne voit ni l'auteur, ni qui signale.
+- **Exclure.** Depuis un message, pour 7 jours, 30 jours ou sans fin. L'auteur lit le motif et ne peut
+  plus écrire ; le modérateur n'apprend pas qui il est. Un modérateur ne décide pas de son propre message.
+- Une discussion s'efface un an après sa dernière réponse. « Effacer mes données » retire aussi ses
+  messages anonymes ; les réponses des autres restent, et une exclusion en cours aussi.
+
+**Ce que cela garantit.** Aucun écran et aucune ligne du journal ne relie un nom à un message.
+La base garde une empreinte du compte (`professionnels.anonymat`), calculée avec une clé tirée de
+`PROFESSIONNELS_CLE_DIPLOMES`, hors de la base : une sauvegarde volée, sans `infra/.env`, ne nomme
+personne. Les réponses ne donnent pas d'alerte Telegram : elle dirait à Comptes qui suit quoi.
+
+**Ce que cela ne garantit pas.** Les messages ne sont pas chiffrés de bout en bout : ils se lisent dans la
+base. Qui administre le serveur a la clé et la base, et peut retrouver un auteur ; les journaux
+techniques gardent aussi l'adresse IP et l'heure de chaque appel. Un style, un détail ou un petit nombre
+de membres suffit parfois à reconnaître quelqu'un. Un écran se photographie. Changer la clé des diplômes
+coupe le lien : les anciennes exclusions tombent et chacun perd la main sur ses anciens messages.
+
 ## L'équipe
 
 - Chaque onglet montre ce qui attend. Les modérateurs reçoivent un message Telegram pour une nouvelle
@@ -120,6 +150,8 @@ responsable des données et son contact renseignés.
 - [ ] Faire confirmer par le juriste que relayer des offres d'emploi est permis sans autorisation, puis
   ouvrir le dépôt aux employeurs.
 - [ ] Écrire la règle de vérification dans « Réglages » (un modèle est proposé, à adapter).
+- [ ] Faire relire par le juriste les groupes anonymes (qui répond d'un message, réponse à une
+  réquisition) avant d'en ouvrir un.
 - [ ] Désigner au moins deux modérateurs, professionnels de santé, et les engager à la discrétion.
 - [ ] Exiger le second code de l'équipe (`installer.sh --exiger-second-code`).
 - [ ] Créer l'enregistrement `professionnels` chez le vendeur du nom de domaine, puis mettre à jour.
