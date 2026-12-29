@@ -72,11 +72,14 @@ def ouvrir(controle: Controle, envois: list[Request], largeur: int = 390) -> Pag
     return page
 
 
-def profil(page: Page, age: str, sexe: str, enceinte: str = "") -> None:
+def profil(
+    page: Page, age: str, sexe: str, enceinte: str = "", corps: str = "Moyenne"
+) -> None:
     page.get_by_label(age).check()
     page.get_by_label(sexe).check()
     if enceinte:
         page.get_by_role("group", name="Est-elle enceinte ?").get_by_label(enceinte).check()
+    page.get_by_role("group", name="Le corps le plus proche").get_by_label(corps).check()
     page.get_by_role("button", name="Continuer").click()
 
 
@@ -161,11 +164,41 @@ def parcours(controle: Controle) -> None:
     expect(page.get_by_role("heading", name="aujourd'hui")).to_be_visible()
     controle.verifier(page, "guide-mineur")
 
+    controle.etape = "corpulence"
+    page = ouvrir(controle, envois)
+    page.get_by_label("18 à 64 ans").check()
+    page.get_by_label("Un homme").check()
+    expect(page.locator(".corpulences img")).to_have_count(5)
+    page.get_by_role("group", name="Le corps le plus proche").get_by_label("Très forte").check()
+    controle.verifier(page, "guide-corpulences")
+    page.get_by_role("button", name="Continuer").click()
+    page.get_by_role("button", name="Aucun de ces signes").click()
+    expect(page.locator(".image img")).to_have_attribute("src", "/corps/homme-obese.webp")
+    controle.verifier(page, "guide-corps-obese")
+    page.get_by_role("button", name="Tête, yeux, bouche").click()
+    page.get_by_role("button", name="Vertiges, malaise").click()
+    page.get_by_label("Supportable").check()
+    page.get_by_role("button", name="Voir la réponse").click()
+    expect(page.get_by_role("heading", name="aujourd'hui")).to_be_visible()
+    expect(page.get_by_text("mesure votre tension")).to_be_visible()
+    controle.verifier(page, "guide-reponse-obese")
+
+    controle.etape = "enfant très maigre"
+    page = ouvrir(controle, envois)
+    profil(page, "3 mois à 4 ans", "Une femme", corps="Très maigre")
+    page.get_by_role("button", name="Aucun de ces signes").click()
+    controle.verifier(page, "guide-corps-maigre")
+    page.get_by_role("button", name="Ventre", exact=True).click()
+    page.get_by_role("button", name="Diarrhée").click()
+    page.get_by_label("Supportable").check()
+    page.get_by_role("button", name="Voir la réponse").click()
+    expect(page.get_by_role("heading", name="Allez-y maintenant")).to_be_visible()
+
     controle.etape = "rien ne part"
     if not page.url.endswith("/symptomes"):
         controle.erreurs.append(f"l'adresse de la page a changé : {page.url}")
     garde = page.evaluate("JSON.stringify([{...localStorage}, {...sessionStorage}, document.cookie])")
-    for mot in ("intime", "5 à 11", "enfant"):
+    for mot in ("intime", "5 à 11", "enfant", "obese", "maigre"):
         if mot in garde:
             controle.erreurs.append(f"le téléphone garde une réponse : {garde}")
     for envoi in envois:

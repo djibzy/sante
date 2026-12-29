@@ -10,6 +10,7 @@ export type Niveau = 'urgence' | 'jour' | 'semaine'
 export type Sexe = 'femme' | 'homme'
 export type Age = 'nourrisson' | 'petit' | 'enfant' | 'ado' | 'adulte' | 'aine'
 export type Grossesse = 'oui' | 'peut-etre' | 'non'
+export type Corpulence = 'tres-maigre' | 'mince' | 'moyenne' | 'forte' | 'obese'
 export type Zone = 'tete' | 'cou' | 'poitrine' | 'ventre' | 'dos' | 'bras' | 'jambes' | 'intime' | 'partout'
 
 /** À qui un signe ou un symptôme s'adresse ; sans condition, à tout le monde. */
@@ -26,6 +27,10 @@ export interface Symptome extends Condition {
   fort?: 'urgence'
   /** Niveau de départ chez une femme enceinte, ou qui l'est peut-être. */
   siEnceinte?: 'urgence'
+  /** Chez une personne obèse, à voir le jour même : tension, sucre ou cœur à contrôler. */
+  siObese?: 'jour'
+  /** Chez un enfant très maigre, une urgence même sans autre signe. */
+  siEnfantMaigre?: 'urgence'
   signes: Signe[]
   conseil?: string
 }
@@ -51,6 +56,30 @@ export const MAJEURS: Age[] = ['adulte', 'aine']
 const MINEURS: Age[] = ['nourrisson', 'petit', 'enfant', 'ado']
 const FECONDES: Age[] = ['ado', 'adulte']
 const DES_12_ANS: Age[] = ['ado', 'adulte', 'aine']
+
+/** Ce que l'on voit, sans balance : la personne choisit le corps le plus proche du sien. */
+export const CORPULENCES: { code: Corpulence, nom: string, aide: string }[] = [
+  { code: 'tres-maigre', nom: 'Très maigre', aide: 'on voit les os' },
+  { code: 'mince', nom: 'Mince', aide: '' },
+  { code: 'moyenne', nom: 'Moyenne', aide: '' },
+  { code: 'forte', nom: 'Forte', aide: 'du poids en trop' },
+  { code: 'obese', nom: 'Très forte', aide: 'obésité' },
+]
+/** Ajouté sous la réponse, selon la corpulence. */
+export const CONSEILS_CORPULENCE: Partial<Record<Corpulence, { adulte: string, enfant: string }>> = {
+  'tres-maigre': {
+    adulte: 'Demandez à être pesé, et dites depuis quand vous maigrissez.',
+    enfant: 'Demandez que l\'on pèse l\'enfant, que l\'on mesure son bras et que l\'on regarde si ses pieds sont gonflés.',
+  },
+  'forte': {
+    adulte: 'Demandez que l\'on mesure votre tension et le sucre dans votre sang.',
+    enfant: 'Demandez que l\'on pèse et que l\'on mesure l\'enfant.',
+  },
+  'obese': {
+    adulte: 'Demandez que l\'on mesure votre tension et le sucre dans votre sang.',
+    enfant: 'Demandez que l\'on pèse et que l\'on mesure l\'enfant.',
+  },
+}
 
 export const ZONES: { code: Zone, nom: string }[] = [
   { code: 'tete', nom: 'Tête, yeux, bouche' },
@@ -110,7 +139,7 @@ const SOIXANTE_DOUZE_HEURES = 'Allez-y tout de suite, avant 72 heures : un trait
 export const SYMPTOMES: Symptome[] = [
   // --- Tête, yeux, oreilles, bouche
   {
-    code: 'mal-de-tete', nom: 'Mal de tête', zones: ['tete'], service: 'consultation', base: 'semaine',
+    code: 'mal-de-tete', nom: 'Mal de tête', zones: ['tete'], service: 'consultation', base: 'semaine', siObese: 'jour',
     signes: [
       { texte: 'Venu d\'un coup, plus fort que jamais', niveau: 'urgence' },
       { texte: 'Nuque raide', niveau: 'urgence' },
@@ -129,7 +158,7 @@ export const SYMPTOMES: Symptome[] = [
     ],
   },
   {
-    code: 'vertiges', nom: 'Vertiges, malaise', zones: ['tete', 'partout'], service: 'consultation', base: 'semaine',
+    code: 'vertiges', nom: 'Vertiges, malaise', zones: ['tete', 'partout'], service: 'consultation', base: 'semaine', siObese: 'jour',
     signes: [
       { texte: 'A perdu connaissance', niveau: 'urgence' },
       { texte: 'Douleur dans la poitrine, ou cœur qui bat très vite', niveau: 'urgence' },
@@ -145,8 +174,9 @@ export const SYMPTOMES: Symptome[] = [
     ],
   },
   {
-    code: 'vue', nom: 'Vue qui baisse', zones: ['tete'], service: 'yeux', base: 'semaine',
-    signes: [{ texte: 'Venue d\'un coup, ou en quelques heures', niveau: 'urgence' }],
+    code: 'vue', nom: 'Vue qui baisse', zones: ['tete'], service: 'yeux', base: 'semaine', siObese: 'jour',
+    signes: [
+      { texte: 'Voit mal quand la nuit tombe', niveau: 'jour' },{ texte: 'Venue d\'un coup, ou en quelques heures', niveau: 'urgence' }],
   },
   {
     code: 'oreille', nom: 'Mal d\'oreille, ou entend moins', zones: ['tete'], service: 'consultation', base: 'semaine',
@@ -215,7 +245,7 @@ export const SYMPTOMES: Symptome[] = [
     ],
   },
   {
-    code: 'toux', nom: 'Toux', zones: ['poitrine', 'cou'], service: 'consultation', base: 'semaine',
+    code: 'toux', nom: 'Toux', zones: ['poitrine', 'cou'], service: 'consultation', base: 'semaine', siEnfantMaigre: 'urgence',
     signes: [
       { texte: 'Respire vite, ou avec effort', niveau: 'urgence' },
       { texte: 'Crache du sang', niveau: 'jour' },
@@ -225,7 +255,7 @@ export const SYMPTOMES: Symptome[] = [
     conseil: 'Couvrez la bouche en toussant, et aérez la pièce.',
   },
   {
-    code: 'souffle', nom: 'Essoufflement', zones: ['poitrine'], service: 'consultation', base: 'jour', fort: 'urgence',
+    code: 'souffle', nom: 'Essoufflement', zones: ['poitrine'], service: 'consultation', base: 'jour', siEnfantMaigre: 'urgence', fort: 'urgence',
     signes: [
       { texte: 'Essoufflé même au repos, ou ne finit pas ses phrases', niveau: 'urgence' },
       { texte: 'Lèvres bleues ou grises', niveau: 'urgence' },
@@ -233,7 +263,7 @@ export const SYMPTOMES: Symptome[] = [
     ],
   },
   {
-    code: 'coeur', nom: 'Cœur qui bat trop vite', zones: ['poitrine'], service: 'consultation', base: 'semaine',
+    code: 'coeur', nom: 'Cœur qui bat trop vite', zones: ['poitrine'], service: 'consultation', base: 'semaine', siObese: 'jour',
     signes: [
       { texte: 'Malaise, essoufflement ou douleur dans la poitrine', niveau: 'urgence' },
       { texte: 'Bat vite en ce moment, au repos', niveau: 'jour' },
@@ -260,7 +290,7 @@ export const SYMPTOMES: Symptome[] = [
     ],
   },
   {
-    code: 'diarrhee', nom: 'Diarrhée', zones: ['ventre'], service: 'consultation', base: 'semaine',
+    code: 'diarrhee', nom: 'Diarrhée', zones: ['ventre'], service: 'consultation', base: 'semaine', siEnfantMaigre: 'urgence',
     signes: [
       { texte: 'Selles comme de l\'eau, très nombreuses', niveau: 'urgence' },
       { texte: 'Yeux creux, bouche sèche, ou n\'urine presque plus', niveau: 'urgence' },
@@ -270,7 +300,7 @@ export const SYMPTOMES: Symptome[] = [
     conseil: 'Faites boire souvent, par petites gorgées. Continuez l\'allaitement.',
   },
   {
-    code: 'vomissements', nom: 'Vomissements', zones: ['ventre'], service: 'consultation', base: 'jour',
+    code: 'vomissements', nom: 'Vomissements', zones: ['ventre'], service: 'consultation', base: 'jour', siEnfantMaigre: 'urgence',
     signes: [
       { texte: 'Vomit tout, même l\'eau', niveau: 'urgence' },
       { texte: 'Sang, ou liquide vert, dans les vomissements', niveau: 'urgence' },
@@ -348,7 +378,7 @@ export const SYMPTOMES: Symptome[] = [
     ],
   },
   {
-    code: 'jambes-gonflees', nom: 'Pieds ou jambes gonflés', zones: ['jambes'], service: 'consultation', base: 'semaine',
+    code: 'jambes-gonflees', nom: 'Pieds ou jambes gonflés', zones: ['jambes'], service: 'consultation', base: 'semaine', siObese: 'jour',
     signes: [
       { texte: 'Essoufflement', niveau: 'urgence' },
       { texte: 'Mal à la tête ou vue trouble', niveau: 'urgence', enceinte: true },
@@ -401,7 +431,7 @@ export const SYMPTOMES: Symptome[] = [
   },
   // --- Partout
   {
-    code: 'fievre', nom: 'Fièvre', zones: ['partout', 'tete'], service: 'consultation', base: 'jour', siEnceinte: 'urgence',
+    code: 'fievre', nom: 'Fièvre', zones: ['partout', 'tete'], service: 'consultation', base: 'jour', siEnfantMaigre: 'urgence', siEnceinte: 'urgence',
     signes: [
       { texte: 'Nuque raide, ou convulsions', niveau: 'urgence' },
       { texte: 'Très faible, confus, ou ne tient plus assis', niveau: 'urgence' },
@@ -412,7 +442,7 @@ export const SYMPTOMES: Symptome[] = [
     conseil: 'Une fièvre se fait examiner et tester le jour même. Faites boire souvent.',
   },
   {
-    code: 'fatigue', nom: 'Grande fatigue', zones: ['partout'], service: 'consultation', base: 'semaine',
+    code: 'fatigue', nom: 'Grande fatigue', zones: ['partout'], service: 'consultation', base: 'semaine', siObese: 'jour',
     signes: [
       { texte: 'Essoufflé au moindre effort', niveau: 'jour' },
       { texte: 'Paumes ou intérieur des paupières très pâles', niveau: 'jour' },
@@ -471,12 +501,41 @@ export const SYMPTOMES: Symptome[] = [
     conseil: 'Faites boire beaucoup, et gardez la personne au chaud.',
   },
   {
-    code: 'enfant-mange-pas', nom: 'Enfant qui ne mange pas ou maigrit', zones: ['partout', 'ventre'], ages: ['nourrisson', 'petit', 'enfant'], service: 'consultation', base: 'jour',
+    code: 'enfant-mange-pas', nom: 'Enfant qui ne mange pas, maigrit ou grandit mal', zones: ['partout', 'ventre'], ages: ['nourrisson', 'petit', 'enfant'], service: 'consultation', base: 'jour',
     signes: [
       { texte: 'Ne boit plus, ou ne tète plus', niveau: 'urgence' },
       { texte: 'Les deux pieds sont gonflés', niveau: 'urgence' },
       { texte: 'Très faible, ne joue plus', niveau: 'urgence' },
+      { texte: 'Bande du bras dans le rouge : moins de 11,5 cm (entre 6 mois et 5 ans)', niveau: 'jour', ages: ['petit'] },
+      { texte: 'Bande du bras dans le jaune : de 11,5 à 12,5 cm (entre 6 mois et 5 ans)', niveau: 'jour', ages: ['petit'] },
+      { texte: 'Cheveux devenus roux ou cassants, ou peau qui pèle', niveau: 'jour' },
+      { texte: 'Bien plus petit que les enfants de son âge', niveau: 'jour' },
+      { texte: 'Voit mal quand la nuit tombe', niveau: 'jour', ages: ['petit', 'enfant'] },
+      { texte: 'Fièvre, diarrhée ou vomissements', niveau: 'jour' },
     ],
+    conseil: 'Continuez le sein et les repas, peu à la fois et souvent. Demandez que l\'on pèse l\'enfant et que l\'on mesure son bras.',
+  },
+  {
+    code: 'maigreur', nom: 'Maigreur, ou perte de poids', zones: ['partout'], ages: DES_12_ANS, service: 'consultation', base: 'jour',
+    signes: [
+      { texte: 'Ne peut plus manger ni boire', niveau: 'urgence' },
+      { texte: 'Trop faible pour se lever', niveau: 'urgence' },
+      { texte: 'Les deux pieds sont gonflés', niveau: 'jour' },
+      { texte: 'Tousse depuis plus de deux semaines, ou fièvre', niveau: 'jour' },
+      { texte: 'Très soif, et urine beaucoup', niveau: 'jour' },
+      { texte: 'Se prive de manger, ou se fait vomir', niveau: 'jour' },
+    ],
+  },
+  {
+    code: 'obesite', nom: 'Poids trop élevé, obésité', zones: ['partout'], ages: ['enfant', 'ado', 'adulte', 'aine'], service: 'consultation', base: 'semaine',
+    signes: [
+      { texte: 'Essoufflement au repos, ou douleur dans la poitrine', niveau: 'urgence' },
+      { texte: 'Très soif, et urine beaucoup', niveau: 'jour' },
+      { texte: 'Souvent mal à la tête, ou vertiges', niveau: 'jour' },
+      { texte: 'Ronfle fort, et s\'endort dans la journée', niveau: 'jour' },
+      { texte: 'Les deux pieds sont gonflés', niveau: 'jour' },
+    ],
+    conseil: 'Pas de régime brutal ni de produit pour maigrir sans l\'avis d\'un soignant.',
   },
   {
     code: 'moral', nom: 'Tristesse, peur ou sommeil difficile', zones: ['partout', 'tete'], ages: DES_12_ANS, service: 'consultation', base: 'semaine',

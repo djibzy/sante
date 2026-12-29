@@ -1,8 +1,9 @@
 // Le calcul du guide des symptômes : des règles lisibles, dans le téléphone, sans rien envoyer.
-import { DANGERS, MAJEURS, SYMPTOMES, ZONES } from './symptomes-contenu.ts'
-import type { Age, Condition, Grossesse, Niveau, Sexe, Symptome, Zone } from './symptomes-contenu.ts'
+import { FORMES, PAS_FORMES } from './corps-formes.ts'
+import { CONSEILS_CORPULENCE, DANGERS, MAJEURS, SYMPTOMES, ZONES } from './symptomes-contenu.ts'
+import type { Age, Condition, Corpulence, Grossesse, Niveau, Sexe, Symptome, Zone } from './symptomes-contenu.ts'
 
-export interface Profil { age: Age, sexe: Sexe, grossesse: Grossesse }
+export interface Profil { age: Age, sexe: Sexe, grossesse: Grossesse, corpulence: Corpulence }
 export interface Orientation {
   niveau: Niveau
   /** Service à chercher dans l'annuaire, puis celui à essayer si aucun centre ne le propose. */
@@ -27,6 +28,10 @@ export const signesPour = (p: Profil, s: Symptome) => s.signes.filter(x => conce
 export const intimeSurLeCorps = (p: Profil) => MAJEURS.includes(p.age)
 export const nomZone = (zone: Zone, p: Profil) =>
   zone === 'intime' && !intimeSurLeCorps(p) ? 'Un endroit intime' : ZONES.find(z => z.code === zone)!.nom
+
+const ENFANTS: Age[] = ['nourrisson', 'petit', 'enfant']
+export const conseilCorpulence = (p: Profil) =>
+  CONSEILS_CORPULENCE[p.corpulence]?.[ENFANTS.includes(p.age) ? 'enfant' : 'adulte']
 
 export const orienterDanger = (signes: string[]): Orientation =>
   ({ niveau: 'urgence', services: ['urgences', 'consultation'], raisons: signes })
@@ -54,6 +59,17 @@ export function orienter(p: Profil, s: Symptome, coches: string[], tresFort: boo
     niveau = plusHaut(niveau, 'jour')
     raisons.push('65 ans ou plus')
   }
+  // La malnutrition affaiblit : un jeune enfant très maigre avec un autre problème part aux urgences.
+  if (p.corpulence === 'tres-maigre') {
+    const fragile = p.age === 'nourrisson' || (['petit', 'enfant'].includes(p.age) && (coches.length > 0 || tresFort || !!s.siEnfantMaigre))
+    niveau = plusHaut(niveau, fragile ? 'urgence' : 'jour')
+    raisons.push('Très maigre')
+  }
+  if (p.corpulence === 'obese') {
+    niveau = plusHaut(niveau, s.siObese ?? 'semaine')
+    raisons.push('Obésité')
+  }
+  if (p.corpulence === 'forte') raisons.push('Du poids en trop')
   if (p.age === 'nourrisson' && s.code === 'fievre') niveau = 'urgence'
   const enceinte = peutEtreEnceinte(p)
   if (enceinte) {
@@ -62,8 +78,20 @@ export function orienter(p: Profil, s: Symptome, coches: string[], tresFort: boo
   }
 
   let service: string = s.service
-  if (service === 'consultation' && ['nourrisson', 'petit', 'enfant'].includes(p.age)) service = 'enfants'
+  if (service === 'consultation' && ENFANTS.includes(p.age)) service = 'enfants'
   else if (service === 'consultation' && enceinte && p.grossesse === 'oui') service = 'maternite'
   if (niveau === 'urgence') service = 'urgences'
   return { niveau, services: [...new Set([service, 'consultation'])], raisons }
+}
+
+/** De combien un point du corps (image de 600 × 1200) s'écarte pour suivre une autre corpulence. */
+export function suivreCorps(x: number, y: number, corpulence: Corpulence): number {
+  const forme = FORMES[corpulence]
+  if (!forme) return x
+  const ligne = Math.min(y / PAS_FORMES, forme.length - 1.001)
+  const colonne = Math.min(Math.abs(x - 300) / PAS_FORMES, forme[0]!.length - 1.001)
+  const [l, c] = [Math.floor(ligne), Math.floor(colonne)]
+  const en = (i: number) => forme[i]![c]! + (forme[i]![c + 1]! - forme[i]![c]!) * (colonne - c)
+  const ecart = en(l) + (en(l + 1) - en(l)) * (ligne - l)
+  return Math.round(x) + Math.sign(x - 300) * Math.round(ecart)
 }

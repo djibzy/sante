@@ -1,10 +1,10 @@
 <script setup lang="ts">
-import type { Sexe, Zone } from '~/utils/symptomes-contenu'
+import type { Corpulence, Sexe, Zone } from '~/utils/symptomes-contenu'
 
 // Le corps, de face et de dos : on touche l'endroit qui fait mal. Images générées par IA pour Bibou
-// (aucune personne réelle), habillées. Les boutons posés à côté disent la même chose à qui n'utilise
+// (aucune personne réelle), habillées, déclinées par corpulence (outils/corps.py). Les boutons posés à côté disent la même chose à qui n'utilise
 // pas le dessin : lecteur d'écran, clavier, petit écran.
-const props = defineProps<{ sexe: Sexe, intime: boolean }>()
+const props = defineProps<{ sexe: Sexe, corpulence: Corpulence, intime: boolean }>()
 const emit = defineEmits<{ choisir: [zone: Zone] }>()
 const dos = ref(false)
 const survol = ref<Zone | ''>('')
@@ -39,8 +39,21 @@ const formes = computed(() => {
     // En dernier : elle passe au-dessus du haut des jambes.
     ...(props.intime ? [{ zone: 'intime' as Zone, points: [`236,${bas + 6} 364,${bas + 6} 304,${bas + 98} 296,${bas + 98}`] }] : []),
   ]
-  return liste
+  // Un point tous les 30 pixels environ : les contours épousent le corps choisi.
+  return liste.map(f => ({ zone: f.zone, points: f.points.map(suivre) }))
 })
+function suivre(contour: string) {
+  const sommets = contour.split(' ').map(p => p.split(',').map(Number) as [number, number])
+  return sommets.flatMap(([x, y], i) => {
+    const [x2, y2] = sommets[(i + 1) % sommets.length]!
+    const n = Math.max(1, Math.round(Math.hypot(x2 - x, y2 - y) / 30))
+    return Array.from({ length: n }, (_, k) => {
+      const [px, py] = [x + (x2 - x) * k / n, y + (y2 - y) * k / n]
+      return `${suivreCorps(px, py, props.corpulence)},${Math.round(py)}`
+    })
+  }).join(' ')
+}
+const image = computed(() => `/corps/${props.sexe}${dos.value ? '-dos' : ''}${props.corpulence === 'moyenne' ? '' : `-${props.corpulence}`}.webp`)
 </script>
 
 <template>
@@ -50,7 +63,7 @@ const formes = computed(() => {
       <button type="button" :aria-pressed="dos" @click="dos = true">De dos</button>
     </div>
     <div class="image">
-      <img :src="`/corps/${sexe}${dos ? '-dos' : ''}.webp`" alt="" width="600" height="1200">
+      <img :src="image" alt="" width="600" height="1200">
       <svg viewBox="0 0 600 1200" aria-hidden="true">
         <g
           v-for="f in formes" :key="f.zone" :data-zone="f.zone" :class="{ vise: survol === f.zone }"

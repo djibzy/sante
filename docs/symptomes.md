@@ -37,7 +37,27 @@ aujourd'hui, dans les prochains jours. On garde toujours le plus haut.
 - Les signes de danger se demandent en premier ; un seul arrête les questions et montre les secours.
 - Chaque symptôme a un niveau de départ, et des signes qui le montent.
 - Avant 5 ans, à partir de 65 ans et pendant une grossesse, même possible : « aujourd'hui » au moins.
+- Le poids compte (voir plus bas).
 - Aucune maladie annoncée, aucun médicament conseillé.
+
+## Le poids et la malnutrition
+
+La personne choisit, sans balance, le corps le plus proche du sien : très maigre, mince, moyen, fort, très
+fort (obésité). Avant 18 ans, le choix se fait avec des mots, sans image. Il ne fait que monter le niveau :
+
+- très maigre : « aujourd'hui » au moins ; « maintenant » avant 3 mois, ou avant 12 ans avec un signe coché,
+  une très forte gêne, une fièvre, une diarrhée, des vomissements, une toux ou un essoufflement ;
+- obésité : « aujourd'hui » pour un mal de tête, des vertiges, une vue qui baisse, un cœur rapide, des
+  jambes gonflées ou une grande fatigue.
+
+Les formes reconnues par l'OMS sont couvertes : maigreur et pieds gonflés, retard de croissance, carences
+(paumes pâles, vue qui baisse la nuit), surpoids et obésité. Les seuils de la bande du bras (115 et 125 mm)
+viennent du protocole national du Mali (2017). **Les niveaux restent une proposition**, à valider par un
+soignant sur la fiche de relecture.
+
+Sources : [OMS, malnutrition](https://www.who.int/News-Room/Fact-Sheets/Detail/Malnutrition) ;
+[protocole national de prise en charge de la malnutrition aiguë, Mali, 2017](https://www.unicef.org/mali/rapports/protocole-de-prise-en-charge-intégrée-de-la-malnutrition-aiguë-au-mali-version-révisée) ;
+[MSF, malnutrition aiguë sévère](https://medicalguidelines.msf.org/viewport/CG/francais/malnutrition-aigue-severe-16689430.html).
 
 ## Vie privée
 
@@ -54,6 +74,9 @@ vrai problème à cet endroit, ou avoir subi une violence. Les images sont habil
 ## Les images
 
 `public/corps/` : la femme et l'homme de Bibou (D71), générés par IA, aucune personne réelle.
+Chaque corpulence est la même photo, élargie ou amincie par `outils/corps.py`, qui écrit aussi
+`app/utils/corps-formes.ts` : les zones à toucher suivent le corps choisi. Pour une nouvelle corpulence,
+ajouter une ligne au script et à `CORPULENCES`, puis le relancer.
 
 ## Essais
 
@@ -64,5 +87,5 @@ python web/annuaire/essais/symptomes.py    # le parcours dans un navigateur
 
 ## Pas encore là
 
-Les voix en bambara, les noms de médecins (l'annuaire n'a que des centres), et un assistant relié à Claude :
+Un mannequin 3D (un kit existe, essayé le 29 décembre 2026 : ses corps forts font des plis), les voix en bambara, les noms de médecins (l'annuaire n'a que des centres), et un assistant relié à Claude :
 il enverrait des données de santé hors du Mali et attend le juriste et l'APDP.

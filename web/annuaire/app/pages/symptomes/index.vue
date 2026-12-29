@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import { AGES, NIVEAUX, PARTIR_SI, URGENCES, ZONES } from '~/utils/symptomes-contenu'
-import type { Age, Grossesse, Sexe, Symptome, Zone } from '~/utils/symptomes-contenu'
+import { AGES, CORPULENCES, NIVEAUX, PARTIR_SI, URGENCES, ZONES } from '~/utils/symptomes-contenu'
+import type { Age, Corpulence, Grossesse, Sexe, Symptome, Zone } from '~/utils/symptomes-contenu'
 import type { Orientation, Profil } from '~/utils/symptomes'
 
 // Le guide des symptômes. Les réponses vivent dans cette page et nulle part ailleurs : ni adresse,
@@ -20,6 +20,7 @@ const parcourues = ref<Etape[]>([])
 const age = ref<Age | ''>('')
 const sexe = ref<Sexe | ''>('')
 const grossesse = ref<Grossesse | ''>('')
+const corpulence = ref<Corpulence | ''>('')
 const coches = ref<string[]>([])
 const zone = ref<Zone>('partout')
 const symptome = ref<Symptome | null>(null)
@@ -28,9 +29,10 @@ const reponse = ref<Orientation | null>(null)
 const titre = ref<HTMLElement | null>(null)
 
 const demanderGrossesse = computed(() => sexe.value === 'femme' && (age.value === 'ado' || age.value === 'adulte'))
-const profilPret = computed(() => !!age.value && !!sexe.value && (!demanderGrossesse.value || !!grossesse.value))
+const profilPret = computed(() => !!age.value && !!sexe.value && !!corpulence.value && (!demanderGrossesse.value || !!grossesse.value))
 const profil = computed<Profil>(() => ({
   age: age.value || 'adulte', sexe: sexe.value || 'femme', grossesse: demanderGrossesse.value ? grossesse.value || 'peut-etre' : 'non',
+  corpulence: corpulence.value || 'moyenne',
 }))
 const signes = computed(() => (symptome.value ? signesPour(profil.value, symptome.value) : []))
 
@@ -50,7 +52,7 @@ function reculer() {
   return montrer(parcourues.value.pop() ?? 'profil')
 }
 function recommencer() {
-  age.value = sexe.value = grossesse.value = force.value = ''
+  age.value = sexe.value = corpulence.value = grossesse.value = force.value = ''
   coches.value = []
   symptome.value = reponse.value = null
   parcourues.value = []
@@ -112,6 +114,14 @@ function repondre() {
         <label class="option"><input v-model="grossesse" type="radio" name="grossesse" value="non">Non</label>
         <label class="option"><input v-model="grossesse" type="radio" name="grossesse" value="peut-etre">Peut-être</label>
       </fieldset>
+      <fieldset v-if="age && sexe" class="corpulences" :class="{ images: intimeSurLeCorps(profil) }">
+        <legend>Le corps le plus proche</legend>
+        <label v-for="c in CORPULENCES" :key="c.code" class="option">
+          <img v-if="intimeSurLeCorps(profil)" :src="`/corps/${sexe}${c.code === 'moyenne' ? '' : `-${c.code}`}.webp`" alt="" width="600" height="1200">
+          <input v-model="corpulence" type="radio" name="corpulence" :value="c.code">
+          <span>{{ c.nom }}<small v-if="c.aide">{{ c.aide }}</small></span>
+        </label>
+      </fieldset>
       <button type="submit" class="bouton" :disabled="!profilPret">Continuer</button>
       <p class="aide">Ce guide oriente vers un soin. Il ne dit pas quelle maladie vous avez et ne remplace pas un soignant.</p>
     </form>
@@ -130,7 +140,7 @@ function repondre() {
       <h1 ref="titre" tabindex="-1">Où est le problème ?</h1>
       <p class="intro">Touchez l'endroit sur le corps, ou choisissez dans la liste.</p>
       <div class="deux">
-        <CorpsAToucher :sexe="profil.sexe" :intime="intimeSurLeCorps(profil)" @choisir="choisirZone" />
+        <CorpsAToucher :sexe="profil.sexe" :corpulence="profil.corpulence" :intime="intimeSurLeCorps(profil)" @choisir="choisirZone" />
         <ul class="choix">
           <li v-for="z in ZONES" :key="z.code"><button type="button" @click="choisirZone(z.code)">{{ nomZone(z.code, profil) }}</button></li>
         </ul>
@@ -170,6 +180,7 @@ function repondre() {
         </p>
       </section>
       <p v-if="symptome?.conseil" class="conseil"><strong>Conseil :</strong> {{ symptome.conseil }}</p>
+      <p v-if="symptome && conseilCorpulence(profil)" class="conseil"><strong>Poids :</strong> {{ conseilCorpulence(profil) }}</p>
       <template v-if="reponse.niveau !== 'urgence'">
         <h2>Partez aux urgences si</h2>
         <ul class="partir"><li v-for="p in PARTIR_SI" :key="p">{{ p }}</li></ul>
@@ -196,12 +207,16 @@ h2 { margin: 28px 0 8px; font-size: 1.4rem; }
 .lien { min-height: 44px; padding: 0 8px; border: 0; background: none; color: var(--primaire); font: inherit; font-weight: 700; text-decoration: underline; cursor: pointer; }
 .secours { margin: 0 0 20px; padding: 12px 16px; border-radius: 12px; background: var(--sable); font-weight: 650; }
 .secours a { color: var(--accent-texte); font-size: 1.15em; }
-fieldset { margin: 0 0 22px; padding: 0; border: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 210px), 1fr)); gap: 8px; }
+fieldset { min-width: 0; margin: 0 0 22px; padding: 0; border: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 210px), 1fr)); gap: 8px; }
 legend { margin-bottom: 8px; padding: 0; font-weight: 700; font-size: 1.1rem; }
 .cases { display: grid; gap: 8px; margin-bottom: 22px; }
 .option { display: flex; align-items: center; gap: 12px; min-height: 52px; margin: 0; padding: 8px 14px; border: 1.5px solid #d8ccb8; border-radius: 12px; background: #fff; font-weight: 600; cursor: pointer; }
 .option:has(:checked) { border-color: var(--primaire); background: var(--primaire-clair); }
 .option input { width: 22px; height: 22px; flex-shrink: 0; margin: 0; accent-color: var(--primaire); }
+.option small { display: block; color: var(--texte-doux); font-weight: 500; font-size: .92rem; }
+.images { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+.images .option { flex-direction: column; gap: 6px; padding: 6px 6px 12px; text-align: center; line-height: 1.2; }
+.images img { width: 100%; height: auto; border-radius: 8px; }
 .bouton { min-height: 52px; }
 .bouton-danger { background: var(--danger); color: #fff; }
 .deux { display: grid; grid-template-columns: minmax(0, 340px) minmax(0, 1fr); gap: 28px; align-items: start; }
@@ -219,5 +234,9 @@ legend { margin-bottom: 8px; padding: 0; font-weight: 700; font-size: 1.1rem; }
 .partir { margin: 0; padding-left: 1.2em; }
 .aide { margin-top: 20px; }
 .fin { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; }
-@media (max-width: 700px) { .deux { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 700px) {
+  .images { gap: 4px; }
+  .images .option { padding: 4px 2px 10px; font-size: .84rem; }
+  .images small { display: none; }
+  .deux { grid-template-columns: minmax(0, 1fr); } }
 </style>
