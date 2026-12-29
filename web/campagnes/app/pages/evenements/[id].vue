@@ -8,6 +8,8 @@ const evenement = computed(() => evenements.value?.find(e => e.id === route.para
 const autres = computed(() => (evenements.value ?? []).filter(e => aVenir(e) && e.id !== evenement.value?.id && e.espace === evenement.value?.espace).slice(0, 3))
 useSeoMeta({ title: () => evenement.value?.titre ?? 'Événement', description: () => evenement.value?.description ?? '' })
 
+await useApercu('evenement', String(route.params.id))
+
 const envoi = ref(false)
 const refus = ref('')
 async function changer(method: 'POST' | 'DELETE') {
@@ -69,6 +71,7 @@ async function changer(method: 'POST' | 'DELETE') {
           </template>
           <a v-else-if="evenement.rediffusion" :href="evenement.rediffusion" target="_blank" rel="noopener noreferrer" class="bouton bouton-large">Revoir</a>
           <p v-if="refus" class="alerte alerte-erreur" role="alert">{{ refus }}</p>
+          <div v-if="evenement.etat !== 'annule'" class="partager"><ChartePartager :titre="evenement.titre" :detail="`${evenement.libelle_genre}, ${jourLong(evenement.jour)}${evenement.heure_debut ? ` à ${heureCourte(evenement.heure_debut)}` : ''}`" libelle="Partager l'événement" class="bouton-large" /></div>
         </aside>
         <div>
           <template v-if="evenement.compte_rendu">
@@ -106,7 +109,7 @@ h2 { margin: 0 0 6px; font-size: 1.2rem; }
 .cote dd { margin: 0; font-weight: 600; overflow-wrap: anywhere; }
 .cote p { margin: 0 0 10px; }
 .cote .aide { margin: 10px 0 0; text-align: center; }
-.suivre { margin-top: 10px; }
+.suivre, .partager { margin-top: 10px; }
 .etat { font-weight: 650; color: var(--texte-doux); }
 .etat.ouvert, .inscrit { color: var(--succes); font-weight: 650; }
 @media (min-width: 900px) {

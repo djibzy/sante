@@ -292,6 +292,8 @@ jobs:
         run: uv run --with playwright==1.49.1 python web/accueil/essais/gestion.py
       - name: Annuaire de bout en bout (ajout, vérification, recherche, erreur signalée)
         run: uv run --with playwright==1.49.1 python web/annuaire/essais/parcours.py
+      - name: Partage des pages publiques et aperçu des liens
+        run: uv run --with playwright==1.49.1 python essais/partage.py
       - name: Page introuvable et petit téléphone, sur les huit sites
         run: uv run --with playwright==1.49.1 python essais/pages_introuvables.py
       - name: Journaux des services

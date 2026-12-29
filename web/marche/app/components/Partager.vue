@@ -1,10 +1,9 @@
 <script setup lang="ts">
-// Envoyer l'adresse de la page par WhatsApp : la personne choisit à qui. Rien ne part d'ici.
-const props = defineProps<{ texte: string }>()
-const lien = ref(lienWhatsApp(props.texte))
-onMounted(() => { lien.value = lienWhatsApp(`${props.texte}\n${window.location.origin}${window.location.pathname}`) })
+// Le partage commun à tous les sites, avec la photo du produit ou de la boutique pour le statut.
+defineProps<{ titre: string, detail: string, photo?: string | null }>()
+const photoAbsolue = useAdressePhoto()
 </script>
 
 <template>
-  <a :href="lien" target="_blank" rel="noopener" class="bouton bouton-secondaire"><Picto nom="partager" /> Partager sur WhatsApp</a>
+  <ChartePartager :titre="titre" :detail="detail" :photo="photo ? photoAbsolue(photo) : null" />
 </template>

@@ -8,10 +8,12 @@ const { data: conseil, error } = await useBoutiqueFetch<ConseilDetail>(() => `/a
 if (!conseil.value) {
   throw createError({ statusCode: error.value?.statusCode === 503 ? 503 : 404, statusMessage: 'Conseil introuvable', fatal: true })
 }
+const origine = useRequestURL().origin
 useSeoMeta({
   title: () => conseil.value?.titre ?? 'Conseil',
   description: () => conseil.value?.resume,
   ogType: 'article',
+  ogImage: () => (conseil.value?.image ? new URL(adresse(conseil.value.image), origine).href : undefined),
 })
 useHead(() => ({
   script: conseil.value
@@ -39,6 +41,7 @@ useHead(() => ({
     <p v-if="conseil.publie_le" class="aide">Publié le {{ formaterDate(conseil.publie_le) }}</p>
     <img v-if="conseil.image" :src="adresse(conseil.image)" alt="" class="illustration" width="800" height="450">
     <TexteConseil :corps="conseil.corps" />
+    <p><ChartePartager :titre="conseil.titre" :detail="conseil.resume" :photo="conseil.image ? adresse(conseil.image) : null" libelle="Partager ce conseil" /></p>
     <div class="carte suite">
       <p><strong>Une question ?</strong> Écrivez-nous, une personne de l'équipe vous répond.</p>
       <NuxtLink to="/contact" class="bouton bouton-secondaire">Nous contacter</NuxtLink>
