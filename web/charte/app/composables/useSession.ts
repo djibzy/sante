@@ -38,6 +38,7 @@ let rafraichissementEnCours: Promise<void> | null = null
 
 export function useSession() {
   const config = useRuntimeConfig()
+  const simulation = useSimulation()
   const jeton = useState<string | null>('jeton', () => null)
   const utilisateur = useState<Utilisateur | null>('utilisateur', () => null)
   const prete = useState('session-prete', () => false)
@@ -174,9 +175,15 @@ export function useSession() {
     await appeler('/api/v1/auth/suppression', { mot_de_passe: motDePasse })
   }
 
+  /** « Voir comme » : la session de l'onglet est celle du personnage. Un visiteur n'en a pas. */
+  async function reprendreSimulation() {
+    const { jeton_acces, utilisateur: visage } = await simulation.ouvrir()
+    if (visage) ouvrir({ jeton_acces, utilisateur: visage })
+    else fermer()
+  }
+
   function rafraichir(): Promise<void> {
-    rafraichissementEnCours ??= appeler<ReponseJetons>('/api/v1/auth/rafraichir')
-      .then(ouvrir)
+    rafraichissementEnCours ??= (simulation.etat.value ? reprendreSimulation() : appeler<ReponseJetons>('/api/v1/auth/rafraichir').then(ouvrir))
       .catch(fermer)
       .finally(() => {
         prete.value = true
@@ -191,6 +198,10 @@ export function useSession() {
   }
 
   async function deconnexion() {
+    if (simulation.etat.value) { // jamais la vraie session ; la page s'en va, rien d'autre ne suit
+      simulation.quitter()
+      return new Promise<void>(() => {})
+    }
     try {
       await appeler('/api/v1/auth/deconnexion')
     } finally {
@@ -225,6 +236,7 @@ export function secondFacteurAttendu(erreur: unknown): 'requis' | 'invalide' | n
 
 /** Message lisible à partir d'une erreur renvoyée par une API. */
 export function messageErreur(erreur: unknown): string {
+  if (accordDemande(erreur)) return '' // gardé pour la direction : CharteAccordDemande le dit
   const detail = (erreur as { data?: { detail?: unknown } })?.data?.detail
   if (typeof detail === 'string') return detail
   if (Array.isArray(detail)) return 'Vérifiez les champs du formulaire.'

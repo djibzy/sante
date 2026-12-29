@@ -39,6 +39,7 @@ from campagnes.schemas import (
     RevueEntree,
 )
 from socle.db import session_db
+from socle.publication import prevenir_direction
 
 routeur = APIRouter(prefix="/api/v1", tags=["missions digitales"])
 # Publient une mission : le pilotage, et les partenaires sur leur propre chaîne.
@@ -248,6 +249,8 @@ async def publier_une_mission(
         {"campagne": campagne.reference, "statut": plan.statut},
     )  # fmt: skip
     await session.commit()
+    if plan.statut == StatutPlan.A_VALIDER:
+        await prevenir_direction(request, "campagnes", f"À approuver : {donnees.titre} (mission).")
     return digital.vue_plan(plan, campagne, equipe=True)
 
 

@@ -32,6 +32,8 @@ export default defineNuxtConfig({
     // Adresse de l'API vue depuis le serveur Nuxt (réseau interne en production).
     apiPrestationsInterne: '',
     public: {
+      // « Voir comme » (docs/simulation.md) : le nom de ce site dans socle/personnages.py.
+      outil: 'prestations',
       nomMarque: 'Yasal Santé',
       // « true » sur un site d'essai : un bandeau le dit sur chaque page (CharteBandeauEssai).
       siteEssai: '',

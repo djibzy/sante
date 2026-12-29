@@ -1,7 +1,7 @@
 """« Écrire à l'équipe » : conversations des visiteurs, avec ou sans compte.
 
 Révision : 0013
-Précédente : 0012
+Précédente : 0014 (fusionnée avant celle-ci ; les numéros ne se suivent donc pas)
 Créée le : 2026-12-29 03:22:23.330950
 """
 
@@ -11,7 +11,7 @@ import sqlalchemy as sa
 from alembic import op
 
 revision: str = "0013"
-down_revision: str | None = "0012"
+down_revision: str | None = "0014"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 

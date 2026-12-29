@@ -11,6 +11,7 @@ navigateur et vérifie ce que les essais de chaque service ne voient pas :
 - une seule connexion vaut pour tous les sites (cookie de session partagé entre sous-domaines),
   les rôles donnés par `--equipe` ouvrent les écrans d'équipe de chaque produit, et se
   déconnecter d'un site ferme la session de tous ;
+- « Voir comme » ouvre chaque outil avec ses exemples, sans rien ajouter aux vraies données ;
 - le catalogue de démonstration de Bibou est chargé.
 
     REPETITION_DOMAINE=essai.localhost python infra/essais/repetition.py
@@ -198,7 +199,29 @@ def main() -> int:
         page.goto(adresse("annuaire", "/equipe"), wait_until="networkidle")
         expect(page.get_by_text("Tout est à jour")).to_be_visible()
 
-        # 5. Se déconnecter de Bibou ferme la session partout.
+        # 5. « Voir comme » : le personnage voit les exemples, et l'annuaire vide reste vide.
+        etape = "simulation"
+        page.goto(adresse(ACCUEIL, "/simulation"), wait_until="networkidle")
+        expect(page.get_by_role("heading", name="Le marché")).to_be_visible()
+        onglet = contexte.new_page()
+        for site, chemin, attendu in (
+            ("marche", "/vendeur?simulation=vendeur", "Pharmacie Exemple"),
+            ("annuaire", "/equipe?simulation=gestion", "CSCom Exemple 1"),
+            ("campagnes", "/partenaire?simulation=partenaire", "Mains propres (exemple)"),
+            ("formation", "/espace?simulation=etudiant", "École Exemple"),
+            ("professionnels", "/espace?simulation=membre", "Canal privé"),
+            ("prestations", "/equipe/tournee?simulation=agent", "Clinique Exemple"),
+        ):
+            etape = f"simulation de {site}"
+            onglet.goto(adresse(site, chemin), wait_until="networkidle")
+            expect(onglet.get_by_role("region", name="Simulation")).to_contain_text("inventé")
+            expect(onglet.get_by_text(attendu).first).to_be_visible()
+        onglet.close()
+        etape = "annuaire après la simulation"
+        page.goto(adresse("annuaire", "/equipe"), wait_until="networkidle")
+        expect(page.get_by_text("Tout est à jour")).to_be_visible()
+
+        # 6. Se déconnecter de Bibou ferme la session partout.
         etape = "déconnexion partagée"
         page.goto(adresse("boutique", "/mon-compte"), wait_until="networkidle")
         # La déconnexion se confirme : le premier appui pose seulement la question.

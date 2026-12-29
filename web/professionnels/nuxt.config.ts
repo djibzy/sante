@@ -12,6 +12,8 @@ export default defineNuxtConfig({
     // Adresse de l'API vue depuis le serveur Nuxt (réseau interne en production) : le catalogue public.
     apiProfessionnelsInterne: '',
     public: {
+      // « Voir comme » (docs/simulation.md) : le nom de ce site dans socle/personnages.py.
+      outil: 'professionnels',
       // « true » sur un site d'essai : un bandeau le dit sur chaque page (CharteBandeauEssai).
       siteEssai: '',
       apiProfessionnels: 'http://localhost:8006',

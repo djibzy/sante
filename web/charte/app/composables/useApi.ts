@@ -20,6 +20,7 @@ export function useSecondCodeExige() {
 export function useApi(baseURL: string) {
   const { jeton, rafraichir } = useSession()
   const secondCodeExige = useSecondCodeExige()
+  const accord = useAccordDemande()
 
   function entetes(): Record<string, string> {
     return jeton.value ? { Authorization: `Bearer ${jeton.value}` } : {}
@@ -37,6 +38,7 @@ export function useApi(baseURL: string) {
       }
       const detail = (e as { data?: { detail?: { code?: unknown } } }).data?.detail
       if (statut === 403 && detail?.code === 'second_facteur_exige') secondCodeExige.value = true
+      if (accordDemande(e)) accord.value = accordDemande(e)
       throw options.responseType === 'blob' ? await erreurLisible(e) : e
     }
   }

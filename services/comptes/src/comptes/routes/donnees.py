@@ -32,6 +32,7 @@ from comptes.models import (
     MessageTelegram,
     MessageVisiteur,
     Organisation,
+    TacheEquipe,
     Utilisateur,
 )
 from comptes.routes.auth import (
@@ -99,6 +100,9 @@ async def mes_donnees(
         .where(Conversation.utilisateur_id == u.id)
         .order_by(MessageVisiteur.cree_le)
     )
+    taches = await session.scalars(
+        select(TacheEquipe).where(TacheEquipe.compte_id == u.id).order_by(TacheEquipe.cree_le)
+    )
     journal = await session.scalars(
         select(JournalAudit)
         .where(or_(JournalAudit.acteur_id == u.id, JournalAudit.objet_id == str(u.id)))
@@ -113,6 +117,7 @@ async def mes_donnees(
             "telephone": u.telephone,
             "langue": u.langue,
             "roles": u.roles,
+            "publie_sans_accord": u.publications,
             "cree_le": u.cree_le.isoformat(),
             "derniere_connexion": u.derniere_connexion.isoformat()
             if u.derniere_connexion
@@ -169,6 +174,16 @@ async def mes_donnees(
         # « Écrire à l'équipe », avec ce compte.
         "messages_avec_l_equipe": [
             {"de_l_equipe": m.equipe, "texte": m.texte, "le": m.cree_le.isoformat()} for m in ecrits
+        ],
+        # Ce que la direction lui a confié.
+        "taches": [
+            {
+                "titre": t.titre,
+                "details": t.details,
+                "echeance": t.echeance.isoformat() if t.echeance else None,
+                "fait_le": t.fait_le.isoformat() if t.fait_le else None,
+            }
+            for t in taches
         ],
         "sessions_ouvertes": [
             {
@@ -239,6 +254,8 @@ async def supprimer(
     u.telephone = f"supprime-{u.id.hex[:11]}"  # le numéro peut servir à un nouveau compte
     u.mot_de_passe_hash = await asyncio.to_thread(_hacheur.hash, secrets.token_urlsafe(32))
     u.roles = []
+    u.publications = []
+    await session.execute(delete(TacheEquipe).where(TacheEquipe.compte_id == u.id))
     u.est_actif = False
     u.second_facteur_secret = u.second_facteur_actif_le = u.second_facteur_pas = None
     u.telephone_verifie_le = None

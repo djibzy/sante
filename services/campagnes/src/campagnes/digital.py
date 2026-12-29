@@ -127,12 +127,13 @@ def vue_plan(plan: PlanDigital, campagne: Campagne, *, equipe: bool) -> dict[str
 
 
 async def publie_seul(session: AsyncSession, ctx: Contexte, campagne: Campagne) -> bool:
-    """Le propriétaire publie sans accord. La direction aussi, sauf si l'organisation qui porte
-    la campagne demande l'accord du propriétaire (`Structure.validation_proprietaire`). Un
+    """Le propriétaire publie sans accord. Un membre de la direction aussi, s'il en a reçu le
+    droit dans l'espace de gestion (`Contexte.publie`) et sauf si l'organisation qui porte la
+    campagne demande l'accord du propriétaire (`Structure.validation_proprietaire`). Un
     partenaire (une chaîne) passe toujours par l'accord du propriétaire."""
     if ctx.role == Role.PROPRIETAIRE:
         return True
-    if ctx.role != Role.DIRECTION:
+    if ctx.role != Role.DIRECTION or not ctx.publie:
         return False
     if campagne.structure_id is None:
         return True

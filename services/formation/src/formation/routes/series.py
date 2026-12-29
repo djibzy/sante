@@ -10,6 +10,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
 from formation import acces, passage, retrait, staffs
+from formation.accords import ACCORDS
 from formation.messager import annoncer
 from formation.models import (
     Fiche,
@@ -334,6 +335,7 @@ async def publier(
         raise _refus("Cette promotion est archivée")
     if passage.est_fermee(serie, passage.maintenant()):
         raise _refus("La date de fermeture est déjà passée")
+    await ACCORDS.exiger(request, session, principal, "serie.publication", serie.id, serie.titre)
     serie.statut = StatutSerie.PUBLIEE
     if serie.ouvre_le <= passage.maintenant():  # l'annonce vaut rappel d'ouverture
         session.add(RappelEnvoye(cle=f"ouverture:{serie.id}", envoye_le=passage.maintenant()))

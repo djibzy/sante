@@ -79,9 +79,9 @@ Pour que les interfaces parlent aux API en local, ajouter au `.env` :
 `COMPTES_COOKIE_SECURISE=false`,
 `COMPTES_CORS_ORIGINES=["http://localhost:3000", "http://localhost:3001", "http://localhost:3002", "http://localhost:3003", "http://localhost:3004", "http://localhost:3005"]`,
 `BOUTIQUE_CORS_ORIGINES=["http://localhost:3000"]`, `PRESTATIONS_CORS_ORIGINES=["http://localhost:3001"]`,
-`CAMPAGNES_CORS_ORIGINES=["http://localhost:3002"]`,
-`FORMATION_CORS_ORIGINES=["http://localhost:3003"]`,
-`PROFESSIONNELS_CORS_ORIGINES=["http://localhost:3004"]`,
+`CAMPAGNES_CORS_ORIGINES=["http://localhost:3002", "http://localhost:3006"]`,
+`FORMATION_CORS_ORIGINES=["http://localhost:3003", "http://localhost:3006"]`,
+`PROFESSIONNELS_CORS_ORIGINES=["http://localhost:3004", "http://localhost:3006"]`,
 `MARCHE_CORS_ORIGINES=["http://localhost:3005"]` et la clé publique de Comptes dans
 `BOUTIQUE_JWT_CLE_PUBLIQUE`, `PRESTATIONS_JWT_CLE_PUBLIQUE`, `CAMPAGNES_JWT_CLE_PUBLIQUE`,
 `FORMATION_JWT_CLE_PUBLIQUE`, `PROFESSIONNELS_JWT_CLE_PUBLIQUE` et `MARCHE_JWT_CLE_PUBLIQUE`.

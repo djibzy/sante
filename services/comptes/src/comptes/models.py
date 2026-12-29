@@ -1,4 +1,4 @@
-from datetime import datetime
+from datetime import date, datetime
 from typing import Any
 from uuid import UUID
 
@@ -6,6 +6,7 @@ from sqlalchemy import (
     ARRAY,
     BigInteger,
     CheckConstraint,
+    Date,
     DateTime,
     ForeignKey,
     Index,
@@ -61,6 +62,11 @@ class Utilisateur(IdMixin, HorodatageMixin, Base):
     roles: Mapped[list[str]] = mapped_column(
         ARRAY(String(60)), nullable=False, default=list, server_default="{}"
     )
+    # Ce que la direction laisse cette personne mettre en ligne sans son accord (codes de
+    # socle.publication.GENRES) ; vide : tout attend. Lu dans le jeton par chaque outil.
+    publications: Mapped[list[str]] = mapped_column(
+        ARRAY(String(40)), nullable=False, default=list, server_default="{}"
+    )
     echecs_connexion: Mapped[int] = mapped_column(nullable=False, default=0, server_default="0")
     verrouille_jusqua: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     derniere_connexion: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
@@ -81,6 +87,23 @@ class Utilisateur(IdMixin, HorodatageMixin, Base):
     @property
     def second_facteur_actif(self) -> bool:
         return self.second_facteur_actif_le is not None
+
+
+class TacheEquipe(IdMixin, HorodatageMixin, Base):
+    """Un travail confié par la direction à une personne de l'équipe."""
+
+    __tablename__ = "taches_equipe"
+
+    compte_id: Mapped[UUID] = mapped_column(
+        ForeignKey("utilisateurs.id", ondelete="CASCADE"), index=True, nullable=False
+    )
+    titre: Mapped[str] = mapped_column(String(160), nullable=False)
+    details: Mapped[str] = mapped_column(
+        String(1000), nullable=False, default="", server_default=""
+    )
+    echeance: Mapped[date | None] = mapped_column(Date)
+    cree_par: Mapped[UUID | None] = mapped_column(Uuid)
+    fait_le: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 
 class JetonRafraichissement(IdMixin, Base):

@@ -30,6 +30,7 @@ from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
 from socle.audit import JournalAuditMixin
 from socle.db import CONVENTION_NOMMAGE, HorodatageMixin, IdMixin
 from socle.limites import LimiteDebitMixin
+from socle.publication import DemandePublicationMixin
 
 
 class Metier(StrEnum):
@@ -341,6 +342,10 @@ class MembreEquipe(IdMixin, HorodatageMixin, Base):
     nom: Mapped[str] = mapped_column(String(120), nullable=False)
     telephone: Mapped[str] = mapped_column(String(20), nullable=False)
     role: Mapped[str] = mapped_column(String(40), nullable=False)
+
+
+class DemandePublication(DemandePublicationMixin, Base):
+    """Une mise en ligne qui attend l'accord de la direction (socle.publication)."""
 
 
 class JournalAudit(JournalAuditMixin, Base):

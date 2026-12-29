@@ -14,11 +14,13 @@ from comptes.routes import (
     cles,
     donnees,
     entre_services,
+    gestion,
     interne,
     messages,
     numero,
     organisations,
     second_facteur,
+    simulation,
     telegram,
 )
 from socle.application import creer_application
@@ -35,6 +37,7 @@ def creer_app(parametres: ParametresComptes | None = None) -> FastAPI:
         parametres=p,
         routeurs=[
             auth.routeur,
+            simulation.routeur,
             second_facteur.routeur,
             telegram.routeur,
             acces.routeur,
@@ -43,6 +46,7 @@ def creer_app(parametres: ParametresComptes | None = None) -> FastAPI:
             donnees.routeur,
             aide.routeur,
             messages.routeur,
+            gestion.routeur,
             organisations.routeur,
             cles.routeur,
             interne.routeur,

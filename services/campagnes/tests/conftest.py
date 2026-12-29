@@ -20,6 +20,7 @@ from sqlalchemy.pool import NullPool
 from campagnes import horloge
 from campagnes.config import ParametresCampagnes
 from campagnes.main import creer_app
+from socle.publication import GENRES
 
 URL = os.environ.get(
     "CAMPAGNES_TEST_DATABASE_URL",
@@ -43,6 +44,7 @@ def jeton(
     telephone: str = "",
     *,
     second_facteur: bool = False,
+    publie: list[str] | None = None,
 ) -> dict[str, str]:
     """En-tête d'autorisation avec un jeton signé comme le ferait le service Comptes.
     `second_facteur` : la session a été ouverte avec le second code de connexion."""
@@ -58,6 +60,8 @@ def jeton(
             "phone_number": telephone,
             "lang": "fr",
             "roles": roles or [],
+            # L'équipe des tests publie seule ; tests/test_accords.py essaie l'inverse.
+            "publie": sorted(GENRES) if publie is None else publie,
             "amr": ["pwd", "otp"] if second_facteur else ["pwd"],
         },
         CLE,

@@ -34,6 +34,7 @@ from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
 from socle.audit import JournalAuditMixin
 from socle.db import CONVENTION_NOMMAGE, HorodatageMixin, IdMixin
 from socle.limites import LimiteDebitMixin
+from socle.publication import DemandePublicationMixin
 
 
 class StatutInscription(StrEnum):
@@ -825,6 +826,10 @@ class Reglages(Base):
     emetteur: Mapped[str] = mapped_column(Text, nullable=False, default="", server_default="")
     # Le programme des rappels écrit ici à chaque passage : arrêté, cela se voit.
     rappels_passes_le: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class DemandePublication(DemandePublicationMixin, Base):
+    """Une mise en ligne qui attend l'accord de la direction (socle.publication)."""
 
 
 class JournalAudit(JournalAuditMixin, Base):
