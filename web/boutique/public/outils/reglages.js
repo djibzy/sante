@@ -67,3 +67,10 @@ addEventListener('load', () => {
     localStorage.setItem(cle, JSON.stringify({ ...etat, doc, choix: [doc], ecran: 'atelier', vue: 'document' }));
   } catch { /* rien d'enregistré, ou mémoire bloquée */ }
 })();
+/* Papeterie : sur téléphone, la zone d'aperçu reste limitée à 900 px par l'outil. Un document haut en
+ * débordait, et le formulaire recouvrait le bouton « Commander ». */
+if (location.pathname.startsWith('/outils/papeterie')) {
+  document.head.append(Object.assign(document.createElement('style'), {
+    textContent: '@media (max-width: 1000px) { main .scene { max-height: none } }',
+  }));
+}

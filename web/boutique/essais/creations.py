@@ -146,6 +146,8 @@ def main() -> int:
         aller(carte, "/outils/papeterie/index.html?doc=certificat")
         # Déjà venu : l'outil s'ouvre sur ce document, avec son logo et ses coordonnées.
         expect(carte.locator("#doc")).to_have_value("certificat")
+        # Sur une tablette, l'aperçu est plus haut : « Commander » reste touchable.
+        carte.set_viewport_size({"width": 768, "height": 900})
         carte.get_by_role("button", name="Commander", exact=True).click()
         carte.locator("#k-nom").fill("Awa Essai")
         carte.locator("#k-tel").fill("76 11 22 33")
