@@ -8,9 +8,8 @@ const { outils } = useOutils()
 const annuaireOuvert = useAnnuaireOuvert()
 
 interface Lien { nom: string; lien: string }
-const DONNEES: Lien = { nom: 'Vos données', lien: '/confidentialite' }
 const liens = computed<Lien[]>(() => {
-  if (!pret.value) return [DONNEES]
+  if (!pret.value) return []
   const [, campagne, espace] = /^\/campagnes\/(CA-\d+)\/(\w+)/i.exec(route.path) ?? []
   let choix: Lien[]
   if (coordonne.value && campagne && espace) {
@@ -36,7 +35,7 @@ const liens = computed<Lien[]>(() => {
     choix = [{ nom: 'Campagnes', lien: '/decouvrir' }, { nom: 'Missions', lien: '/missions' }, { nom: 'Vérifier une attestation', lien: '/verifier' }]
   }
   // L'écran déjà ouvert n'a pas besoin de son propre lien.
-  return [...choix, DONNEES].filter(l => l.lien !== route.path && l.lien !== route.fullPath)
+  return choix.filter(l => l.lien !== route.path && l.lien !== route.fullPath)
 })
 const autresOutils = computed(() => outils.filter(o => o.cle !== 'campagnes' && (o.cle !== 'annuaire' || annuaireOuvert.value)))
 </script>
@@ -45,9 +44,12 @@ const autresOutils = computed(() => outils.filter(o => o.cle !== 'campagnes' && 
   <footer class="pied">
     <div class="bogolan" aria-hidden="true" />
     <div class="conteneur contenu">
-      <nav v-if="liens.length" class="raccourcis" aria-label="Raccourcis">
-        <NuxtLink v-for="l in liens" :key="l.lien" :to="l.lien">{{ l.nom }}</NuxtLink>
-      </nav>
+      <div v-if="liens.length || route.path !== '/confidentialite'" class="raccourcis">
+        <nav v-if="liens.length" class="raccourcis" aria-label="Raccourcis">
+          <NuxtLink v-for="l in liens" :key="l.lien" :to="l.lien">{{ l.nom }}</NuxtLink>
+        </nav>
+        <NuxtLink v-if="route.path !== '/confidentialite'" to="/confidentialite">Vos données</NuxtLink>
+      </div>
       <nav v-if="autresOutils.length" class="outils" aria-label="Les autres outils de Yasal Santé">
         <span>Nos autres outils</span>
         <a v-for="o in autresOutils" :key="o.cle" :href="o.url" :title="o.pour">{{ o.nom }}</a>
@@ -72,7 +74,7 @@ const autresOutils = computed(() => outils.filter(o => o.cle !== 'campagnes' && 
 /* Un point d'or entre deux raccourcis, comme sur le bogolan. Pas sur un téléphone ni en grand
    texte : les liens y passent à la ligne, et un point resterait seul au début. */
 @media (min-width: 45em) {
-  .raccourcis a + a::before { content: ''; position: absolute; left: -9px; width: 4px; height: 4px; border-radius: 50%; background: var(--or-du-mali); }
+  .raccourcis a + a::before, .raccourcis nav + a::before { content: ''; position: absolute; left: -9px; width: 4px; height: 4px; border-radius: 50%; background: var(--or-du-mali); }
 }
 /* Une invitation discrète : petits caractères, sous un filet. Les lignes gardent 28 px au doigt. */
 .outils { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; column-gap: 14px; width: 100%; padding: 5px 0 6px; border-top: 1px solid #3a342e; font-size: 0.78rem; }
