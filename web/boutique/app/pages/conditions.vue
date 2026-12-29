@@ -45,7 +45,6 @@ const { echangeJours, livraisonOfferteDes } = await useReglagesBoutique()
       Un code promo s'applique aux articles, jamais à la livraison, selon les conditions
       affichées avec lui (période, achat minimal, une fois par client) ; un seul code par
       commande. Si la commande est annulée, le code peut resservir.
-      [Régime de TVA à préciser.]
     </p>
 
     <h2>4. Paiement</h2>
