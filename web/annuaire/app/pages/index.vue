@@ -34,25 +34,30 @@ const texte = ref(filtres.value.q)
 const commune = ref(filtres.value.commune)
 watch(filtres, (f) => { texte.value = f.q; commune.value = f.commune })
 
+// La carte est une autre façon de voir le même résultat : elle ne part pas à l'API.
+const carte = computed(() => route.query.vue === 'carte')
+
 /** Un autre filtre ramène à la première page. */
 const aller = (change: Record<string, string>) =>
-  navigateTo({ path: '/', query: utiles({ ...filtres.value, page: '1', ...change }), hash: '#resultats' })
+  navigateTo({ path: '/', query: utiles({ vue: carte.value ? 'carte' : '', ...filtres.value, page: '1', ...change }), hash: '#resultats' })
 const basculer = (cle: 'service' | 'type' | 'toujours_ouvert' | 'nuit', valeur: string) =>
   aller({ [cle]: filtres.value[cle] === valeur ? '' : valeur })
 
-// « Près de moi » : le téléphone reçoit toute la liste et la trie lui-même. La position reste ici.
+// « Près de moi » et la carte : le téléphone reçoit toute la liste et la trie lui-même. La position reste ici.
 const { position, erreur: erreurPosition, recherche: positionCherchee, demander, oublier, distance, parDistance } = usePosition()
 const PAR_PAGE = 20
 const montres = ref(PAR_PAGE)
 const { data: tous, error: erreurTous } = await useAsyncData(
   'centres-proches',
-  async () => position.value
+  async () => position.value || carte.value
     ? (await appeler<PageCentres>('/api/v1/centres', { query: { ...utiles({ ...filtres.value, page: '1' }), par_page: 500 } })).elements
     : [],
-  { watch: [filtres, position], server: false, default: () => [] as Centre[] },
+  { watch: [filtres, position, carte], server: false, default: () => [] as Centre[] },
 )
 watch(filtres, () => { montres.value = PAR_PAGE })
-const affiches = computed(() => (position.value ? parDistance(tous.value).slice(0, montres.value) : resultat.value?.elements ?? []))
+const proches = computed(() => (position.value ? parDistance(tous.value) : tous.value))
+const sansPlace = computed(() => tous.value.filter(c => !lieuDe(c)).length)
+const affiches = computed(() => (position.value ? proches.value.slice(0, montres.value) : resultat.value?.elements ?? []))
 
 // Le besoin cherché est compté par son code, jamais par les mots tapés (voir compterPassage).
 const { compterPassage } = usePassages()
@@ -142,12 +147,17 @@ const inscrire = computed(() => {
         <p v-if="nuit" class="alerte alerte-info">Voici les centres ouverts la nuit d'après leurs horaires. Le tour de garde des pharmacies change chaque semaine : appelez avant de vous déplacer.</p>
         <div class="filtres" role="group" aria-label="Filtrer">
           <button type="button" :aria-pressed="!!position" :disabled="positionCherchee" @click="position ? oublier() : demander()">{{ positionCherchee ? 'Recherche…' : 'Près de moi' }}</button>
+          <button type="button" :aria-pressed="carte" @click="aller({ vue: carte ? '' : 'carte' })">Carte</button>
           <button type="button" :aria-pressed="!!filtres.toujours_ouvert" @click="basculer('toujours_ouvert', 'true')">Ouvert 24 h/24</button>
           <button v-for="t in referentiel.types.filter(x => x.nombre || x.code === filtres.type)" :key="t.code" type="button" :aria-pressed="filtres.type === t.code" @click="basculer('type', t.code)">{{ t.nom }}</button>
           <NuxtLink v-if="filtre" to="/#resultats" class="effacer">Tout voir</NuxtLink>
         </div>
         <p v-if="erreurPosition || erreurTous" class="alerte alerte-erreur" role="alert">{{ erreurPosition || messageErreur(erreurTous) }}</p>
         <p v-if="position" class="aide" role="status">Du plus proche au plus loin, à vol d'oiseau. Votre position reste dans votre téléphone.</p>
+        <div v-if="carte" class="sur-carte">
+          <LazyCarteBamako :centres="proches" :ici="position" :nom-type="nomType" />
+          <p v-if="sansPlace" class="aide">{{ sansPlace > 1 ? `${sansPlace} centres n'ont pas encore leur place sur la carte. Ils sont` : 'Un centre n\'a pas encore sa place sur la carte. Il est' }} dans la liste.</p>
+        </div>
         <ul v-if="affiches.length" class="liste">
           <CarteCentre
             v-for="c in affiches" :key="c.id" :centre="c" :type="nomType(c.type)" :commune="nomCommune(c.commune)"
@@ -194,6 +204,7 @@ h2 { margin: 0; font-size: clamp(1.5rem, 3vw, 2.05rem); }
 .filtres button { min-height: 44px; padding: 0 16px; border: 1.5px solid #d8ccb8; border-radius: 999px; background: #fff; color: var(--texte); font: inherit; font-weight: 600; cursor: pointer; }
 .filtres [aria-pressed='true'] { background: var(--banco); border-color: var(--banco); color: #fff; }
 .effacer { padding: 10px; font-weight: 650; }
+.sur-carte { margin: 0 0 22px; }
 .liste { display: grid; gap: 12px; margin: 0; padding: 0; list-style: none; }
 .pages { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 12px; margin-top: 24px; }
 .pied-liste { margin: 24px 0 0; }

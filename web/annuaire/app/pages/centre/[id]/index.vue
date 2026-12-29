@@ -16,7 +16,7 @@ useSeoMeta({
   description: `${nomType(centre.type)}, ${lieu}. Téléphone ${numeroCourt(centre.telephone)}. ${centre.services.map(nomService).join(', ')}.`,
 })
 const jour = rangDuJour()
-const itineraire = centre.latitude === null ? '' : `https://www.google.com/maps/dir/?api=1&destination=${centre.latitude},${centre.longitude}`
+const itineraire = lienItineraire(centre)
 const partager = computed(() => `https://wa.me/?text=${encodeURIComponent(`${centre.nom}, ${lieu}. Tél. ${numeroCourt(centre.telephone)}. ${useRequestURL().href}`)}`)
 
 const { compterPassage } = usePassages()
@@ -62,6 +62,10 @@ async function signaler() {
         <ul class="services"><li v-for="s in centre.services" :key="s">{{ nomService(s) }}</li></ul>
         <h2>Comment y aller</h2>
         <p>{{ centre.repere ? `${centre.repere}. ` : '' }}{{ lieu }}.</p>
+        <div v-if="itineraire" class="plan">
+          <LazyCarteBamako :centres="[centre]" petite />
+          <a :href="itineraire" class="bouton" target="_blank" rel="noopener">Y aller avec Maps</a>
+        </div>
         <section class="verif">
           <h2>Vérifié le {{ formaterDate(centre.verifie_le) }}</h2>
           <p>{{ centre.verifie_mode === 'sur_place' ? 'L\'équipe est allée sur place.' : 'L\'équipe a appelé le centre.' }}
@@ -113,6 +117,8 @@ h1 { margin: 0; font-size: clamp(2rem, 4.6vw, 3.1rem); font-weight: 600; line-he
 h2 { margin: 0 0 12px; font-size: 1.55rem; }
 .services { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 30px; padding: 0; list-style: none; }
 .services li { padding: 6px 14px; border-radius: 999px; background: var(--primaire-clair); color: var(--vert-nuit); font-weight: 600; }
+.plan { display: grid; justify-items: start; gap: 12px; }
+.plan > :first-child { width: 100%; }
 .verif { margin-top: 26px; padding: 18px; border-radius: 16px; background: var(--primaire-clair); }
 .verif h2 { font-size: 1.15rem; margin-bottom: 4px; }
 .verif p { margin: 0 0 6px; }
