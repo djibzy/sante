@@ -106,7 +106,7 @@ h1 { margin: 0; font-size: clamp(2rem, 4.6vw, 3.1rem); font-weight: 600; line-he
 .tete .boutons { gap: 10px; margin-top: 22px; }
 .tete .plein { background: #fff; color: var(--banco); }
 .tete :deep(.trait) { background: transparent; color: #fff; border: 1.5px solid #fff; }
-.tete :deep(.trait:hover) { background: rgb(255 255 255 / 0.14); }
+.tete :deep(.trait:hover) { background: rgb(0 0 0 / 0.18); }
 .corps { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: 20px clamp(28px, 5vw, 72px); padding-block: clamp(28px, 4vw, 52px); }
 @media (max-width: 820px) { .corps { grid-template-columns: minmax(0, 1fr); } }
 h2 { margin: 0 0 12px; font-size: 1.55rem; }
