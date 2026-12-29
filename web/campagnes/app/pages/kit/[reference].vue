@@ -140,9 +140,7 @@ async function toutLeKit() {
       <MarqueCampagne v-if="kit" :reference="kit.campagne.reference" :nom="kit.campagne.nom" :identite="kit.identite" niveau="h1" />
       <h2 class="titre">Kit de la campagne</h2>
       <p class="aide">
-        Des cadres et des bandeaux aux couleurs de la campagne, à poser sur vos photos et vos vidéos (dans CapCut,
-        TikTok, Reels ou WhatsApp). La partie transparente laisse voir votre image. Choisissez un modèle, adaptez
-        les textes, puis téléchargez.
+        Des cadres à poser sur vos photos et vos vidéos.
         <template v-if="kit?.mot_diese"> Mot-dièse de la campagne : <strong>{{ kit.mot_diese }}</strong>.</template>
       </p>
       <div v-if="erreur" class="alerte alerte-erreur" role="alert">{{ erreur }}</div>
@@ -185,7 +183,7 @@ async function toutLeKit() {
               <label for="kit-ligne2">{{ modele.ligne2 }}</label>
               <input id="kit-ligne2" v-model="textes.ligne2" maxlength="60" placeholder="Texte proposé si vide">
             </div>
-            <p class="aide">Laissez vide pour garder le texte proposé. Un texte trop long rapetisse pour tenir.</p>
+            <p class="aide">Vide : le texte proposé.</p>
             <div class="actions">
               <button type="submit" class="bouton">Télécharger cette image (PNG)</button>
               <button type="button" class="bouton bouton-secondaire" @click="toutLeKit">Tout le kit (ZIP)</button>

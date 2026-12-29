@@ -4,6 +4,7 @@ import type { Rayon } from '~/types/catalogue'
 // Plan du site : toutes les pages de la boutique sur une seule page, rayons compris.
 useSeoMeta({ title: 'Plan du site', description: 'Toutes les pages de Bibou : rayons, services, aide et informations légales.' })
 const { data: rayons } = await useBoutiqueFetch<Rayon[]>('/api/v1/rayons')
+const outilsOuverts = useOutilsOuverts()
 const GROUPES = [
   {
     titre: 'Acheter',
@@ -53,6 +54,13 @@ const GROUPES = [
       <nav v-for="g in GROUPES" :key="g.titre" :aria-label="g.titre">
         <h2>{{ g.titre }}</h2>
         <ul><li v-for="l in g.liens" :key="l.vers"><NuxtLink :to="l.vers">{{ l.nom }}</NuxtLink></li></ul>
+      </nav>
+      <nav v-if="outilsOuverts" aria-label="Créer">
+        <h2>Créer</h2>
+        <ul>
+          <li><a :href="OUTIL_PAPETERIE">Créer ma papeterie</a></li>
+          <li><a :href="OUTIL_MOCKUPS">Voir mon nom sur la blouse</a></li>
+        </ul>
       </nav>
     </div>
   </section>

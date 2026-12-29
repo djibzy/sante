@@ -110,9 +110,7 @@ async function enregistrer() {
   <form class="carte fiche logos-form" @submit.prevent="enregistrer">
     <h2>Logos sur l'attestation</h2>
     <p class="aide">
-      En plus du logo de la campagne : la structure qui la porte (en haut à droite), le symbole du thème
-      (à côté du logo de la campagne) et jusqu'à quatre partenaires (en bas, « En partenariat avec »).
-      Un partenaire n'apparaît qu'une fois son accord écrit noté.
+      La structure, le symbole du thème et quatre partenaires au plus, chacun avec son accord écrit.
     </p>
     <div v-if="erreur" class="alerte alerte-erreur" role="alert">{{ erreur }}</div>
     <p v-if="message" class="alerte alerte-succes" role="status">{{ message }}</p>
@@ -159,7 +157,7 @@ async function enregistrer() {
 
     <details class="depot">
       <summary>Déposer une image de logo</summary>
-      <p class="aide">Un PNG sur fond transparent se lit le mieux. Un logo blanc est posé tout seul sur une plaque sombre.</p>
+      <p class="aide">De préférence un PNG transparent.</p>
       <div class="champ">
         <label for="logo-attestation-fichier">Image (PNG, JPEG ou WebP)</label>
         <input id="logo-attestation-fichier" ref="champFichier" type="file" accept="image/png,image/jpeg,image/webp" @change="choisirFichier">

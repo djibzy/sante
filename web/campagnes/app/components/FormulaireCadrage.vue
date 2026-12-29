@@ -101,7 +101,7 @@ function envoyer() {
         <button type="button" class="bouton bouton-discret bouton-petit" @click="ecarter">L'effacer</button>
       </div>
     </div>
-    <p class="rappel">Textes courts, 200 caractères au plus. N'écrivez jamais d'information de santé sur une personne.</p>
+    <p class="rappel">200 caractères au plus. Jamais d'information de santé sur une personne.</p>
     <nav class="etapes" aria-label="Étapes du cadrage">
       <button
         v-for="(nom, i) in ETAPES" :key="nom" type="button" :class="{ actif: etape === i }"
@@ -181,7 +181,7 @@ function envoyer() {
         <div class="champ large">
           <label for="constat">Situation de départ</label>
           <input id="constat" v-model="fiche.constat" maxlength="200" placeholder="Un jeune sur trois ne sait pas où se faire dépister dans la commune">
-          <span class="aide">Ce que l'on sait avant de commencer : le problème, en une phrase. Un constat général, jamais un cas.</span>
+          <span class="aide">Le problème en une phrase. Jamais un cas.</span>
         </div>
         <div class="champ large">
           <label for="sources">Sources de ce constat</label>
@@ -206,12 +206,12 @@ function envoyer() {
             <option value="">Aucune (campagne de Yasal Santé)</option>
             <option v-for="s in structures" :key="s.id" :value="s.id">{{ s.nom }}</option>
           </select>
-          <span class="aide">Avec une structure, son accord sur le périmètre est demandé avant le lancement. <NuxtLink to="/structures">Gérer les structures</NuxtLink></span>
+          <span class="aide">Son accord sera demandé avant le lancement. <NuxtLink to="/structures">Gérer les structures</NuxtLink></span>
         </div>
       </div>
       <label class="case">
         <input v-model="fiche.portail_partenaire" type="checkbox">
-        <span>Ouvrir l'espace partenaire : les partenaires habilités voient les activités partagées et les totaux relus.</span>
+        <span>Ouvrir l'espace partenaire (activités partagées et totaux)</span>
       </label>
       <div v-if="fiche.portail_partenaire" class="champ">
         <label for="objectif-partenaire">Ce qui est attendu des partenaires</label>
@@ -219,12 +219,12 @@ function envoyer() {
       </div>
       <label class="case">
         <input v-model="fiche.recrutement_ouvert" type="checkbox">
-        <span>Ouvrir le recrutement des bénévoles : la campagne est proposée à qui demande un espace de bénévole, et elle a son lien d'inscription.</span>
+        <span>Ouvrir le recrutement des bénévoles (avec un lien d'inscription)</span>
       </label>
       <div class="champ fin-conservation">
         <label for="conservation">Fin de conservation des données nominatives</label>
         <ChampDate id="conservation" v-model="fiche.conservation_jusqu_au" :min="fiche.fin_le || undefined" />
-        <span class="aide">Vide : 30 jours après la fin de la campagne. Passé cette date, plus aucune mission ni relevé ne s'écrit.</span>
+        <span class="aide">Vide : 30 jours après la fin. Ensuite, tout est figé.</span>
       </div>
     </div>
     <div class="boutons">

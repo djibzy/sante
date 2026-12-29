@@ -35,7 +35,7 @@ async function evaluer() {
     <div v-if="message" class="alerte alerte-succes" role="status">{{ message }}</div>
     <form v-if="campagne.evaluable" class="carte fiche" @submit.prevent="evaluer">
       <h2>Évaluation</h2>
-      <p class="rappel">Ce que la campagne apprend, pendant qu'on s'en souvient. Deux phrases suffisent ; elles figurent dans le rapport. L'avis des bénévoles et les indicateurs sont dans le bilan.</p>
+      <p class="rappel">Deux phrases suffisent. Elles vont dans le rapport.</p>
       <div class="champ large-champ">
         <label for="lecons">Ce que l'on retient</label>
         <textarea id="lecons" v-model="evaluation.lecons" rows="2" maxlength="200" placeholder="Les causeries du soir attirent davantage que celles du matin" />

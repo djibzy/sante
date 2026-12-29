@@ -199,7 +199,7 @@ onMounted(charger)
 
     <template v-else-if="tableau">
       <h2>Lancer la journée</h2>
-      <p class="aide">Rien n'est encore envoyé aux bénévoles aujourd'hui. Vérifiez le texte, puis lancez.</p>
+      <p class="aide">Vérifiez le texte, puis lancez.</p>
 
       <p v-if="!candidats.length" class="alerte alerte-info" role="note">
         Aucun texte n'est encore écrit pour cette campagne.
@@ -222,10 +222,10 @@ onMounted(charger)
         <div v-if="aValider" class="a-valider">
           <p>
             <strong>Ce texte n'est pas encore validé.</strong>
-            En lançant, vous confirmez qu'il est juste et qu'il peut être publié tel quel.
+            En lançant, vous confirmez qu'il est juste.
           </p>
           <template v-if="medecinExige">
-            <p class="aide">Cette campagne demande qu'un médecin ou un autre professionnel de santé relise chaque texte.</p>
+            <p class="aide">Un professionnel de santé doit relire chaque texte.</p>
             <label class="case">
               <input v-model="medecin.relu" type="checkbox">
               <span>Un professionnel de santé a relu et approuvé ce texte.</span>
@@ -252,7 +252,7 @@ onMounted(charger)
             {{ envoi ? 'Envoi…' : aValider ? 'Valider le texte et lancer la mission' : 'Lancer la mission du jour' }}
           </button>
         </div>
-        <p class="aide">Pour programmer une heure ou écrire des consignes par réseau : <NuxtLink :to="adresseRubrique(reference, 'calendrier')">le calendrier</NuxtLink>.</p>
+        <p class="aide">Une autre heure, des consignes ? <NuxtLink :to="adresseRubrique(reference, 'calendrier')">Le calendrier</NuxtLink></p>
       </template>
     </template>
   </div>

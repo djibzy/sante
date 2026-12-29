@@ -113,18 +113,51 @@ LIBELLES_ACTIVITE = {
 
 
 class NatureActivite(StrEnum):
-    """Ce qu'est une activité : une séance avec le public, une formation des bénévoles, ou un
-    direct en ligne. Le bilan les compte séparément."""
+    """Ce qu'est une activité : une séance avec le public, une formation des bénévoles, la création
+    d'un contenu (affiche, vidéo, texte), ou un direct en ligne. Le bilan les compte séparément."""
 
     TERRAIN = "terrain"
     FORMATION = "formation"
+    CREATION = "creation"
     DIRECT = "direct"
 
 
 LIBELLES_NATURE = {
     NatureActivite.TERRAIN: "Activité de terrain",
     NatureActivite.FORMATION: "Formation des bénévoles",
+    NatureActivite.CREATION: "Création de contenu",
     NatureActivite.DIRECT: "Direct en ligne",
+}
+
+
+class Famille(StrEnum):
+    """Où se passe une mission : la première question que l'on se pose devant le catalogue."""
+
+    TERRAIN = "terrain"
+    EN_LIGNE = "en_ligne"
+
+
+LIBELLES_FAMILLE = {Famille.TERRAIN: "Sur le terrain", Famille.EN_LIGNE: "En ligne"}
+
+
+class TypeMission(StrEnum):
+    """Ce que l'on fait dans une mission. Une activité donne son type par sa nature ; une
+    publication vient d'un plan digital."""
+
+    TERRAIN = "terrain"
+    FORMATION = "formation"
+    CREATION = "creation"
+    PUBLICATION = "publication"
+    DIRECT = "direct"
+
+
+# Le classement du catalogue, dans l'ordre de l'écran : le type, sa famille, son nom.
+CLASSEMENT_MISSIONS = {
+    TypeMission.TERRAIN: (Famille.TERRAIN, "Action de terrain"),
+    TypeMission.FORMATION: (Famille.TERRAIN, "Formation"),
+    TypeMission.CREATION: (Famille.EN_LIGNE, "Création de contenu"),
+    TypeMission.PUBLICATION: (Famille.EN_LIGNE, "Publication"),
+    TypeMission.DIRECT: (Famille.EN_LIGNE, "Direct en ligne"),
 }
 
 
@@ -680,6 +713,81 @@ class NaturePartenariat(StrEnum):
     AUTRE = "autre"
 
 
+class GenreAffiche(StrEnum):
+    """Ce que l'équipe pose sur la page d'accueil, lisible par tous."""
+
+    BANNIERE = "banniere"  # la grande image du haut
+    PUBLICATION = "publication"
+    PUBLICITE = "publicite"
+
+
+LIBELLES_AFFICHE = {
+    GenreAffiche.BANNIERE: "Grande image",
+    GenreAffiche.PUBLICATION: "Publication",
+    GenreAffiche.PUBLICITE: "Publicité",
+}
+
+
+class EspaceEvenement(StrEnum):
+    """Les deux espaces du programme : parler à tous, ou apprendre."""
+
+    SENSIBILISATION = "sensibilisation"
+    FORMATION = "formation"
+
+
+class GenreEvenement(StrEnum):
+    """Un rendez-vous ouvert au public, à ne pas confondre avec une mission de bénévole."""
+
+    WEBINAIRE = "webinaire"
+    EXPOSE = "expose"
+    LIVE = "live"  # sur un réseau social : son lien est public
+
+
+class StatutEvenement(StrEnum):
+    BROUILLON = "brouillon"
+    ANNONCE = "annonce"
+    TENU = "tenu"
+    ANNULE = "annule"
+
+
+LIBELLES_ESPACE_EVENEMENT = {
+    EspaceEvenement.SENSIBILISATION: "Sensibilisation",
+    EspaceEvenement.FORMATION: "Formation",
+}
+LIBELLES_GENRE_EVENEMENT = {
+    GenreEvenement.WEBINAIRE: "Webinaire",
+    GenreEvenement.EXPOSE: "Exposé",
+    GenreEvenement.LIVE: "Live",
+}
+LIBELLES_EVENEMENT = {
+    StatutEvenement.BROUILLON: "Brouillon",
+    StatutEvenement.ANNONCE: "Annoncé",
+    StatutEvenement.TENU: "Tenu",
+    StatutEvenement.ANNULE: "Annulé",
+}
+
+
+class GenreProposition(StrEnum):
+    """Ce qu'un partenaire propose depuis son espace."""
+
+    PARTICIPATION = "participation"  # prendre part à une mission du catalogue
+    CAMPAGNE = "campagne"  # sa propre campagne de sensibilisation
+
+
+class StatutProposition(StrEnum):
+    EN_ATTENTE = "en_attente"
+    ACCEPTEE = "acceptee"
+    DECLINEE = "declinee"
+    RETIREE = "retiree"
+
+
+LIBELLES_PROPOSITION = {
+    StatutProposition.EN_ATTENTE: "En attente de réponse",
+    StatutProposition.ACCEPTEE: "Acceptée",
+    StatutProposition.DECLINEE: "Pas cette fois",
+    StatutProposition.RETIREE: "Retirée",
+}
+
 LIBELLES_PARTENARIAT = {
     NaturePartenariat.FINANCIER: "Financement",
     NaturePartenariat.MATERIEL: "Don de matériel",
@@ -749,6 +857,18 @@ LIBELLES_JOURNAL = {
     "rappels.envoyes": "Rappels des missions envoyés par Telegram",
     "rappels.matin_envoyes": "Publications du jour annoncées par Telegram",
     "rappels.preuves_envoyes": "Preuves manquantes rappelées par Telegram",
+    "accueil.affiche_creee": "Publication ajoutée à l'accueil",
+    "accueil.affiche_modifiee": "Publication de l'accueil modifiée",
+    "accueil.affiche_image": "Image de l'accueil changée",
+    "accueil.affiche_supprimee": "Publication de l'accueil supprimée",
+    "evenement.cree": "Événement créé",
+    "evenement.modifie": "Événement modifié",
+    "evenement.supprime": "Événement supprimé",
+    "evenement.inscription": "Inscription à un événement",
+    "evenement.desinscription": "Inscription à un événement retirée",
+    "rapport.enregistre": "Rapport public enregistré",
+    "rapport.publie": "Rapport publié",
+    "rapport.depublie": "Rapport retiré du site",
     "action.creee": "Action du plan créée",
     "action.modifiee": "Action du plan modifiée",
     "action.plan_type": "Plan type proposé",
@@ -775,6 +895,7 @@ LIBELLES_JOURNAL = {
     "budget.modifie": "Ligne de budget modifiée",
     "budget.supprime": "Ligne de budget supprimée",
     "campagne.creee": "Campagne créée",
+    "campagne.rejointe": "Campagne rejointe par un bénévole",
     "campagne.copiee": "Campagne copiée",
     "journee.retenue": "Journée mondiale retenue pour l'équipe",
     "journee.ecartee": "Journée mondiale écartée",
@@ -832,6 +953,10 @@ LIBELLES_JOURNAL = {
     "partenariat.modifie": "Partenariat modifié",
     "partenariat.reponse": "Réponse d'un partenaire",
     "partenariat.supprime": "Partenariat supprimé",
+    "proposition.envoyee": "Proposition d'un partenaire envoyée",
+    "proposition.retiree": "Proposition retirée par le partenaire",
+    "proposition.acceptee": "Proposition d'un partenaire acceptée",
+    "proposition.declinee": "Proposition d'un partenaire déclinée",
     "profil.cree": "Fiche de bénévole créée",
     "profil.efface": "Fiche de bénévole effacée",
     "profil.import": "Fiches importées d'une liste",
@@ -866,6 +991,7 @@ FAMILLES_JOURNAL = {
     "demande": "Demandes d'espace",
     "demandes": "Demandes effacées (conservation)",
     "digital": "Missions digitales",
+    "evenement": "Événements",
     "feuille": "Feuilles de présence",
     "fichier": "Fichiers",
     "indicateur": "Indicateurs",
@@ -875,6 +1001,8 @@ FAMILLES_JOURNAL = {
     "messagerie": "Salons de discussion",
     "notice": "Notice",
     "partenariat": "Partenariats",
+    "proposition": "Propositions des partenaires",
+    "accueil": "Page d'accueil",
     "profil": "Fiches de bénévoles",
     "rapport": "Rapports",
     "rappels": "Rappels par Telegram",

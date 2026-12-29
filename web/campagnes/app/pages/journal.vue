@@ -54,8 +54,7 @@ quandPret(() => lister(), PROPRIETAIRE)
     <AccesRole :roles="PROPRIETAIRE">
       <div class="entete-page"><h1>Journal</h1></div>
       <p class="rappel">
-        Chaque création, modification, export ou effacement laisse ici une ligne : qui, quoi, sur quelle fiche, quand.
-        Le journal ne contient jamais le contenu d'une fiche et ne se corrige pas. Vous êtes la seule personne à le lire.
+        Qui a fait quoi, et quand. Vous seul le lisez ; il ne se corrige pas.
       </p>
       <form class="carte filtres" @submit.prevent="lister()">
         <div class="grille-champs">

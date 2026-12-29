@@ -24,7 +24,7 @@ const equipe = reactive({ titre: '', referent: '', equipe: '', zone: '', habilit
 const activite = computed(() => activites.value.find(a => a.id === choisie.value) ?? null)
 const tenue = computed(() => !!activite.value?.jour && activite.value.jour <= aujourdHui())
 const actives = computed(() => missions.value.filter(m => m.statut !== 'annulee'))
-const TITRES = { terrain: '', formation: 'Participer à la formation', direct: 'Participer au direct' }
+const TITRES = { terrain: '', formation: 'Participer à la formation', creation: 'Création', direct: 'Participer au direct' }
 
 /** Durée prévue d'une mission, en heures arrondies à la demi-heure. */
 function duree(m: Affectation): number | null {
@@ -153,7 +153,7 @@ quandPret(async () => {
 <template>
   <div class="rubrique">
     <AccesRole :roles="COORDINATION">
-      <p class="rappel">Pour une formation ou une séance : confier la même mission à toute une équipe, imprimer la feuille de présence, puis noter d'un coup qui était là.</p>
+      <p class="rappel">Confiez la mission, imprimez la feuille, notez qui était là.</p>
       <div v-if="erreur" class="alerte alerte-erreur" role="alert">{{ erreur }}</div>
       <div v-if="message" class="alerte alerte-succes" role="status">{{ message }}</div>
 
@@ -169,7 +169,7 @@ quandPret(async () => {
       <template v-if="activite">
         <form v-if="campagne?.ouverte" class="carte fiche" @submit.prevent="confier">
           <h3>Confier la mission à une équipe</h3>
-          <p class="aide">Chaque bénévole approuvé qui correspond reçoit la mission, au jour et aux heures de l'activité ({{ [jourLong(activite.jour), creneau(activite.heure_debut, activite.heure_fin)].filter(Boolean).join(' ') }}). Qui l'a déjà n'en reçoit pas une seconde.</p>
+          <p class="aide">Même jour et mêmes heures que l'activité ({{ [jourLong(activite.jour), creneau(activite.heure_debut, activite.heure_fin)].filter(Boolean).join(' ') }}). Personne ne la reçoit deux fois.</p>
           <div class="grille-champs">
             <div class="champ"><label for="titre">Ce que font les bénévoles</label><input id="titre" v-model="equipe.titre" required minlength="2" maxlength="200" placeholder="Accueil des participants"></div>
             <div class="champ"><label for="referent">Référent sur place</label><input id="referent" v-model="equipe.referent" required minlength="2" maxlength="120"></div>
@@ -178,7 +178,7 @@ quandPret(async () => {
           </div>
           <label class="case">
             <input v-model="equipe.habilites" type="checkbox">
-            <span>Seulement les bénévoles dont l'accès nomme cette campagne. Sans équipe ni zone : tous ces bénévoles.</span>
+            <span>Seulement les bénévoles dont l'accès nomme cette campagne.</span>
           </label>
           <div class="boutons">
             <button type="submit" class="bouton" :disabled="envoi || !(equipe.equipe || equipe.zone || equipe.habilites)">Confier la mission</button>
@@ -216,7 +216,7 @@ quandPret(async () => {
           <div v-if="suivant" class="boutons suite"><button type="button" class="bouton bouton-secondaire" @click="lister(true)">Afficher la suite</button></div>
           <div v-if="tenue && campagne?.ouverte" class="boutons enregistrer">
             <button type="submit" class="bouton" :disabled="envoi || !changees.length">Enregistrer {{ changees.length || 'les' }} présence{{ changees.length === 1 ? '' : 's' }}</button>
-            <span class="aide">« Présent » passe la mission à « Réalisée ». Les heures sont déclarées par la coordination.</span>
+            <span class="aide">« Présent » passe la mission à « Réalisée ».</span>
           </div>
         </form>
       </template>

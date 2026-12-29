@@ -15,8 +15,8 @@ class ParametresCampagnes(ParametresService):
     database_url: str = "postgresql+asyncpg://postgres@localhost:5432/campagnes"
 
     nom_service: str = "Yasal Santé"
-    # Affichés dans la notice lue avant toute demande d'accès. Vides : la notice se présente
-    # comme un projet à faire valider, et le dit.
+    # Affichés dans la notice lue avant toute demande d'accès. Vides : « Accès »
+    # rappelle à l'équipe de les remplir et de faire relire la notice.
     responsable_traitement: str = ""
     contact_donnees: str = ""
 

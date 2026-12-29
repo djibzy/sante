@@ -151,7 +151,7 @@ demande acceptée.
 
 **Qui la notice cite.** Dans **Accès → Notice**, le propriétaire écrit le responsable des données
 et le contact à qui chacun s'adresse pour consulter, corriger ou retirer sa demande. Tant que l'un
-des deux manque, la notice se dit « projet réservé aux essais ». Faites-les relire par un juriste.
+des deux manque, un rappel interne s'affiche dans cet onglet, jamais aux bénévoles. Faites-les relire par un juriste.
 Changer ces lignes change la notice : une personne en train de lire l'ancienne la relit.
 
 **Examiner.** Dans **Accès → Demandes**, les demandes en attente se lisent dans leur ordre
@@ -204,6 +204,48 @@ partenaire est fermé, le bandeau le dit : le vrai bénévole ou partenaire ne l
 **Mot de passe oublié.** Avec un compte SMS, la personne reçoit un code. Sans, l'exploitant du
 serveur lui lit un code de secours (`docs/exploitation.md`) : elle choisit « J'ai déjà un code ».
 
+### Les catalogues, la page d'accueil et les propositions
+
+**Deux catalogues, lisibles sans compte.** « Campagnes » (`/decouvrir`) montre les campagnes dont les
+inscriptions sont ouvertes ; chacune range ses missions. « Missions » (`/missions`) les montre toutes,
+avec une recherche et des filtres (disponibilité, sur le terrain ou en ligne, type, campagne, commune).
+Cinq types, toujours de la même couleur :
+
+| Famille | Types |
+|---|---|
+| Sur le terrain | Action de terrain, formation |
+| En ligne | Création de contenu, publication, direct |
+
+Une activité entre au catalogue quand elle a un nombre dans **Bénévoles cherchés** (Bénévoles →
+Activités) ; une publication, quand sa journée est lancée. Sans compte, on lit la commune, jamais le
+lieu exact ni le nom du référent. Un bénévole déjà accepté qui s'inscrit à une mission d'une autre
+campagne ouverte la rejoint aussitôt ; une personne sans espace passe par la demande.
+
+**Ce que proposent les partenaires.** Depuis une mission, un partenaire propose d'y prendre part ;
+depuis son espace, il propose sa campagne de sensibilisation. Rien ne s'ouvre sans la réponse du
+propriétaire, dans **Mon espace → Propositions des partenaires** : une participation acceptée devient un
+partenariat promis, une campagne acceptée s'ouvre en brouillon.
+
+**Les événements** (`/evenements`) : webinaires, exposés et lives, en deux espaces, Sensibilisation et
+Formation. Ils sont ouverts au public, à la différence des missions, qui cherchent des bénévoles. La
+direction les prépare dans **Publications → Événements**. Un événement appartient à une campagne et en
+suit le cadrage : il ne s'annonce qu'une fois la campagne déclarée prête, donc accordée et relue. Le
+jour, le lieu, l'intervenant et les co-organisateurs se lisent sans compte : demandez l'accord de
+l'intervenant. Un compte Yasal suffit pour s'inscrire, sans attendre de réponse. Le lien pour rejoindre
+est donné à l'inscription ; celui d'un live est public. L'outil ne garde que le nom des inscrits, et
+l'efface 30 jours après. Ensuite, la direction note combien de personnes sont venues (« moins de 5 »
+de 0 à 4), ce qui s'est dit et le lien pour revoir, puis choisit l'état « Tenu ».
+
+**Les rapports** (`/rapports`) racontent les campagnes pour que d'autres s'en servent : ce qui s'est
+passé, ce que l'on a appris, ce qui peut se reprendre, et les événements à revoir. Ils s'écrivent dans
+**Résultats → Rapport à publier**, dès que la campagne a commencé. Les chiffres viennent du bilan et se
+figent à chaque publication ; ni nom de bénévole, ni budget. Ce rapport public se retire quand on veut ;
+le rapport complet en PDF reste réservé à l'équipe.
+
+**La page d'accueil** se compose dans **Mon espace → Page d'accueil** (propriétaire) : la grande image
+du haut, les publications, les publicités (toujours marquées « Publicité »), avec image, lien et dates.
+Tout y est public.
+
 ## 5. Pendant la campagne
 
 **Cinq espaces.** Une campagne est rangée par métier. Chacun n'ouvre que ses espaces : ce qui ne le
@@ -212,10 +254,10 @@ concerne pas ne s'affiche pas, et le serveur le refuse aussi.
 | Espace | Ce qu'on y fait | Rubriques |
 | --- | --- | --- |
 | **Cadrage** | Suivre les étapes avant le lancement, consigner les accords, lancer | Cadrage et identité, Plan d'action, Textes, Fichiers, Bibliothèque |
-| **Publications** | Écrire une publication et l'envoyer ou la programmer ; voir celles qui sont ouvertes ou prévues | Envoyer un texte déjà prêt, Calendrier et cibles, Chiffres déclarés |
+| **Publications** | Écrire une publication et l'envoyer ou la programmer ; voir celles qui sont ouvertes ou prévues | Envoyer un texte déjà prêt, Calendrier et cibles, Événements, Chiffres déclarés |
 | **Bénévoles** | Voir qui a publié, relancer sur WhatsApp, ouvrir le recrutement, tenir le terrain | Bénévoles par niveau, Activités, Missions de terrain, Équipe et présences, Signalements |
 | **Budget** | Noter les dépenses, suivre les partenaires | |
-| **Résultats** | Lire les chiffres et préparer le rapport | Indicateurs, Statistiques des chaînes, Bilan détaillé |
+| **Résultats** | Lire les chiffres et préparer le rapport | Indicateurs, Statistiques des chaînes, Rapport à publier, Bilan détaillé |
 
 Chaque espace commence par **À faire** : ce qui y attend, avec le bouton qui le règle. En haut, un
 lien ramène d'où l'on vient. Au bas d'une rubrique, **Voir aussi** mène à celles qui la complètent.
@@ -319,7 +361,7 @@ santé). Seuls le propriétaire et la direction le lisent, dans **Bénévoles �
 campagne : le référent du bénévole peut être concerné. Répondez, puis clôturez : la personne lit
 la réponse dans son espace. Ce n'est pas un numéro d'urgence, et l'écran le dit.
 
-**Rappels dans l'application et alarme.** « Aujourd'hui » montre au bénévole
+**Rappels dans l'application et alarme.** « Mes missions » montre au bénévole
 ce qu'il a à faire : ses missions d'aujourd'hui et de demain, les publications du jour prêtes (ou
 l'heure à laquelle elles ouvriront), les preuves qu'il lui reste à envoyer. Ce sont les mêmes
 rappels que le bot Telegram, calculés à l'ouverture : rien n'est envoyé ni gardé. Sur chaque
@@ -458,7 +500,7 @@ se complètent encore, jusqu'à l'**archivage**, qui fige tout.
 attestations » : le logo (une image déposée, ou les initiales de la campagne), la couleur (une
 teinte assez foncée pour qu'un texte blanc se lise dessus), le slogan ou le mot-dièse, et la
 fonction et le nom de la personne qui signe les attestations. Ils apparaissent en tête des pages
-de la campagne, sur l'écran « Aujourd'hui » des bénévoles, dans l'espace partenaire, sur la page
+de la campagne, sur l'écran « Mes missions » des bénévoles, dans l'espace partenaire, sur la page
 de demande d'espace et sur les attestations. « Voir une attestation d'exemple » télécharge un
 aperçu sans valeur.
 

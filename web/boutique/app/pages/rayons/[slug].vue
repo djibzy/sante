@@ -19,6 +19,10 @@ useSeoMeta({ title: () => rayon.value?.nom ?? 'Rayon', description: () => rayon.
       :titre="rayon?.nom ?? ''" :description="rayon?.description" :pictogramme="slug"
       :parent="rayon?.univers === 'tenues' ? { nom: 'Tenues médicales', lien: '/tenues-medicales' } : undefined"
     />
+    <LienOutil
+      v-if="RAYONS_MOCKUPS.includes(slug)" :vers="OUTIL_MOCKUPS" titre="Essayer avec mon nom"
+      texte="Votre nom, votre fonction et votre logo sur nos modèles, en photo."
+    />
     <ListeProduits :key="slug" :cadre="cadre" :tuile-equipe="rayon?.univers === 'tenues'" />
     <LienGuideTailles v-if="rayon?.univers === 'tenues'" />
   </section>

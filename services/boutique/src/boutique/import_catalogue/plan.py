@@ -50,6 +50,7 @@ TAILLES_LETTRES = ("XXS", "XS", "S", "M", "L", "XL", "XXL", "3XL", "4XL", "5XL")
 LIBELLES = {
     "prix_public": "Prix",
     "prix_pro": "Prix professionnel",
+    "prix_revient": "Coût",
     "prix_avant_promo": "Prix barré",
     "resume": "Résumé",
     "description": "Description",
@@ -65,7 +66,7 @@ LIBELLES = {
     "est_nouveau": "Nouveauté",
     "est_actif": "En ligne",
 }
-MONTANTS = {"prix_public", "prix_pro", "prix_avant_promo"}
+MONTANTS = {"prix_public", "prix_pro", "prix_revient", "prix_avant_promo"}
 
 
 @dataclass
@@ -400,6 +401,7 @@ class _Article:
             ("metiers", "metiers", _metiers),
             ("prix_pro", "prix_pro", _montant),
             ("prix_barre", "prix_avant_promo", _montant),
+            ("cout", "prix_revient", _montant),
             (
                 "genre",
                 "genre",
@@ -468,6 +470,11 @@ class _Article:
             prix = prevu.existant.prix_public
         if prix is None and not any(ligne.valeurs.get("prix") for ligne in self.lignes):
             prevu.erreurs.append(f"Ligne {prevu.lignes[0]} : il manque le prix")
+        cout = prevu.champs.get("prix_revient")
+        if cout is not None and prix is not None and cout >= prix:
+            prevu.alertes.append(
+                f"Le coût ({fcfa(cout)}) n'est pas plus bas que le prix ({fcfa(prix)}), à vérifier"
+            )
         barre = prevu.champs.get("prix_avant_promo")
         if barre is None and prevu.existant is not None:
             barre = prevu.existant.prix_avant_promo

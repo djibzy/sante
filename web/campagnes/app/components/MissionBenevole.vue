@@ -291,6 +291,7 @@ const relais = computed(() => {
     <h2>{{ titre }}</h2>
 
     <MiniatureVideo v-if="premiereImage" :fichier-id="premiereImage" :nom="`Aperçu de ${titre}`" class="couverture" />
+    <ImageScene v-else scene="publier" class="couverture" />
     <p v-if="!prises.length" class="aide">{{ resume }}<template v-if="fermeture && estAujourdHui(fermeture)"> · avant {{ heureDe(fermeture) }}</template></p>
 
     <!-- Un dossier du jour pris : ce que le bénévole a choisi, publication par publication -->
@@ -318,7 +319,7 @@ const relais = computed(() => {
               <div v-if="pub.texte" class="bloc">
                 <div class="entete-bloc">
                   <span class="etiquette">Texte à copier</span>
-                  <button type="button" class="bouton-texte" :aria-label="`Copier le texte : ${pub.titre}`" @click="copier(`pub-${o.id}-${i}`, pub.texte)">{{ copie === `pub-${o.id}-${i}` ? '✓ Copié' : 'Copier' }}</button>
+                  <button type="button" class="bouton-texte" :aria-label="copie === `pub-${o.id}-${i}` ? undefined : `Copier le texte : ${pub.titre}`" @click="copier(`pub-${o.id}-${i}`, pub.texte)">{{ copie === `pub-${o.id}-${i}` ? '✓ Copié' : 'Copier' }}</button>
                 </div>
                 <p class="legende">{{ pub.texte }}</p>
               </div>
@@ -341,7 +342,7 @@ const relais = computed(() => {
           </div>
           <div v-else-if="attend(m.id)" class="fait attente" role="status">
             <span>✓ Noté sur votre téléphone.</span>
-            <span class="aide">Pas de réseau pour l'instant : ce sera envoyé tout seul dès qu'il revient. Revenez avant le {{ formaterDateHeure(m.rapports_jusquau) }}.</span>
+            <span class="aide">Pas de réseau : l'envoi se fera tout seul. Revenez avant le {{ formaterDateHeure(m.rapports_jusquau) }}.</span>
           </div>
           <button v-else-if="valide(o)" type="button" class="bouton" :disabled="envoi === m.id" @click="emit('publie', m)">
             C'est publié sur {{ nomOffre(o) }}
@@ -358,12 +359,12 @@ const relais = computed(() => {
         </div>
         <div v-else-if="attend(m.id)" class="fait attente" role="status">
           <span>✓ {{ o.nom_reseau }} : noté sur votre téléphone.</span>
-          <span class="aide">Pas de réseau pour l'instant : ce sera envoyé tout seul dès qu'il revient. Revenez avant le {{ formaterDateHeure(m.rapports_jusquau) }}.</span>
+          <span class="aide">Pas de réseau : l'envoi se fera tout seul. Revenez avant le {{ formaterDateHeure(m.rapports_jusquau) }}.</span>
         </div>
         <template v-else-if="valide(o)">
           <p class="question">C'est publié sur {{ o.nom_reseau }} ?</p>
           <p v-if="textesCopies.includes(o.id)" class="aide">Le texte est copié : dans l'appli, appuyez longtemps, puis « Coller ».</p>
-          <p v-else-if="partagee.includes(o.id)" class="aide">Si le texte n'est pas déjà dans l'appli, il est à copier dans « Voir les fichiers et le texte ».</p>
+          <p v-else-if="partagee.includes(o.id)" class="aide">Le texte manque ? Copiez-le dans « Voir les fichiers et le texte ».</p>
           <button type="button" class="bouton bouton-large" :disabled="envoi === m.id" @click="emit('publie', m)">Oui, c'est publié</button>
           <button type="button" class="bouton bouton-secondaire" :disabled="!!occupe" @click="partager(o)">
             {{ occupe === `partage-${o.id}` ? 'Préparation…' : `Publier sur ${o.nom_reseau}` }}
@@ -422,14 +423,14 @@ const relais = computed(() => {
         <div v-for="g in legendes" :key="g.cle" class="bloc">
           <div class="entete-bloc">
             <span class="etiquette">Légende pour {{ enListe(g.reseaux) }}</span>
-            <button type="button" class="bouton-texte" :aria-label="`Copier la légende pour ${enListe(g.reseaux)}`" @click="copier(g.cle, g.texte)">{{ copie === g.cle ? '✓ Copiée' : 'Copier' }}</button>
+            <button type="button" class="bouton-texte" :aria-label="copie === g.cle ? undefined : `Copier la légende pour ${enListe(g.reseaux)}`" @click="copier(g.cle, g.texte)">{{ copie === g.cle ? '✓ Copiée' : 'Copier' }}</button>
           </div>
           <p class="legende">{{ g.texte }}</p>
         </div>
         <div v-if="comptes.length" class="bloc">
           <div class="entete-bloc">
             <span class="etiquette">Comptes à identifier</span>
-            <button type="button" class="bouton-texte" aria-label="Copier les comptes à identifier" @click="copier('comptes', texteDesComptes)">{{ copie === 'comptes' ? '✓ Copiés' : 'Copier' }}</button>
+            <button type="button" class="bouton-texte" :aria-label="copie === 'comptes' ? undefined : 'Copier les comptes à identifier'" @click="copier('comptes', texteDesComptes)">{{ copie === 'comptes' ? '✓ Copiés' : 'Copier' }}</button>
           </div>
           <ul class="comptes">
             <li v-for="c in comptes" :key="c.nom">
@@ -439,7 +440,7 @@ const relais = computed(() => {
               </span>
             </li>
           </ul>
-          <p v-if="surFacebook" class="aide">Sur Facebook, tapez @ puis le nom et choisissez la page dans la liste : l'identification ne marche qu'ainsi.</p>
+          <p v-if="surFacebook" class="aide">Sur Facebook : tapez @, le nom, puis choisissez la page.</p>
         </div>
         <p v-for="c in consignes" :key="c" class="aide">{{ c }}</p>
       </section>

@@ -33,8 +33,9 @@ async function valider() {
 <template>
   <section class="conteneur formulaire">
     <div class="carte">
+      <ImageScene scene="ensemble" class="image" />
       <h1>Créer un compte</h1>
-      <p class="aide">Un seul compte Yasal pour tous nos services. Vous demanderez ensuite votre espace dans Campagnes.</p>
+      <p class="aide">Un seul compte pour tous les services Yasal.</p>
       <CharteAccesTelegram @pret="suite">
         <template #conditions>
           J'accepte les <a :href="`${config.public.siteBoutique}/conditions`" target="_blank" rel="noopener">conditions d'utilisation</a>
@@ -45,12 +46,12 @@ async function valider() {
         <form @submit.prevent="valider">
           <div class="champ">
             <label for="nom">Prénom et nom</label>
-            <input id="nom" v-model="formulaire.nom" autocomplete="name" required minlength="2">
+            <input id="nom" v-model="formulaire.nom" autocomplete="name" placeholder="Awa Traoré" required minlength="2">
           </div>
           <div class="champ">
             <label for="telephone">Numéro de téléphone</label>
             <input id="telephone" v-model="formulaire.telephone" type="tel" inputmode="tel" autocomplete="tel" placeholder="76 12 34 56" required>
-            <span class="aide">Il sert à vous connecter. Pour un numéro hors du Mali, ajoutez l'indicatif (+226…).</span>
+            <span class="aide">Hors du Mali, ajoutez l'indicatif (+226…).</span>
           </div>
           <div class="champ">
             <label for="mot-de-passe">Mot de passe</label>
@@ -76,5 +77,7 @@ async function valider() {
 <style scoped>
 .formulaire { max-width: 460px; padding-top: 16px; }
 .formulaire .carte { padding: 24px; }
-.bas { margin: 16px 0 0; text-align: center; }
+.formulaire .image { width: calc(100% + 48px); height: 130px; aspect-ratio: auto; margin: -24px -24px 18px; border-radius: calc(var(--rayon) - 1px) calc(var(--rayon) - 1px) 0 0; }
+.bas { margin: 10px 0 0; font-size: 0.86rem; text-align: center; white-space: nowrap; }
+.bas a { display: inline-flex; align-items: center; min-height: 40px; }
 </style>

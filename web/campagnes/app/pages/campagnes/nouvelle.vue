@@ -51,7 +51,7 @@ async function creer(cadrage: Cadrage) {
     <AccesRole :roles="PILOTAGE">
       <p class="sur-titre"><NuxtLink to="/campagnes">Campagnes</NuxtLink></p>
       <h1>Ouvrir une campagne</h1>
-      <p class="rappel">Seul le nom est obligatoire maintenant. Le reste se complète avant le lancement : la vue d'ensemble dira ce qui manque.</p>
+      <p class="rappel">Seul le nom est obligatoire. Le reste se complète plus tard.</p>
       <div v-if="erreur" class="alerte alerte-erreur" role="alert">{{ erreur }}</div>
       <div v-if="journee" class="alerte alerte-info">
         Campagne autour de la <strong>{{ journee.nom }}</strong> ({{ journee.date }} {{ journee.prochaine.slice(0, 4) }}).
@@ -69,6 +69,5 @@ async function creer(cadrage: Cadrage) {
 
 <style scoped>
 .etroit { max-width: 820px; }
-h1 { font-size: 1.6rem; }
 .journees { margin-bottom: 14px; }
 </style>

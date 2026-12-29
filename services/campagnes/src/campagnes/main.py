@@ -6,17 +6,20 @@ from fastapi import FastAPI, Request, Response
 
 from campagnes.config import ParametresCampagnes
 from campagnes.routes import (
+    accueil,
     annonces,
     apercus,
     bibliotheque,
     bilan,
     campagnes,
     captures,
+    catalogue,
     classement,
     compte,
     coordination,
     engagements,
     espaces,
+    evenements,
     fichiers,
     habilitations,
     identite,
@@ -27,7 +30,9 @@ from campagnes.routes import (
     moyens,
     parcours,
     pilotage,
+    propositions,
     rappels_benevole,
+    rapports,
     signalements,
     statistiques,
     suppressions,
@@ -52,6 +57,11 @@ def creer_app(parametres: ParametresCampagnes | None = None) -> FastAPI:
             statistiques.routeur,
             captures.routeur,
             espaces.routeur,
+            catalogue.routeur,
+            accueil.routeur,
+            propositions.routeur,
+            evenements.routeur,
+            rapports.routeur,
             apercus.routeur,
             rappels_benevole.routeur,
             bilan.routeur,
@@ -78,7 +88,9 @@ def creer_app(parametres: ParametresCampagnes | None = None) -> FastAPI:
         """Fiches, missions, relevés : chaque réponse dépend de qui la demande. Ni le
         navigateur d'un téléphone partagé ni un relais ne doit en garder une copie."""
         reponse = await call_next(request)
-        reponse.headers["Cache-Control"] = "no-store"
+        # Seule exception : une image de la page d'accueil, publique et la même pour tous.
+        if not (request.url.path.startswith(accueil.IMAGES) and reponse.status_code == 200):
+            reponse.headers["Cache-Control"] = "no-store"
         return reponse
 
     return app

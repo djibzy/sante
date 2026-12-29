@@ -98,7 +98,7 @@ quandPret(charger, PILOTAGE, ['cadrage', 'budget'])
         <h1>Structures</h1>
         <button v-if="edite !== 'nouvelle'" type="button" class="bouton" @click="editer(null)">Ajouter une structure</button>
       </div>
-      <p class="rappel">Une structure porte une campagne (son accord est alors demandé avant le lancement) ou la soutient comme partenaire.</p>
+      <p class="rappel">Elles portent une campagne ou la soutiennent.</p>
       <div v-if="erreur" class="alerte alerte-erreur" role="alert">{{ erreur }}</div>
       <div v-if="message" class="alerte alerte-succes" role="status">{{ message }}</div>
 

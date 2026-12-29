@@ -26,6 +26,8 @@ const whatsapp = computed(() => `https://wa.me/${numeroWhatsapp.value}?text=${en
       </div>
     </div>
 
+    <LienOutil :vers="OUTIL_MOCKUPS" titre="Voir mon nom sur la blouse" texte="Votre nom, votre fonction et votre logo sur nos modèles, en photo." />
+
     <section v-if="avantApres.avant && avantApres.apres" class="comparaison" aria-labelledby="titre-avant-apres">
       <h2 id="titre-avant-apres">Avant, après</h2>
       <AvantApres :avant="avantApres.avant" :apres="avantApres.apres" />

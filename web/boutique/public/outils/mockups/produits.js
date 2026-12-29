@@ -1,0 +1,72 @@
+/* Les produits. Mesures en mètres, dans le repère du patron : x vers la droite de celui qui regarde, y vers le haut.
+   Panneau 1 = devant (ou dessus), panneau 2 = dos (ou stylo). Matières : 0 principal, 1 finitions, 2 boutons, 3 noir, 4 envers, 5 métal, 6 papier ou bois. */
+(() => {
+const TISSU = [['Blanc', '#ffffff'], ['Bleu ciel', '#a9cfe8'], ['Bleu roi', '#2556b8'], ['Marine', '#1c2b4d'], ['Vert bloc', '#2f8f83'], ['Vert canard', '#0f5a63'], ['Bordeaux', '#7a1f35'], ['Rose', '#eab4c1'], ['Lilas', '#b7a3d4'], ['Gris', '#8d9299'], ['Noir', '#202124']];
+const VIF = [['Blanc', '#ffffff'], ['Écru', '#eee3cc'], ['Rouge', '#c8202f'], ['Orange', '#f28c13'], ['Jaune', '#f5c92e'], ['Vert', '#2f9e62'], ['Bleu ciel', '#a9cfe8'], ['Bleu roi', '#1f3fc4'], ['Marine', '#1c2b4d'], ['Gris', '#8d9299'], ['Noir', '#202124']];
+/* Coutures : fond gris moyen = rien, plus foncé = creux, plus clair = fil. */
+const PS = [.182, 1.396], AD = [.766, -.643], AN = [.643, .766], man = (s, t) => [PS[0] + AD[0] * s + AN[0] * t, PS[1] + AD[1] * s + AN[1] * t];
+function trait(c, pts, o = {}) {
+  for (const m of o.seul ? [1] : [1, -1]) {
+    const go = (dx, l, st, d) => { c.beginPath(); c.lineWidth = l; c.strokeStyle = st; c.setLineDash(d || []); pts.forEach(([x, y, a, b], i) => a === undefined ? c[i ? 'lineTo' : 'moveTo'](x * m, y) : c.quadraticCurveTo(x * m, y, a * m, b)); c.stroke(); };
+    if (o.creux) { go(0, .0032, 'rgba(0,0,0,.10)'); go(0, .0011, `rgba(0,0,0,${o.creux})`); }
+    if (o.fil !== 0) { go(0, .0013, 'rgba(0,0,0,.09)'); go(0, .00075, 'rgba(255,255,255,.34)', [.0026, .0011]); go(0, .00075, 'rgba(0,0,0,.20)', [.0005, .0032]); }
+  }
+}
+const cadre = (c, x0, x1, y0, y1, k, o) => { for (const e of [.0035, .009]) trait(c, [[x0 + e, y1], [x0 + e, y0 + k], [x0 + k, y0 + e], [x1 - k, y0 + e], [x1 - e, y0 + k], [x1 - e, y1]], { seul: 1, ...o }); trait(c, [[x0, y1 - .017], [x1, y1 - .017]], { seul: 1 }); };
+const ourlet = (c, hx, hz, d, hd = .012) => trait(c, [[0, hz - hd + d], [hx * .5, hz - hd + d, hx, hz + d]]);
+const manche = (c, sl, w, d) => trait(c, [man(sl - d, w + .01), man(sl - d, -w - .01)]);
+const emman = (c, sh, sz, bw, uz) => trait(c, [[sh, sz], [sh - .022, uz + .09, bw, uz - .01]], { creux: .42 });
+const N = (o) => ({ type: 'texte', lien: 'nom', police: 'Lato', coul: '#1c2b4d', fin: 'broderie', rot: 0, p: 1, ...o }), F = (o) => N({ lien: 'metier', ...o }), L = (o) => ({ type: 'logo', lien: 'logo', fin: 'broderie', rot: 0, p: 1, ...o });
+const FACE = { nom: 'Face', az: 0, el: 4, d: 1 }, TQ = { nom: 'De trois quarts', az: -28, el: 7, d: 1 }, DOS = { nom: 'Dos', az: 180, el: 4, d: 1 }, BUSTE = (az, x, z, d) => ({ nom: 'Poitrine', az, el: 5, d, cible: [x, z] }), COTE = { nom: 'Côté', az: 62, el: 6, d: 1 };
+window.PRODUITS = [
+ /* Photos : repère réel, x depuis le milieu de la blouse, y (négatif) sous le point le plus haut de l'épaule. Panneau 3 = manche gauche, y depuis la couture d'épaule. */
+ { id: 'photo', photo: 1, nom: 'Blouse réaliste', tissu: 'photo', palette: TISSU, c: ['#ffffff'], noms: ['Blouse'], fins: ['broderie', 'impression'], zones: { 1: 'Devant', 2: 'Dos', 3: 'Manche' },
+   tailles: { S: 44, M: 46, L: 48, XL: 50, XXL: 52, '3XL': 54 }, ref: 47, poche: [12.4, 15.9],
+   vues: [{ nom: 'Portée, homme', photo: 'homme', c: [.5, .425], d: .82 }, { nom: 'Poitrine', photo: 'homme', c: [.5, .405], d: .38 }, { nom: 'De trois quarts', photo: 'tq' }, { nom: 'Portée, femme', photo: 'femme' }, { nom: 'Blouse seule', photo: 'blouse' }, { nom: 'Dos', photo: 'dos' }],
+   places: [['Au-dessus de la poche', 1, .122, -.185], ['Sur la poche', 1, .122, -.295], ['Poitrine côté droit', 1, -.115, -.255], ['Dos, en haut', 2, 0, -.24], ['Manche', 3, 0, -.14]],
+   el: [N({ x: .122, y: -.177, h: .0185, police: 'Dancing Script' }), F({ x: .122, y: -.199, h: .0098 }), L({ x: -.115, y: -.25, w: .09 }), L({ p: 2, x: 0, y: -.24, w: .22 })] },
+ { id: 'blouse', nom: 'Blouse en 3D', tissu: 'serge', palette: TISSU, c: ['#ffffff', null, '#f4f4f2'], noms: ['Blouse', 'Col', 'Boutons'], fins: ['broderie', 'impression'], vues: [BUSTE(14, .045, 1.235, .56), TQ, FACE, DOS, COTE],
+   places: [['Au-dessus de la poche', 1, .158, 1.283], ['Poche de poitrine', 1, .13, 1.185], ['Poitrine côté droit', 1, -.15, 1.215], ['Dos', 2, 0, 1.27], ['Manche', 1, .37, 1.245]],
+   el: [N({ x: .150, y: 1.299, h: .0205, police: 'Dancing Script' }), F({ x: .150, y: 1.274, h: .0112 }), L({ x: -.155, y: 1.21, w: .105 }), L({ p: 2, x: 0, y: 1.27, w: .25 })],
+   coud(c, p) { emman(c, .215, 1.465, .275, 1.187); manche(c, .585, .08, .03); ourlet(c, .345, .54, .025); if (p === 1) { trait(c, [[-.016, .54], [-.016, 1.24]], { seul: 1 }); trait(c, [[.018, .54], [.018, 1.232]], { seul: 1 }); cadre(c, .075, .185, 1.13, 1.255, .012); for (const m of [-1, 1]) cadre(c, m < 0 ? -.245 : .08, m < 0 ? -.08 : .245, .725, .9, .016); } else { trait(c, [[0, .53], [0, 1.035]], { seul: 1, creux: .4 }); trait(c, [[0, 1.075], [0, 1.43]], { seul: 1, creux: .4 }); trait(c, [[-.127, 1.038], [.127, 1.038]], { seul: 1 }); trait(c, [[-.127, 1.072], [.127, 1.072]], { seul: 1 }); } } },
+ { id: 'tunique', nom: 'Tunique de soignant', tissu: 'serge', palette: TISSU, c: ['#2f8f83', '#ffffff', null], noms: ['Tunique', 'Bord du col'], fins: ['broderie', 'impression'], vues: [BUSTE(-10, 0, 1.225, .68), TQ, FACE, DOS, COTE],
+   places: [['Poitrine côté droit', 1, -.13, 1.27], ['Poche de poitrine', 1, .125, 1.24], ['Dos', 2, 0, 1.30], ['Manche', 1, .32, 1.29]],
+   el: [N({ x: -.092, y: 1.272, h: .0185, coul: '#ffffff', police: 'Montserrat' }), F({ x: -.092, y: 1.250, h: .0110, coul: '#ffffff' }), L({ x: .125, y: 1.238, w: .088, blanc: 1 }), L({ p: 2, x: 0, y: 1.29, w: .24, blanc: 1 })],
+   coud(c, p) { emman(c, .212, 1.462, .272, 1.19); manche(c, .30, .101, .024); ourlet(c, .285, .77, .022); trait(c, [[.279, .78], [.262, .865]]); if (p === 1) { cadre(c, .07, .18, 1.19, 1.315, .012); for (const m of [-1, 1]) cadre(c, m < 0 ? -.225 : .065, m < 0 ? -.065 : .225, .83, 1, .016); } else trait(c, [[-.27, 1.36], [.27, 1.36]].map(([x, y]) => [x * .74, y]), { seul: 1, creux: .35 }); } },
+ { id: 'tshirt', nom: 'T-shirt', tissu: 'maille', palette: VIF, c: ['#ffffff', null], noms: ['T-shirt', 'Col'], fins: ['impression', 'broderie'], vues: [TQ, FACE, DOS, COTE],
+   places: [['Centre', 1, 0, 1.25], ['Cœur', 1, .10, 1.31], ['Dos', 2, 0, 1.28], ['Manche', 1, .31, 1.30]],
+   el: [L({ x: 0, y: 1.25, w: .27, fin: 'impression' }), N({ x: 0, y: 1.155, h: .030, police: 'Montserrat', fin: 'impression' }), N({ p: 2, x: 0, y: 1.33, h: .042, police: 'Oswald', fin: 'impression' }), F({ p: 2, x: 0, y: 1.285, h: .021, fin: 'impression' })],
+   coud(c) { emman(c, .205, 1.462, .262, 1.205); manche(c, .285, .094, .02); manche(c, .285, .094, .0165); ourlet(c, .264, .80, .022); ourlet(c, .264, .80, .018); } },
+ { id: 'sac', nom: 'Sac en toile', tissu: 'toile', palette: VIF, c: ['#eee3cc', null], noms: ['Sac', 'Anses'], fins: ['impression', 'broderie'], vues: [TQ, FACE, DOS],
+   places: [['Centre', 1, 0, .19], ['En haut', 1, 0, .32], ['En bas', 1, 0, .08], ['Dos', 2, 0, .19]],
+   el: [L({ x: 0, y: .215, w: .235, fin: 'impression' }), N({ x: 0, y: .115, h: .026, police: 'Playfair Display', fin: 'impression' }), L({ p: 2, x: 0, y: .20, w: .22, fin: 'impression' })],
+   coud(c) { trait(c, [[-.19, .3855], [.19, .3855]], { seul: 1 }); for (const m of [-1, 1]) { const a = m * .085; trait(c, [[a - .011, .3765], [a + .011, .3765]], { seul: 1 }); } } },
+ { id: 'tasse', nom: 'Tasse à café', palette: VIF, brillant: 1, c: ['#ffffff', '#1f3fc4'], noms: ['Tasse', 'Intérieur et anse'], fins: ['impression'], tour: .2576, vues: [{ nom: 'Face', az: 14, el: 12, d: 1 }, { nom: 'Anse à droite', az: -22, el: 14, d: 1 }, { nom: 'Dos', az: 194, el: 12, d: 1 }, { nom: 'Du dessus', az: 20, el: 42, d: 1 }],
+   places: [['Devant', 1, 0, .050], ['Derrière', 1, .1288, .050]],
+   el: [L({ x: -.004, y: .060, w: .056, fin: 'impression' }), N({ x: -.004, y: .0355, h: .0092, police: 'Playfair Display', fin: 'impression' }), F({ x: -.004, y: .0245, h: .0052, fin: 'impression' }), N({ x: .1288, y: .049, h: .0125, police: 'Great Vibes', fin: 'impression' })] },
+ { id: 'gourde', nom: 'Gourde', palette: VIF, brillant: .55, c: ['#1c2b4d', '#202124'], noms: ['Gourde', 'Bouchon'], fins: ['impression', 'gravure'], tour: .2293, vues: [{ nom: 'Face', az: 0, el: 6, d: 1 }, TQ, { ...DOS, el: 6 }, COTE],
+   places: [['Devant', 1, 0, .095], ['Derrière', 1, .1146, .095]],
+   el: [L({ x: 0, y: .125, w: .05, fin: 'impression', blanc: 1 }), N({ x: 0, y: .075, h: .0088, police: 'Montserrat', coul: '#ffffff', fin: 'impression' }), F({ x: 0, y: .064, h: .0056, coul: '#ffffff', fin: 'impression' })] },
+ { id: 'carnet', nom: 'Carnet et stylo', palette: VIF, brillant: .12, c: ['#1f3fc4', '#f28c13', '#202124'], noms: ['Carnet', 'Élastique', 'Stylo'], glossp: 1, fins: ['impression', 'gravure'], vues: [{ nom: 'De trois quarts', az: -20, el: 46, d: 1 }, { nom: 'Du dessus', az: 0, el: 86, d: 1 }, { nom: 'Côté stylo', az: 30, el: 38, d: .9 }], zones: { 1: 'Carnet', 2: 'Stylo' },
+   places: [['Centre du carnet', 1, -.006, .02], ['Bas du carnet', 1, -.006, -.075], ['Stylo', 2, .056, .001]],
+   el: [L({ x: -.008, y: .03, w: .085, fin: 'impression', blanc: 1 }), N({ x: -.008, y: -.058, h: .0105, police: 'Playfair Display', coul: '#ffffff', fin: 'impression' }), F({ x: -.008, y: -.0725, h: .0068, coul: '#ffffff', fin: 'impression' }), N({ p: 2, x: .056, y: .0012, h: .0044, coul: '#ffffff', fin: 'impression', police: 'Montserrat' })] },
+ { id: 'pot', nom: 'Pot à crayons', palette: VIF, brillant: .5, c: ['#ffffff', '#f28c13', '#1f3fc4'], noms: ['Pot', 'Crayon', 'Crayon 2'], fins: ['impression'], tour: .2513, vues: [{ nom: 'Face', az: 0, el: 14, d: 1 }, { ...TQ, el: 16 }, { ...DOS, el: 14 }],
+   places: [['Devant', 1, 0, .05], ['Derrière', 1, .1256, .05]],
+   el: [L({ x: 0, y: .063, w: .056, fin: 'impression' }), N({ x: 0, y: .036, h: .0088, police: 'Lato', fin: 'impression' }), F({ x: 0, y: .026, h: .0056, fin: 'impression' })] },
+ { id: 'plaque', nom: 'Plaque de bureau', palette: [['Noir', '#1b1c1e'], ['Blanc', '#ffffff'], ['Doré', '#c9a24b'], ['Argent', '#c3c7cc'], ['Marine', '#1c2b4d'], ['Bordeaux', '#7a1f35'], ['Vert', '#17624a']], brillant: .35, c: ['#1c2b4d', '#7a4a26'], noms: ['Plaque', 'Socle'], fins: ['impression', 'gravure'], vues: [{ nom: 'De trois quarts', az: -24, el: 14, d: 1 }, { nom: 'Face', az: 0, el: 12, d: 1 }],
+   places: [['Centre', 1, 0, 0], ['À droite du logo', 1, .035, 0]],
+   el: [L({ x: -.075, y: 0, w: .062, fin: 'impression', blanc: 1 }), N({ x: .038, y: .008, h: .0165, police: 'Playfair Display', coul: '#f3dca2', fin: 'impression' }), F({ x: .038, y: -.0135, h: .0095, coul: '#f3dca2', fin: 'impression' })] },
+];
+/* largeur maximale d'un nom long, tant que la taille n'est pas réglée à la main */
+const MAX = {photo: .115, blouse: 0.112, tunique: 0.13, tshirt: 0.31, sac: 0.27, tasse: 0.078, gourde: 0.056, carnet: 0.112, pot: 0.062, plaque: 0.128};
+for (const p of PRODUITS) for (const e of p.el) if (e.type === 'texte') e.max = p.id === 'carnet' && e.p === 2 ? .045 : MAX[p.id];
+/* [nom, graisse, style]. Licences libres (OFL, Apache, Ubuntu) : usage commercial et broderie autorisés. */
+window.POLICES = [
+ ['Allura', 400, 'Élégantes'], ['Great Vibes', 400, 'Élégantes'], ['Alex Brush', 400, 'Élégantes'], ['Dancing Script', 400, 'Élégantes'], ['Pinyon Script', 400, 'Élégantes'], ['Parisienne', 400, 'Élégantes'], ['Tangerine', 700, 'Élégantes'], ['Italianno', 400, 'Élégantes'], ['Petit Formal Script', 400, 'Élégantes'], ['Rouge Script', 400, 'Élégantes'], ['Niconne', 400, 'Élégantes'], ['Playball', 400, 'Élégantes'], ['Arizonia', 400, 'Élégantes'], ['Qwigley', 400, 'Élégantes'], ['Norican', 400, 'Élégantes'], ['Euphoria Script', 400, 'Élégantes'], ['MonteCarlo', 400, 'Élégantes'], ['Corinthia', 700, 'Élégantes'], ['Ephesis', 400, 'Élégantes'], ['Birthstone', 400, 'Élégantes'], ['Style Script', 400, 'Élégantes'], ['Imperial Script', 400, 'Élégantes'], ['Lobster Two', 700, 'Élégantes'], ['Courgette', 400, 'Élégantes'], ['Clicker Script', 400, 'Élégantes'], ['Engagement', 400, 'Élégantes'], ['Oleo Script', 400, 'Élégantes'],
+ ['Sacramento', 400, 'Signatures'], ['Mr De Haviland', 400, 'Signatures'], ['Herr Von Muellerhoff', 400, 'Signatures'], ['WindSong', 500, 'Signatures'], ['Bilbo Swash Caps', 400, 'Signatures'], ['Marck Script', 400, 'Signatures'], ['Mr Dafoe', 400, 'Signatures'], ['Yellowtail', 400, 'Signatures'], ['Yesteryear', 400, 'Signatures'], ['Damion', 400, 'Signatures'], ['Kaushan Script', 400, 'Signatures'], ['Satisfy', 400, 'Signatures'], ['Cookie', 400, 'Signatures'], ['Grand Hotel', 400, 'Signatures'], ['Pacifico', 400, 'Signatures'], ['Nothing You Could Do', 400, 'Signatures'],
+ ['Caveat', 600, 'Manuscrites'], ['Kalam', 700, 'Manuscrites'], ['Handlee', 400, 'Manuscrites'], ['Bad Script', 400, 'Manuscrites'], ['Merienda', 600, 'Manuscrites'], ['Oooh Baby', 400, 'Manuscrites'],
+ ['Lato', 700, 'Modernes'], ['Montserrat', 600, 'Modernes'], ['Open Sans', 600, 'Modernes'], ['Poppins', 600, 'Modernes'], ['Raleway', 600, 'Modernes'], ['Nunito', 700, 'Modernes'], ['Quicksand', 600, 'Modernes'], ['Comfortaa', 600, 'Modernes'], ['Josefin Sans', 600, 'Modernes'], ['Oswald', 500, 'Modernes'], ['Bebas Neue', 400, 'Modernes'], ['Roboto Condensed', 600, 'Modernes'], ['Archivo Narrow', 600, 'Modernes'], ['Ubuntu', 500, 'Modernes'], ['Dosis', 600, 'Modernes'], ['Exo 2', 600, 'Modernes'], ['Varela Round', 400, 'Modernes'], ['Jost', 500, 'Modernes'], ['Questrial', 400, 'Modernes'], ['Rubik', 500, 'Modernes'], ['Work Sans', 600, 'Modernes'], ['Barlow', 600, 'Modernes'], ['Fjalla One', 400, 'Modernes'],
+ ['Playfair Display', 600, 'Classiques'], ['Cormorant Garamond', 600, 'Classiques'], ['EB Garamond', 600, 'Classiques'], ['Libre Baskerville', 700, 'Classiques'], ['Merriweather', 700, 'Classiques'], ['Cinzel', 600, 'Classiques'], ['Marcellus', 400, 'Classiques'], ['Bodoni Moda', 600, 'Classiques'], ['Crimson Text', 600, 'Classiques'], ['Lora', 600, 'Classiques'], ['Philosopher', 700, 'Classiques'], ['Forum', 400, 'Classiques'], ['Prata', 400, 'Classiques'], ['Rokkitt', 600, 'Classiques'], ['Arvo', 700, 'Classiques'], ['Roboto Slab', 600, 'Classiques'], ['Zilla Slab', 600, 'Classiques']
+];
+window.FILS = [['Blanc', '#ffffff'], ['Marine', '#1c2b4d'], ['Bleu', '#1000d0'], ['Vert', '#3bb273'], ['Rouge', '#d72638'], ['Orange', '#f89800'], ['Or', '#c79a3a'], ['Doré clair', '#f3dca2'], ['Noir', '#202124']];
+})();

@@ -75,8 +75,7 @@ async function valider() {
         <div v-if="erreur" class="alerte alerte-erreur" role="alert">{{ erreur }}</div>
         <form v-if="etape === 'numero'" @submit.prevent="envoyerCode">
           <p class="aide">
-            Vous recevez un code dans Telegram si votre compte y est relié, sinon par SMS quand ce service est en place.
-            Sans code reçu, demandez-en un à l'équipe, puis choisissez «&nbsp;J'ai déjà un code&nbsp;».
+            Le code arrive dans Telegram ou par SMS. Rien reçu ? Demandez-en un à l'équipe, puis «&nbsp;J'ai déjà un code&nbsp;».
           </p>
           <div class="champ">
             <label for="telephone">Numéro de téléphone</label>
@@ -121,5 +120,6 @@ async function valider() {
 .formulaire .carte { padding: 24px; }
 form { display: grid; gap: 4px; }
 form .bouton-discret { justify-self: center; margin-top: 8px; }
-.bas { margin: 16px 0 0; text-align: center; }
+.bas { margin: 10px 0 0; font-size: 0.86rem; text-align: center; white-space: nowrap; }
+.bas a { display: inline-flex; align-items: center; min-height: 40px; }
 </style>

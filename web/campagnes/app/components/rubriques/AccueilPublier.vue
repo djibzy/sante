@@ -113,7 +113,7 @@ quandPret(async () => {
 
         <section class="bloc" aria-labelledby="titre-avenir">
           <h3 id="titre-avenir">Programmées</h3>
-          <p v-if="!aVenir.length" class="aide">Rien n'est programmé. « Nouvelle publication » prépare une mission qui s'ouvrira seule au jour et à l'heure choisis.</p>
+          <p v-if="!aVenir.length" class="aide">Rien n'est programmé.</p>
           <div v-for="j in aVenir" :key="j.jour" class="jour">
             <h4>{{ jourLong(j.jour) }}</h4>
             <ul class="liste">

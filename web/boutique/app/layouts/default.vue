@@ -42,6 +42,9 @@ const auTravail = computed(() => espaceDeTravail(route.path))
 </template>
 
 <style scoped>
+/* Le pied de page touche le bas de l'écran, même quand la page est courte. */
+.page { min-height: 100vh; display: flex; flex-direction: column; }
+main { flex: 1; }
 .reassurance { margin-top: 3rem; background: var(--primaire); color: #fff; }
 .reassurance-contenu { display: grid; gap: 16px; padding-top: 22px; padding-bottom: 22px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr)); }
 .reassurance-contenu div { display: grid; gap: 2px; }

@@ -87,6 +87,14 @@ COLONNES = (
     Colonne("entretien", "Entretien", "Par exemple Lavage à 60 °C.", 22, longueur=300),
     Colonne("delai", "Délai (jours)", "Jours avant la remise de l'article. Vide : 7.", 12),
     Colonne("prix_pro", "Prix professionnel", "Pour les soignants vérifiés, en FCFA.", 16),
+    Colonne(
+        "cout",
+        "Coût",
+        "Ce que la pièce vous coûte, en FCFA, pour calculer votre marge. Les clients ne le voient "
+        "jamais.",
+        12,
+        autres_titres=("cout de la piece", "prix de revient", "prix d'achat"),
+    ),
     Colonne("prix_barre", "Prix barré", "L'ancien prix, plus haut, pendant une promotion.", 12),
     Colonne("nouveaute", "Nouveauté", "oui pour l'afficher dans les nouveautés.", 12),
     Colonne("en_ligne", "En ligne", "non pour préparer l'article sans le montrer. Vide : oui.", 10),

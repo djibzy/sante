@@ -33,6 +33,7 @@ LECTURE = (
 RUBRIQUES_RECENTES: dict[str, Any] = {
     "formations": None,
     "directs": None,
+    "creations": None,
     "contenus": None,
     "avis": None,
     "indicateurs": None,
@@ -112,6 +113,7 @@ async def calculer(session: AsyncSession, campagne: Campagne) -> dict[str, Any]:
             "benevoles_formes": formes or 0,
         },
         "directs": _activites(par_nature[NatureActivite.DIRECT]),
+        "creations": _activites(par_nature[NatureActivite.CREATION]),
         "contenus": {
             "nombre": sum(contenus.values()),
             "prets": contenus[StatutContenu.PRET] + contenus[StatutContenu.PUBLIE],

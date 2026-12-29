@@ -36,6 +36,14 @@
   --motif-bogolan: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='28' height='14'%3E%3Cpath d='M2 11 9 3l7 8' fill='none' stroke='%23c98a1b' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3Ccircle cx='22' cy='7' r='2' fill='%23c98a1b'/%3E%3C/svg%3E");
 }
 
+/* Des caractères un peu plus petits partout (15 px au lieu de 16), en gardant les réglages de
+   taille de la personne. Un champ reste à 16 px : en dessous, un iPhone agrandit la page. */
+html { font-size: 93.75%; }
+body { font-size: 1rem; }
+h1 { font-size: clamp(1.4rem, 3.4vw, 1.75rem); }
+h2 { font-size: 1.2rem; }
+html:root :is(input, select, textarea):not([type=checkbox], [type=radio]) { font-size: max(16px, 1rem); }
+
 /* Titres et grands chiffres en Fraunces ; le texte reste dans les polices du système. */
 h1, h2, h3, .chiffre { font-family: var(--police-titres); font-weight: 600; letter-spacing: -0.01em; }
 
@@ -50,7 +58,7 @@ h1, h2, h3, .chiffre { font-family: var(--police-titres); font-weight: 600; lett
   border-radius: 2px;
 }
 .entete-page { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 12px; }
-.entete-page h1 { margin: 0; font-size: 1.6rem; }
+.entete-page h1 { margin: 0; }
 .sur-titre { margin: 0 0 2px; color: var(--texte-doux); font-size: 0.9rem; font-weight: 600; }
 
 .grille-champs { display: grid; gap: 0 12px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 210px), 1fr)); }
@@ -82,6 +90,8 @@ legend { font-weight: 600; font-size: 0.95rem; padding: 0; margin-bottom: 4px; }
 .onglets a.actif, .onglets button.actif { background: var(--primaire); border-color: var(--primaire); color: #fff; }
 
 .liste-cartes { display: grid; gap: 12px; }
+/* Des cartes à image : une par ligne sur un téléphone, côte à côte sur un ordinateur. */
+.cartes-images { display: grid; gap: 16px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr)); margin-bottom: 16px; }
 .ligne { padding: 14px 16px; display: grid; gap: 4px; }
 .ligne header { display: flex; gap: 10px; align-items: flex-start; justify-content: space-between; }
 .ligne h2, .ligne h3 { margin: 0; font-size: 1.08rem; }
@@ -113,7 +123,9 @@ a.tuile:hover { border-color: var(--primaire); }
 .pastille { white-space: nowrap; flex-shrink: 0; }
 /* Une information n'a pas la couleur d'une erreur : le rouge de la marque reste à l'accent. */
 .alerte-info { background: var(--primaire-clair); color: var(--primaire-fonce); }
-.rappel { color: var(--texte-doux); font-size: 0.88rem; margin: 0 0 12px; }
+/* Les explications restent en petit : l'important est ce que l'on fait, pas le mode d'emploi. */
+.aide, .rappel { font-size: 0.86rem; line-height: 1.4; }
+.rappel { color: var(--texte-doux); margin: 0 0 12px; }
 .bouton-danger { background: var(--danger); }
 .bouton-danger:hover { background: #8f1b12; }
 .bouton-petit { min-height: 38px; padding: 0 1em; font-size: 0.95rem; }

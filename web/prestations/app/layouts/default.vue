@@ -24,7 +24,7 @@ const equipe = computed(() => aLeRole(GESTION) || aLeRole(TERRAIN))
     <main>
       <slot />
     </main>
-    <ChartePied nom="Yasal Santé – services aux structures" ici="prestations" sombre>
+    <ChartePied nom="Linge et studio" ici="prestations">
       <p>
         Entretien du linge avec des blanchisseries partenaires, studio de communication.
         Tenues brodées et identité de votre structure avec

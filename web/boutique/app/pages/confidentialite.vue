@@ -13,9 +13,9 @@ useSeoMeta({ title: 'Politique de confidentialité', description: 'Les données 
 
     <h2>Responsable du traitement</h2>
     <p>
-      Yasal Santé, [forme juridique, adresse du siège à Bamako, RCCM et NIF à compléter].
-      Contact : par WhatsApp, au numéro indiqué en bas de chaque page, ou [adresse de courriel à
-      compléter].
+      Yasal Santé, à Bamako.
+      Contact : par WhatsApp, au numéro indiqué en bas de chaque page, ou par la page
+      <NuxtLink to="/contact">Nous contacter</NuxtLink>.
     </p>
 
     <h2>Aucune donnée de santé</h2>
@@ -54,7 +54,7 @@ useSeoMeta({ title: 'Politique de confidentialité', description: 'Les données 
         CinetPay, si vous payez en ligne : le montant et la référence de la commande. Votre numéro
         Orange Money ou Moov Money est saisi chez CinetPay et chez l'opérateur, pas chez nous.
       </li>
-      <li>Notre hébergeur, [nom et pays à compléter], qui conserve les données pour notre compte.</li>
+      <li>Notre hébergeur, qui conserve les données pour notre compte.</li>
     </ul>
     <p>Nous ne vendons ni ne louons aucune donnée, et n'affichons aucune publicité.</p>
 

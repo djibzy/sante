@@ -18,7 +18,7 @@ quandPret(() => {
   <section class="conteneur">
     <AccesRole :roles="['proprietaire', 'direction', 'responsable_benevoles', 'benevole', 'partenaire']">
       <h1>Bibliothèque</h1>
-      <p class="aide">Les textes, visuels et vidéos publiés, rangés par chaîne. Copiez, téléchargez, partagez : pas besoin de prendre une mission.</p>
+      <p class="aide">Copiez, téléchargez, partagez, sans prendre de mission.</p>
       <ListeBibliotheque v-if="pret" :reference="reference" afficher-campagne />
     </AccesRole>
   </section>

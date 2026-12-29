@@ -125,7 +125,7 @@ quandPret(() => Promise.all([chargerCampagne(), charger()]), COORDINATION)
       <div v-if="message" class="alerte alerte-succes" role="status">{{ message }}</div>
 
       <div v-if="plan && !plan.actions.length" class="carte fiche">
-        <p>Ce plan est vide. Le plan type propose dix-sept actions, de l'analyse de départ à l'évaluation, datées d'après le début et la fin de la campagne. C'est une proposition : vous corrigez tout ensuite.</p>
+        <p>Ce plan est vide. Le plan type propose dix-sept actions déjà datées, à corriger ensuite.</p>
         <div v-if="modifiable && campagne?.ouverte" class="boutons"><button type="button" class="bouton bouton-secondaire" :disabled="envoi" @click="proposer">Proposer un plan type</button></div>
       </div>
 
@@ -216,7 +216,7 @@ quandPret(() => Promise.all([chargerCampagne(), charger()]), COORDINATION)
           <BoutonSupprimer v-if="editeRisque !== 'nouveau'" :envoi="envoi" question="Retirer ce risque ?" @confirmer="supprimerRisque" />
         </div>
       </form>
-      <p v-if="risques && !risques.risques.length" class="aide">Aucun risque noté. Ce qui peut empêcher une séance, un message mal compris, un lieu refusé : notez la parade avant d'en avoir besoin.</p>
+      <p v-if="risques && !risques.risques.length" class="aide">Aucun risque noté. Un lieu refusé, un message mal compris : prévoyez la parade.</p>
       <div class="liste-cartes">
         <article v-for="r in risques?.risques ?? []" :key="r.id" class="carte ligne" :class="{ close: r.statut === 'clos' }">
           <header>

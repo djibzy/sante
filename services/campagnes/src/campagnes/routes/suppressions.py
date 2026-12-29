@@ -29,6 +29,7 @@ from campagnes.models import (
     OffreDigitale,
     Partenariat,
     PlanDigital,
+    Proposition,
     ReleveDigital,
     Structure,
     membres_campagnes,
@@ -304,6 +305,9 @@ async def supprimer_une_structure(
         )
         or await session.scalar(
             select(PlanDigital.id).where(PlanDigital.structure_id == structure.id).limit(1)
+        )
+        or await session.scalar(
+            select(Proposition.id).where(Proposition.structure_id == structure.id).limit(1)
         )
     )
     if liee:
