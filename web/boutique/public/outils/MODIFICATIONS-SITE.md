@@ -3,6 +3,8 @@
 À refaire après chaque mise à jour des outils, sauf si la nouvelle version les contient déjà. Le
 fichier touché ne correspond plus à sa ligne de `MANIFESTE.txt` : c'est attendu.
 
+Mise à jour 1.1 (dix modèles de blouses) : elle ne touche pas `mockups/app.js`, rien n'était à refaire.
+
 ## `mockups/app.js`, fonction `modeles()` (version 1.0, 29 décembre 2026)
 
 - **Raison** : « nullnull » s'affichait sous la liste des modèles de blouse. `replaceChildren` écrit
