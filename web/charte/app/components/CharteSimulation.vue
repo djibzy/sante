@@ -59,7 +59,8 @@ async function toutRemettre() {
 <style scoped>
 .simulation { position: sticky; top: 0; z-index: 1000; background: #3b1d6e; color: #fff; font-size: 0.92rem; line-height: 1.35; }
 .simulation-ligne { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 16px; padding: 6px 16px; }
-.simulation p { margin: 0; color: inherit; }
+.simulation p { margin: 0; }
+.simulation-ligne p { color: #fff; }
 .simulation-gestes { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; }
 .simulation label { display: flex; align-items: center; gap: 6px; margin: 0; color: inherit; font-weight: 400; }
 .simulation select, .simulation button {
@@ -70,8 +71,8 @@ async function toutRemettre() {
 .simulation option { background: #fff; color: #222; }
 .simulation button:hover { background: #ffffff3d; }
 .simulation button:focus-visible, .simulation select:focus-visible { outline: 3px solid #ffd54a; outline-offset: 2px; }
-.simulation-avis { padding: 6px 16px; background: #ffd54a; color: #2b1a00; }
-.simulation-avis button { min-height: 32px; border-color: #2b1a0080; color: inherit; background: transparent; }
+.simulation .simulation-avis { padding: 6px 16px; background: #ffd54a; color: #2b1a00; }
+.simulation .simulation-avis button { min-height: 32px; border-color: #2b1a0080; color: inherit; background: transparent; }
 .simulation-cadre { position: fixed; inset: 0; z-index: 999; border: 4px solid #3b1d6e; pointer-events: none; }
 @media (max-width: 560px) {
   .simulation-ligne { padding: 6px 10px; }

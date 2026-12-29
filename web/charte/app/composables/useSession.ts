@@ -198,7 +198,10 @@ export function useSession() {
   }
 
   async function deconnexion() {
-    if (simulation.etat.value) return simulation.quitter() // jamais la vraie session
+    if (simulation.etat.value) { // jamais la vraie session ; la page s'en va, rien d'autre ne suit
+      simulation.quitter()
+      return new Promise<void>(() => {})
+    }
     try {
       await appeler('/api/v1/auth/deconnexion')
     } finally {

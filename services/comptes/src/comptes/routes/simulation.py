@@ -56,6 +56,9 @@ class Visage(BaseModel):
     telephone: str
     langue: str = "fr"
     roles: list[str]
+    # Ses écrans n'ont rien à lui réclamer sur la sécurité d'un compte qui n'existe pas.
+    second_facteur_actif: bool = True
+    telephone_verifie: bool = True
 
 
 class SimulationOuverte(BaseModel):

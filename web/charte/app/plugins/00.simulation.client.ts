@@ -30,7 +30,8 @@ export default defineNuxtPlugin({
     if (!demande) {
       ici.searchParams.set(PARAMETRE_SIMULATION, personnage)
       location.replace(ici)
-      return
+      // Rien ne démarre d'ici là : une reprise de session coupée en route la ferait croire volée.
+      return new Promise<void>(() => {})
     }
 
     try {
