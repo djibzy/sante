@@ -37,7 +37,7 @@ const itineraire = computed(() => {
         <p v-if="boutique.adresse">{{ boutique.adresse }}</p>
         <p v-if="itineraire"><a :href="itineraire" target="_blank" rel="noopener">Voir sur la carte</a></p>
         <p v-if="boutique.description" class="description">{{ boutique.description }}</p>
-        <p class="partage"><Partager :texte="`${boutique.nom}, ${boutique.quartier}, sur le marché Yasal`" /></p>
+        <p class="partage"><Partager :titre="boutique.nom" :detail="`${boutique.quartier}, sur le marché Yasal`" :photo="boutique.photo" /></p>
       </div>
     </section>
     <section class="section" aria-labelledby="titre-produits">

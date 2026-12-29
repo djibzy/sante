@@ -10,6 +10,8 @@ export default defineNuxtConfig({
   devtools: { enabled: false },
   css: [fileURLToPath(new URL('./app/assets/css/campagnes.css', import.meta.url))],
   runtimeConfig: {
+    // Adresse de l'API vue depuis le serveur Nuxt (réseau interne en production) : l'aperçu des liens partagés.
+    apiCampagnesInterne: '',
     public: {
       // « Voir comme » (docs/simulation.md) : le nom de ce site dans socle/personnages.py.
       outil: 'campagnes',

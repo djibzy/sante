@@ -9,6 +9,7 @@ from sqlalchemy import delete, func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from professionnels import acces, effectif, horloge, prix_bibou
+from professionnels.anonymat import Sceau
 from professionnels.coffre import Coffre
 from professionnels.models import (
     Annonce,
@@ -16,9 +17,11 @@ from professionnels.models import (
     Favori,
     JournalAudit,
     Message,
+    MessageGroupe,
     Photo,
     Profil,
     RoleMembre,
+    SignalementGroupe,
     StatutAnnonce,
     StatutProfil,
     TypeAnnonce,
@@ -330,7 +333,9 @@ async def demander_prix_professionnel(
 
 @routeur.get("/moi/donnees", summary="Télécharger mes données")
 async def mes_donnees(
-    principal: Principal = Depends(principal_requis), session: AsyncSession = Depends(session_db)
+    request: Request,
+    principal: Principal = Depends(principal_requis),
+    session: AsyncSession = Depends(session_db),
 ) -> dict[str, Any]:
     """Y compris chaque date où un modérateur a ouvert une photo du diplôme."""
     profil = await acces.profil_du_compte(session, principal.id)
@@ -362,6 +367,12 @@ async def mes_donnees(
     messages = await session.scalars(
         select(Message).where(Message.auteur_id == profil.id).order_by(Message.cree_le)
     )
+    sceau: Sceau = request.app.state.sceau
+    anonymes = await session.scalars(
+        select(MessageGroupe)
+        .where(MessageGroupe.empreinte == sceau.empreinte(principal.id))
+        .order_by(MessageGroupe.cree_le)
+    )
     annonces = await session.scalars(
         select(Annonce).where(Annonce.auteur_id == profil.id).order_by(Annonce.cree_le)
     )
@@ -379,6 +390,9 @@ async def mes_donnees(
         "messages": [
             {"sujet": m.sujet, "texte": m.texte, "le": m.cree_le.isoformat()} for m in messages
         ],
+        "messages_des_groupes_anonymes": [
+            {"sujet": m.sujet, "texte": m.texte, "le": m.cree_le.isoformat()} for m in anonymes
+        ],
         "annonces_proposees": [
             AnnonceVue.model_validate(a).model_dump(mode="json") for a in annonces
         ],
@@ -395,12 +409,35 @@ async def effacer(
     principal: Principal = Depends(principal_requis),
     session: AsyncSession = Depends(session_db),
 ) -> None:
-    """Fiche, photos et messages. Une annonce publiée reste, sans son nom : elle appartient à la
+    """Fiche, photos et messages. Dans un groupe anonyme, le texte et l'empreinte partent ; les
+    réponses des autres restent. Une annonce publiée reste, sans son nom : elle appartient à la
     structure qui recrute. Le journal garde qu'un effacement a eu lieu."""
     efface = await session.execute(
         delete(Profil).where(Profil.compte_id == principal.id).returning(Profil.statut)
     )
     statut = efface.scalar()
+    sceau: Sceau = request.app.state.sceau
+    empreinte = sceau.empreinte(principal.id)
+    await session.execute(
+        delete(SignalementGroupe).where(
+            SignalementGroupe.message_id.in_(
+                select(MessageGroupe.id).where(MessageGroupe.empreinte == empreinte)
+            )
+            | (SignalementGroupe.empreinte == empreinte)
+        )
+    )
+    await session.execute(
+        update(MessageGroupe)
+        .where(MessageGroupe.empreinte == empreinte)
+        .values(
+            empreinte="",
+            texte="",
+            sujet="",
+            metier="",
+            masque=False,
+            retire_le=func.coalesce(MessageGroupe.retire_le, horloge.maintenant()),
+        )
+    )
     deposees = await session.execute(
         update(Annonce)
         .where(Annonce.depose_par == principal.id)

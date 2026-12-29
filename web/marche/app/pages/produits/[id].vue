@@ -77,7 +77,7 @@ function mettre() {
         </template>
         <p v-else class="pastille pastille-attente">Épuisé pour le moment</p>
         <p v-if="produit.description" class="description">{{ produit.description }}</p>
-        <p class="partage"><Partager :texte="`${produit.nom}, ${prixF(produit.prix)}, chez ${produit.boutique.nom}`" /></p>
+        <p class="partage"><Partager :titre="produit.nom" :detail="`${prixF(produit.prix)}, chez ${produit.boutique.nom}`" :photo="produit.photo" /></p>
         <p v-if="signale" class="alerte alerte-succes" role="status">{{ signale }}</p>
         <details v-else class="signaler">
           <summary>Signaler ce produit</summary>

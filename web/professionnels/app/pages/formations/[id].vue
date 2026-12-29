@@ -33,6 +33,7 @@ useSeoMeta({
         <dt>Thème</dt><dd>{{ nomTheme(formation.theme) }}</dd>
       </dl>
       <p class="texte-libre">{{ formation.description }}</p>
+      <p v-if="formation.etat !== 'termine'"><ChartePartager :titre="formation.titre" :detail="`${formation.structure}, ${formation.debut_le ? formaterDate(formation.debut_le) : ouSuivre(formation)}`" libelle="Partager cette formation" /></p>
       <div v-if="formation.etat !== 'termine'" class="carte bloc">
         <h2>S'inscrire ou se renseigner</h2>
         <p v-if="precision(formation)">{{ precision(formation) }}.</p>

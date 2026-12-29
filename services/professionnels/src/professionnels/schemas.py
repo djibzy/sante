@@ -17,14 +17,16 @@ from pydantic import (
 from professionnels.models import (
     EtatFormation,
     Metier,
+    MotifSignalement,
     RoleMembre,
+    StatutGroupe,
     StatutProfil,
     Theme,
     TypeAnnonce,
 )
 from socle.telephones import NumeroInvalide, normaliser_telephone
 
-NOTICE_VERSION = "2026-12-24"
+NOTICE_VERSION = "2026-12-29"
 
 
 def _texte(minimum: int, maximum: int) -> StringConstraints:
@@ -300,6 +302,86 @@ class DiscussionVue(MessageVue):
     reponses: list[MessageVue]
 
 
+# --- Groupes anonymes ---------------------------------------------------------------------------
+
+
+class SaisieGroupe(BaseModel):
+    nom: Annotated[str, _texte(3, 80)]
+    description: Annotated[str, _texte(0, 300)] = ""
+
+
+class SaisieGroupeEquipe(SaisieGroupe):
+    statut: StatutGroupe = StatutGroupe.OUVERT
+
+
+class GroupeVue(Vue):
+    id: UUID
+    nom: str
+    description: str
+    statut: str
+    discussions: int = 0
+
+
+class MesGroupes(BaseModel):
+    groupes: list[GroupeVue]
+    membres: int  # vérifiés : à peu de membres, on se devine
+    exclu: bool
+    exclu_jusqu_au: datetime | None
+    exclu_motif: str
+    metier_montrable: bool
+    mois_gardes: int
+
+
+class SaisieEquipeGroupe(BaseModel):
+    texte: Annotated[str, _texte(1, 2000)]
+    sujet: Annotated[str, _texte(0, 120)] = ""
+    reponse_a: UUID | None = None
+
+
+class SaisieMessageGroupe(SaisieEquipeGroupe):
+    montrer_metier: bool = False
+    sans_patient: Literal[True]  # confirmé à chaque message
+
+
+class MessageGroupeVue(BaseModel):
+    id: UUID
+    rang: int
+    equipe: bool
+    metier: str
+    texte: str  # vide s'il est retiré, ou masqué pour un membre
+    retire: bool
+    masque: bool
+    le_mien: bool
+    cree_le: datetime
+
+
+class DiscussionGroupeVue(MessageGroupeVue):
+    sujet: str
+    dernier_id: UUID
+    reponses: list[MessageGroupeVue]
+
+
+class SaisieSignalement(BaseModel):
+    motif: MotifSignalement
+
+
+class SignaleGroupeVue(MessageGroupeVue):
+    groupe: str
+    motifs: list[str]
+
+
+class SaisieExclusion(BaseModel):
+    jours: Literal[7, 30] | None  # vide : sans fin
+    motif: Annotated[str, _texte(3, 300)]
+
+
+class ExclusionVue(Vue):
+    id: UUID
+    motif: str
+    jusqu_au: datetime | None
+    cree_le: datetime
+
+
 # --- Équipe -------------------------------------------------------------------------------------
 
 
@@ -347,6 +429,7 @@ class Attente(BaseModel):
 
     diplomes: int = 0
     signales: int = 0
+    groupes: int = 0  # messages signalés et groupes proposés
     annonces: int = 0
 
 

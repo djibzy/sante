@@ -4,6 +4,8 @@
 - la fiche d'une demande refusée et sans suite, après 90 jours ;
 - « Je cherche un poste », sans nouvelle de la personne depuis 90 jours ;
 - les inscriptions à une formation, 60 jours après sa fin ;
+- les discussions des groupes anonymes, un an après leur dernière réponse ;
+- les exclusions de ces groupes, une fois finies ;
 - les adresses IP du journal, après un an.
 
 Il envoie le rappel « Plus que trois jours pour répondre », une fois par annonce.
@@ -27,8 +29,10 @@ from professionnels.messager import annoncer
 from professionnels.models import (
     Annonce,
     Changement,
+    ExclusionGroupe,
     Inscrit,
     JournalAudit,
+    MessageGroupe,
     Photo,
     Profil,
     StatutAnnonce,
@@ -131,6 +135,16 @@ async def passer(
         inscrits = await session.execute(
             delete(Inscrit).where(Inscrit.annonce_id.in_(formations_finies)).returning(Inscrit.id)
         )
+        # Les réponses et les signalements partent avec la question.
+        dernieres = (
+            select(func.coalesce(MessageGroupe.reponse_a, MessageGroupe.id).label("racine"))
+            .group_by("racine")
+            .having(func.max(MessageGroupe.cree_le) < limite(30 * parametres.groupes_mois))
+        )
+        discussions = await session.execute(
+            delete(MessageGroupe).where(MessageGroupe.id.in_(dernieres)).returning(MessageGroupe.id)
+        )
+        await session.execute(delete(ExclusionGroupe).where(ExclusionGroupe.jusqu_au < instant))
         adresses = await session.execute(
             update(JournalAudit)
             .where(
@@ -145,6 +159,7 @@ async def passer(
             "refus": len(refus.all()),
             "disponibilites": len(disponibles),
             "inscrits": len(inscrits.all()),
+            "discussions_anonymes": len(discussions.all()),
             "adresses": len(adresses.all()),
         }
         suspendus = list(

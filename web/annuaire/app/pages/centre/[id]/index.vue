@@ -17,7 +17,6 @@ useSeoMeta({
 })
 const jour = rangDuJour()
 const itineraire = centre.latitude === null ? '' : `https://www.google.com/maps/dir/?api=1&destination=${centre.latitude},${centre.longitude}`
-const partager = computed(() => `https://wa.me/?text=${encodeURIComponent(`${centre.nom}, ${lieu}. Tél. ${numeroCourt(centre.telephone)}. ${useRequestURL().href}`)}`)
 
 const { compterPassage } = usePassages()
 onMounted(() => compterPassage('page', 'fiche'))
@@ -52,7 +51,7 @@ async function signaler() {
           <a :href="`tel:${centre.telephone}`" class="bouton plein">Appeler {{ numeroCourt(centre.telephone) }}</a>
           <a v-if="centre.telephone_2" :href="`tel:${centre.telephone_2}`" class="bouton trait">{{ numeroCourt(centre.telephone_2) }}</a>
           <a v-if="itineraire" :href="itineraire" class="bouton trait" target="_blank" rel="noopener">Itinéraire</a>
-          <a :href="partager" class="bouton trait" target="_blank" rel="noopener">Partager par WhatsApp</a>
+          <ChartePartager :titre="centre.nom" :detail="`${lieu}. Tél. ${numeroCourt(centre.telephone)}`" class="trait" />
         </div>
       </div>
     </header>
@@ -106,8 +105,8 @@ h1 { margin: 0; font-size: clamp(2rem, 4.6vw, 3.1rem); font-weight: 600; line-he
 .tete p { margin: 8px 0 0; font-size: 1.08rem; }
 .tete .boutons { gap: 10px; margin-top: 22px; }
 .tete .plein { background: #fff; color: var(--banco); }
-.tete .trait { background: transparent; color: #fff; border: 1.5px solid #fff; }
-.tete .trait:hover { background: rgb(255 255 255 / 0.14); }
+.tete :deep(.trait) { background: transparent; color: #fff; border: 1.5px solid #fff; }
+.tete :deep(.trait:hover) { background: rgb(0 0 0 / 0.18); }
 .corps { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: 20px clamp(28px, 5vw, 72px); padding-block: clamp(28px, 4vw, 52px); }
 @media (max-width: 820px) { .corps { grid-template-columns: minmax(0, 1fr); } }
 h2 { margin: 0 0 12px; font-size: 1.55rem; }

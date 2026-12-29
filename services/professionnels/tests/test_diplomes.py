@@ -187,6 +187,7 @@ async def test_conservation(client: AsyncClient, app: FastAPI, horloge: Horloge)
         "disponibilites": 0,
         "inscrits": 0,
         "adresses": 0,
+        "discussions_anonymes": 0,
         "prix_retires": 0,
         "rappels": 0,
     }

@@ -15,6 +15,7 @@ onMounted(async () => {
     erreur.value = messageApi(e)
   }
 })
+await useApercu('rapport', String(route.params.reference).toUpperCase())
 const parties = computed(() => rapport.value
   ? [
       { titre: 'Ce qui s\'est passé', texte: rapport.value.recit },
@@ -51,7 +52,7 @@ const imprimer = () => window.print()
           </li>
         </ul>
       </section>
-      <p class="boutons fin"><button type="button" class="bouton bouton-secondaire" @click="imprimer">Imprimer ou garder en PDF</button></p>
+      <p class="boutons fin"><ChartePartager :titre="rapport.titre" :detail="`${rapport.nom_campagne}, par ${rapport.organisateur}`" /><button type="button" class="bouton bouton-secondaire" @click="imprimer">Imprimer ou garder en PDF</button></p>
     </template>
   </article>
 </template>
