@@ -515,6 +515,37 @@ async def test_espace_etudiants_dans_le_bot(app: FastAPI, bot: FauxBot) -> None:
     assert telegram.bouton_etudiants(parametres)["web_app"]["url"].endswith("/telegram")
 
 
+async def test_inscription_et_connexion_par_statut(
+    app: FastAPI, client: AsyncClient, bot: FauxBot
+) -> None:
+    parametres = app.state.parametres
+    # Aucun espace réglé : ni commande au menu, ni bouton vide.
+    assert "inscription" not in str(telegram.commandes(parametres))
+    assert await recu(app, bot, "/inscription") == telegram.AIDE
+
+    parametres.telegram_mini_app_formation = "https://formation.exemple.ml/telegram"
+    parametres.telegram_site_professionnels = "https://professionnels.exemple.ml"
+    noms = [c["command"] for c in telegram.commandes(parametres)]
+    assert noms.index("inscription") < noms.index("connexion") < noms.index("aide")
+
+    assert await recu(app, bot, "/inscription") == telegram.INSCRIPTION
+    assert [b.get("url") or b["web_app"]["url"] for b in bot.boutons] == [
+        "https://formation.exemple.ml/telegram",
+        "https://formation.exemple.ml/telegram?vers=staffs",
+        "https://professionnels.exemple.ml/inscription",
+    ]
+    assert await recu(app, bot, "/connexion") == telegram.CONNEXION
+    assert bot.boutons[-1]["url"] == "https://professionnels.exemple.ml/connexion"
+
+    # Un Telegram déjà relié n'a pas de second compte à créer.
+    awa = await inscrire(client)
+    await relier(app, client, bot, awa)
+    for commande in ("/inscription", "/connexion"):
+        reponse = await recu(app, bot, commande)
+        assert reponse == telegram.DEJA_RELIE.format(awa["utilisateur"]["nom"])
+        assert bot.boutons[-1]["url"] == "https://professionnels.exemple.ml/connexion"
+
+
 async def test_boutique_de_la_communaute_dans_le_bot(app: FastAPI, bot: FauxBot) -> None:
     parametres = app.state.parametres
     # Pas réglée : le bot n'en parle nulle part.

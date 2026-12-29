@@ -116,6 +116,26 @@ MARCHE = (
     "Vous avez une boutique ? Ouvrez-y votre espace vendeur."
 )
 COMMANDE_MARCHE = {"command": "marche", "description": "Ouvrir le marché"}
+INSCRIPTION = (
+    "Créer votre compte Yasal Santé : gratuit, un seul compte pour tous les outils.\n\n"
+    "Qui êtes-vous ?\n"
+    "• Étudiant avec un code de classe : l'espace de votre promotion.\n"
+    "• Étudiant sans code : le groupe de staffs de votre année, ouvert à toutes les écoles.\n"
+    "• Professionnel de santé : votre diplôme sera demandé, puis vérifié.\n\n"
+    "Le mot de passe se choisit dans la page qui s'ouvre. Ne l'écrivez jamais ici."
+)
+CONNEXION = (
+    "Se connecter : votre numéro de téléphone et votre mot de passe, dans la page qui s'ouvre. Ne "
+    "les écrivez jamais ici.\n\nPas encore de compte ? /inscription"
+)
+DEJA_RELIE = (
+    "Ce Telegram est déjà relié au compte de {} : vous n'avez pas à vous inscrire de nouveau. "
+    "Choisissez votre espace.\n\nCe n'est pas vous ? /delier"
+)
+COMMANDES_COMPTE = [
+    {"command": "inscription", "description": "Créer mon compte"},
+    {"command": "connexion", "description": "Me connecter"},
+]
 
 
 def commandes(parametres: ParametresComptes) -> list[dict[str, str]]:
@@ -125,7 +145,24 @@ def commandes(parametres: ParametresComptes) -> list[dict[str, str]]:
         en_plus.append(COMMANDE_MARCHE)
     if parametres.telegram_mini_app_formation:
         en_plus.append(COMMANDE_ETUDIANTS)
+    if boutons_statut(parametres, "inscription"):
+        en_plus += COMMANDES_COMPTE
     return [COMMANDES[0], *en_plus, *COMMANDES[1:]]
+
+
+def boutons_statut(parametres: ParametresComptes, page: str) -> list[dict[str, Any]]:
+    """Un bouton par statut. `page` : « inscription » ou « connexion », sur le site des
+    professionnels ; la mini-app des étudiants propose elle-même les deux."""
+    boutons: list[dict[str, Any]] = []
+    if parametres.telegram_mini_app_formation:
+        classe = {"url": parametres.telegram_mini_app_formation}
+        boutons = [
+            {"text": "🎓 Étudiant, avec un code de classe", "web_app": classe},
+            {**bouton_staffs(parametres), "text": "👥 Étudiant, groupe de mon année"},
+        ]
+    if site := parametres.telegram_site_professionnels:
+        boutons.append({"text": "🩺 Professionnel de santé", "url": f"{site.rstrip('/')}/{page}"})
+    return boutons
 
 
 def boutons_menu(
@@ -384,6 +421,16 @@ async def relier(
     return utilisateur
 
 
+async def nom_relie(session: AsyncSession, chat_id: int) -> str | None:
+    """Le nom du compte relié à cette conversation, s'il y en a un."""
+    nom: str | None = await session.scalar(
+        select(Utilisateur.nom)
+        .join(LiaisonTelegram, LiaisonTelegram.utilisateur_id == Utilisateur.id)
+        .where(LiaisonTelegram.chat_id == chat_id, Utilisateur.est_actif)
+    )
+    return nom
+
+
 async def delier_conversation(session: AsyncSession, chat_id: int) -> bool:
     liaison = await session.scalar(
         select(LiaisonTelegram).where(LiaisonTelegram.chat_id == chat_id)
@@ -537,6 +584,18 @@ async def traiter(
         await bot.envoyer(chat_id, MARCHE, bouton_marche(parametres))
     elif commande == "/etudiants" and parametres.telegram_mini_app_formation:
         await bot.envoyer(chat_id, ETUDIANTS, bouton_etudiants(parametres))
+    elif commande in ("/inscription", "/connexion") and (
+        boutons := boutons_statut(parametres, commande[1:])
+    ):
+        async with sessions() as session:
+            nom = await nom_relie(session, chat_id)
+        if nom is not None:
+            # Déjà un compte : sur le site des professionnels, il ne reste qu'à se connecter.
+            reponse = DEJA_RELIE.format(nom)
+            boutons = boutons_statut(parametres, "connexion")
+        else:
+            reponse = INSCRIPTION if commande == "/inscription" else CONNEXION
+        await bot.envoyer(chat_id, reponse, *boutons)
     elif commande == "/boutique":
         if bouton := bouton_boutique(parametres):
             await bot.envoyer(chat_id, BOUTIQUE, bouton)

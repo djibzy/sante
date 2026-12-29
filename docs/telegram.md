@@ -127,6 +127,14 @@ transféré, ou le numéro de quelqu'un d'autre, est refusé. Sert aussi à chan
   `https://web.telegram.org` (`frame-ancestors`, réglage `cadresParents`) et Caddy n'envoie pas
   `X-Frame-Options` pour Bibou. Les autres sites et toutes les API restent non encadrables.
 
+### Inscription et connexion
+
+- `/inscription` et `/connexion` demandent le statut : étudiant avec un code de classe, étudiant qui
+  rejoint le groupe de son année, professionnel de santé. Chaque bouton ouvre l'espace concerné ; un
+  espace sans adresse réglée n'a pas de bouton.
+- Le mot de passe se saisit dans la page, jamais dans la conversation.
+- Un Telegram déjà relié est reconnu : le bot dit à quel compte et ouvre l'espace.
+
 ### Espace étudiants (Formation)
 
 - Adresse : `https://formation.<domaine>/telegram` (`COMPTES_TELEGRAM_MINI_APP_FORMATION`), ouverte
