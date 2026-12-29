@@ -16,7 +16,7 @@ from pydantic import (
 )
 
 from annuaire.models import ModeVerification, RoleMembre, StatutCentre
-from annuaire.referentiel import COMMUNES, MOTIFS_SIGNALEMENT, SERVICES, TYPES
+from annuaire.referentiel import COMMUNES, EMPRISE, MOTIFS_SIGNALEMENT, SERVICES, TYPES
 from socle.telephones import normaliser_telephone
 
 
@@ -105,6 +105,13 @@ class Fiche(BaseModel):
             raise ValueError("Indiquez au moins un service")
         if (self.latitude is None) != (self.longitude is None):
             raise ValueError("Position incomplète")
+        if self.latitude is not None and self.longitude is not None:
+            sud, ouest, nord, est = EMPRISE
+            if not (sud <= self.latitude <= nord and ouest <= self.longitude <= est):
+                raise ValueError(
+                    "Cette position n'est pas à Bamako : la latitude est proche de 12.6, "
+                    "la longitude de -8"
+                )
         self.services = [code for code in SERVICES if code in self.services]
         return self
 
