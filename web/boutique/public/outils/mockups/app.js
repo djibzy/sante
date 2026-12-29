@@ -78,10 +78,10 @@ const POUR = { F: 'Femme', H: 'Homme', M: 'Mixte' }; let filtre = 'Tous';
 function modeles() {
   const p = PRODUITS.find(p => p.id === S.produit); $('blocMod').hidden = $('blocCom').hidden = !p.photo; if (!p.photo) return;
   const L = [{ n: 0, nom: 'Classique, plusieurs angles', pour: '', im: [{ v: 'photos/vignette.jpg' }] }, ...MODELES].filter(m => filtre === 'Tous' || !m.pour || POUR[m.pour] === filtre), i = mod() && portee(), z = $('modeles'), g = z.querySelector('.grilleM')?.scrollTop || 0;
-  z.replaceChildren(el('div', { className: 'choix' }, ...['Tous', ...Object.values(POUR).filter(q => MODELES.some(m => POUR[m.pour] === q))].map(f => el('button', { type: 'button', 'aria-pressed': f === filtre, on: { click: () => { filtre = f; modeles(); } } }, f))),
+  z.replaceChildren(...[el('div', { className: 'choix' }, ...['Tous', ...Object.values(POUR).filter(q => MODELES.some(m => POUR[m.pour] === q))].map(f => el('button', { type: 'button', 'aria-pressed': f === filtre, on: { click: () => { filtre = f; modeles(); } } }, f))),
     el('div', { className: 'grilleM' }, ...L.map(m => el('button', { type: 'button', 'aria-pressed': m.n === (mod()?.n || 0), on: { click: () => prendModele(m.n) } }, el('img', { src: m.im[0].v || `photos/${m.im[0].id}_vignette.jpg`, alt: '', loading: 'lazy' }), el('span', {}, m.nom), m.pour ? el('small', {}, `N° ${m.n}, ${POUR[m.pour].toLowerCase()}`) : null))),
     i && mod().im.length > 1 ? el('div', {}, el('label', {}, 'Mannequin'), el('div', { className: 'choix' }, ...mod().im.map(x => el('button', { type: 'button', 'aria-pressed': x.id === i.id, on: { click: () => prendModele(S.mod, x.id) } }, `${MAN[x.m][0]}, ${MAN[x.m][1]}`)))) : i ? el('p', { className: 'petit' }, `Portée ici par : ${MAN[i.m][0].toLowerCase()}, taille ${MAN[i.m][1]}.`) : null,
-    i ? el('p', { className: 'petit' }, 'Mannequin créé par IA. La vue de dos montre une blouse simple, commune à tous les modèles.') : null);
+    i ? el('p', { className: 'petit' }, 'Mannequin créé par IA. La vue de dos montre une blouse simple, commune à tous les modèles.') : null].filter(Boolean));
   z.querySelector('.grilleM').scrollTop = g; commande();
 }
 /* résumé à copier et à envoyer pour commander */

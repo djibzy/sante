@@ -249,6 +249,11 @@ def outils_de_creation(navigateur: Browser, noter: Callable[[str], None]) -> lis
             erreurs.append(f"{outil} : la page déborde de l'écran du téléphone")
         lien = page.get_by_role("link", name="Retour à la boutique")
         expect(lien).to_have_attribute("href", retour)
+        if outil == MOCKUPS:
+            # Une case vide de la liste des modèles s'écrivait « null » (MODIFICATIONS-SITE.md).
+            expect(page.locator("#modeles .grilleM button").first).to_be_visible()
+            if "null" in page.locator("body").inner_text():
+                erreurs.append(f"{outil} : « null » se lit dans la page")
     # Le client ne peut pas déclarer lui-même son numéro d'Ordre vérifié.
     page.goto(f"{ADRESSE}{PAPETERIE}?doc=ordonnance", wait_until="networkidle")
     page.get_by_role("button", name="Voir l’exemple").click()
@@ -285,9 +290,6 @@ def main() -> int:
                 erreurs.append(f"{chemin} : la page déborde de l'écran du téléphone")
             erreurs.extend(f"{chemin} : accessibilité, {d}" for d in accessibilite(page))
 
-        courante["chemin"] = "outils de création"
-        erreurs.extend(outils_de_creation(navigateur, noter))
-
         # Téléphone : barre d'onglets en bas de l'accueil, remplacée sur la fiche d'un produit par
         # la barre d'achat, qui ramène au choix de la taille tant qu'il n'est pas fait.
         courante["chemin"] = "menus de l'ordinateur"
@@ -316,6 +318,9 @@ def main() -> int:
             )
         ).to_be_visible()
         bureau.context.close()
+
+        courante["chemin"] = "outils de création"
+        erreurs.extend(outils_de_creation(navigateur, noter))
 
         # Le nom écrit à l'accueil se brode sur la tenue, puis suit le client jusqu'à la fiche.
         courante["chemin"] = "nom brodé à l'accueil"
