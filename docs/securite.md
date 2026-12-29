@@ -149,7 +149,7 @@ pas à pas pour le fondateur : `docs/securiser-serveur.md`, partie B).
   un compte de l'équipe, ni pour un compte relié à un autre Telegram.
 - Seuls le numéro de la conversation, le nom affiché par Telegram et, s'il a été partagé, le numéro de
   ce Telegram sont gardés ; ils partent avec
-  la suppression du compte et figurent (le nom seulement) dans « Mes données ».
+  la suppression du compte et figurent (le nom et le numéro du Telegram) dans « Mes données ».
 
 ## Diplômes des professionnels (décembre 2026)
 
