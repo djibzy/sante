@@ -216,9 +216,10 @@ def outils_de_creation(navigateur: Browser, noter: Callable[[str], None]) -> lis
     """Les outils s'ouvrent sans erreur ni appel extérieur, ne pèsent pas sur l'installation hors
     ligne, et leurs liens ne se montrent que si le serveur le demande."""
     erreurs: list[str] = []
-    page = navigateur.new_context(viewport={"width": 390, "height": 844}).new_page()
+    contexte = navigateur.new_context(viewport={"width": 390, "height": 844})
+    contexte.on("console", lambda m: noter(m.text) if m.type == "error" else None)
+    page = contexte.new_page()
     page.on("pageerror", lambda e: noter(f"exception : {e}"))
-    page.on("console", lambda m: noter(m.text) if m.type == "error" else None)
 
     def appel(adresse: str) -> None:
         if adresse.startswith("http") and not adresse.startswith(ADRESSE):
@@ -234,6 +235,9 @@ def outils_de_creation(navigateur: Browser, noter: Callable[[str], None]) -> lis
                 f"{chemin} : {liens} lien(s) vers {vers}, outils ouverts={OUTILS_OUVERTS}"
             )
 
+    # Un onglet neuf : en quittant une page du site, l'autre envoie sa mesure de visite à l'API.
+    page = contexte.new_page()
+    page.on("pageerror", lambda e: noter(f"exception : {e}"))
     page.on("request", lambda r: appel(r.url))
     for outil, retour in (
         (PAPETERIE, "/univers/papeterie"),
@@ -260,7 +264,7 @@ def outils_de_creation(navigateur: Browser, noter: Callable[[str], None]) -> lis
     page.locator("summary", has_text="Prescripteur").click()
     expect(page.locator("#numeroOrdre")).to_be_visible()
     expect(page.locator("#verifie")).to_be_hidden()
-    page.context.close()
+    contexte.close()
     return erreurs
 
 
