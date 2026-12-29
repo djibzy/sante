@@ -601,6 +601,8 @@ services:
       NUXT_PUBLIC_SITE_BOUTIQUE: https://boutique.${DOMAINE}
       NUXT_PUBLIC_WHATSAPP: ${WHATSAPP:-}
       NUXT_PUBLIC_SITE_ESSAI: ${SITE_ESSAI:-}
+      # Le guide des symptômes (docs/symptomes.md), éteint tant que ce réglage ne dit pas « true ».
+      NUXT_PUBLIC_GUIDE_SYMPTOMES: ${GUIDE_SYMPTOMES:-}
     depends_on: [annuaire]
 
   # La page d'accueil de Yasal Santé, à l'adresse principale du domaine.

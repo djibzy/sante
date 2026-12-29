@@ -64,3 +64,7 @@ l'annuaire toutes les dix minutes.
 
 La loi n° 2023-005 parle de sept arrondissements à Bamako ; les gens disent encore « Commune IV ». La
 fiche garde la commune et le quartier. La liste est dans `annuaire/referentiel.py`.
+
+## Le guide des symptômes
+
+`/symptomes` aide à savoir quel soin chercher. Il est éteint par défaut : [symptomes.md](symptomes.md).

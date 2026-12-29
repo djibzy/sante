@@ -2,6 +2,7 @@
 const config = useRuntimeConfig()
 const { utilisateur } = useSession()
 const { autorise } = useEquipe()
+const guide = useGuideSymptomes()
 </script>
 
 <template>
@@ -12,6 +13,7 @@ const { autorise } = useEquipe()
         <a :href="config.public.siteAccueil" class="logo"><img src="/marque/yasal-sante.png" alt="Yasal Santé, accueil" width="132" height="39"></a>
         <nav aria-label="Navigation principale">
           <NuxtLink to="/">Trouver un centre</NuxtLink>
+          <NuxtLink v-if="guide.ouvert" to="/symptomes">Quel soin chercher ?</NuxtLink>
           <NuxtLink v-if="utilisateur && autorise" to="/equipe">Équipe</NuxtLink>
         </nav>
       </div>

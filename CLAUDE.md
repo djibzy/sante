@@ -41,7 +41,8 @@ campagnes, puis orientation médicale) sur un socle commun. Références :
   même `package-lock.json`), `web/professionnels/` celle des professionnels (port 3004, de même),
   `web/marche/` celle du marché (port 3005, de même),
   `web/accueil/` la page d'accueil de Yasal Santé, à l'adresse principale du domaine (port 3006, de même),
-  `web/annuaire/` celle de l'annuaire (port 3007, de même)
+  `web/annuaire/` celle de l'annuaire (port 3007, de même), avec le guide des symptômes
+  (`/symptomes`, éteint par défaut ; `docs/symptomes.md`)
 - `infra/` : Docker Compose, Caddy, `installer.sh` (installe, met à jour ou vérifie tout d'une
   commande ; site d'essai sans nom de domaine : `docs/site-essai.md` ; second code exigé et
   accès SSH par clé avec retour arrière automatique : `docs/securiser-serveur.md`,
@@ -107,6 +108,11 @@ avec `COMPTES_TEST_DATABASE_URL`, `BOUTIQUE_TEST_DATABASE_URL`, `PRESTATIONS_TES
   inventée ; une fiche ne paraît qu'après la confirmation de ses six points. Les autres sites ne montrent
   l'annuaire que lorsqu'il a assez de centres (`useAnnuaireOuvert`) ; les visites se comptent par jour,
   sans rien garder sur la personne.
+- **Guide des symptômes** : tout se calcule dans le navigateur ; une réponse n'entre ni dans une adresse,
+  ni dans un stockage, ni dans un envoi (l'annuaire ne reçoit que le service cherché). Ni maladie annoncée,
+  ni médicament ; un signe grave mène aux urgences ; pas de zone intime à toucher avant 18 ans. Tout
+  changement de `symptomes-contenu.ts` remet `RELECTURE` à `null` jusqu'à la signature d'un soignant ;
+  personne d'autre ne la remplit.
 - **Asynchrone** : relations SQLAlchemy en `lazy="raise"`, chargées explicitement
   (`selectinload`, `contains_eager`).
 - **Chaque changement arrive avec ses tests** ; ruff, mypy et pytest doivent passer.

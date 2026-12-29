@@ -6,6 +6,7 @@
     "dev": "nuxt dev --port 3007",
     "build": "nuxt build",
     "typecheck": "nuxt typecheck",
+    "essais": "node --test essais/*.test.ts",
     "preview": "node .output/server/index.mjs",
     "postinstall": "nuxt prepare"
   },

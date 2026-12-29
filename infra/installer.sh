@@ -20,6 +20,8 @@
 #   sudo bash infra/installer.sh --remise-a-zero      efface TOUTES les données et les secrets (site d'essai seulement)
 #   sudo bash infra/installer.sh --telegram           installe le bot Telegram (demande le code de BotFather, sans l'afficher)
 #   sudo bash infra/installer.sh --exiger-second-code  l'équipe des trois produits doit entrer avec le second code
+#   sudo bash infra/installer.sh --ouvrir-guide       ouvre le guide des symptômes de l'annuaire (docs/symptomes.md) ;
+#                                                      --fermer-guide l'éteint en quelques secondes
 #   sudo bash infra/installer.sh --securiser-ssh      SSH par clé seulement, root fermé, fail2ban, pare-feu,
 #                                                      avec retour arrière automatique (docs/securiser-serveur.md)
 #
@@ -56,6 +58,8 @@ while [ $# -gt 0 ]; do
     --telegram) telegram="oui"; shift ;;
     --exiger-second-code) action="exiger-second-code"; shift ;;
     --ne-plus-exiger-second-code) action="ne-plus-exiger-second-code"; shift ;;
+    --ouvrir-guide) action="ouvrir-guide"; shift ;;
+    --fermer-guide) action="fermer-guide"; shift ;;
     --securiser-ssh) action="ssh-securiser"; shift ;;
     --utilisateur) utilisateur="${2:?--utilisateur attend un nom de compte}"; shift 2 ;;
     --confirmer-ssh) action="ssh-confirmer"; shift ;;
@@ -218,6 +222,27 @@ if [ "$action" = "exiger-second-code" ] || [ "$action" = "ne-plus-exiger-second-
     note "leur application d'authentification. Qui ne l'a pas encore voit un écran pour l'activer :"
     note "personne n'est enfermé dehors. Téléphone perdu : --sans-second-code \"numéro\"."
     note "Revenir en arrière : sudo bash infra/installer.sh --ne-plus-exiger-second-code"
+  fi
+  exit 0
+fi
+
+# Le guide des symptômes (docs/symptomes.md) : seul le site de l'annuaire relit ce réglage.
+if [ "$action" = "ouvrir-guide" ] || [ "$action" = "fermer-guide" ]; then
+  valeur="true"; [ "$action" = "ouvrir-guide" ] || valeur="false"
+  [ -w .env ] || arreter "infra/.env n'est modifiable que par l'administrateur de la machine : relancez la commande avec sudo."
+  regler GUIDE_SYMPTOMES "$valeur"
+  compose up --detach --no-deps web-annuaire > /dev/null \
+    || arreter "réglage écrit dans infra/.env, mais le site de l'annuaire n'a pas redémarré : sudo bash infra/installer.sh"
+  if [ "$valeur" = "true" ]; then
+    dire "Guide des symptômes : allumé"
+    note "https://annuaire.$domaine/symptomes"
+    if [ "$(reglage SITE_ESSAI)" = "true" ]; then
+      note "Site d'essai : il s'ouvre même avant la relecture, avec un avertissement."
+    else
+      note "S'il répond « page introuvable », son contenu n'est pas encore signé par un soignant."
+    fi
+  else
+    dire "Guide des symptômes : éteint"
   fi
   exit 0
 fi
