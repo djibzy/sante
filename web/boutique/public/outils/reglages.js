@@ -3,6 +3,20 @@
  * accueil : adresse du lien « Retour à la boutique ». Vide : pas de lien.
  */
 window.BIBOU_PONT = { retour: '/reprise-outil', accueil: location.pathname.startsWith('/outils/papeterie') ? '/univers/papeterie' : '/' };
+/* « Voir comme » (docs/simulation.md) : cet onglet joue un personnage. Ce que l'outil garde reste dans
+ * l'onglet, loin des vraies créations de l'appareil, et le bandeau le rappelle. */
+(() => {
+  let personnage = null;
+  try { personnage = sessionStorage.getItem('simulation'); } catch { /* mémoire bloquée */ }
+  if (!personnage) return;
+  const memoire = sessionStorage;
+  Object.defineProperty(window, 'localStorage', { configurable: true, get: () => memoire });
+  const bandeau = document.createElement('p');
+  bandeau.setAttribute('role', 'note');
+  bandeau.innerHTML = '<strong>Simulation.</strong> Tout est inventé, rien n’est envoyé.';
+  bandeau.style.cssText = 'margin:0;padding:10px 16px;background:#3b1d6e;color:#fff;font:400 15px/1.35 system-ui,sans-serif';
+  document.body.prepend(bandeau);
+})();
 /* Un prix vide affiche « Prix donné avant de commencer. ». whatsapp : numéro sans + ni espace. */
 window.PAPETERIE_CONFIG = {
   whatsapp: '',

@@ -12,6 +12,7 @@ import unicodedata
 from typing import Any
 
 from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from boutique.config import ParametresBoutique
 from boutique.models import (
@@ -475,98 +476,100 @@ TENUES: list[tuple[str, str, str, list[tuple[str, str, str | None]]]] = [
 ]  # fmt: skip
 
 
-async def charger(database_url: str | None = None) -> tuple[int, int]:
-    """Ajoute les rayons, produits et zones manquants ; renvoie le nombre de rayons et de
-    produits créés."""
-    moteur = creer_moteur(database_url or ParametresBoutique().database_url, pool=False)
+async def remplir_catalogue(session: AsyncSession) -> tuple[int, int]:
+    """Ajoute les rayons, produits et zones manquants, sans valider ; renvoie le nombre de rayons
+    et de produits créés."""
     rayons_crees = produits_crees = 0
-    async with fabrique_sessions(moteur)() as session:
-        par_slug: dict[str, Rayon] = {
-            r.slug: r for r in (await session.execute(select(Rayon))).scalars()
-        }
-        for donnees in RAYONS:
-            if donnees["slug"] not in par_slug:
-                rayon = Rayon(**donnees)
-                session.add(rayon)
-                par_slug[rayon.slug] = rayon
-                rayons_crees += 1
-        await session.flush()
+    par_slug: dict[str, Rayon] = {
+        r.slug: r for r in (await session.execute(select(Rayon))).scalars()
+    }
+    for donnees in RAYONS:
+        if donnees["slug"] not in par_slug:
+            rayon = Rayon(**donnees)
+            session.add(rayon)
+            par_slug[rayon.slug] = rayon
+            rayons_crees += 1
+    await session.flush()
 
-        existants = set((await session.execute(select(Produit.slug))).scalars())
-        for d in PRODUITS:
-            if d["slug"] in existants:
-                continue
-            produit = Produit(
-                slug=d["slug"],
-                nom=d["nom"],
-                resume=d["resume"],
-                description=d["description"],
-                rayon_id=par_slug[d["rayon"]].id,
-                categorie_reglementaire=CATEGORIE_PHARMACEUTIQUE
-                if d["pharmaceutique"]
-                else "libre",
-                personnalisable=d["personnalisable"],
-                prix_public=d["prix_public"],
-                prix_pro=d["prix_pro"],
-                prix_avant_promo=d["prix_avant_promo"],
-                delai_jours=d["delai"],
-                poste_atelier=poste(d),
-                metiers=d["metiers"],
-                genre=d["genre"],
-                manches=d["manches"],
-                collection=d["collection"],
-                matiere=d["matiere"],
-                entretien=d["entretien"],
-                est_nouveau=d["est_nouveau"],
-                paliers=d["paliers"],
-                en_tete=d["en_tete"],
-                feuillets_numerotes=d["feuillets"],
-                modeles_outil=d["modeles_outil"],
-            )
-            produit.variantes = variantes(d)
-            session.add(produit)
-            produits_crees += 1
-
-        # Papeterie de démonstration créée avant l'en-tête et la numérotation.
-        papiers = await session.scalars(
-            select(Produit).where(Produit.slug.in_([d["slug"] for d in PRODUITS if d["en_tete"]]))
+    existants = set((await session.execute(select(Produit.slug))).scalars())
+    for d in PRODUITS:
+        if d["slug"] in existants:
+            continue
+        produit = Produit(
+            slug=d["slug"],
+            nom=d["nom"],
+            resume=d["resume"],
+            description=d["description"],
+            rayon_id=par_slug[d["rayon"]].id,
+            categorie_reglementaire=CATEGORIE_PHARMACEUTIQUE if d["pharmaceutique"] else "libre",
+            personnalisable=d["personnalisable"],
+            prix_public=d["prix_public"],
+            prix_pro=d["prix_pro"],
+            prix_avant_promo=d["prix_avant_promo"],
+            delai_jours=d["delai"],
+            poste_atelier=poste(d),
+            metiers=d["metiers"],
+            genre=d["genre"],
+            manches=d["manches"],
+            collection=d["collection"],
+            matiere=d["matiere"],
+            entretien=d["entretien"],
+            est_nouveau=d["est_nouveau"],
+            paliers=d["paliers"],
+            en_tete=d["en_tete"],
+            feuillets_numerotes=d["feuillets"],
+            modeles_outil=d["modeles_outil"],
         )
-        for produit in papiers:
-            d = next(d for d in PRODUITS if d["slug"] == produit.slug)
-            if produit.en_tete is None:
-                produit.en_tete, produit.feuillets_numerotes = d["en_tete"], d["feuillets"]
+        produit.variantes = variantes(d)
+        session.add(produit)
+        produits_crees += 1
 
-        # Produits de démonstration créés avant l'atelier : on leur attribue leur poste.
-        sans_poste = await session.scalars(select(Produit).where(Produit.poste_atelier.is_(None)))
-        par_slug_produit = {d["slug"]: d for d in PRODUITS}
-        for produit in sans_poste:
-            if produit.slug in par_slug_produit:
-                produit.poste_atelier = poste(par_slug_produit[produit.slug])
+    # Papeterie de démonstration créée avant l'en-tête et la numérotation.
+    papiers = await session.scalars(
+        select(Produit).where(Produit.slug.in_([d["slug"] for d in PRODUITS if d["en_tete"]]))
+    )
+    for produit in papiers:
+        d = next(d for d in PRODUITS if d["slug"] == produit.slug)
+        if produit.en_tete is None:
+            produit.en_tete, produit.feuillets_numerotes = d["en_tete"], d["feuillets"]
 
-        zones = set((await session.execute(select(ZoneLivraison.slug))).scalars())
-        session.add_all(ZoneLivraison(**z) for z in ZONES if z["slug"] not in zones)
-        await session.flush()
+    # Produits de démonstration créés avant l'atelier : on leur attribue leur poste.
+    sans_poste = await session.scalars(select(Produit).where(Produit.poste_atelier.is_(None)))
+    par_slug_produit = {d["slug"]: d for d in PRODUITS}
+    for produit in sans_poste:
+        if produit.slug in par_slug_produit:
+            produit.poste_atelier = poste(par_slug_produit[produit.slug])
 
-        if await session.scalar(select(TenueProposee.id).limit(1)) is None:
-            ids = {
-                slug: id_ for slug, id_ in await session.execute(select(Produit.slug, Produit.id))
-            }
-            for position, (nom, description, metier, pieces) in enumerate(TENUES):
-                session.add(
-                    TenueProposee(
-                        nom=nom,
-                        description=description,
-                        metier=metier,
-                        position=position,
-                        pieces=[
-                            {"piece": place, "produit_id": str(ids[slug]), "couleur": couleur}
-                            for place, slug, couleur in pieces
-                        ],
-                    )
+    zones = set((await session.execute(select(ZoneLivraison.slug))).scalars())
+    session.add_all(ZoneLivraison(**z) for z in ZONES if z["slug"] not in zones)
+    await session.flush()
+
+    if await session.scalar(select(TenueProposee.id).limit(1)) is None:
+        ids = {slug: id_ for slug, id_ in await session.execute(select(Produit.slug, Produit.id))}
+        for position, (nom, description, metier, pieces) in enumerate(TENUES):
+            session.add(
+                TenueProposee(
+                    nom=nom,
+                    description=description,
+                    metier=metier,
+                    position=position,
+                    pieces=[
+                        {"piece": place, "produit_id": str(ids[slug]), "couleur": couleur}
+                        for place, slug, couleur in pieces
+                    ],
                 )
+            )
+    return rayons_crees, produits_crees
+
+
+async def charger(database_url: str | None = None) -> tuple[int, int]:
+    """Le même, dans une base donnée, validé."""
+    moteur = creer_moteur(database_url or ParametresBoutique().database_url, pool=False)
+    async with fabrique_sessions(moteur)() as session:
+        crees = await remplir_catalogue(session)
         await session.commit()
     await moteur.dispose()
-    return rayons_crees, produits_crees
+    return crees
 
 
 if __name__ == "__main__":

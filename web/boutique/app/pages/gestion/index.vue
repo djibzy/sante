@@ -92,7 +92,7 @@ watch([verifie, () => route.query], charger, { deep: true })
 .gestion { padding-top: 24px; }
 .entete-gestion { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; }
 .entete-gestion h1 { margin: 0; }
-.recherche { display: flex; gap: 8px; flex: 1; max-width: 420px; }
+.recherche { display: flex; gap: 8px; flex: 1 1 260px; min-width: 0; max-width: 420px; }
 .recherche input { flex: 1; min-width: 0; min-height: 44px; padding: 0 0.9em; border: 1.5px solid var(--bordure); border-radius: 999px; font: inherit; }
 .onglets { display: flex; gap: 6px; overflow-x: auto; margin: 16px 0; padding-bottom: 4px; }
 .onglet { padding: 8px 14px; border-radius: 999px; text-decoration: none; color: var(--texte); background: var(--fond-doux); white-space: nowrap; font-weight: 600; }

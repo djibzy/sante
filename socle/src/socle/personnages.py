@@ -51,6 +51,7 @@ class Outil:
 
 OUTILS = (
     Outil("accueil", "Accueil", "", ""),
+    Outil("boutique", "Bibou, la boutique", "boutique", "boutique:admin"),
     Outil("campagnes", "Campagnes", "campagnes", "campagnes:proprietaire"),
     Outil("formation", "Formation et espace étudiant", "formation", "formation:admin"),
     Outil("marche", "Le marché", "marche", "marche:admin"),
@@ -78,6 +79,20 @@ PERSONNAGES: tuple[Personnage, ...] = (
     *_suite(
         "accueil",
         ("visiteur", "Un visiteur", "La page d'accueil, sans être connecté.", "/", "", ()),
+    ),
+    *_suite(
+        "boutique",
+        ("visiteur", "Un visiteur", "Personnaliser et commander sans compte.", "/", "", ()),
+        ("client", "Un client", "Ses commandes, son devis, une nouvelle commande.",
+         "/mes-commandes", "Fatou Exemple", ()),
+        ("professionnel", "Un soignant vérifié", "Le prix professionnel, au panier.",
+         "/tenues-medicales", "Dr Hawa Exemple", ("boutique:pro",)),
+        ("partenaire", "Un partenaire", "Les commandes confiées à un atelier extérieur.",
+         "/partenaire", "Couture Exemple", ("boutique:partenaire",)),
+        ("atelier", "L'atelier", "La file de fabrication, sans les numéros des clients.",
+         "/atelier", "Atelier Exemple", ("boutique:atelier",)),
+        ("gestion", "La gestion", "Commandes, devis, catalogue, articles à publier.",
+         "/gestion", "Gestion Exemple", ("boutique:admin",)),
     ),
     *_suite(
         "campagnes",

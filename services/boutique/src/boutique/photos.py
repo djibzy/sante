@@ -13,6 +13,7 @@ from pathlib import Path
 from PIL import Image, ImageOps, ImageSequence, UnidentifiedImageError
 
 from socle.ids import uuid7
+from socle.simulation import SCHEMA as SIMULATION
 
 FORMATS = {"JPEG", "PNG", "WEBP", "MPO"}  # MPO : JPEG de certains téléphones
 PIXELS_MAX = 40_000_000
@@ -120,6 +121,11 @@ def convertir_banniere(contenu: bytes) -> tuple[bytes, bytes]:
     return animee.getvalue(), premiere.getvalue()
 
 
+def prefixe_public(dossier: Path) -> str:
+    """Les photos de la simulation ont leur dossier, donc leur adresse (boutique.simulation)."""
+    return "/medias/simulation" if dossier.name == SIMULATION else "/medias"
+
+
 def adresse_fixe(adresse: str) -> str:
     """L'adresse de la première image fixe d'une bannière (/medias/produits/…-fixe.webp)."""
     return adresse.removesuffix(".webp") + SUFFIXE_FIXE + ".webp"
@@ -133,7 +139,7 @@ def enregistrer_banniere(contenu: bytes, dossier: Path) -> str:
     nom = str(uuid7())
     (cible / f"{nom}.webp").write_bytes(animee)
     (cible / f"{nom}{SUFFIXE_FIXE}.webp").write_bytes(fixe)
-    return f"/medias/{SOUS_DOSSIER}/{nom}.webp"
+    return f"{prefixe_public(dossier)}/{SOUS_DOSSIER}/{nom}.webp"
 
 
 def enregistrer(contenu: bytes, dossier: Path) -> str:
@@ -143,7 +149,7 @@ def enregistrer(contenu: bytes, dossier: Path) -> str:
     cible.mkdir(parents=True, exist_ok=True)
     nom = f"{uuid7()}.webp"
     (cible / nom).write_bytes(webp)
-    return f"/medias/{SOUS_DOSSIER}/{nom}"
+    return f"{prefixe_public(dossier)}/{SOUS_DOSSIER}/{nom}"
 
 
 def adresse_empreinte(contenu: bytes) -> str:

@@ -7,6 +7,7 @@ const config = useRuntimeConfig()
 const { appeler } = useApiBoutique()
 const { verifie, autorise } = useEquipe()
 const { moi, estProprietaire } = useDroits()
+const { etat: simulation } = useSimulation()
 const { numero } = await useWhatsapp()
 const parDefaut = computed(() => String(config.public.whatsapp ?? ''))
 
@@ -69,7 +70,7 @@ async function enregistrer(valeur: string) {
         <ReseauxSociaux />
         <PrixDesLogos />
         <ArticlesDuKit />
-        <CatalogueEssai />
+        <CatalogueEssai v-if="!simulation" />
         <RappelJuridique />
       </template>
     </AccesEquipe>
