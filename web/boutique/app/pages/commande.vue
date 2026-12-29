@@ -32,6 +32,9 @@ const client = reactive({ nom: '', telephone: '' })
 const note = ref('')
 // Mode aperçu : un panier de produits d'essai ne part jamais (l'API le refuserait).
 const simulee = ref(false)
+// En mode aperçu, tout est simulé, même pour des articles en vente : rien ne part.
+const { actif: apercu } = useApercu()
+const simuler = computed(() => apercu.value || !!chiffrage.value?.essai)
 
 onMounted(() => {
   monte.value = true
@@ -40,7 +43,7 @@ onMounted(() => {
 })
 
 function valider() {
-  if (chiffrage.value?.essai) {
+  if (simuler.value) {
     simulee.value = true
     return
   }
@@ -118,6 +121,9 @@ function valider() {
           <div v-if="estimation.total !== null" class="total"><dt>Total indicatif</dt><dd>{{ formaterFcfa(estimation.total) }}</dd></div>
           <p class="aide">Hors ligne : le total exact, l'acompte éventuel et la date vous sont confirmés par SMS à l'envoi.</p>
         </dl>
+        <p v-if="chiffrage?.a_chiffrer" class="alerte alerte-info">
+          Un de vos articles n'a pas encore de prix. <NuxtLink to="/devis">Demandez-le d'abord</NuxtLink> : nous vous le donnons avant de commencer.
+        </p>
         <div v-if="erreur" class="alerte alerte-erreur" role="alert">{{ erreur }}</div>
         <div v-if="simulee" class="alerte alerte-succes" role="status">
           <p>
@@ -142,7 +148,7 @@ function valider() {
             </span>
           </label>
           <button type="submit" class="bouton bouton-large" :disabled="envoi || !peutEnvoyer">
-            {{ envoi ? 'Envoi…' : chiffrage?.essai ? 'Simuler la commande (essai)' : enLigne ? 'Confirmer la commande' : 'Commander dès le retour du réseau' }}
+            {{ envoi ? 'Envoi…' : simuler ? 'Simuler la commande (essai)' : enLigne ? 'Confirmer la commande' : 'Commander dès le retour du réseau' }}
           </button>
         </template>
       </aside>

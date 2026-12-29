@@ -14,6 +14,7 @@ const teinte = computed(() => props.produit.couleurs.find(c => c.hex)?.hex ?? TE
 const delai = computed(() => {
   const p = props.produit
   if (!p.vendable_en_ligne) return 'Par notre pharmacien partenaire'
+  if (p.prix_sur_demande) return `Personnalisé pour vous en ${p.delai_jours} jours environ`
   if (p.fabrique_sur_commande) return p.personnalisable ? `${seGrave(p.rayon_slug, p.slug) ? 'Gravé' : 'Brodé'} pour vous en ${p.delai_jours} jours` : `Fabriqué en ${p.delai_jours} jours`
   return `En stock, ou sous ${p.delai_jours} jours`
 })
@@ -31,6 +32,7 @@ const delai = computed(() => {
       <ChartePictogramme v-else :type="produit.rayon_slug" :taille="96" :teinte="produit.couleurs[0]?.hex" />
       <span class="badges">
         <span v-if="produit.est_essai" class="badge badge-essai" title="Visible par vous seul, en mode aperçu">Essai</span>
+        <span v-if="produit.a_publier" class="badge badge-essai" title="Visible par vous seul, en mode aperçu">À publier</span>
         <span v-if="produit.est_nouveau" class="badge">Nouveau</span>
         <span v-if="remise" class="badge badge-promo">−{{ remise }} %</span>
       </span>
@@ -43,7 +45,7 @@ const delai = computed(() => {
         <span>({{ produit.nombre_avis }}<span class="visuellement-cache"> avis</span>)</span>
       </p>
       <p class="prix">
-        <ChartePrix :montant="produit.prix_public" />
+        <ChartePrix :montant="produit.prix_public" :sur-demande="produit.prix_sur_demande ? PRIX_A_DONNER : undefined" />
         <s v-if="produit.prix_avant_promo" class="barre">{{ formaterFcfa(produit.prix_avant_promo) }}</s>
       </p>
       <p class="delai">{{ delai }}</p>
@@ -88,6 +90,8 @@ h3 { font-size: 1rem; font-weight: 650; margin: 0; line-height: 1.3; }
 .prix { margin: 0; display: flex; align-items: baseline; gap: 8px; font-weight: 750; }
 /* Plus précis que la règle propre au composant enfant : ne dépend pas de l'ordre des styles. */
 .prix .prix { font-weight: inherit; }
+/* Une phrase à la place du prix : elle passe à la ligne. */
+.prix :deep(.prix) { white-space: normal; }
 .barre { color: var(--texte-doux); font-weight: 400; font-size: 0.9rem; }
 .delai { margin: 0; color: var(--texte-doux); font-size: 0.85rem; }
 .note { margin: 0; display: flex; align-items: center; gap: 6px; color: var(--texte-doux); font-size: 0.85rem; }

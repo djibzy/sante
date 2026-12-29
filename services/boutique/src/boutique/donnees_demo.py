@@ -160,6 +160,18 @@ RAYONS: list[dict[str, Any]] = [
 ]
 
 
+# Papeterie vendue pour les documents dessinés dans l'outil (boutique.creations).
+MODELES_OUTIL: dict[str, list[str]] = {
+    "ordonnancier-a5": ["papeterie:ordonnance:generale"],
+    "registre-de-consultations": ["papeterie:registre:consultations"],
+    "registre-de-caisse": ["papeterie:registre:caisse"],
+    "carnet-bons-de-commande": ["papeterie:commande"],
+    "carnet-de-recus": ["papeterie:recu"],
+    "papier-a-en-tete": ["papeterie:entete"],
+    "cartes-de-visite": ["papeterie:visite"],
+}
+
+
 def _produit(
     slug: str, nom: str, rayon: str, resume: str, prix: int | None, pro: int | None, **autres: Any
 ) -> dict[str, Any]:
@@ -188,6 +200,7 @@ def _produit(
         "paliers": [],
         "en_tete": None,  # papeterie : « structure » ou « prescripteur »
         "feuillets": None,  # papeterie numérotée : numéros par pièce
+        "modeles_outil": MODELES_OUTIL.get(slug, []),
         **autres,
     }
 
@@ -508,6 +521,7 @@ async def charger(database_url: str | None = None) -> tuple[int, int]:
                 paliers=d["paliers"],
                 en_tete=d["en_tete"],
                 feuillets_numerotes=d["feuillets"],
+                modeles_outil=d["modeles_outil"],
             )
             produit.variantes = variantes(d)
             session.add(produit)

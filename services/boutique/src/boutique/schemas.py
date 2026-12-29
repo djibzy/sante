@@ -1,9 +1,10 @@
 from datetime import date
-from typing import Literal
+from typing import Annotated, Literal
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 
+from boutique.creations import MOTIF_MODELE
 from boutique.paliers import Palier
 from boutique.papeterie import TypeEnTete
 
@@ -145,6 +146,9 @@ class ProduitResume(BaseModel):
     est_essai: bool = Field(
         False, description="Produit d'essai, vu par le seul propriétaire en mode aperçu"
     )
+    a_publier: bool = Field(False, description="Pas encore public, vu en mode aperçu seulement")
+    prix_sur_demande: bool = Field(False, description="Sans prix : il se demande en devis")
+    modeles_outil: list[str] = Field([], description="Modèles des outils de création")
 
 
 class ProduitDetail(ProduitResume):
@@ -182,12 +186,22 @@ class Suggestions(BaseModel):
     total: int = Field(description="Produits trouvés en tout pour ce texte")
 
 
+class ArticleDeCreation(BaseModel):
+    """L'article qui vend un modèle des outils, ou pourquoi il n'y en a pas."""
+
+    produit: ProduitDetail | None
+    motif: str | None = None
+
+
 class PageProduits(BaseModel):
     elements: list[ProduitResume]
     total: int
     page: int
     par_page: int
     facettes: Facettes = Facettes()
+
+
+ModeleOutil = Annotated[str, StringConstraints(pattern=MOTIF_MODELE, max_length=60)]
 
 
 class CreationRayon(BaseModel):
@@ -247,6 +261,8 @@ class CreationProduit(BaseModel):
     paliers: list[Palier] = Field(default=[], description="Prix dégressifs selon la quantité")
     en_tete: TypeEnTete | None = Field(None, description="Papeterie : en-tête à saisir")
     feuillets_numerotes: int | None = Field(None, ge=1, le=10_000)
+    prix_sur_demande: bool = Field(False, description="Sans prix : il se demande en devis")
+    modeles_outil: list[ModeleOutil] = Field([], max_length=30)
     variantes: list[CreationVariante] = []
 
 
@@ -278,6 +294,11 @@ class ModificationProduit(BaseModel):
     paliers: list[Palier] | None = None
     en_tete: TypeEnTete | None = None
     feuillets_numerotes: int | None = Field(None, ge=1, le=10_000)
+    prix_sur_demande: bool | None = None
+    modeles_outil: list[ModeleOutil] | None = Field(None, max_length=30)
+    verifie_par: str | None = Field(
+        None, min_length=2, max_length=120, description="Qui a fait la vérification demandée"
+    )
     est_actif: bool | None = None
 
 
@@ -327,6 +348,11 @@ class ProduitGestion(BaseModel):
     feuillets_numerotes: int | None
     est_actif: bool
     est_essai: bool = False
+    a_publier: bool = False
+    a_verifier: str | None = Field(None, description="À vérifier avant de mettre en ligne")
+    verifie_par: str | None = None
+    prix_sur_demande: bool = False
+    modeles_outil: list[str] = []
     variantes: list[VarianteGestion]
     images: list[ImagePublique]
 

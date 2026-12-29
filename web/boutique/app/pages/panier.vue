@@ -10,6 +10,7 @@ const monte = ref(false)
 onMounted(() => { monte.value = true })
 
 // Les remarques du serveur (article retiré, taille à choisir…) suivent l'ordre des lignes.
+const aChiffrer = (index: number) => !!chiffrage.value?.lignes[index]?.a_chiffrer
 const remarque = (index: number) => chiffrage.value?.lignes[index]?.motif ?? null
 const montant = (index: number) => chiffrage.value?.lignes[index]?.montant
 const prixLogo = (index: number) => chiffrage.value?.lignes[index]?.prix_logo ?? null
@@ -42,14 +43,15 @@ const aLaDemande = (index: number) => !!chiffrage.value?.acompte && !!chiffrage.
     <VusRecemment v-if="monte && !lignes.length" />
     <div v-else class="colonnes">
       <ul class="lignes" aria-label="Articles du panier">
-        <li v-for="(ligne, index) in lignes" :key="`${ligne.produit_id}-${ligne.variante_id}-${ligne.personnalisation}-${ligne.fil}-${ligne.ecriture}-${ligne.logo}-${ligne.emplacement_logo}-${ligne.en_tete?.structure}-${ligne.en_tete?.numero_ordre}-${ligne.numero_debut}`" class="carte ligne">
+        <li v-for="(ligne, index) in lignes" :key="`${ligne.produit_id}-${ligne.variante_id}-${ligne.personnalisation}-${ligne.fil}-${ligne.ecriture}-${ligne.logo}-${ligne.emplacement_logo}-${ligne.en_tete?.structure}-${ligne.en_tete?.numero_ordre}-${ligne.numero_debut}-${index}`" class="carte ligne">
           <VisuelLigne :ligne="ligne" :chiffree="chiffrage?.lignes[index]" />
           <div class="infos">
             <NuxtLink :to="`/produits/${ligne.slug}`" class="nom">{{ ligne.nom }}</NuxtLink>
             <span v-if="ligne.variante" class="aide">{{ ligne.variante }}</span>
             <template v-if="ligne.personnalisation">
+              <span v-if="ligne.creation && !ligne.fil">Votre texte : {{ ligne.personnalisation }}</span>
               <EtiquetteBrodee
-                :texte="ligne.personnalisation" :tissu="chiffrage?.lignes[index]?.couleur_hex ?? ligne.couleur_hex"
+                v-else :texte="ligne.personnalisation" :tissu="chiffrage?.lignes[index]?.couleur_hex ?? ligne.couleur_hex"
                 :fil="ligne.fil" :ecriture="ligne.ecriture" :grave="estGrave(ligne)" class="nom-au-panier"
               />
               <span v-if="finition(ligne.fil, ligne.ecriture)" class="aide">{{ finition(ligne.fil, ligne.ecriture) }}</span>
@@ -57,9 +59,10 @@ const aLaDemande = (index: number) => !!chiffrage.value?.acompte && !!chiffrage.
             <EnTeteImprime :en-tete="ligne.en_tete" :debut="numeros(index)?.[0]" :fin="numeros(index)?.[1]" />
             <span v-if="ligne.logo" class="aide avec-logo">
               <img v-if="ligne.logo_vignette" :src="ligne.logo_vignette" alt="" width="28" height="28">
-              Votre logo : {{ libelleEmplacement(ligne.emplacement_logo) }}
-              ({{ prixLogo(index) !== null ? `+ ${formaterFcfa(prixLogo(index)!)} par pièce` : 'prix confirmé à l\'appel' }})
+              Votre logo : {{ ligne.creation ? 'comme sur votre dessin' : libelleEmplacement(ligne.emplacement_logo) }}
+              <template v-if="!aChiffrer(index)">({{ prixLogo(index) !== null ? `+ ${formaterFcfa(prixLogo(index)!)} par pièce` : 'prix confirmé à l\'appel' }})</template>
             </span>
+            <ResumeCreation :creation="ligne.creation" />
             <span v-if="remiseQuantite(index)" class="aide">Prix dégressif : −{{ remiseQuantite(index) }} % sur la quantité</span>
             <span v-if="aLaDemande(index)" class="aide">Fait à la demande : compte dans l'acompte</span>
             <span v-if="remarque(index)" class="alerte alerte-erreur remarque">{{ remarque(index) }}</span>
@@ -69,7 +72,7 @@ const aLaDemande = (index: number) => !!chiffrage.value?.acompte && !!chiffrage.
             <span aria-live="polite">{{ ligne.quantite }}</span>
             <button type="button" class="bouton bouton-secondaire" aria-label="Ajouter un" @click="changerQuantite(index, ligne.quantite + 1)">+</button>
           </div>
-          <strong class="montant">{{ montant(index) !== undefined ? formaterFcfa(montant(index)!) : '…' }}</strong>
+          <strong class="montant">{{ aChiffrer(index) ? 'À donner' : montant(index) !== undefined ? formaterFcfa(montant(index)!) : '…' }}</strong>
           <button type="button" class="bouton bouton-discret retirer" @click="changerQuantite(index, 0)">Retirer</button>
         </li>
       </ul>
@@ -84,20 +87,24 @@ const aLaDemande = (index: number) => !!chiffrage.value?.acompte && !!chiffrage.
         <RecapitulatifPrix :chiffrage="chiffrage" :en-cours="enCours" :zone="zone" />
         <CodePromo :chiffrage="chiffrage" />
         <CarteAUtiliser :chiffrage="chiffrage" />
+        <template v-if="chiffrage?.a_chiffrer">
+          <p class="alerte alerte-info">Le prix de vos articles personnalisés vous est donné avant de commencer. Demandez-le : vous acceptez ensuite, ou non.</p>
+          <NuxtLink v-if="chiffrage.devis_possible" to="/devis" class="bouton bouton-large">Demander le prix</NuxtLink>
+        </template>
         <NuxtLink
-          to="/commande" class="bouton bouton-large"
+          v-else to="/commande" class="bouton bouton-large"
           :class="{ desactive: !chiffrage?.commandable }"
           :aria-disabled="!chiffrage?.commandable"
           @click="(e: MouseEvent) => { if (!chiffrage?.commandable) e.preventDefault() }"
         >
           Commander
         </NuxtLink>
-        <p v-if="chiffrage && !chiffrage.commandable" class="aide">Retirez ou corrigez les articles signalés pour commander.</p>
+        <p v-if="chiffrage && !(chiffrage.devis_possible ?? chiffrage.commandable)" class="aide">Retirez ou corrigez les articles signalés pour commander.</p>
         <p v-if="chiffrage?.essai" class="alerte alerte-info">
           Panier d'essai (mode aperçu) : vous pouvez aller jusqu'au bout de la commande, elle sera
           simulée. Rien n'est enregistré ni envoyé.
         </p>
-        <NuxtLink to="/devis" class="bouton bouton-secondaire bouton-large">Devis pour une structure</NuxtLink>
+        <NuxtLink v-if="!chiffrage?.a_chiffrer" to="/devis" class="bouton bouton-secondaire bouton-large">Devis pour une structure</NuxtLink>
       </aside>
     </div>
   </section>

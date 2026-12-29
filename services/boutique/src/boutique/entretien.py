@@ -147,7 +147,9 @@ async def anonymiser(session: AsyncSession, commandes: list[UUID]) -> list[str]:
     await session.execute(
         update(LigneCommande)
         .where(LigneCommande.commande_id.in_(commandes))
-        .values(personnalisation=None, logo=None, emplacement_logo=None, en_tete=None)
+        .values(
+            personnalisation=None, logo=None, emplacement_logo=None, en_tete=None, creation=None
+        )
     )
     await session.execute(
         update(OrdreFabrication)

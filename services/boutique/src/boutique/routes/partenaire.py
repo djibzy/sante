@@ -21,6 +21,7 @@ from boutique.commandes import acces
 from boutique.commandes.cycle import FINIES, LIBELLES, Statut
 from boutique.commandes.epreuve import reponse_epreuve
 from boutique.config import ROLE_PARTENAIRE, ParametresBoutique
+from boutique.creations import Creation
 from boutique.models import Commande, MembreEquipe, OrdreFabrication
 from boutique.papeterie import EnTete
 from boutique.routes import atelier
@@ -44,6 +45,7 @@ class LignePartenaire(BaseModel):
     en_tete: EnTete | None = None
     numero_debut: int | None = None
     numero_fin: int | None = None
+    creation: Creation | None = None  # le dessin à reproduire
 
 
 class CommandePartenaire(BaseModel):
@@ -121,6 +123,7 @@ async def mes_commandes(
                     en_tete=EnTete.model_validate(ligne.en_tete) if ligne.en_tete else None,
                     numero_debut=ligne.numero_debut,
                     numero_fin=ligne.numero_fin,
+                    creation=Creation.model_validate(ligne.creation) if ligne.creation else None,
                 )
                 for ligne in c.lignes
             ],

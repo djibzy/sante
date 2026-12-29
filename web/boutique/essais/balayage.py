@@ -201,7 +201,7 @@ PAPETERIE = "/outils/papeterie/index.html"
 MOCKUPS = "/outils/mockups/index.html"
 LIENS_OUTILS = {
     "/univers/papeterie": PAPETERIE,
-    "/produits/ordonnancier-a5": f"{PAPETERIE}?doc=ordonnance",
+    "/produits/ordonnancier-a5": f"{PAPETERIE}?doc=ordonnance&type=generale",
     "/services": PAPETERIE,
     "/broderie": MOCKUPS,
     "/tenues-medicales": MOCKUPS,
@@ -231,10 +231,10 @@ def outils_de_creation(navigateur: Browser, noter: Callable[[str], None]) -> lis
     for chemin, vers in LIENS_OUTILS.items():
         page.goto(f"{ADRESSE}{chemin}", wait_until="networkidle")
         liens = page.locator(f'main a[href="{vers}"]').count()
-        if bool(liens) != OUTILS_OUVERTS:
-            erreurs.append(
-                f"{chemin} : {liens} lien(s) vers {vers}, outils ouverts={OUTILS_OUVERTS}"
-            )
+        # La fiche d'un article lié à un modèle montre toujours son outil.
+        attendu = OUTILS_OUVERTS or "?doc=" in vers
+        if bool(liens) != attendu:
+            erreurs.append(f"{chemin} : {liens} lien(s) vers {vers}, attendu : {attendu}")
 
     # Un onglet neuf : en quittant une page du site, l'autre envoie sa mesure de visite à l'API.
     page = contexte.new_page()

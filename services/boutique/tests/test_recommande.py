@@ -52,6 +52,7 @@ async def test_les_articles_reviennent_au_panier(client: AsyncClient) -> None:
             "rayon_slug": blouse["rayon_slug"],
             "prix_indicatif": 12_500,
             "en_tete": None,
+            "creation": None,
             "numero_debut": None,
         },
         {
@@ -66,6 +67,7 @@ async def test_les_articles_reviennent_au_panier(client: AsyncClient) -> None:
             "variante": None,
             "rayon_slug": kit["rayon_slug"],
             "prix_indicatif": 7_500,
+            "creation": None,
             "en_tete": None,
             "numero_debut": None,
         },

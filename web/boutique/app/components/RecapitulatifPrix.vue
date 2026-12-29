@@ -23,7 +23,8 @@ const reste = computed(() => Math.max(0, (props.chiffrage?.total ?? 0) - carte.v
       <span class="jauge" aria-hidden="true"><span :style="{ width: `${Math.min(100, Math.round(100 * (1 - chiffrage.manque_livraison_offerte / chiffrage.livraison_offerte_des)))}%` }" /></span>
     </div>
     <dl class="montants">
-      <div><dt>Articles</dt><dd>{{ formaterFcfa(chiffrage.sous_total) }}</dd></div>
+      <div><dt>Articles</dt><dd>{{ chiffrage.a_chiffrer && !chiffrage.sous_total ? 'À donner' : formaterFcfa(chiffrage.sous_total) }}</dd></div>
+      <div v-if="chiffrage.a_chiffrer && chiffrage.sous_total"><dt>Articles sans prix</dt><dd>À donner</dd></div>
       <div>
         <dt>Livraison</dt>
         <dd>{{ chiffrage.frais_livraison ? formaterFcfa(chiffrage.frais_livraison) : chiffrage.livraison_offerte ? 'Offerte' : 'Gratuit' }}</dd>
@@ -31,14 +32,14 @@ const reste = computed(() => Math.max(0, (props.chiffrage?.total ?? 0) - carte.v
       <div v-if="chiffrage.remise" class="remise">
         <dt>Réduction {{ chiffrage.code_promo }}</dt><dd>− {{ formaterFcfa(chiffrage.remise) }}</dd>
       </div>
-      <div class="total">
+      <div v-if="!chiffrage.a_chiffrer" class="total">
         <dt>{{ chiffrage.acompte || carte ? 'Total' : `Total à payer ${quand}` }}</dt><dd>{{ formaterFcfa(chiffrage.total) }}</dd>
       </div>
       <div v-if="carte" class="remise"><dt>Payé par la carte cadeau</dt><dd>− {{ formaterFcfa(carte) }}</dd></div>
-      <div v-if="acompte" class="acompte">
+      <div v-if="acompte && !chiffrage.a_chiffrer" class="acompte">
         <dt>Acompte à la confirmation <small>non remboursable</small></dt><dd>{{ formaterFcfa(acompte) }}</dd>
       </div>
-      <div v-if="chiffrage.acompte || carte"><dt>Reste {{ quand }}</dt><dd>{{ formaterFcfa(reste) }}</dd></div>
+      <div v-if="(chiffrage.acompte || carte) && !chiffrage.a_chiffrer"><dt>Reste {{ quand }}</dt><dd>{{ formaterFcfa(reste) }}</dd></div>
     </dl>
     <p class="aide">
       {{ livraison.mode === 'livraison' ? 'Livraison prévue vers le' : 'Prêt à retirer vers le' }}

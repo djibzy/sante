@@ -468,7 +468,12 @@ class _Article:
         prix: int | None = donne
         if prix is None and prevu.existant is not None:
             prix = prevu.existant.prix_public
-        if prix is None and not any(ligne.valeurs.get("prix") for ligne in self.lignes):
+        sur_demande = prevu.existant is not None and prevu.existant.prix_sur_demande
+        if (
+            prix is None
+            and not sur_demande
+            and not any(ligne.valeurs.get("prix") for ligne in self.lignes)
+        ):
             prevu.erreurs.append(f"Ligne {prevu.lignes[0]} : il manque le prix")
         cout = prevu.champs.get("prix_revient")
         if cout is not None and prix is not None and cout >= prix:
@@ -613,6 +618,10 @@ class _Article:
                 prevu.changements.append(f"Prix de {nom} : {nouveau}")
         if prevu.stock or any(v.stock for v in prevu.variantes):
             prevu.changements.append("Stock de départ")
+        if produit.a_verifier and prevu.champs.get("est_actif"):
+            prevu.erreurs.append(
+                f"Ligne {prevu.lignes[0]} : avant de le mettre en ligne, {produit.a_verifier}"
+            )
         if not produit.est_actif and "est_actif" not in prevu.champs:
             prevu.alertes.append("Cet article est retiré de la vente : écrivez oui dans En ligne")
 

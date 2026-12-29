@@ -8,6 +8,7 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator
 from boutique.broderie import Ecriture, Fil
 from boutique.commandes.cadeau import CadeauDemande, CadeauVue
 from boutique.commandes.cycle import ModeLivraison, ModePaiement, Moyen, Statut
+from boutique.creations import Creation
 from boutique.logos import MOTIF_JETON, Emplacement
 from boutique.papeterie import NUMERO_MAX, EnTete
 
@@ -66,6 +67,8 @@ class LigneDemandee(BaseModel):
     numero_debut: int | None = Field(
         None, ge=1, le=NUMERO_MAX, description="Papeterie numérotée : premier numéro voulu"
     )
+    creation: Creation | None = Field(None, description="Dessin fait dans un outil du site")
+    sur_devis: bool = Field(False, description="Hors du catalogue : l'équipe donne le prix")
 
 
 class Livraison(BaseModel):
@@ -112,6 +115,8 @@ class LigneChiffree(BaseModel):
     commandable: bool
     motif: str | None
     essai: bool = Field(False, description="Produit d'essai (mode aperçu du propriétaire)")
+    creation: Creation | None = None
+    a_chiffrer: bool = Field(False, description="Prix donné avant de commencer : devis seulement")
 
 
 class Chiffrage(BaseModel):
@@ -135,6 +140,8 @@ class Chiffrage(BaseModel):
     carte_refusee: str | None = Field(None, description="Pourquoi la carte saisie ne paie pas")
     acompte: int = Field(description="À régler une fois la commande confirmée (non remboursable)")
     date_estimee: date
+    devis_possible: bool = Field(True, description="Tout peut partir en demande de devis")
+    a_chiffrer: bool = Field(False, description="Un article au moins n'a pas encore de prix")
     commandable: bool
     essai: bool = Field(
         False,
@@ -196,6 +203,8 @@ class LigneVue(BaseModel):
     en_tete: EnTete | None = Field(None, description="Papeterie : en-tête imprimé")
     numero_debut: int | None = None
     numero_fin: int | None = None
+    creation: Creation | None = Field(None, description="Dessin fait dans un outil du site")
+    a_chiffrer: bool = Field(False, description="L'équipe doit encore donner son prix")
 
 
 class EvenementVue(BaseModel):
@@ -479,6 +488,7 @@ class LigneARecommander(BaseModel):
     variante: str | None
     rayon_slug: str
     prix_indicatif: int | None
+    creation: Creation | None = None
     en_tete: EnTete | None = Field(None, description="Papeterie : le même en-tête")
     numero_debut: int | None = Field(None, description="Papeterie : à la suite de la dernière")
 
@@ -522,6 +532,9 @@ class LigneDevis(BaseModel):
         None, description="Papeterie ; vide : celui de la commande pour ce produit, s'il y en a un"
     )
     numero_debut: int | None = Field(None, ge=1, le=NUMERO_MAX)
+    ligne_id: UUID | None = Field(
+        None, description="Ligne actuelle de la commande : sa création est gardée"
+    )
 
 
 class ModificationArticles(BaseModel):

@@ -14,9 +14,9 @@ async function sortir() {
   <div v-if="actif" class="bandeau-apercu" role="status">
     <div class="conteneur contenu">
       <p>
-        <strong>Mode aperçu</strong> : vous voyez aussi les produits d'essai (étiquette « Essai »),
-        visibles par vous seul. Le public voit la boutique habituelle. Une commande d'essai est
-        simulée : rien n'est enregistré ni envoyé à l'atelier.
+        <strong>Mode aperçu</strong> : vous voyez aussi les articles « À publier » et « Essai »,
+        visibles par vous seul. Le public voit la boutique habituelle. Vos commandes et vos devis
+        ne partent pas : rien n'est enregistré, envoyé ni compté dans les ventes.
       </p>
       <span class="actions">
         <NuxtLink to="/gestion/reglages#apercu">Réglages</NuxtLink>

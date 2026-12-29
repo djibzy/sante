@@ -85,6 +85,9 @@ def vers_resume(produit: Produit) -> ProduitResume:
         else None,
         nombre_avis=produit.nombre_avis,
         est_essai=produit.est_essai,
+        a_publier=produit.a_publier and not produit.est_actif,
+        prix_sur_demande=produit.vendable_en_ligne and produit.prix_public is None,
+        modeles_outil=produit.modeles_outil,
     )
 
 
