@@ -26,6 +26,8 @@ export default defineNuxtConfig({
       whatsapp: '',
     },
   },
+  // Le fond de carte change une ou deux fois par an.
+  routeRules: { '/carte/**': { headers: { 'cache-control': 'public, max-age=604800' } } },
   app: {
     head: {
       htmlAttrs: { lang: 'fr' },

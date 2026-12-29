@@ -117,6 +117,8 @@ async def test_pas_de_doublon(client: AsyncClient) -> None:
         {"horaires": [{"ouvre": "08:00", "ferme": "08:00"}, *[None] * 6]},
         {"horaires": [{"ouvre": "8h", "ferme": "16:00"}, *[None] * 6]},
         {"latitude": 12.6},
+        {"latitude": -8.0, "longitude": 12.6},  # inversées
+        {"latitude": 14.49, "longitude": -4.19},  # Mopti
         {"note": 5},
     ],
 )

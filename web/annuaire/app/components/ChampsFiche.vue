@@ -26,13 +26,36 @@ function commeLundi() {
 }
 
 const position = ref('')
+const lieu = computed({
+  get: () => lieuDe(fiche.value),
+  set: (l) => {
+    fiche.value.latitude = l?.latitude ?? null
+    fiche.value.longitude = l?.longitude ?? null
+    position.value = ''
+  },
+})
+const carte = ref(false)
+const colle = ref('')
+function lireColle() {
+  if (!colle.value.trim()) return
+  const lu = lirePosition(colle.value)
+  if (typeof lu === 'string') {
+    position.value = lu
+    return
+  }
+  lieu.value = lu
+  colle.value = ''
+  carte.value = true // on voit tout de suite si c'est le bon endroit
+}
 function prendrePosition() {
   position.value = 'Recherche de la position…'
   navigator.geolocation.getCurrentPosition(
     ({ coords }) => {
-      // Cinq décimales : à un mètre près, bien assez pour une porte d'entrée.
-      fiche.value.latitude = Number(coords.latitude.toFixed(5))
-      fiche.value.longitude = Number(coords.longitude.toFixed(5))
+      if (!dansBamako(coords)) {
+        position.value = 'Vous n\'êtes pas à Bamako : placez le centre sur la carte.'
+        return
+      }
+      lieu.value = { latitude: arrondir(coords.latitude), longitude: arrondir(coords.longitude) }
       position.value = `Position prise, à ${Math.round(coords.accuracy)} m près.`
     },
     () => { position.value = 'Le téléphone n\'a pas donné sa position. Autorisez-la, puis réessayez.' },
@@ -80,9 +103,18 @@ function prendrePosition() {
       <div class="champ"><label for="repere">Repère pour trouver</label><input id="repere" v-model="fiche.repere" maxlength="240" placeholder="Face à la mairie, portail vert"></div>
       <div class="boutons">
         <button type="button" class="bouton bouton-secondaire" @click="prendrePosition">Je suis devant : prendre la position</button>
-        <button v-if="fiche.latitude !== null" type="button" class="bouton bouton-discret" @click="fiche.latitude = fiche.longitude = null; position = ''">Effacer la position</button>
+        <button type="button" class="bouton bouton-secondaire" :aria-expanded="carte" @click="carte = !carte">{{ carte ? 'Fermer la carte' : 'Placer sur la carte' }}</button>
+        <button v-if="lieu" type="button" class="bouton bouton-discret" @click="lieu = null">Effacer la position</button>
       </div>
-      <p class="aide" role="status">{{ position || (fiche.latitude === null ? 'Sans position, la fiche ne propose pas d\'itinéraire.' : `Position : ${fiche.latitude}, ${fiche.longitude}`) }}</p>
+      <template v-if="carte">
+        <p class="aide">Touchez la porte du centre. Le repère se déplace aussi avec le doigt.</p>
+        <LazyCarteBamako v-model:lieu="lieu" placer />
+      </template>
+      <div class="champ colle">
+        <label for="colle">Ou coller un lien Google Maps, ou ses deux nombres</label>
+        <input id="colle" v-model="colle" autocomplete="off" placeholder="12.6392, -8.0029" @change="lireColle" @keydown.enter.prevent="lireColle">
+      </div>
+      <p class="aide" role="status">{{ position || (fiche.latitude === null ? 'Sans position, le centre n\'est pas sur la carte et n\'a pas d\'itinéraire.' : `Position : ${fiche.latitude}, ${fiche.longitude}`) }}</p>
       <label v-if="confirmes" class="confirme"><input v-model="confirmes" type="checkbox" value="lieu"> Lieu confirmé</label>
     </fieldset>
     <fieldset>
@@ -122,6 +154,7 @@ fieldset { min-width: 0; margin: 0; padding: 14px 0 18px; border: 0; border-top:
 legend { float: left; width: 100%; padding: 0; margin-bottom: 8px; font-family: var(--police-titres); font-size: 1.15rem; }
 legend + * { clear: both; }
 .grille-champs { margin-top: 0; }
+.colle { margin-top: 14px; }
 .case { margin: 6px 0; }
 .jour { display: grid; grid-template-columns: 8em minmax(0, 1fr); align-items: center; min-height: 48px; }
 .heures { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }

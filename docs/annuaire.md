@@ -42,6 +42,23 @@ l'équipe montre ce compte.
 - Une pause de midi et les jours fériés comptent dans « ouvert maintenant ». Les fêtes à date fixe sont
   dans `annuaire/feries.py` ; celles qui changent se saisissent dans « Fêtes et voix ».
 
+## La carte et l'itinéraire
+
+- **Carte** (`/?vue=carte`) : le même résultat que la liste, avec les mêmes filtres. Des centres trop
+  proches se regroupent sous un nombre ; toucher un repère montre le centre, « Itinéraire » et « Appeler ».
+- **Itinéraire**, dans la liste, sur la carte et sur la fiche : un lien vers Google Maps, qui s'ouvre
+  dans l'application si elle est installée. Ni clé, ni compte, ni frais. Seule la place du centre est
+  dans le lien ; c'est Maps, chez la personne, qui connaît son départ.
+- **Le fond de carte est chez nous** (`web/annuaire/public/carte`, 1,5 Mo pour Bamako) : aucun autre
+  serveur ne sait quel endroit est regardé. Le parcours de contrôle échoue si une page demande quelque
+  chose ailleurs. Il se refait une ou deux fois par an avec `web/annuaire/outils/carte.py`. Les rues
+  viennent d'OpenStreetMap (licence ODbL) : la mention « © OpenStreetMap » reste sur la carte.
+- **Placer un centre**, trois façons pour l'équipe : « Je suis devant », toucher la carte, ou coller un
+  lien Google Maps. Une position hors de Bamako est refusée, comme deux nombres inversés dans un fichier.
+- Un centre sans position reste dans la liste, et l'équipe lit « pas encore sur la carte ».
+- Une autre ville : élargir l'emprise dans `referentiel.py`, `utils/carte.ts` et `outils/carte.py`,
+  puis refaire le fond.
+
 ## Quand l'annuaire s'ouvre partout
 
 L'accueil, le bot et le bas des sites montrent « Trouver un soin » quand **chaque commune a au moins

@@ -58,7 +58,7 @@ export function etatFiche(c: CentreEquipe): string {
   if (c.signalements.length) return `Erreur signalée : ${c.signalements.map(m => MOTIFS[m] ?? m).join(', ').toLowerCase()}`
   const essais = c.essais ? `, sans réponse ${c.essais} fois` : ''
   if (!c.verifie_le) return `Jamais vérifiée${essais}`
-  return `Vérifiée le ${formaterDate(c.verifie_le)}${c.a_confirmer ? ', à refaire' : ''}${essais}`
+  return `Vérifiée le ${formaterDate(c.verifie_le)}${c.a_confirmer ? ', à refaire' : ''}${c.latitude === null ? ', pas encore sur la carte' : ''}${essais}`
 }
 
 /** Ce que le navigateur ne contrôle pas lui-même ; vide si tout va bien. */

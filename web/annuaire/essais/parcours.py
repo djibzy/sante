@@ -1,6 +1,6 @@
 """Parcours de contrôle de l'annuaire, dans un vrai navigateur : la gestion donne le rôle à une
 vérificatrice, qui ajoute un centre fictif, le vérifie et le met en ligne ; une personne le trouve
-par besoin, par la nuit et près d'elle, ouvre sa fiche et signale une erreur ; la fiche revient en tête de la file ; la gestion
+par besoin, par la nuit, près d'elle et sur la carte, ouvre sa fiche et signale une erreur ; la fiche revient en tête de la file ; la gestion
 la retire. Chaque écran passe les règles WCAG 2.1 A et AA d'axe-core (défauts graves et critiques),
 n'écrit aucune erreur dans la console et tient sur un téléphone.
 
@@ -17,6 +17,7 @@ import random
 import re
 import sys
 from pathlib import Path
+from urllib.parse import urlsplit
 
 from playwright.sync_api import Browser, Page, expect, sync_playwright
 
@@ -37,6 +38,7 @@ class Controle:
         self.erreurs: list[str] = []
         self.etape = ""
         self.rang = 0
+        self.ailleurs: set[str] = set()  # ce qu'une page demande à un autre serveur que les nôtres
 
     def page(self, largeur: int = 390) -> Page:
         contexte = self.navigateur.new_context(
@@ -44,8 +46,14 @@ class Controle:
         )
         contexte.on("console", lambda m: self.noter(m.text) if m.type == "error" else None)
         page = contexte.new_page()
+        page.on("request", lambda q: self.suivre(q.url))
         page.on("pageerror", lambda e: self.noter(f"exception : {e}"))
         return page
+
+    def suivre(self, adresse: str) -> None:
+        hote = urlsplit(adresse).hostname
+        if hote and hote != urlsplit(ADRESSE).hostname:
+            self.ailleurs.add(hote)
 
     def noter(self, texte: str) -> None:
         if not any(i in texte for i in IGNORES):
@@ -159,6 +167,28 @@ def parcours(controle: Controle) -> None:
     controle.etape = "verification"
     equipe.get_by_role("button", name="Pas de réponse").click()
     expect(equipe.get_by_text("sans réponse 1 fois")).to_be_visible()
+    # Sa place : un lien illisible, une ville trop loin, puis le bon lien, puis un doigt sur la carte.
+    lien = equipe.get_by_label("Ou coller un lien Google Maps")
+    for faux, reponse in (
+        ("https://maps.app.goo.gl/abc", "Ce lien court"),
+        ("14.4900, -4.1900", "pas à Bamako"),
+        ("face à la mairie", "Position illisible"),
+    ):
+        lien.fill(faux)
+        lien.press("Enter")
+        expect(equipe.get_by_text(reponse)).to_be_visible()
+    lien.fill(
+        "https://www.google.com/maps/place/X/@12.60,-8.05,17z/data=!3m1!4b1!3d12.6392!4d-8.0029"
+    )
+    lien.press("Enter")
+    expect(equipe.get_by_text("Position : 12.6392, -8.0029")).to_be_visible()
+    expect(equipe.locator(".carte-bamako canvas").first).to_be_visible()
+    equipe.locator(".carte-bamako .cadre").click(position={"x": 120, "y": 200})
+    expect(equipe.get_by_text("Position : 12.6392, -8.0029")).to_have_count(0)
+    controle.verifier(equipe, "equipe-placer")
+    lien.fill("12.6392, -8.0029")
+    lien.press("Enter")
+    expect(equipe.get_by_text("Position : 12.6392, -8.0029")).to_be_visible()
     for point in ("Nom", "Type", "Téléphone", "Lieu", "Horaires", "Services"):
         equipe.get_by_role("checkbox", name=f"{point} confirmé").check()
     controle.verifier(equipe, "equipe-verifier")
@@ -195,13 +225,37 @@ def parcours(controle: Controle) -> None:
     expect(public.get_by_role("link", name=nom, exact=True)).to_be_visible()
     controle.verifier(public, "pres-de-moi")
 
+    controle.etape = "carte"
+    itineraire = "https://www.google.com/maps/dir/?api=1&destination=12.6392,-8.0029"
+    expect(public.get_by_role("link", name=f"Itinéraire, {nom}")).to_have_attribute(
+        "href", itineraire
+    )
+    with public.expect_response(lambda r: "/carte/" in r.url and r.ok):
+        public.get_by_role("button", name="Carte", exact=True).click()
+    public.wait_for_url(re.compile("vue=carte"))
+    public.locator(".carte-bamako .cadre").get_by_role("button", name=nom).click()
+    choisi = public.locator(".choisis")
+    expect(choisi.get_by_role("link", name=nom)).to_be_visible()
+    expect(choisi.get_by_role("link", name="Itinéraire")).to_have_attribute("href", itineraire)
+    controle.verifier(public, "carte")
+    aller(ordinateur, "/?vue=carte")
+    expect(ordinateur.locator(".carte-bamako canvas").first).to_be_visible()
+    controle.verifier(ordinateur, "carte-ordinateur")
+    choisi.get_by_role("button", name="Fermer").click()
+    public.get_by_role("button", name="Carte", exact=True).click()
+    expect(public.locator(".carte-bamako .cadre")).to_have_count(0)
+
     controle.etape = "fiche"
     public.get_by_role("link", name=nom, exact=True).click()
     public.wait_for_url("**/centre/**")
     expect(public.get_by_role("link", name="Appeler 20 22 00 01")).to_have_attribute(
         "href", "tel:+22320220001"
     )
-    expect(public.get_by_role("link", name="Itinéraire")).to_have_count(0)  # aucune position prise
+    expect(public.get_by_role("link", name="Itinéraire")).to_have_attribute("href", itineraire)
+    expect(public.get_by_role("link", name="Y aller avec Maps")).to_have_attribute(
+        "href", itineraire
+    )
+    expect(public.locator(".carte-bamako canvas").first).to_be_visible()
     public.get_by_text("Une information est fausse").click()
     controle.verifier(public, "fiche")
     aller(ordinateur, public.url.removeprefix(ADRESSE))
@@ -246,6 +300,9 @@ def parcours(controle: Controle) -> None:
     aller(gestion, "/equipe/centres")
     controle.verifier(gestion, "equipe-toutes-les-fiches")
     reponse = public.request.get(public.url)
+    # Le fond de carte et tout le reste viennent de nos serveurs : personne d'autre n'apprend rien.
+    if controle.ailleurs:
+        controle.noter(f"demandes à d'autres serveurs : {sorted(controle.ailleurs)}")
     if reponse.status != 404:
         controle.noter(f"la fiche retirée répond encore {reponse.status}")
 

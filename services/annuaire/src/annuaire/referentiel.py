@@ -28,6 +28,10 @@ COMMUNES = {
     "commune-6": "Commune VI",
 }
 
+# Sud, ouest, nord, est : où un centre peut être placé. Le fond de carte couvre la même emprise
+# (web/annuaire/app/utils/carte.ts et outils/carte.py).
+EMPRISE = (12.48, -8.15, 12.78, -7.83)
+
 
 class Service(NamedTuple):
     nom: str
