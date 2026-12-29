@@ -240,6 +240,26 @@ async def test_article_pharmaceutique_jamais_avec_un_prix(client: AsyncClient) -
     assert (await apercu(client, encore))["articles"][0]["action"] == "erreur"
 
 
+async def test_cout_de_la_piece_garde_pour_l_equipe(client: AsyncClient) -> None:
+    entetes = ["Nom", "Rayon", "Prix", "Coût"]
+    contenu = excel(
+        [["Tunique Aïcha", RAYON, 15000, "9 000"], ["Tunique Oumou", RAYON, 5000, 6000]],
+        entetes=entetes,
+    )
+    aicha, oumou = (await apercu(client, contenu))["articles"]
+    assert aicha["alertes"] == [] and "à vérifier" in oumou["alertes"][0]
+    await importer(client, contenu)
+    assert (await gestion(client, "Aïcha"))["prix_revient"] == 9000
+    assert "9000" not in (await client.get("/api/v1/produits/tunique-aicha")).text
+    # Une case vide garde le coût ; un autre coût se voit dans l'aperçu.
+    vide = excel([["Tunique Aïcha", None, 15000, None]], entetes=entetes)
+    assert (await apercu(client, vide))["articles"][0]["action"] == "inchange"
+    change = excel([["Tunique Aïcha", None, None, 9500]], entetes=entetes)
+    assert (await apercu(client, change))["articles"][0]["changements"] == [
+        "Coût : 9 000 FCFA → 9 500 FCFA"
+    ]
+
+
 async def test_csv_d_un_excel_francais(client: AsyncClient) -> None:
     texte = (
         "Nom;Rayon;Prix;En ligne;Métiers;Genre\r\n"
