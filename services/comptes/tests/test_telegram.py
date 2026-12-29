@@ -107,6 +107,7 @@ async def test_sans_bot_regle(client: AsyncClient) -> None:
         "bot": None,
         "relie": False,
         "nom_telegram": None,
+        "telephone": None,
         "relie_le": None,
         "sms": False,
     }

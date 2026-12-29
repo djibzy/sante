@@ -265,6 +265,8 @@ jobs:
         run: uv run --with playwright==1.49.1 python web/formation/essais/complements.py
       - name: Un staff de bout en bout (groupes, candidature, séance conduite par le bot, note)
         run: uv run --with playwright==1.49.1 python web/formation/essais/staffs.py
+      - name: Un compte créé puis retrouvé par Telegram (site, mini-app, deux numéros)
+        run: uv run --with playwright==1.49.1 python web/formation/essais/compte_telegram.py
       - name: Professionnels de bout en bout (diplôme, vérification, annonces, canal)
         run: uv run --with playwright==1.49.1 python web/professionnels/essais/parcours.py
       - name: Marché de bout en bout (boutique, produits, Bibou, commande, préparation)

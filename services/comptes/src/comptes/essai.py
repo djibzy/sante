@@ -44,6 +44,15 @@ class PlusDeNumero(Exception):
     """Tous les numéros réservés aux comptes de test sont pris."""
 
 
+async def est_un_essai(session: AsyncSession, utilisateur_id: UUID) -> bool:
+    return (
+        await session.scalar(
+            select(CompteEssai.id).where(CompteEssai.utilisateur_id == utilisateur_id)
+        )
+        is not None
+    )
+
+
 async def situation(session: AsyncSession, chat_id: int) -> tuple[Utilisateur, str | None] | None:
     """Le propriétaire qui parle dans cette conversation, et le mode où il se trouve (`None` : son
     propre compte). Rien si la personne n'est pas, à cet instant, un administrateur actif."""

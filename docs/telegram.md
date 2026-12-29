@@ -99,6 +99,25 @@ donne un nouveau code. Relancez `sudo bash infra/installer.sh --telegram` avec c
 - « Écrire à l'équipe (WhatsApp) » paraît quand `WHATSAPP` est réglé dans `infra/.env`.
 - La page d'accueil montre les mêmes boutons ; un test compare les deux listes.
 
+### Créer son compte, ou retrouver son mot de passe, par Telegram
+
+- Code : `comptes/acces.py`, `comptes/routes/acces.py` (`/api/v1/auth/telegram/acces`), table
+  `acces_telegram` (migration 0012). Écran : `web/charte/app/components/CharteAccesTelegram.vue`, dans
+  l'inscription et le mot de passe oublié de chaque site. Essai : `web/formation/essais/compte_telegram.py`.
+- La personne écrit son numéro Telegram sur le site, ouvre le bot par le lien, partage son numéro,
+  reçoit un code à 6 chiffres, puis choisit son mot de passe sur le site. Un compte neuf est créé avec
+  un numéro confirmé et ce Telegram relié ; un compte existant change de mot de passe.
+- **Un bot ne peut pas écrire le premier.** La première fois passe donc par le lien. Ensuite, le code
+  d'un compte relié part tout de suite. L'envoi à n'importe quel numéro existe chez Telegram (Telegram
+  Gateway), mais chaque code y est payant : il n'est pas utilisé.
+- Dans une mini-app, le bot écrit directement dans la conversation. La mini-app rouverte retrouve la
+  demande (`/reprise`).
+- **Deux numéros, un compte.** Le numéro du Telegram, une fois partagé, est gardé sur la liaison et
+  ouvre le compte comme le numéro du compte : connexion, mot de passe oublié. Délier Telegram le retire.
+- Refusé : un compte de l'équipe qui n'est pas relié à ce Telegram, et un compte relié à un autre
+  Telegram. Le second code reste demandé s'il est actif.
+- Limites : 10 demandes par heure et par numéro, 3 codes par demande, 5 essais par code, 15 minutes.
+
 ### Confirmer un numéro par Telegram
 
 « Mon compte » → « Confirmer ce numéro » ouvre le bot, qui demande « Partager mon numéro ». Telegram

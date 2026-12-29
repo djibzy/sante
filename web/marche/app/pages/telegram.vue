@@ -6,6 +6,7 @@ useSeoMeta({ title: 'Le marché dans Telegram', robots: 'noindex' })
 const route = useRoute()
 const initData = useInitData()
 const { utilisateur, attendre, connexionTelegram, lierTelegram } = useSession()
+const { reprendre } = useAccesTelegram()
 const etat = ref<'chargement' | 'hors-telegram' | 'choix' | 'connexion-requise' | 'pret'>('chargement')
 const erreur = ref('')
 const message = ref('')
@@ -28,6 +29,11 @@ onMounted(async () => {
     etat.value = 'pret'
   } catch (e) {
     const code = codeErreur(e)
+    // Revenu de la conversation avec son code : la demande commencée ici continue.
+    if (code === 'non_relie' && await reprendre(donnees)) {
+      await navigateTo({ path: '/inscription', query: retour }, { replace: true })
+      return
+    }
     if (code !== 'non_relie' && code !== 'connexion_requise') erreur.value = messageErreur(e)
     etat.value = utilisateur.value ? 'pret' : code === 'connexion_requise' ? 'connexion-requise' : 'choix'
   }

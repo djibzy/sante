@@ -143,8 +143,13 @@ pas à pas pour le fondateur : `docs/securiser-serveur.md`, partie B).
   n'en garde rien. Formation ne garde que les présences et les réponses données par boutons. Un code
   de liaison vaut une heure, une seule fois. À l'entrée de la communauté, le bot n'a aucun pouvoir
   sur les membres.
-- Seuls le numéro de la conversation et le nom affiché par Telegram sont gardés ; ils partent avec
-  la suppression du compte et figurent (le nom seulement) dans « Mes données ».
+- Compte créé ou mot de passe choisi par Telegram (`comptes.acces`) : il faut la demande, restée dans le
+  navigateur, et le code, reçu dans Telegram ; seules leurs empreintes sont gardées, un jour. La réponse
+  ne dit pas si un numéro a un compte avant que le code soit donné. Le numéro partagé ne suffit ni pour
+  un compte de l'équipe, ni pour un compte relié à un autre Telegram.
+- Seuls le numéro de la conversation, le nom affiché par Telegram et, s'il a été partagé, le numéro de
+  ce Telegram sont gardés ; ils partent avec
+  la suppression du compte et figurent (le nom et le numéro du Telegram) dans « Mes données ».
 
 ## Diplômes des professionnels (décembre 2026)
 

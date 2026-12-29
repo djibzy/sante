@@ -91,7 +91,8 @@ useSeoMeta({ title: 'Vos données dans Campagnes' })
     <h3>Vos rappels</h3>
     <p>
       Si vous reliez Telegram, l'outil garde le lien entre votre compte et votre conversation pour
-      vous envoyer rappels, annonces et codes. C'est facultatif et vous pouvez le défaire dans
+      vous envoyer rappels, annonces et codes. Si vous partagez le numéro de ce Telegram, il est gardé
+      aussi et vous permet de vous connecter. C'est facultatif et vous pouvez le défaire dans
       « Mon compte ». Si l'équipe active les SMS et que vous n'avez pas Telegram, vous recevez deux
       SMS par jour au plus, sans titre, ni lieu, ni information de santé. Telegram et l'opérateur
       de téléphonie sont des services extérieurs à Yasal Santé.

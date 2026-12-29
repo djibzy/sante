@@ -3,7 +3,8 @@
 Une personne relie son compte depuis « Mon compte » : le site lui donne un lien
 `https://t.me/<bot>?start=<compte>_<code>` ; Telegram ouvre la conversation avec le bot et lui
 envoie `/start <compte>_<code>` ; le bot vérifie le code (comptes.codes, objet « telegram ») et
-garde le numéro de la conversation (models.LiaisonTelegram). Ensuite, le code « mot de passe
+garde le numéro de la conversation (models.LiaisonTelegram). On peut aussi créer son compte par le
+bot, qui y relie aussitôt la conversation (comptes.acces). Ensuite, le code « mot de passe
 oublié » part dans Telegram, gratuit, au lieu d'un SMS.
 
 Le bot lit ses messages en interrogeant Telegram (getUpdates, attente longue) : aucune adresse
@@ -32,7 +33,7 @@ from fastapi import FastAPI
 from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
-from comptes import annuaire, codes, essai, groupes, numero, relais_sms
+from comptes import acces, annuaire, codes, essai, groupes, liaisons, numero, relais_sms
 from comptes.config import ParametresComptes
 from comptes.models import JournalAudit, LiaisonTelegram, MessageTelegram, Utilisateur
 from socle.audit import journaliser
@@ -78,7 +79,7 @@ DELIE_SANS_SMS = (
     "C'est fait : ce Telegram n'est plus relié à votre compte. Mot de passe oublié ? Demandez un "
     "code à l'équipe."
 )
-PAS_RELIE = "Ce Telegram n'est relié à aucun compte."
+PAS_RELIE = "Ce Telegram n'est relié à aucun compte. Pour créer le vôtre : /inscription"
 DEPART_NUMERO = "numero"  # t.me/<bot>?start=numero : confirmer son numéro
 PARTAGER = (
     "Pour confirmer votre numéro, appuyez sur « Partager mon numéro » en bas de l'écran. Telegram "
@@ -92,6 +93,16 @@ NUMERO_AUTRE = (
     "sur le site, puis « Changer mon numéro »."
 )
 NUMERO_PAS_LE_VOTRE = "Je n'accepte que votre propre numéro : appuyez sur « Partager mon numéro »."
+NUMERO_AUSSI = "\n\nVous pouvez aussi vous connecter avec le numéro de ce Telegram."
+COMPTE_CREE = (
+    "Bienvenue {} ! Votre compte Yasal Santé est créé, et relié à ce Telegram. Le même numéro et "
+    "le même mot de passe ouvrent tous les outils : /menu\n\n"
+    "Mot de passe oublié ? Demandez un code sur le site : il arrive ici."
+)
+MOT_DE_PASSE_CHANGE = (
+    "Le mot de passe de votre compte Yasal Santé vient de changer, et vos autres appareils sont "
+    "déconnectés. Ce n'est pas vous ? Écrivez tout de suite à l'équipe."
+)
 CHERCHER = "\n\nVous cherchez un soin ? Écrivez-le simplement, par exemple « maternité commune 4 »."
 RIEN_TROUVE = (
     "Je n'ai trouvé aucun centre pour cette demande. Essayez avec moins de mots, par exemple "
@@ -122,11 +133,14 @@ INSCRIPTION = (
     "• Étudiant avec un code de classe : l'espace de votre promotion.\n"
     "• Étudiant sans code : le groupe de staffs de votre année, ouvert à toutes les écoles.\n"
     "• Professionnel de santé : votre diplôme sera demandé, puis vérifié.\n\n"
-    "Le mot de passe se choisit dans la page qui s'ouvre. Ne l'écrivez jamais ici."
+    "Dans la page qui s'ouvre, écrivez le numéro de ce Telegram : votre code arrive ici, puis vous "
+    "choisissez votre mot de passe dans la page. Ne l'écrivez jamais ici."
 )
 CONNEXION = (
-    "Se connecter : votre numéro de téléphone et votre mot de passe, dans la page qui s'ouvre. Ne "
-    "les écrivez jamais ici.\n\nPas encore de compte ? /inscription"
+    "Se connecter : votre numéro (celui du compte ou celui de votre Telegram) et votre mot de "
+    "passe, dans la page qui s'ouvre. Ne les écrivez jamais ici.\n\n"
+    "Mot de passe oublié ? La même page vous envoie un code ici.\n\n"
+    "Pas encore de compte ? /inscription"
 )
 DEJA_RELIE = (
     "Ce Telegram est déjà relié au compte de {} : vous n'avez pas à vous inscrire de nouveau. "
@@ -426,16 +440,8 @@ async def relier(
     if await codes.verifier(session, utilisateur, "telegram", code, parametres) is None:
         await session.commit()
         return None
-    await session.execute(
-        delete(LiaisonTelegram).where(
-            (LiaisonTelegram.chat_id == chat_id)
-            | (LiaisonTelegram.utilisateur_id == utilisateur.id)
-        )
-    )
-    await session.flush()
-    session.add(
-        LiaisonTelegram(utilisateur_id=utilisateur.id, chat_id=chat_id, nom_telegram=nom_telegram)
-    )
+    await acces.oublier_attente(session, chat_id)
+    await liaisons.poser(session, utilisateur, chat_id, nom_telegram)
     journaliser(
         session,
         JournalAudit,
@@ -537,13 +543,45 @@ async def delier_conversation(session: AsyncSession, chat_id: int) -> bool:
     return True
 
 
+async def repondre_acces(
+    bot: Telegram, parametres: ParametresComptes, chat_id: int, reponse: acces.Reponse
+) -> None:
+    """Une réponse de comptes.acces ; dans une mini-app, avec le bouton pour y revenir."""
+    if reponse.numero:
+        await bot.demander_numero(chat_id, reponse.texte)
+        return
+    mini_app = {
+        "boutique": parametres.telegram_mini_app,
+        "marche": parametres.telegram_mini_app_marche,
+        "formation": parametres.telegram_mini_app_formation,
+    }.get(reponse.espace or "")
+    retour = {"text": "Écrire mon code", "web_app": {"url": mini_app}} if mini_app else None
+    await bot.envoyer(chat_id, reponse.texte, *reponse.boutons, retour)
+
+
 async def numero_partage(
     session: AsyncSession, parametres: ParametresComptes, message: dict[str, Any], chat_id: int
-) -> str:
-    """La personne a partagé sa fiche : c'est la preuve de son numéro, si c'est bien la sienne."""
+) -> acces.Reponse:
+    """La personne a partagé sa fiche : c'est la preuve de son numéro, si c'est bien la sienne. Une
+    demande d'accès (nouveau compte, mot de passe oublié) passe avant la confirmation du numéro."""
     fiche = message.get("contact") or {}
     if not fiche.get("user_id") or fiche["user_id"] != (message.get("from") or {}).get("id"):
-        return NUMERO_PAS_LE_VOTRE
+        return acces.Reponse(NUMERO_PAS_LE_VOTRE)
+    try:
+        telephone = normaliser_telephone("+" + str(fiche.get("phone_number", "")).lstrip("+"))
+    except NumeroInvalide:
+        return acces.Reponse(NUMERO_PAS_LE_VOTRE)
+    reponse = await acces.numero_donne(session, parametres, chat_id, telephone)
+    if reponse is not None:
+        await session.commit()
+        return reponse
+    return acces.Reponse(await _confirmer_numero(session, parametres, telephone, chat_id))
+
+
+async def _confirmer_numero(
+    session: AsyncSession, parametres: ParametresComptes, telephone: str, chat_id: int
+) -> str:
+    """Le numéro donné par Telegram confirme celui du compte relié, ou celui qu'il demande."""
     liaison = await session.scalar(
         select(LiaisonTelegram).where(LiaisonTelegram.chat_id == chat_id)
     )
@@ -552,13 +590,16 @@ async def numero_partage(
     utilisateur = await session.get(Utilisateur, liaison.utilisateur_id, with_for_update=True)
     if utilisateur is None or not utilisateur.est_actif:
         return PAS_RELIE
-    try:
-        telephone = normaliser_telephone("+" + str(fiche.get("phone_number", "")).lstrip("+"))
-    except NumeroInvalide:
-        return NUMERO_PAS_LE_VOTRE
     voulu = await numero.demande_en_cours(session, utilisateur) or utilisateur.telephone
     if telephone != voulu:
-        return NUMERO_AUTRE.format(afficher_telephone(telephone))
+        reponse = NUMERO_AUTRE.format(afficher_telephone(telephone))
+        # Il ouvre quand même ce compte, sauf un compte de test ou le numéro d'un autre compte.
+        if not await essai.est_un_essai(
+            session, utilisateur.id
+        ) and await numero.noter_celui_du_telegram(session, liaison, telephone):
+            await session.commit()
+            reponse += NUMERO_AUSSI
+        return reponse
     try:
         change = await numero.poser(session, utilisateur, telephone, moyen="telegram")
     except numero.NumeroPris:
@@ -635,8 +676,8 @@ async def traiter(
         return
     if isinstance(message.get("contact"), dict):
         async with sessions() as session:
-            reponse = await numero_partage(session, parametres, message, chat_id)
-        await bot.envoyer(chat_id, reponse)
+            suite = await numero_partage(session, parametres, message, chat_id)
+        await repondre_acces(bot, parametres, chat_id, suite)
         return
     texte = str(message.get("text") or "").strip()
     commande, _, argument = texte.partition(" ")
@@ -645,7 +686,21 @@ async def traiter(
 
     if commande == "/start" and argument == "staffs" and parametres.telegram_mini_app_formation:
         await bot.envoyer(chat_id, STAFFS, bouton_staffs(parametres))
+    elif commande == "/start" and argument.startswith(acces.DEPART):
+        async with sessions() as session:
+            suite = await acces.commencer(
+                session,
+                parametres,
+                argument.removeprefix(acces.DEPART),
+                chat_id,
+                nom_affiche(message.get("from") or {}),
+            )
+            await session.commit()
+        await repondre_acces(bot, parametres, chat_id, suite)
     elif commande == "/start" and argument == DEPART_NUMERO:
+        async with sessions() as session:
+            await acces.oublier_attente(session, chat_id)
+            await session.commit()
         await bot.demander_numero(chat_id, PARTAGER)
     elif commande == "/start" and argument:
         async with sessions() as session:

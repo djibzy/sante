@@ -24,7 +24,7 @@ from sqlalchemy import select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from comptes import codes
+from comptes import codes, numero
 from comptes import second_facteur as totp
 from comptes import telegram as bot
 from comptes.appareils import nom_appareil
@@ -59,6 +59,7 @@ _HASH_FACTICE = _hacheur.hash(
 )  # temps de réponse égal si le compte n'existe pas
 _SESSION_EXPIREE = "Session expirée, reconnectez-vous"
 CODE_DEMANDE = "Saisissez le code à 6 chiffres de votre application d'authentification."
+DEJA_UN_COMPTE = "Un compte existe déjà avec ce numéro"
 CODE_FAUX = (
     "Ce code n'est pas le bon, ou il a déjà servi. Attendez le code suivant de votre "
     "application et vérifiez que votre téléphone est à l'heure."
@@ -173,6 +174,8 @@ async def inscription(
     except NumeroInvalide as exc:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(exc)) from exc
 
+    if await numero.pris(session, telephone):  # aussi le numéro Telegram d'un compte
+        raise HTTPException(status.HTTP_409_CONFLICT, DEJA_UN_COMPTE)
     mot_de_passe_hash = await asyncio.to_thread(_hacheur.hash, donnees.mot_de_passe)
     utilisateur = Utilisateur(
         telephone=telephone,
@@ -186,9 +189,7 @@ async def inscription(
         await session.flush()
     except IntegrityError as exc:
         await session.rollback()
-        raise HTTPException(
-            status.HTTP_409_CONFLICT, "Un compte existe déjà avec ce numéro"
-        ) from exc
+        raise HTTPException(status.HTTP_409_CONFLICT, DEJA_UN_COMPTE) from exc
 
     session.add(
         Consentement(
@@ -230,8 +231,7 @@ async def connexion(
     utilisateur: Utilisateur | None = None
     try:
         telephone = normaliser_telephone(donnees.telephone, p.region_telephone)
-        requete = select(Utilisateur).where(Utilisateur.telephone == telephone).with_for_update()
-        utilisateur = (await session.execute(requete)).scalar_one_or_none()
+        utilisateur = await numero.trouver(session, telephone, verrou=True)
     except NumeroInvalide:
         pass
 
@@ -475,9 +475,7 @@ async def mot_de_passe_oublie(
         telephone = normaliser_telephone(donnees.telephone, p.region_telephone)
     except NumeroInvalide as exc:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(exc)) from exc
-    utilisateur = await session.scalar(
-        select(Utilisateur).where(Utilisateur.telephone == telephone).with_for_update()
-    )
+    utilisateur = await numero.trouver(session, telephone, verrou=True)
     # Même réponse, compte ou non : le numéro d'une personne ne se vérifie pas ici.
     if utilisateur is not None and utilisateur.est_actif:
         code = await codes.creer(session, utilisateur, "mot_de_passe", p)
@@ -490,6 +488,7 @@ async def mot_de_passe_oublie(
                 objet_id=utilisateur.id,
                 adresse_ip=_ip(request),
             )
+            destinataire = utilisateur.telephone  # le numéro saisi peut être celui de Telegram
             chat_id = (
                 await bot.chat_du_compte(session, utilisateur.id) if p.telegram_actif else None
             )
@@ -500,9 +499,9 @@ async def mot_de_passe_oublie(
             )
             # Compte relié à Telegram : le code y part, gratuitement (par SMS si Telegram échoue).
             if chat_id is not None:
-                taches.add_task(bot.envoyer_code, request.app, chat_id, texte, telephone)
+                taches.add_task(bot.envoyer_code, request.app, chat_id, texte, destinataire)
             else:
-                taches.add_task(codes.envoyer_sms, request.app, telephone, texte)
+                taches.add_task(codes.envoyer_sms, request.app, destinataire, texte)
     if codes.sms_en_place(request.app):
         return Message(message=CODE_ENVOYE)
     return Message(message=CODE_SANS_SMS if p.telegram_actif else CODE_SANS_ENVOI)
@@ -523,9 +522,7 @@ async def reinitialiser(
     utilisateur: Utilisateur | None = None
     try:
         telephone = normaliser_telephone(donnees.telephone, p.region_telephone)
-        utilisateur = await session.scalar(
-            select(Utilisateur).where(Utilisateur.telephone == telephone).with_for_update()
-        )
+        utilisateur = await numero.trouver(session, telephone, verrou=True)
     except NumeroInvalide:
         pass
     if utilisateur is None or not utilisateur.est_actif:

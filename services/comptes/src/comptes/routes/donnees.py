@@ -20,6 +20,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from comptes import annuaire, numero
 from comptes.models import (
+    AccesTelegram,
     Adhesion,
     CodeVerification,
     Consentement,
@@ -132,6 +133,7 @@ async def mes_donnees(
         # Le numéro de la conversation n'a de sens que pour Telegram : le nom suffit.
         "telegram": {
             "nom_telegram": liaison.nom_telegram,
+            "telephone": liaison.telephone,
             "relie_le": liaison.relie_le.isoformat(),
         }
         if liaison
@@ -216,6 +218,11 @@ async def supprimer(
             "La suppression ne peut pas se faire maintenant. Réessayez dans quelques minutes.",
         )
     maintenant = datetime.now(UTC)
+    numero_telegram = await session.scalar(
+        select(LiaisonTelegram.telephone).where(LiaisonTelegram.utilisateur_id == u.id)
+    )
+    numeros = [n for n in (u.telephone, numero_telegram) if n]
+    await session.execute(delete(AccesTelegram).where(AccesTelegram.telephone.in_(numeros)))
     u.nom = NOM_SUPPRIME
     u.telephone = f"supprime-{u.id.hex[:11]}"  # le numéro peut servir à un nouveau compte
     u.mot_de_passe_hash = await asyncio.to_thread(_hacheur.hash, secrets.token_urlsafe(32))

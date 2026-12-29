@@ -6,10 +6,13 @@ useSeoMeta({ title: 'Bibou dans Telegram', robots: 'noindex' })
 const route = useRoute()
 const { initData } = useMiniApp()
 const { utilisateur, attendre, connexionTelegram, lierTelegram } = useSession()
+const { reprendre } = useAccesTelegram()
 const etat = ref<'chargement' | 'hors-telegram' | 'choix' | 'connexion-requise' | 'pret'>('chargement')
 const erreur = ref('')
 const message = ref('')
 const retourConnexion = `/connexion?retour=${encodeURIComponent('/telegram?relier=1')}`
+
+const retourInscription = `/inscription?retour=${encodeURIComponent('/telegram?relier=1')}`
 
 const codeErreur = (e: unknown) => (e as { data?: { detail?: { code?: string } } })?.data?.detail?.code
 
@@ -37,6 +40,11 @@ onMounted(async () => {
     etat.value = 'pret'
   } catch (e) {
     const code = codeErreur(e)
+    // Revenu de la conversation avec son code : la demande commencée ici continue.
+    if (code === 'non_relie' && await reprendre(initData.value)) {
+      await navigateTo(retourInscription, { replace: true })
+      return
+    }
     if (code === 'non_relie') etat.value = 'choix'
     else if (code === 'connexion_requise') etat.value = 'connexion-requise'
     else {
@@ -70,6 +78,7 @@ onMounted(async () => {
           et la boutique vous reconnaîtra ensuite.
         </p>
         <NuxtLink :to="retourConnexion" class="bouton bouton-secondaire">Me connecter</NuxtLink>
+        <p class="aide">Pas encore de compte ? <NuxtLink :to="retourInscription">Créer un compte</NuxtLink></p>
       </template>
 
       <template v-else-if="etat === 'connexion-requise'">
