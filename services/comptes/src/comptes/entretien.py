@@ -4,6 +4,7 @@
   comme les demandes d'accès par Telegram ;
 - messages du bot Telegram (rappels, annonces) : effacés après 7 jours ;
 - sessions (jetons de rafraîchissement) expirées ou fermées : effacées après 30 jours ;
+- conversations des visiteurs avec l'équipe : effacées 90 jours après le dernier message ;
 - adresses IP du journal d'audit : effacées après un an, l'action reste tracée.
 
     uv run python -m comptes.outils entretien   (chaque nuit : service comptes-entretien)
@@ -18,12 +19,15 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from comptes.models import (
     AccesTelegram,
     CodeVerification,
+    Conversation,
     JetonRafraichissement,
     JournalAudit,
     MessageSms,
     MessageTelegram,
 )
 from socle.audit import journaliser
+
+CONVERSATION_JOURS = 90  # dit au visiteur, sur la page où il écrit
 
 
 @dataclass
@@ -33,6 +37,7 @@ class Bilan:
     adresses_ip: int = 0
     messages_telegram: int = 0
     messages_sms: int = 0
+    conversations: int = 0
 
 
 def _nombre(resultat: object) -> int:
@@ -67,6 +72,13 @@ async def entretenir(
         bilan.messages_sms = _nombre(
             await session.execute(
                 delete(MessageSms).where(MessageSms.cree_le < maintenant - timedelta(days=7))
+            )
+        )
+        bilan.conversations = _nombre(
+            await session.execute(
+                delete(Conversation).where(
+                    Conversation.dernier_le < maintenant - timedelta(days=CONVERSATION_JOURS)
+                )
             )
         )
         limite = maintenant - timedelta(days=30)

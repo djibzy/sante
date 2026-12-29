@@ -12,7 +12,8 @@ campagnes, puis orientation médicale) sur un socle commun. Références :
 - `services/comptes/` : compte unique, connexion par téléphone, second code de connexion
   (application d'authentification), organisations, bot Telegram (liaison du compte, codes ;
   service `comptes-telegram`, `docs/telegram.md`), numéro confirmé, appareils, aide aux comptes
-  (rôle `comptes:aide`, écran `/aide-comptes` de `web/accueil/`) (port 8001)
+  (rôle `comptes:aide`, écran `/aide-comptes` de `web/accueil/`), « Écrire à l'équipe »
+  (`routes/messages.py`, écrans `/ecrire` et `/messages-visiteurs`) (port 8001)
 - `services/boutique/` : catalogue (saisi dans la gestion ou importé d'un fichier Excel :
   `import_catalogue/`, une colonne du fichier = une ligne de `colonnes.py`), puis commandes et
   atelier (port 8002)

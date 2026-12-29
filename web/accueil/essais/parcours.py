@@ -7,7 +7,8 @@ Les autres interfaces doivent tourner (voir .github/workflows/ci.yml) ; ACCUEIL_
 la page seule. L'annuaire décide lui-même de sa porte : ouverte quand il a assez de centres.
 
 Puis l'écran « Aider une personne » : second code activé sur place, compte trouvé, code donné et
-utilisé pour de bon.
+utilisé pour de bon. Enfin « Écrire à l'équipe » : un visiteur sans compte écrit, l'équipe répond, il
+lit la réponse et efface tout.
 
     python essais/parcours.py        # ACCUEIL_ADRESSE=http://localhost:3006 par défaut
 """
@@ -100,12 +101,59 @@ def aider(navigateur: Browser, erreurs: list[str]) -> None:
     controler(page, "aide aux comptes, code donné", erreurs)
     if CAPTURES:
         page.screenshot(path=f"{CAPTURES}/aide-comptes.png", full_page=True)
-    reponse = contexte.request.post(
+    # Un contexte à part : la réponse ouvre une session, qui remplacerait celle de l'équipe.
+    ailleurs = navigateur.new_context()
+    reponse = ailleurs.request.post(
         f"{API_COMPTES}/api/v1/auth/reinitialisation",
         data={"telephone": BLOQUEE, "code": code, "mot_de_passe": "retrouvee-2026-ok"},
     )
     if not reponse.ok:
         erreurs.append(f"aide aux comptes : le code donné est refusé ({reponse.status})")
+    ailleurs.close()
+    ecrire(navigateur, page, erreurs)
+    contexte.close()
+
+
+def ecrire(navigateur: Browser, equipe: Page, erreurs: list[str]) -> None:
+    contexte = navigateur.new_context(viewport={"width": 390, "height": 844}, locale="fr-FR")
+    page = contexte.new_page()
+    page.on("pageerror", lambda x: erreurs.append(f"écrire à l'équipe : exception {x}"))
+    adresses: list[str] = []
+    page.on("request", lambda r: adresses.append(r.url))
+    page.goto(ADRESSE, wait_until="networkidle")
+    page.get_by_role("link", name="Écrire à l'équipe").click()
+    page.wait_for_url("**/ecrire")
+    controler(page, "écrire à l'équipe", erreurs)
+    if CAPTURES:
+        page.screenshot(path=f"{CAPTURES}/ecrire.png", full_page=True)
+    page.get_by_label("Votre nom").fill("Visiteur Essai")
+    page.get_by_label("De quoi s'agit-il ?").select_option("question")
+    page.get_by_label("Votre message").fill("Livrez-vous à Kati ?")
+    page.get_by_role("button", name="Envoyer mon message").click()
+    expect(page.get_by_text("Votre message est arrivé")).to_be_visible()
+
+    equipe.goto(f"{ADRESSE}/messages-visiteurs", wait_until="networkidle")
+    controler(equipe, "messages des visiteurs", erreurs)
+    equipe.get_by_role("button", name="Visiteur Essai").first.click()
+    equipe.get_by_label("Votre réponse").fill("Oui, le samedi.")
+    equipe.get_by_role("button", name="Répondre", exact=True).click()
+    expect(equipe.get_by_text("Réponse envoyée")).to_be_visible()
+    controler(equipe, "messages des visiteurs, réponse", erreurs)
+    if CAPTURES:
+        equipe.screenshot(path=f"{CAPTURES}/messages-visiteurs.png", full_page=True)
+
+    # La page fermée puis rouverte retrouve la conversation ; la clé n'est dans aucune adresse.
+    page.reload(wait_until="networkidle")
+    expect(page.get_by_text("Oui, le samedi.")).to_be_visible()
+    controler(page, "écrire à l'équipe, réponse lue", erreurs)
+    if CAPTURES:
+        page.screenshot(path=f"{CAPTURES}/ecrire-reponse.png", full_page=True)
+    cle = page.evaluate("localStorage.getItem('yasal-conversation')")
+    if not cle or any(cle in adresse for adresse in adresses):
+        erreurs.append("écrire à l'équipe : la clé manque, ou passe dans une adresse")
+    page.get_by_role("button", name="Effacer cette conversation").click()
+    page.get_by_role("button", name="Oui, effacer").click()
+    expect(page.get_by_role("button", name="Envoyer mon message")).to_be_visible()
     contexte.close()
 
 
