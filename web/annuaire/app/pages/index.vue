@@ -9,6 +9,7 @@ useSeoMeta({
 })
 const route = useRoute()
 const config = useRuntimeConfig()
+const guide = useGuideSymptomes()
 const { appeler } = useApiAnnuaire()
 const { referentiel, panne, nomType, nomCommune, nomService } = await useReferentiel()
 
@@ -120,6 +121,7 @@ const inscrire = computed(() => {
       <section class="bande sable">
         <div class="conteneur">
           <h2>De quoi avez-vous besoin ?</h2>
+          <p v-if="guide.ouvert" class="vers-guide">Vous ne savez pas ? <NuxtLink to="/symptomes">Montrez où cela fait mal</NuxtLink>, le guide vous dit quel soin chercher.</p>
           <div class="besoins">
             <div v-for="s in referentiel.services" :key="s.code" class="besoin">
               <button type="button" class="choix" :aria-pressed="filtres.service === s.code" @click="basculer('service', s.code)">
@@ -183,6 +185,8 @@ h1 { max-width: 15em; margin: 0; font-size: clamp(2.1rem, 4.6vw, 3.2rem); font-w
 .sable { background: var(--sable); }
 h2 { margin: 0; font-size: clamp(1.5rem, 3vw, 2.05rem); }
 .intro { max-width: 40em; margin: 10px 0 20px; }
+.vers-guide { margin: 10px 0 0; }
+.vers-guide a { font-weight: 700; }
 .besoin { position: relative; display: grid; }
 .besoins { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 10px; margin-top: 20px; }
 .besoins .choix { display: grid; gap: 10px; align-content: space-between; min-height: 96px; padding: 14px; border: 1.5px solid #d8ccb8; border-radius: 14px; background: #fff; color: var(--texte); font: inherit; font-weight: 650; text-align: left; cursor: pointer; }
