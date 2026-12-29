@@ -45,7 +45,7 @@ const autresOutils = computed(() => outils.filter(o => o.cle !== 'campagnes' && 
     <div class="bogolan" aria-hidden="true" />
     <div class="conteneur contenu">
       <div v-if="liens.length || route.path !== '/confidentialite'" class="raccourcis">
-        <nav v-if="liens.length" class="raccourcis" aria-label="Raccourcis">
+        <nav v-if="liens.length" aria-label="Raccourcis">
           <NuxtLink v-for="l in liens" :key="l.lien" :to="l.lien">{{ l.nom }}</NuxtLink>
         </nav>
         <NuxtLink v-if="route.path !== '/confidentialite'" to="/confidentialite">Vos données</NuxtLink>
@@ -67,6 +67,8 @@ const autresOutils = computed(() => outils.filter(o => o.cle !== 'campagnes' && 
 .raccourcis { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; column-gap: 18px; }
 .raccourcis a, .outils a { display: inline-flex; align-items: center; min-height: 44px; color: inherit; text-decoration: none; }
 .raccourcis a:hover { text-decoration: underline; text-underline-offset: 4px; }
+/* Les raccourcis et « Vos données » passent à la ligne ensemble. */
+.raccourcis nav { display: contents; }
 .raccourcis { column-gap: 14px; font-size: 0.85rem; }
 .raccourcis a { position: relative; color: var(--or-clair); font-weight: 650; }
 /* Plus serrée que sur les autres sites : ce pied de page reste petit. */
@@ -78,12 +80,12 @@ const autresOutils = computed(() => outils.filter(o => o.cle !== 'campagnes' && 
 }
 /* Une invitation discrète : petits caractères, sous un filet. Les lignes gardent 28 px au doigt. */
 .outils { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; column-gap: 14px; width: 100%; padding: 5px 0 6px; border-top: 1px solid #3a342e; font-size: 0.78rem; }
-.outils span { flex-basis: 100%; text-align: center; opacity: 0.8; }
+.outils span { opacity: 0.8; }
 .outils a { min-height: 28px; text-decoration: underline; text-underline-offset: 3px; }
-@media (max-width: 719.98px) { .raccourcis a { min-height: 36px; } }
+/* Sur un téléphone, tout tient en moins de 200 px (essais/parcours.py). */
+@media (max-width: 719.98px) { .raccourcis a { min-height: 32px; } .contenu .signature :deep(a) { min-height: 36px; } }
 @media (min-width: 720px) {
   .contenu { flex-flow: row wrap; justify-content: space-between; gap: 0 24px; }
   .outils { width: auto; margin-left: auto; column-gap: 20px; border-top: 0; }
-  .outils span { flex-basis: auto; }
 }
 </style>
