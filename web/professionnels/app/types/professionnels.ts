@@ -147,6 +147,50 @@ export interface Discussion extends Message {
   reponses: Message[]
 }
 
+/** Un message de groupe : un numéro propre à la discussion, jamais un nom. */
+export interface MessageGroupe {
+  id: string
+  rang: number
+  equipe: boolean
+  metier: string
+  texte: string
+  retire: boolean
+  masque: boolean
+  le_mien: boolean
+  cree_le: string
+}
+export interface DiscussionGroupe extends MessageGroupe {
+  sujet: string
+  dernier_id: string
+  reponses: MessageGroupe[]
+}
+export interface SignaleGroupe extends MessageGroupe {
+  groupe: string
+  motifs: string[]
+}
+export interface Groupe {
+  id: string
+  nom: string
+  description: string
+  statut: 'propose' | 'ouvert' | 'ferme' | 'refuse'
+  discussions: number
+}
+export interface MesGroupes {
+  groupes: Groupe[]
+  membres: number
+  exclu: boolean
+  exclu_jusqu_au: string | null
+  exclu_motif: string
+  metier_montrable: boolean
+  mois_gardes: number
+}
+export interface Exclusion {
+  id: string
+  motif: string
+  jusqu_au: string | null
+  cree_le: string
+}
+
 export interface DemandeResume {
   id: string
   nom: string
@@ -183,6 +227,7 @@ export interface Reglages {
 export interface Attente {
   diplomes: number
   signales: number
+  groupes: number
   annonces: number
 }
 

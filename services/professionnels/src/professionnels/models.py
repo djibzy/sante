@@ -88,6 +88,21 @@ class StatutAnnonce(StrEnum):
     POURVUE = "pourvue"  # la personne est trouvée, ou la formation est complète
 
 
+class StatutGroupe(StrEnum):
+    PROPOSE = "propose"  # demandé par un membre, à relire par les modérateurs
+    OUVERT = "ouvert"
+    FERME = "ferme"  # se lit encore, ne s'écrit plus
+    REFUSE = "refuse"
+
+
+class MotifSignalement(StrEnum):
+    PATIENT = "patient"  # masqué tout de suite, avant même la relecture
+    IDENTITE = "identite"
+    IRRESPECT = "irrespect"
+    DANGER = "danger"
+    AUTRE = "autre"
+
+
 class RoleMembre(StrEnum):
     GESTION = "professionnels:admin"
     MODERATION = "professionnels:moderateur"
@@ -302,6 +317,81 @@ class Message(IdMixin, HorodatageMixin, Base):
     dernier_id: Mapped[UUID] = mapped_column(Uuid, index=True, nullable=False)
 
     auteur: Mapped[Profil | None] = relationship(lazy="raise")
+
+
+class Groupe(IdMixin, HorodatageMixin, Base):
+    """Un groupe d'entraide anonyme. Qui l'a proposé n'est pas gardé."""
+
+    __tablename__ = "groupes"
+    __table_args__ = (
+        CheckConstraint(f"statut IN ({_valeurs(StatutGroupe)})", name="statut_valide"),
+    )
+
+    nom: Mapped[str] = mapped_column(String(80), nullable=False)
+    description: Mapped[str] = mapped_column(String(300), nullable=False, default="")
+    statut: Mapped[str] = mapped_column(String(20), nullable=False)
+
+
+class MessageGroupe(IdMixin, HorodatageMixin, Base):
+    """Une question ou une réponse. Aucun lien vers la fiche : voir professionnels.anonymat."""
+
+    __tablename__ = "messages_groupes"
+    __table_args__ = (
+        CheckConstraint(f"metier IN ('', {_valeurs(Metier)})", name="metier_valide"),
+        CheckConstraint("rang >= 0", name="rang_positif"),
+    )
+
+    groupe_id: Mapped[UUID] = mapped_column(
+        ForeignKey("groupes.id", ondelete="CASCADE"), index=True, nullable=False
+    )
+    # Vide : l'équipe, ou une personne qui a effacé ses données.
+    empreinte: Mapped[str] = mapped_column(String(64), index=True, nullable=False)
+    equipe: Mapped[bool] = mapped_column(nullable=False, default=False)
+    # Son numéro dans cette discussion seulement : 1 pour qui l'a ouverte, 0 pour l'équipe. Il
+    # change d'une discussion à l'autre, pour qu'on ne suive personne.
+    rang: Mapped[int] = mapped_column(Integer, nullable=False)
+    # Montré si la personne l'a voulu, et si assez de membres l'exercent.
+    metier: Mapped[str] = mapped_column(String(20), nullable=False, default="")
+    sujet: Mapped[str] = mapped_column(String(120), nullable=False, default="")
+    texte: Mapped[str] = mapped_column(Text, nullable=False)
+    reponse_a: Mapped[UUID | None] = mapped_column(
+        ForeignKey("messages_groupes.id", ondelete="CASCADE"), index=True
+    )
+    dernier_id: Mapped[UUID] = mapped_column(Uuid, index=True, nullable=False)
+    retire_le: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # Caché aux membres en attendant un modérateur.
+    masque: Mapped[bool] = mapped_column(nullable=False, default=False)
+
+    signalements: Mapped[list["SignalementGroupe"]] = relationship(
+        lazy="raise", cascade="all, delete-orphan", passive_deletes=True
+    )
+
+
+class SignalementGroupe(IdMixin, Base):
+    """Effacé dès qu'un modérateur a décidé."""
+
+    __tablename__ = "signalements_groupes"
+    __table_args__ = (
+        UniqueConstraint("message_id", "empreinte", name="uq_signalements_groupes_message"),
+        CheckConstraint(f"motif IN ({_valeurs(MotifSignalement)})", name="motif_valide"),
+    )
+
+    message_id: Mapped[UUID] = mapped_column(
+        ForeignKey("messages_groupes.id", ondelete="CASCADE"), nullable=False
+    )
+    empreinte: Mapped[str] = mapped_column(String(64), nullable=False)
+    motif: Mapped[str] = mapped_column(String(20), nullable=False)
+
+
+class ExclusionGroupe(IdMixin, HorodatageMixin, Base):
+    """Une personne qui ne peut plus écrire dans les groupes. Les modérateurs voient le motif et la
+    durée, jamais qui."""
+
+    __tablename__ = "exclusions_groupes"
+
+    empreinte: Mapped[str] = mapped_column(String(64), unique=True, nullable=False)
+    motif: Mapped[str] = mapped_column(String(300), nullable=False)
+    jusqu_au: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))  # vide : sans fin
 
 
 class Reglages(Base):

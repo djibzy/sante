@@ -11,6 +11,15 @@ export const METIERS: Record<string, string> = {
 }
 export const nomMetier = (cle: string) => METIERS[cle] ?? cle
 
+/** Pourquoi signaler un message de groupe ; « patient » le cache aussitôt. */
+export const MOTIFS_SIGNALEMENT: Record<string, string> = {
+  patient: 'Il parle d\'un patient',
+  identite: 'Il révèle qui est quelqu\'un',
+  irrespect: 'Insulte ou manque de respect',
+  danger: 'Conseil dangereux',
+  autre: 'Autre raison',
+}
+
 export const THEMES: Record<string, string> = {
   soins: 'Soins infirmiers',
   urgences: 'Urgences',
