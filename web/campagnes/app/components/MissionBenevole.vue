@@ -319,7 +319,7 @@ const relais = computed(() => {
               <div v-if="pub.texte" class="bloc">
                 <div class="entete-bloc">
                   <span class="etiquette">Texte à copier</span>
-                  <button type="button" class="bouton-texte" :aria-label="`Copier le texte : ${pub.titre}`" @click="copier(`pub-${o.id}-${i}`, pub.texte)">{{ copie === `pub-${o.id}-${i}` ? '✓ Copié' : 'Copier' }}</button>
+                  <button type="button" class="bouton-texte" :aria-label="copie === `pub-${o.id}-${i}` ? undefined : `Copier le texte : ${pub.titre}`" @click="copier(`pub-${o.id}-${i}`, pub.texte)">{{ copie === `pub-${o.id}-${i}` ? '✓ Copié' : 'Copier' }}</button>
                 </div>
                 <p class="legende">{{ pub.texte }}</p>
               </div>
@@ -423,14 +423,14 @@ const relais = computed(() => {
         <div v-for="g in legendes" :key="g.cle" class="bloc">
           <div class="entete-bloc">
             <span class="etiquette">Légende pour {{ enListe(g.reseaux) }}</span>
-            <button type="button" class="bouton-texte" :aria-label="`Copier la légende pour ${enListe(g.reseaux)}`" @click="copier(g.cle, g.texte)">{{ copie === g.cle ? '✓ Copiée' : 'Copier' }}</button>
+            <button type="button" class="bouton-texte" :aria-label="copie === g.cle ? undefined : `Copier la légende pour ${enListe(g.reseaux)}`" @click="copier(g.cle, g.texte)">{{ copie === g.cle ? '✓ Copiée' : 'Copier' }}</button>
           </div>
           <p class="legende">{{ g.texte }}</p>
         </div>
         <div v-if="comptes.length" class="bloc">
           <div class="entete-bloc">
             <span class="etiquette">Comptes à identifier</span>
-            <button type="button" class="bouton-texte" aria-label="Copier les comptes à identifier" @click="copier('comptes', texteDesComptes)">{{ copie === 'comptes' ? '✓ Copiés' : 'Copier' }}</button>
+            <button type="button" class="bouton-texte" :aria-label="copie === 'comptes' ? undefined : 'Copier les comptes à identifier'" @click="copier('comptes', texteDesComptes)">{{ copie === 'comptes' ? '✓ Copiés' : 'Copier' }}</button>
           </div>
           <ul class="comptes">
             <li v-for="c in comptes" :key="c.nom">

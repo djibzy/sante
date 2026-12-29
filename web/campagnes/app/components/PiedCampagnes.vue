@@ -84,6 +84,7 @@ const autresOutils = computed(() => outils.filter(o => o.cle !== 'campagnes' && 
 .outils a { min-height: 28px; text-decoration: underline; text-underline-offset: 3px; }
 /* Sur un téléphone, tout tient en moins de 200 px (essais/parcours.py). */
 @media (max-width: 719.98px) { .raccourcis a { min-height: 32px; } .contenu .signature :deep(a) { min-height: 36px; } }
+@media (max-width: 359.98px) { .contenu .outils { padding: 2px 0; } .contenu .signature :deep(a) { min-height: 34px; } }
 @media (min-width: 720px) {
   .contenu { flex-flow: row wrap; justify-content: space-between; gap: 0 24px; }
   .outils { width: auto; margin-left: auto; column-gap: 20px; border-top: 0; }
