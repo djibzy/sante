@@ -38,12 +38,13 @@ def convertir(contenu: bytes) -> bytes:
     return sortie.getvalue()
 
 
-def _enregistrer(contenu: bytes, dossier: Path) -> str:
+def enregistrer(contenu: bytes, parametres: ParametresMarche) -> str:
+    dossier = Path(parametres.dossier_medias)
     webp = convertir(contenu)
     dossier.mkdir(parents=True, exist_ok=True)
     nom = f"{uuid7()}.webp"
     (dossier / nom).write_bytes(webp)
-    return f"/medias/{nom}"
+    return f"{parametres.adresse_medias}/{nom}"
 
 
 async def recevoir(fichier: UploadFile, parametres: ParametresMarche) -> str:
@@ -52,7 +53,7 @@ async def recevoir(fichier: UploadFile, parametres: ParametresMarche) -> str:
     if len(contenu) > parametres.taille_max_photo:
         raise HTTPException(status.HTTP_413_CONTENT_TOO_LARGE, "Photo trop lourde : 8 Mo au plus")
     try:
-        return await run_in_threadpool(_enregistrer, contenu, Path(parametres.dossier_medias))
+        return await run_in_threadpool(enregistrer, contenu, parametres)
     except PhotoRefusee as exc:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(exc)) from exc
 

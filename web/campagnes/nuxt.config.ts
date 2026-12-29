@@ -11,6 +11,8 @@ export default defineNuxtConfig({
   css: [fileURLToPath(new URL('./app/assets/css/campagnes.css', import.meta.url))],
   runtimeConfig: {
     public: {
+      // « Voir comme » (docs/simulation.md) : le nom de ce site dans socle/personnages.py.
+      outil: 'campagnes',
       nomMarque: 'Yasal Santé',
       // « true » sur un site d'essai : un bandeau le dit sur chaque page (CharteBandeauEssai).
       siteEssai: '',
