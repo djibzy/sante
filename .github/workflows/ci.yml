@@ -112,7 +112,7 @@ jobs:
       FORMATION_CORS_ORIGINES: '["http://localhost:3003"]'
       PROFESSIONNELS_CORS_ORIGINES: '["http://localhost:3004"]'
       MARCHE_CORS_ORIGINES: '["http://localhost:3005"]'
-      ANNUAIRE_CORS_ORIGINES: '["http://localhost:3007", "http://localhost:3006"]'
+      ANNUAIRE_CORS_ORIGINES: '["http://localhost:3007", "http://localhost:3006", "http://localhost:3017"]'
       # Le marché relit le catalogue de démonstration de Bibou.
       MARCHE_URL_BIBOU: http://localhost:8002
       MARCHE_URL_PUBLIQUE_BIBOU: http://localhost:8002
@@ -275,6 +275,13 @@ jobs:
         run: uv run --with playwright==1.49.1 python web/accueil/essais/parcours.py
       - name: Annuaire de bout en bout (ajout, vérification, recherche, erreur signalée)
         run: uv run --with playwright==1.49.1 python web/annuaire/essais/parcours.py
+      - name: Guide des symptômes (règles, éteint par défaut, allumé sur un site d'essai)
+        run: |
+          (cd web/annuaire && npm run essais)
+          (cd web/annuaire && PORT=3017 NUXT_PUBLIC_GUIDE_SYMPTOMES=true NUXT_PUBLIC_SITE_ESSAI=true \
+            nohup node .output/server/index.mjs > ../../web-guide.log 2>&1 &)
+          for _ in $(seq 30); do curl -sf localhost:3017/ > /dev/null && break; sleep 1; done
+          uv run --with playwright==1.49.1 python web/annuaire/essais/symptomes.py
       - name: Page introuvable et petit téléphone, sur les huit sites
         run: uv run --with playwright==1.49.1 python essais/pages_introuvables.py
       - name: Journaux des services
@@ -283,7 +290,7 @@ jobs:
           tail -n 80 comptes.log boutique.log prestations.log campagnes.log web.log
           web-prestations.log web-campagnes.log formation.log web-formation.log
           professionnels.log web-professionnels.log marche.log web-marche.log web-accueil.log
-          annuaire.log web-annuaire.log
+          annuaire.log web-annuaire.log web-guide.log
 
   deploiement:
     name: Répétition du déploiement

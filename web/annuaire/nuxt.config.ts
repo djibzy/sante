@@ -15,6 +15,8 @@ export default defineNuxtConfig({
       outil: 'annuaire',
       // « true » sur un site d'essai : un bandeau le dit sur chaque page (CharteBandeauEssai).
       siteEssai: '',
+      // « true » : ouvre le guide des symptômes, s'il est relu (voir useGuideSymptomes).
+      guideSymptomes: '',
       apiAnnuaire: 'http://localhost:8008',
       apiComptes: 'http://localhost:8001',
       siteAccueil: 'http://localhost:3006',
