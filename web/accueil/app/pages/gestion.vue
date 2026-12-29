@@ -10,7 +10,7 @@ const secondCodeExige = useSecondCodeExige()
 const { attente, erreur, agir } = useAction()
 const pret = ref(false)
 const direction = computed(() => !!utilisateur.value?.roles.includes('admin'))
-const ONGLETS = [{ cle: 'traiter', nom: 'À traiter' }, { cle: 'taches', nom: 'Tâches' }, { cle: 'equipe', nom: 'Équipe' }] as const
+const ONGLETS = [{ cle: 'traiter', nom: 'À traiter' }, { cle: 'taches', nom: 'Tâches' }, { cle: 'equipe', nom: 'Équipe' }, { cle: 'voir-comme', nom: 'Voir comme' }] as const
 const onglet = ref<typeof ONGLETS[number]['cle']>('traiter')
 
 const acces = reactive({ telephone: '', motDePasse: '', code: '', codeDemande: false })
@@ -57,7 +57,8 @@ onMounted(async () => {
             </nav>
             <GestionATraiter v-if="onglet === 'traiter'" />
             <GestionTaches v-else-if="onglet === 'taches'" />
-            <GestionEquipe v-else />
+            <GestionEquipe v-else-if="onglet === 'equipe'" />
+            <VoirComme v-else />
           </template>
         </template>
         <GestionMonTravail v-else />
@@ -88,8 +89,8 @@ h1 { font-size: 1.9rem; }
 .ecran :deep(.nombre) { display: inline-grid; place-items: center; min-width: 1.7em; padding: 0 0.45em; border-radius: 999px; background: var(--primaire); color: #fff; font: 700 0.9rem/1.7 var(--police); }
 .titre { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 14px; }
 .titre .bouton { padding: 0; }
-.onglets { display: flex; gap: 6px; margin-bottom: 28px; border-bottom: 1px solid var(--bordure); }
-.onglets button { display: inline-flex; align-items: center; gap: 8px; min-height: 48px; padding: 0 14px; border: 0; border-bottom: 3px solid transparent; background: none; color: inherit; font: inherit; font-weight: 650; cursor: pointer; }
+.onglets { display: flex; overflow-x: auto; gap: 6px; margin-bottom: 28px; border-bottom: 1px solid var(--bordure); }
+.onglets button { flex: none; display: inline-flex; align-items: center; gap: 8px; min-height: 48px; padding: 0 14px; border: 0; border-bottom: 3px solid transparent; background: none; color: inherit; font: inherit; font-weight: 650; cursor: pointer; }
 .onglets [aria-current] { border-color: var(--primaire); color: var(--primaire-fonce); }
 .bloc { display: grid; gap: 14px; max-width: 720px; padding: 20px; background: #fff; }
 .bloc .champ { margin: 0; }

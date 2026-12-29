@@ -44,6 +44,11 @@ docker compose exec comptes python -m comptes.outils autoriser-publication \
 **Pas encore couverts :** Bibou, le marché, les prestations ; dans Campagnes, les événements, les images
 de la page d'accueil et les rapports publics. Retirer un contenu ne demande pas d'accord.
 
+## Voir comme
+
+L'onglet « Voir comme » ouvre la [simulation](simulation.md) ; le responsable d'un seul outil la trouve
+sous ses tâches.
+
 ## Rappels
 
 « Rappeler » écrit par le bot Telegram si la personne y est reliée ; sinon la page prépare un message

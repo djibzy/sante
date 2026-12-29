@@ -32,6 +32,8 @@ export default defineNuxtConfig({
     // L'espace étudiants s'ouvre aussi dans Telegram (mini-app, page /telegram).
     cadresParents: 'https://web.telegram.org',
     public: {
+      // « Voir comme » (docs/simulation.md) : le nom de ce site dans socle/personnages.py.
+      outil: 'formation',
       // « true » sur un site d'essai : un bandeau le dit sur chaque page (CharteBandeauEssai).
       siteEssai: '',
       apiFormation: 'http://localhost:8005',

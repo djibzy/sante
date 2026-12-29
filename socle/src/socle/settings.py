@@ -16,6 +16,9 @@ class ParametresService(BaseSettings):
 
     environnement: str = "developpement"  # developpement | test | production
     database_url: str = "postgresql+asyncpg://postgres@localhost:5432/postgres"
+    # Seul schéma que voient les requêtes ; vide : celui de PostgreSQL (« public »). Réglé par la
+    # simulation seule (socle.simulation).
+    db_schema: str = ""
     db_pool: bool = True  # False en test : une connexion par requête
     jwt_cle_publique: str | None = None  # clé publique Ed25519 (PEM) du service Comptes
     jwt_emetteur: str = "comptes"

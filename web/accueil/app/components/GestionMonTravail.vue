@@ -5,6 +5,9 @@ const { attente, erreur, agir } = useAction()
 const taches = ref<Awaited<ReturnType<typeof mesTaches>>>([])
 const demandes = ref<Awaited<ReturnType<typeof mesDemandes>>>([])
 const pret = ref(false)
+const { utilisateur } = useSession()
+// Le responsable d'un outil peut l'essayer comme ses utilisateurs ; Comptes vérifie le droit.
+const gestionnaire = computed(() => utilisateur.value?.roles.some(r => /:(admin|proprietaire)$/.test(r)))
 const ETATS = {
   en_attente: ['Attend l\'accord', 'pastille-attente'], approuvee: ['En ligne', 'pastille-succes'],
   renvoyee: ['À revoir', 'pastille-danger'], annulee: ['Reprise', 'pastille-attente'],
@@ -39,6 +42,7 @@ onMounted(async () => {
           <button v-if="d.etat === 'en_attente' && d.outil !== 'campagnes'" type="button" class="bouton bouton-discret" :disabled="attente" @click="agir(async () => { await reprendre(d); await lire() })">Reprendre ma demande</button>
         </article>
       </section>
+      <VoirComme v-if="gestionnaire" />
     </template>
   </div>
 </template>

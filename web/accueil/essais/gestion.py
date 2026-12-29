@@ -160,6 +160,12 @@ def parcours(navigateur: Browser, erreurs: list[str]) -> None:
     membre.wait_for_url("**/equipe/centre/**")
     verifier(membre)
     expect(membre.get_by_text("Fiche en ligne")).to_be_visible()
+    menu.get_by_role("button", name="Voir comme").click()
+    titre = telephone.get_by_role("heading", name="Voir comme un autre utilisateur")
+    expect(titre).to_be_visible()
+    expect(telephone.locator("main").get_by_text("Chargement…")).to_have_count(0)
+    voir(telephone, "direction-voir-comme", erreurs)
+    menu.get_by_role("button", name="Équipe").click()
     droit.click()  # comme avant, pour rejouer le parcours
     expect(personne.get_by_text("attend mon accord")).to_be_visible()
 

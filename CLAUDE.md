@@ -49,6 +49,10 @@ campagnes, puis orientation médicale) sur un socle commun. Références :
   (les sites derrière Caddy ; la tâche « déploiement » de l'intégration continue rejoue
   l'installation complète) ; `docs/` : décisions d'architecture, marque (`docs/marque.md`)
 
+« Voir comme » (simulation) : un gestionnaire essaie chaque outil sous un personnage inventé, sans effet
+réel (`socle/simulation.py`, `socle/personnages.py`, un `simulation.py` d'exemples par service,
+`web/charte/app/composables/useSimulation.ts` ; `docs/simulation.md`).
+
 La boutique s'appelle **Bibou**, « par Yasal Santé » (marque mère). Couleurs de Bibou dans
 `web/boutique/app/assets/css/bibou.css`, celles de Yasal Santé dans la charte commune.
 
@@ -110,6 +114,9 @@ avec `COMPTES_TEST_DATABASE_URL`, `BOUTIQUE_TEST_DATABASE_URL`, `PRESTATIONS_TES
 - **Accord avant mise en ligne** : une route d'équipe qui publie appelle `ACCORDS.exiger`
   (`socle.publication`) après ses vérifications et avant de rien changer ; le droit de publier seul se
   règle dans `/gestion`, jamais dans un outil. Voir `docs/espace-de-gestion.md`.
+- **Simulation** : exemples visiblement inventés (« Exemple »), jamais une vraie personne ; une nouvelle
+  adresse de service se nomme `url_…` et une clé est un `SecretStr`, pour être coupées dans la
+  simulation ; un nouvel écran important reçoit son exemple.
 - **Asynchrone** : relations SQLAlchemy en `lazy="raise"`, chargées explicitement
   (`selectinload`, `contains_eager`).
 - **Chaque changement arrive avec ses tests** ; ruff, mypy et pytest doivent passer.

@@ -9,6 +9,8 @@ export default defineNuxtConfig({
   css: [fileURLToPath(new URL('./app/assets/css/accueil.css', import.meta.url))],
   runtimeConfig: {
     public: {
+      // « Voir comme » (docs/simulation.md) : le nom de ce site dans socle/personnages.py.
+      outil: 'accueil',
       // « true » sur un site d'essai : un bandeau le dit (CharteBandeauEssai).
       siteEssai: '',
       apiComptes: 'http://localhost:8001',
