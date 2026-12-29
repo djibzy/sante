@@ -135,6 +135,18 @@ transféré, ou le numéro de quelqu'un d'autre, est refusé. Sert aussi à chan
 - Le mot de passe se saisit dans la page, jamais dans la conversation.
 - Un Telegram déjà relié est reconnu : le bot dit à quel compte et ouvre l'espace.
 
+### Mode test (`/test`)
+
+- Réservé au rôle `admin`, vérifié à la commande et à chaque bouton ; pour les autres, la commande
+  n'existe pas. Elle n'est pas dans le menu du bot.
+- Modes : étudiant de 1re, 2e ou 3e année, professionnel, utilisateur standard. Chacun est un vrai
+  compte sans rôle (`comptes/essai.py`, table `comptes_essai`), créé la première fois. Son numéro est
+  réservé à la fiction : aucun SMS ne part chez quelqu'un.
+- Changer de mode relie la conversation à ce compte : mini-app, groupes et messages suivent. Le
+  propriétaire ne reçoit plus ses propres codes ici tant qu'il n'est pas revenu à son compte.
+- Le mode ne remplit rien à la place de la personne : l'étudiant de test choisit son année et attend
+  d'être accepté, comme les autres. Il compte donc dans les listes et les statistiques.
+
 ### Espace étudiants (Formation)
 
 - Adresse : `https://formation.<domaine>/telegram` (`COMPTES_TELEGRAM_MINI_APP_FORMATION`), ouverte

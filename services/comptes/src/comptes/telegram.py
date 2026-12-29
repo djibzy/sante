@@ -32,7 +32,7 @@ from fastapi import FastAPI
 from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
-from comptes import annuaire, codes, groupes, numero, relais_sms
+from comptes import annuaire, codes, essai, groupes, numero, relais_sms
 from comptes.config import ParametresComptes
 from comptes.models import JournalAudit, LiaisonTelegram, MessageTelegram, Utilisateur
 from socle.audit import journaliser
@@ -132,6 +132,33 @@ DEJA_RELIE = (
     "Ce Telegram est déjà relié au compte de {} : vous n'avez pas à vous inscrire de nouveau. "
     "Choisissez votre espace.\n\nCe n'est pas vous ? /delier"
 )
+ESSAI = (
+    "Mode test, réservé à l'administrateur. Vous êtes en ce moment : {}.\n\n"
+    "Choisissez qui vous voulez être. Chaque mode est un compte à part, sans aucun droit "
+    "particulier : vous voyez ce que cette personne voit."
+)
+ESSAI_PROPRIETAIRE = "Administrateur (mon compte)"
+ESSAI_FINI = (
+    "Vous êtes de nouveau vous-même : ce Telegram est relié au compte de {}. Vos codes et vos "
+    "alertes arrivent de nouveau ici.\n\nPour un autre essai : /test"
+)
+ESSAI_ACTIF = (
+    "Mode test : {}.\n\nVous êtes maintenant « {} ». Vos propres codes et alertes ne vous "
+    "arrivent plus ici tant que l'essai dure.\n\n{}\n\n"
+    "Changer de mode ou revenir à votre compte : /test"
+)
+ESSAI_ETUDIANT = (
+    "Ouvrez l'espace étudiants : il vous reconnaît, sans mot de passe. Si votre propre compte "
+    "s'ouvre, déconnectez-vous dans l'espace, puis rouvrez-le d'ici. Au moment de choisir le "
+    "groupe, prenez l'année de ce mode. L'inscription s'accepte ensuite avec votre vrai compte, "
+    "sur le site."
+)
+ESSAI_PROFESSIONNEL = (
+    "Cet espace s'ouvre dans le navigateur, de préférence en navigation privée. La première fois, "
+    "choisissez « Mot de passe oublié » avec le numéro de test {} : le code arrive ici."
+)
+ESSAI_STANDARD = "Les boutons ci-dessous sont ceux de tout le monde."
+ESSAI_COMPLET = "Impossible de créer un compte de test de plus."
 COMMANDES_COMPTE = [
     {"command": "inscription", "description": "Créer mon compte"},
     {"command": "connexion", "description": "Me connecter"},
@@ -431,6 +458,66 @@ async def nom_relie(session: AsyncSession, chat_id: int) -> str | None:
     return nom
 
 
+def boutons_essai(mode: str | None) -> list[dict[str, Any]]:
+    """Les modes où l'on n'est pas déjà ; le retour à son compte vient en premier."""
+    choix = [] if mode is None else [(essai.FIN, f"↩️ {ESSAI_PROPRIETAIRE}")]
+    choix += [(cle, nom) for cle, nom in essai.MODES.items() if cle != mode]
+    return [{"text": nom, "callback_data": f"essai:{cle}"} for cle, nom in choix]
+
+
+async def proposer_essai(
+    sessions: async_sessionmaker[AsyncSession], bot: Telegram, chat_id: int
+) -> bool:
+    """`/test`. Faux si la personne n'est pas administrateur : le bot fait alors comme si la
+    commande n'existait pas."""
+    async with sessions() as session:
+        ici = await essai.situation(session, chat_id)
+    if ici is None:
+        return False
+    mode = ici[1]
+    nom = essai.MODES[mode] if mode else ESSAI_PROPRIETAIRE
+    await bot.envoyer(chat_id, ESSAI.format(nom), *boutons_essai(mode))
+    return True
+
+
+async def changer_essai(
+    sessions: async_sessionmaker[AsyncSession],
+    bot: Telegram,
+    parametres: ParametresComptes,
+    appui: dict[str, Any],
+) -> None:
+    """Un bouton de `/test`. Le droit est vérifié à chaque appui, pas seulement à l'affichage."""
+    chat_id = (appui.get("from") or {}).get("id")
+    voulu = str(appui.get("data") or "").partition(":")[2]
+    await bot.appeler("answerCallbackQuery", callback_query_id=appui.get("id"))
+    if not isinstance(chat_id, int):
+        return
+    try:
+        async with sessions() as session:
+            fait = await essai.passer(session, chat_id, voulu)
+    except essai.PlusDeNumero:
+        await bot.envoyer(chat_id, ESSAI_COMPLET)
+        return
+    if fait is None:
+        return
+    compte, mode = fait
+    if mode is None:
+        await bot.envoyer(chat_id, ESSAI_FINI.format(compte.nom))
+        return
+    if mode == "professionnel":
+        suite = ESSAI_PROFESSIONNEL.format(afficher_telephone(compte.telephone))
+        site = parametres.telegram_site_professionnels.rstrip("/")
+        adresse = f"{site}/mot-de-passe-oublie"
+        boutons = [{"text": "🩺 Espace des professionnels", "url": adresse}] if site else []
+    elif mode == "standard":
+        suite, boutons = ESSAI_STANDARD, boutons_menu(parametres)
+    else:
+        suite = ESSAI_ETUDIANT
+        boutons = [b for b in boutons_statut(parametres, "connexion") if "web_app" in b]
+    texte = ESSAI_ACTIF.format(essai.MODES[mode], compte.nom, suite)
+    await bot.envoyer(chat_id, texte, *boutons)
+
+
 async def delier_conversation(session: AsyncSession, chat_id: int) -> bool:
     liaison = await session.scalar(
         select(LiaisonTelegram).where(LiaisonTelegram.chat_id == chat_id)
@@ -531,6 +618,9 @@ async def traiter(
         await groupes.entree_demandee(sessions, bot, parametres, demande)
         return
     if isinstance(appui := mise_a_jour.get("callback_query"), dict):
+        if str(appui.get("data") or "").startswith("essai:"):
+            await changer_essai(sessions, bot, parametres, appui)
+            return
         await groupes.bouton_appuye(sessions, bot, parametres, appui)
         return
     message = mise_a_jour.get("message")
@@ -606,7 +696,9 @@ async def traiter(
             delie = await delier_conversation(session, chat_id)
         fait = DELIE if parametres.sms_fournisseur != "journal" else DELIE_SANS_SMS
         await bot.envoyer(chat_id, fait if delie else PAS_RELIE)
-    elif await chercher_un_centre(bot, parametres, chat_id, texte):
+    elif (commande == "/test" and await proposer_essai(sessions, bot, chat_id)) or (
+        await chercher_un_centre(bot, parametres, chat_id, texte)
+    ):
         return
     else:
         trouvable = await annuaire.ouvert(parametres)
