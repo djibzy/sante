@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Papeterie médicale Bibou</title>
+<meta name="claude:search" content="Générateur de papeterie pour centres de santé : ordonnancier, registres, cartes de rendez-vous, de vaccination et de visite, factures, reçus. On met son logo, l’outil reconnaît sa forme et conseille des modèles adaptés. On voit les documents en situation, on obtient un PDF, on commande, et on retrouve ses anciens designs pour les recommander. Interface en français aux couleurs de Bibou.">
+<link rel="stylesheet" href="style.css">
+<style id="page-impression"></style>
+</head>
+<body>
+<header class="haut">
+  <button type="button" id="b-accueil" class="marque" aria-label="Accueil"><img id="logo-bibou" alt="Bibou" width="98" height="34"></button>
+  <h1>Papeterie à votre en-tête</h1>
+  <div class="actions"><button type="button" id="b-compte" class="b">Se connecter</button><button id="b-commandes" class="b">Mes commandes</button></div>
+</header>
+<nav id="etapes" class="etapes" aria-label="Étapes"></nav>
+<section id="accueil" class="accueil" hidden>
+  <div><h2>Par où commencer ?</h2>
+    <button type="button" class="porte" id="p-nouveau"><b>Créer ma papeterie</b><span>Première commande. Mettez votre logo, choisissez vos documents et un modèle, l’outil fait le reste.</span></button>
+    <button type="button" class="porte claire" id="p-ancien"><b>Recommander un document</b><span>Déjà client. Retrouvez vos designs et recommandez-les, la numérotation continue à la suite.</span></button>
+    <p>Créer est gratuit. Vous vous connectez seulement pour télécharger, imprimer ou partager.</p><p>Vous voulez seulement regarder ? <button type="button" class="lien" id="p-exemple">Voir l’exemple YASAL SANTE</button></p></div>
+  <div id="accueil-scene"></div>
+  <div class="aussi"><h2>Étudiant ou étudiante en santé ?</h2><p>Recueil de données, fiches de soin et de médicament, observation, cahier de stage, agenda, page de garde de mémoire.</p><button type="button" class="b fort" id="p-etudiant">Voir les documents d’étudiant</button></div>
+  <div class="aussi"><h2>Notre équipe le fait pour vous</h2><div class="services"><button type="button" data-service="impression"><b>Imprimer et relier un PDF</b><span>Cours, mémoire, rapport, protocole</span></button><button type="button" data-service="livre"><b>Faire un livre ou une brochure</b><span>Saisie du texte, mise en page, couverture</span></button><button type="button" data-service="reproduction"><b>Refaire un imprimé</b><span>D’après une photo, avec votre logo</span></button><button type="button" data-service="creation"><b>Créer un logo</b><span>Net à toutes les tailles</span></button></div></div>
+</section>
+<section id="e-logo" class="ecran" hidden>
+  <h2>Mettez votre logo</h2>
+  <div class="deux"><div class="pile">
+      <label class="depot" id="depot"><b>Choisir le fichier du logo</b><span>PNG, JPG ou SVG. Le fond s’enlève tout seul.</span><input type="file" id="logo2" accept="image/png,image/jpeg,image/webp,image/svg+xml"></label>
+      <label class="champ">Nom de votre structure<input id="structure2" maxlength="160" placeholder="Exemple : Cabinet médical, clinique, CSCom…"></label>
+      <div class="sanslogo"><h3>Pas de logo, ou logo abîmé ?</h3><div class="puces"><button type="button" class="b" id="b-texte" aria-expanded="false">Écrire mon nom en logo</button><button type="button" class="b" data-service="creation">Faire créer mon logo</button><button type="button" class="b" data-service="redessin">Faire redessiner mon logo</button></div><div id="textes" class="textes" hidden></div></div>
+      <div><p class="aide">Pour essayer sans votre logo :</p><div class="puces" id="demos"></div></div>
+    </div>
+    <div class="pile"><div class="montre" id="montre"></div><p class="etat" id="logo2-info" role="status"></p>
+      <fieldset id="b-fond" hidden><legend>Fond de l’image</legend><div class="puces"><button type="button" class="b" data-f="oui">Enlever le fond</button><button type="button" class="b" data-f="non">Garder le fond</button></div>
+        <div id="f-regler"><p class="aide">Il reste un bout de fond ? Touchez-le sur l’image, il s’efface.</p>
+          <div class="puces"><span class="aide force">Force :</span><button type="button" class="b" data-force="douce">Douce</button><button type="button" class="b" data-force="normale">Normale</button><button type="button" class="b" data-force="forte">Forte</button><button type="button" class="b" id="f-annuler">Annuler le dernier</button></div>
+          <label class="case"><input type="checkbox" id="f-trous" checked> Vider aussi l’intérieur des lettres</label></div></fieldset>
+      <fieldset><legend>Forme du logo, à corriger si besoin</legend><div class="puces" id="formes"></div></fieldset>
+      <div class="puces" id="teintes"></div><p class="aide" id="teintes-info"></p></div></div>
+  <div id="b-metier"><h3>Votre activité</h3><p class="etat" id="metier-info" role="status"></p><div class="puces metiers" id="g-metier"></div></div>
+  <div id="b-combi" hidden><h3>Vos couleurs, tirées du logo</h3><p class="aide">Choisissez une combinaison. Elle s’applique à tous vos documents, et vous pourrez la changer.</p><div class="combis" id="combis"></div></div>
+  <div class="bas"><button type="button" class="b fort" id="v-doc">Choisir un document</button></div>
+</section>
+<section id="e-doc" class="ecran" hidden><h2>Que voulez-vous imprimer ?</h2><p class="etat refaire">Vous avez déjà une ordonnance ou une carte qui vous plaît ? <button type="button" class="lien" data-service="reproduction">Envoyez sa photo, nous la refaisons</button></p><div id="g-doc"></div><div class="suite" id="s-doc"><span role="status"></span><button type="button" class="b fort" id="v-modele">Choisir le modèle</button></div></section>
+<section id="e-modele" class="ecran" hidden><h2 id="t-modele">Choisissez un modèle</h2><p class="aide" id="i-modele"></p><div class="docs" id="portee" role="group" aria-label="Appliquer le modèle à"></div><div id="g-modele"></div><div class="suite" id="s-modele"><span></span><button type="button" class="b fort" id="v-atelier">Continuer</button></div></section>
+<section id="commandes" class="ecran" hidden><h2>Mes commandes</h2><p class="etat" id="c-etat" role="status"></p><p class="aide" id="c-info"></p><div id="c-liste" class="fiches"></div>
+  <div class="bas"><label class="b">Ouvrir un fichier de projet<input type="file" id="m-ouvrir" accept=".json,application/json"></label><button type="button" class="b fort" id="c-nouveau">Créer un autre document</button></div></section>
+<main id="atelier" hidden>
+  <section class="scene" aria-label="Aperçu">
+    <div class="puces mes" id="mes-docs" role="group" aria-label="Mes documents"></div>
+    <nav class="vues" aria-label="Affichage">
+      <button data-vue="situation">En situation</button><button data-vue="document">Document</button><button data-vue="modeles" id="v-modeles">Modèles</button><button data-vue="tout" id="v-tout">Documents</button>
+    </nav>
+    <div class="barre" id="barre"></div>
+    <div id="vue" class="vue" tabindex="-1"></div>
+    <p id="info" class="info"></p>
+    <div class="bas"><button type="button" id="b-modif" class="b">Demander une modification</button><button type="button" id="b-export" class="b">Imprimer ou télécharger</button><button type="button" id="b-commander" class="b fort">Commander</button></div>
+  </section>
+  <form class="panneau" id="panneau" autocomplete="off">
+    <fieldset class="exemples"><legend>Partir d’un exemple</legend><div id="exemples" class="puces"></div></fieldset>
+    <label class="champ">Document<select id="doc"></select></label>
+    <label class="champ" id="l-modele">Modèle<select id="modele"></select></label>
+    <button type="button" class="b" id="m-partout" hidden>Mettre ce modèle sur tous mes documents</button>
+    <details open><summary>Contenu du document</summary><div id="opts" class="grille"></div></details>
+    <details open><summary>Logo et couleurs</summary><div class="grille">
+      <div class="large deja" id="logo-deja" hidden><img id="logo-vu" alt="Votre logo"><div><b>Votre logo est déjà en place</b><button type="button" class="b" id="logo-autre">Changer de logo</button></div></div>
+      <label class="champ large" id="l-logo">Votre logo (PNG, JPG ou SVG)<input type="file" id="logo" accept="image/png,image/jpeg,image/webp,image/svg+xml"></label>
+      <p class="large aide" id="logo-info"></p>
+      <label class="champ large">Forme du logo<select id="forme"><option value="rond">Rond</option><option value="ovale">Ovale</option><option value="carre">Carré</option><option value="large">Large</option><option value="haut">Haut</option></select></label>
+      <label class="champ">Couleur principale<input type="color" id="c1"></label><label class="champ">Seconde couleur<input type="color" id="c2"></label>
+      <div class="large puces" id="palettes" aria-label="Palettes"></div>
+      <label class="champ large">Caractères<select id="police"></select></label>
+      <label class="case large"><input type="checkbox" id="afficherNom"> Écrire le nom à côté du logo</label>
+      <label class="case large"><input type="checkbox" id="filigrane"> Logo en filigrane sur les feuilles</label>
+    </div></details>
+    <details open><summary>Votre structure</summary><div class="grille">
+      <label class="champ large">Nom<input id="structure" maxlength="160"></label>
+      <label class="champ large">Activité ou slogan<input id="sousTitre" maxlength="120"></label>
+      <label class="champ large">Adresse<input id="adresse" maxlength="200"></label>
+      <label class="champ">Téléphone<input id="telephone" maxlength="60"></label><label class="champ">E-mail<input id="email" maxlength="120"></label>
+      <label class="champ">Site web<input id="site" maxlength="120"></label><label class="champ">Horaires<input id="horaires" maxlength="120"></label>
+      <label class="champ large">Autorisation, NIF, RCCM<input id="mentions" maxlength="160"></label>
+      <label class="champ large">Tutelle (modèle Officiel)<textarea id="tutelle" rows="2" maxlength="200" placeholder="Ministère, région, district sanitaire"></textarea></label>
+      <label class="case large"><input type="checkbox" id="republique"> Mention « République du Mali » (modèle Officiel)</label>
+    </div></details>
+    <details><summary>Prescripteur</summary><div class="grille">
+      <label class="champ large">Nom<input id="prescripteur" maxlength="120"></label>
+      <label class="champ large">Qualification<input id="qualification" maxlength="120"></label>
+      <label class="champ large">N° d’inscription à l’Ordre<input id="numeroOrdre" maxlength="40"></label>
+      <label class="case large"><input type="checkbox" id="verifie"> Numéro ou établissement vérifié par l’équipe</label>
+      <p class="large aide">Tant que ce numéro n’est pas vérifié, les ordonnances, certificats, demandes d’examens, fiches de référence et cachets sortent avec la mention SPÉCIMEN. Dans la boutique, seule l’équipe pourra cocher cette case ; ici, elle sert à essayer.</p>
+    </div></details>
+  </form>
+</main>
+<dialog id="d-export"><form method="dialog"><h2>Imprimer ou télécharger</h2>
+  <div class="choix" id="modes"></div>
+  <label class="champ">Nombre d’exemplaires (100 au plus par fichier)<input type="number" id="n" min="1" max="100" value="1"></label>
+  <label class="case"><input type="checkbox" id="tous"> <span id="n-doc"></span></label>
+  <p class="aide" id="e-info"></p><p class="etat" id="e-etat" role="status"></p>
+  <div class="bas"><button class="b" value="fermer">Fermer</button><button type="button" class="b" id="b-svg">SVG pour Illustrator</button><button type="button" class="b" id="b-partager">Partager</button><button type="button" class="b" id="b-imprimer">Imprimer</button><button type="button" class="b fort" id="b-pdf">Télécharger le PDF</button></div>
+</form></dialog>
+<dialog id="d-modif"><form method="dialog"><h2>Demander une modification</h2>
+  <p>Aucun modèle ne convient tout à fait ? Décrivez ce que vous voulez, notre graphiste l’adapte.</p>
+  <label class="champ">Ce qu’il faut changer<textarea id="m-texte" rows="4" placeholder="Exemple : logo plus grand, en-tête en arabe et en français, une case en plus…"></textarea></label>
+  <label class="champ">Votre nom et votre téléphone<input id="m-contact"></label>
+  <p class="aide">La demande est gardée dans « Mes commandes » avec votre design. Pour l’envoyer, copiez le message et joignez le fichier du projet : notre graphiste repart exactement de votre version.</p>
+  <p class="etat" id="m-etat" role="status"></p>
+  <div class="bas"><button class="b" value="fermer">Fermer</button><button type="button" class="b" id="m-projet">Fichier du projet</button><button type="button" class="b" id="m-copier">Copier le message</button><button type="button" class="b fort" id="m-garder">Enregistrer la demande</button></div>
+</form></dialog>
+<dialog id="d-commande"><form method="dialog"><h2 id="k-titre">Commander</h2>
+  <p id="k-texte"></p><div id="k-lignes"></div>
+  <div class="grille"><label class="champ">Votre nom<input id="k-nom" maxlength="120"></label><label class="champ">Votre téléphone<input id="k-tel" maxlength="40" inputmode="tel"></label></div>
+  <label class="case"><input type="checkbox" id="k-relu"> J’ai relu chaque document : noms, téléphone, adresse et numéros sont justes.</label>
+  <p class="aide">Version d’essai : la commande est gardée sur cet appareil, elle ne part pas encore à l’atelier.</p><p class="etat" id="k-etat" role="status"></p>
+  <div class="bas"><button class="b" value="fermer">Annuler</button><button type="button" class="b fort" id="k-ok">Enregistrer la commande</button></div>
+</form></dialog>
+<dialog id="d-compte"><form method="dialog"><h2 id="i-titre">Se connecter</h2><p id="i-texte"></p>
+  <div class="grille"><label class="champ">Votre nom<input id="i-nom" maxlength="120" autocomplete="name"></label><label class="champ">Votre téléphone<input id="i-tel" maxlength="30" inputmode="tel" autocomplete="tel"></label></div>
+  <label class="champ">E-mail, si vous en avez un<input id="i-mail" type="email" maxlength="160" autocomplete="email"></label>
+  <label class="case"><input type="checkbox" id="i-rappels"> Rappelez-moi mes documents créés mais pas encore imprimés.</label>
+  <label class="case"><input type="checkbox" id="i-nouvelles"> Je veux recevoir la newsletter de Bibou : nouveaux modèles, offres et conseils. Je peux arrêter quand je veux.</label>
+  <p class="aide">Version d’essai : aucun compte n’est créé et rien n’est envoyé. Vos réponses restent sur cet appareil.</p><p class="etat" id="i-etat" role="status"></p>
+  <div class="bas"><button type="button" class="b" id="i-sortir">Se déconnecter</button><button class="b" value="fermer">Annuler</button><button type="button" class="b fort" id="i-ok">Continuer</button></div>
+</form></dialog>
+<dialog id="d-service"><form method="dialog"><h2 id="s-titre" tabindex="-1"></h2><p id="s-intro"></p>
+  <label class="champ" id="s-l-doc">Document à refaire<select id="s-doc"><option>Ordonnancier</option><option>Carte de visite</option><option>Papier à en-tête</option><option>Registre ou carnet</option><option>Cachet</option><option>Autre imprimé</option></select></label>
+  <div class="grille" id="s-plus"></div>
+  <label class="champ"><span id="s-l-fichier">Photo ou fichier</span><input type="file" id="s-photo" accept="image/png,image/jpeg,image/webp"></label><div id="s-vue" class="s-vue"></div>
+  <label class="champ"><span id="s-l-texte"></span><textarea id="s-texte" rows="4" maxlength="1500"></textarea></label>
+  <div class="grille"><label class="champ">Votre nom<input id="s-nom" maxlength="120"></label><label class="champ">Votre téléphone<input id="s-tel" maxlength="40" inputmode="tel"></label></div>
+  <label class="case" id="s-l-vierge"><input type="checkbox" id="s-vierge"> <span id="s-t-vierge"></span></label>
+  <p class="prix" id="s-prix"></p><p class="aide" id="s-note"></p><p class="etat" id="s-etat" role="status"></p>
+  <div class="bas"><button class="b" value="fermer">Annuler</button><button type="button" class="b fort" id="s-ok">Enregistrer la demande</button></div>
+</form></dialog>
+<div id="impression" aria-hidden="true"></div>
+<script src="../reglages.js"></script>
+<script src="polices.js"></script>
+<script src="logos.js"></script>
+<script src="lib/jspdf.umd.min.js"></script>
+<script src="lib/svg2pdf.umd.min.js"></script>
+<script src="moteur.js"></script>
+<script src="modeles.js"></script>
+<script src="couleurs.js"></script>
+<script src="fond.js"></script>
+<script src="conseils.js"></script>
+<script src="sante.js"></script>
+<script src="types.js"></script>
+<script src="blocs.js"></script>
+<script src="documents.js"></script>
+<script src="lib/qrcode.js"></script>
+<script src="encre.js"></script>
+<script src="produits.js"></script>
+<script src="etudiants.js"></script>
+<script src="editions.js"></script>
+<script src="creations.js"></script>
+<script src="feuilles.js"></script>
+<script src="scene.js"></script>
+<script src="app.js"></script>
+<script src="../pont.js"></script>
+</body>
+</html>

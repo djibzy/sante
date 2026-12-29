@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="fr"><head><meta charset="utf-8"><title>Mockups Bibou</title>
+<meta name="claude:search" content="Atelier de mockups en ligne, en photo réaliste et en 3D, pour vêtements et objets personnalisés : blouse médicale, tunique de soignant, t-shirt, sac, tasse, gourde, carnet, pot à crayons et plaque de bureau. On écrit un nom, on ajoute un logo, et le marquage suit les plis du tissu en direct. On fait tourner le produit, on change les couleurs et on enregistre l'image. Autres noms : configurateur, personnalisation, mockup generator.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="polices.css"><link rel="stylesheet" href="style.css"></head><body>
+<header><img id="marque" alt="Bibou" width="116" height="40"><h1>Mockups personnalisables</h1><p>Écrivez, le marquage suit le tissu.</p></header>
+<nav id="produits" aria-label="Produits"></nav>
+<main>
+<section id="scene" aria-label="Aperçu en 3D">
+ <canvas id="vue" tabindex="0" aria-label="Produit en 3D. Glissez pour tourner, flèches du clavier aussi."></canvas>
+ <canvas id="cotes" hidden aria-hidden="true"></canvas>
+ <p id="charge" role="status">Chargement du mockup…</p>
+ <div id="vues"></div>
+</section>
+<aside>
+ <section id="blocMod" hidden><h2>Modèle de blouse</h2><div id="modeles"></div></section>
+ <section><h2>Marquage</h2>
+  <label for="nom">Nom</label><input id="nom" maxlength="40" autocomplete="off">
+  <button type="button" class="b ecriture" id="polNom"></button>
+  <label for="metier">Fonction</label><input id="metier" maxlength="40" autocomplete="off">
+  <button type="button" class="b ecriture" id="polMetier"></button>
+  <div class="rang"><img id="apLogo" alt="Logo actuel"><label class="b" for="fichier">Changer le logo</label><input type="file" id="fichier" accept="image/png,image/jpeg,image/svg+xml,image/webp"></div>
+  <label class="coche" id="lFond" hidden><input type="checkbox" id="fondBlanc"> Enlever le fond blanc du logo</label>
+  <p class="petit">Le nom, la fonction et le logo passent sur tous les produits. Ceux affichés au départ sont des exemples.</p>
+ </section>
+ <section><h2>Sur ce produit</h2>
+  <div id="liste"></div>
+  <div class="rang"><button class="b" id="plusTexte">Ajouter un texte</button><button class="b" id="plusLogo">Ajouter un logo</button></div>
+  <p class="petit" id="aide"></p>
+  <div id="reglages"></div>
+ </section>
+ <section id="blocMes" hidden><h2>Taille de la blouse</h2><div id="mesures"></div></section>
+ <section><h2>Couleurs</h2><div id="couleurs"></div></section>
+ <section id="blocCom" hidden><h2>Commande</h2><div id="commande"></div></section>
+</aside>
+</main>
+<footer><div><button class="b" id="annuler">Annuler</button><button class="b" id="refaire">Rétablir</button><button class="b" id="raz">Remettre le modèle</button></div><button class="b fort" id="image">Enregistrer l'image</button><p id="etat" role="status"></p></footer>
+<script src="../reglages.js"></script>
+<script src="lib/three.min.js"></script><script src="logos.js"></script><script src="modeles.js"></script><script src="produits.js"></script><script src="moteur3d.js"></script><script src="app.js"></script>
+<script src="../pont.js"></script>
+</body></html>

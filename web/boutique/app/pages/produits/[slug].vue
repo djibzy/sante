@@ -93,6 +93,7 @@ const porte = computed(() => {
   return Object.fromEntries(Object.entries(portees).map(([cle, f]) => [cle, { forme: f, hex: teinte.value!, couleur: couleur.value }]))
 })
 const enPied = ref(false)
+const outilPapeterie = computed(() => outilDuProduit(produit.value!.slug))
 // Un article pour femme ou pour homme se voit sur le bon mannequin ; mixte, au choix du visiteur.
 const modele = computed(() => {
   const genre = produit.value?.genre
@@ -510,6 +511,10 @@ useHead(() => {
             <p v-if="nomRepris && personnalisation === nomBrode" class="aide">Repris de l'accueil. Effacez-le si vous ne voulez pas de {{ grave ? 'gravure' : 'broderie' }}.</p>
             <p class="aide">Nous vérifions l'orthographe avec vous avant de {{ grave ? 'graver' : 'broder' }}. <NuxtLink to="/broderie">En savoir plus</NuxtLink></p>
           </TexteABroder>
+          <LienOutil
+            v-if="produit.personnalisable && RAYONS_MOCKUPS.includes(produit.rayon_slug)" :vers="OUTIL_MOCKUPS"
+            titre="Essayer avec mon nom" texte="Votre nom, votre fonction et votre logo sur nos modèles, en photo."
+          />
           <ChoixLogo v-if="produit.personnalisable" v-model="logo" :dessin="dessinVisible" />
 
           <div v-if="produit.en_tete && enTetesGardes.length" class="en-tetes-gardes">
@@ -523,6 +528,10 @@ useHead(() => {
               </button>
             </div>
           </div>
+          <LienOutil
+            v-if="outilPapeterie" :vers="outilPapeterie" titre="Le personnaliser avec mon logo"
+            texte="Choisissez un modèle et voyez le document avec votre logo."
+          />
           <SaisieEnTete v-if="produit.en_tete" v-model="enTete" :type="produit.en_tete" />
           <div v-if="plage" class="champ">
             <label for="premier-numero">Premier numéro</label>

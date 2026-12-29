@@ -28,6 +28,10 @@ useSeoMeta({ title: () => infos.value?.titre ?? '' })
         <span>{{ r.nom }}</span>
       </NuxtLink>
     </div>
+    <LienOutil
+      v-if="slug === 'papeterie'" :vers="OUTIL_PAPETERIE" titre="Créer ma papeterie"
+      texte="Mettez votre logo, choisissez un modèle et voyez vos documents."
+    />
     <ListeProduits :key="slug" :cadre="cadre" />
     <LienGuideTailles v-if="slug === 'tenues'" />
   </section>
