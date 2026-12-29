@@ -42,6 +42,11 @@ export interface ProduitGestion {
   feuillets_numerotes: number | null
   est_actif: boolean
   est_essai?: boolean
+  a_publier?: boolean // prêt, caché au public
+  a_verifier?: string | null // à vérifier avant de le mettre en ligne
+  verifie_par?: string | null
+  prix_sur_demande?: boolean
+  modeles_outil?: string[]
   variantes: VarianteGestion[]
   images: { url: string; texte_alternatif: string; couleur?: string | null }[]
 }

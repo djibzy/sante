@@ -253,6 +253,8 @@ jobs:
         run: uv run --with playwright==1.49.1 python web/boutique/essais/balayage.py
       - name: Réglages de la boutique et offres (zones, cartes cadeaux, textes, marge)
         run: uv run --with playwright==1.49.1 python web/boutique/essais/reglages_et_offres.py
+      - name: Créations des outils (fiches à publier, panier, devis, aperçu)
+        run: uv run --with playwright==1.49.1 python web/boutique/essais/creations.py
       - name: Bibou ouverte depuis Telegram (compte relié reconnu)
         run: uv run --with playwright==1.49.1 python web/boutique/essais/telegram.py
       - name: Entretien du linge de bout en bout

@@ -71,6 +71,11 @@ def _vue(produit: Produit) -> ProduitGestion:
         feuillets_numerotes=produit.feuillets_numerotes,
         est_actif=produit.est_actif,
         est_essai=produit.est_essai,
+        a_publier=produit.a_publier and not produit.est_actif,
+        a_verifier=produit.a_verifier,
+        verifie_par=produit.verifie_par,
+        prix_sur_demande=produit.prix_sur_demande,
+        modeles_outil=produit.modeles_outil,
         variantes=[VarianteGestion.model_validate(v) for v in produit.variantes],
         images=[vue_image(i) for i in produit.images],
     )

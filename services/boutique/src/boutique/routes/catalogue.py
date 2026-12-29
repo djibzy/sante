@@ -15,9 +15,11 @@ from sqlalchemy.orm import contains_eager, selectinload
 
 from boutique.apercu import apercu_actif, produit_visible
 from boutique.catalogue_pdf import catalogue_pdf
+from boutique.creations import MOTIF_MODELE, cles
 from boutique.metiers import GENRES, METIERS
 from boutique.models import Produit, Rayon, Variante
 from boutique.schemas import (
+    ArticleDeCreation,
     ConditionsVente,
     Facette,
     Facettes,
@@ -56,11 +58,14 @@ async def rayons(
     apercu: bool = Depends(apercu_actif), session: AsyncSession = Depends(session_db)
 ) -> list[RayonPublic]:
     nombre = func.count(Produit.id).filter(produit_visible(apercu))
+    # Un rayon dont tous les articles attendent d'être publiés ne se montre pas encore.
+    caches = func.count(Produit.id).filter(Produit.a_publier)
     requete = (
         select(Rayon, nombre)
         .outerjoin(Produit, Produit.rayon_id == Rayon.id)
         .where(Rayon.est_actif)
         .group_by(Rayon.id)
+        .having(or_(nombre > 0, caches == 0))
         .order_by(Rayon.position, Rayon.nom)
     )
     return [
@@ -294,6 +299,43 @@ async def produits_complementaires(
     if produit is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Produit introuvable")
     return [vers_resume(p) for p in await complements(session, produit, apercu)]
+
+
+PAS_EN_VENTE = "Cet article n'est pas encore en vente"
+
+
+@routeur.get(
+    "/creations/article",
+    summary="Article qui vend un modèle des outils de création",
+)
+async def article_de_creation(
+    request: Request,
+    modele: str = Query(pattern=MOTIF_MODELE, max_length=60, examples=["mockups:tasse"]),
+    apercu: bool = Depends(apercu_actif),
+    session: AsyncSession = Depends(session_db),
+) -> ArticleDeCreation:
+    for cle in cles(modele):
+        lies = Produit.modeles_outil.contains([cle])
+        trouve = await session.scalar(
+            select(Produit)
+            .join(Produit.rayon)
+            .options(
+                contains_eager(Produit.rayon),
+                selectinload(Produit.images),
+                selectinload(Produit.variantes),
+            )
+            .where(lies, produit_visible(apercu), Rayon.est_actif)
+            .order_by(Produit.est_actif.desc(), Produit.prix_public.asc().nulls_last(), Produit.nom)
+            .limit(1)
+        )
+        if trouve is not None:
+            niveaux = await niveaux_du_produit(session, trouve)
+            detail = vers_detail(trouve, request.app.state.parametres, niveaux)
+            return ArticleDeCreation(produit=detail)
+        # Un modèle précis mais caché (contenu à relire) ne se vend pas sous un nom plus général.
+        if await session.scalar(select(Produit.id).where(lies).limit(1)) is not None:
+            break
+    return ArticleDeCreation(produit=None, motif=PAS_EN_VENTE)
 
 
 @routeur.get("/suggestions", summary="Suggestions pendant la saisie d'une recherche")

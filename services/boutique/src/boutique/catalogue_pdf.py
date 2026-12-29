@@ -114,6 +114,8 @@ async def catalogue_pdf(session: AsyncSession) -> bytes:
                 if produit.vendable_en_ligne and produit.prix_public is not None:
                     rangee.cell(fcfa(produit.prix_public))
                     rangee.cell(fcfa(produit.prix_pro) if produit.prix_pro else "")
+                elif produit.vendable_en_ligne:
+                    rangee.cell("Prix donné avant de commencer", colspan=2)
                 else:
                     rangee.cell("Pharmacien partenaire", colspan=2)
         pdf.ln(4)

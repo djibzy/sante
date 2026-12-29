@@ -8,6 +8,7 @@ from collections import Counter
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import UTC, date, datetime
+from typing import Any
 from uuid import UUID
 
 from sqlalchemy import select
@@ -16,6 +17,7 @@ from sqlalchemy.orm import selectinload
 
 from boutique import broderie, logos, paliers, papeterie
 from boutique.commandes.cycle import ModeLivraison
+from boutique.creations import Creation
 from boutique.logos import Emplacement
 from boutique.models import Produit, Variante, ZoneLivraison
 
@@ -38,6 +40,8 @@ class Demande:
     numero_debut: int | None = None  # papeterie numérotée : premier numéro voulu
     fil: str | None = None  # broderie : couleur du fil et écriture (boutique.broderie)
     ecriture: str | None = None
+    creation: Creation | None = None  # dessin fait dans un outil du site
+    sur_devis: bool = False  # le client demande autre chose que ce que le catalogue tarife
 
 
 @dataclass(frozen=True)
@@ -60,7 +64,9 @@ class LigneTarifee:
     en_tete: dict[str, str | None] | None = None
     numero_debut: int | None = None
     numero_fin: int | None = None
-    essai: bool = False  # produit d'essai, chiffré en mode aperçu seulement
+    essai: bool = False  # produit d'essai ou à publier, chiffré en mode aperçu seulement
+    creation: dict[str, Any] | None = None
+    a_chiffrer: bool = False  # sans prix de catalogue : devis seulement
     fil: str | None = None
     ecriture: str | None = None
     cout_unitaire: int | None = None  # prix de revient, jamais montré au client
@@ -147,7 +153,9 @@ def tarifer_ligne(
     """Tarife une ligne ; quantite_produit est la quantité du produit dans toute la commande
     (paliers de prix), la quantité de la ligne à défaut. En mode aperçu (propriétaire), un
     produit d'essai est chiffré comme un autre ; hors aperçu, il n'est jamais commandable."""
-    essai = produit is not None and produit.est_essai
+    # Un article à publier se comporte comme un produit d'essai tant qu'il n'est pas en ligne.
+    essai = produit is not None and not produit.est_actif
+    essai = essai and produit is not None and (produit.est_essai or produit.a_publier)
     if produit is None or not (produit.est_actif or (apercu and essai)):
         return LigneTarifee(
             produit_id=demande.produit_id,
@@ -189,6 +197,13 @@ def tarifer_ligne(
     )
     # Le logo s'ajoute au prix de la pièce quand la gestion en a fixé le prix ; sinon il est
     # confirmé au téléphone.
+    a_chiffrer = produit.vendable_en_ligne and (
+        prix is None
+        or demande.sur_devis
+        or (demande.creation is not None and demande.creation.hors_tarif())
+    )
+    if a_chiffrer:
+        prix, remise = None, 0
     prix_logo = (prix_logos or {}).get(emplacement) if emplacement and prix is not None else None
     return LigneTarifee(
         produit_id=produit.id,
@@ -217,6 +232,8 @@ def tarifer_ligne(
         couleur_hex=variante.couleur_hex if variante else None,
         genre=produit.genre,
         image=photo_de(produit, variante),
+        creation=demande.creation.model_dump() if demande.creation else None,
+        a_chiffrer=a_chiffrer,
     )
 
 

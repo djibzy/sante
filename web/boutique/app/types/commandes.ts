@@ -1,5 +1,6 @@
 import type { LignePanier } from '~/composables/usePanier'
 import type { EnTete } from '~/types/catalogue'
+import type { Creation } from '~/utils/outils'
 import type { CouleurFil, Ecriture } from '~/utils/broderie'
 import type { CleCarte } from '~/utils/cadeaux'
 
@@ -53,6 +54,8 @@ export interface LigneChiffree {
   commandable: boolean
   motif: string | null
   essai?: boolean // produit d'essai (mode aperçu du propriétaire)
+  creation?: Creation | null
+  a_chiffrer?: boolean // prix donné avant de commencer : devis seulement
 }
 
 export interface Chiffrage {
@@ -73,6 +76,8 @@ export interface Chiffrage {
   acompte: number // à régler une fois la commande confirmée, non remboursable
   date_estimee: string
   commandable: boolean
+  devis_possible?: boolean
+  a_chiffrer?: boolean // un article au moins n'a pas encore de prix
   essai?: boolean // panier d'essai : la commande est simulée, rien n'est envoyé
 }
 
@@ -109,6 +114,8 @@ export interface LigneCommande {
   en_tete?: EnTete | null // papeterie : en-tête imprimé
   numero_debut?: number | null
   numero_fin?: number | null
+  creation?: Creation | null // dessin fait dans un outil du site
+  a_chiffrer?: boolean // l'équipe doit encore donner son prix
 }
 
 export interface Evenement {

@@ -113,6 +113,7 @@ interface LigneEditee {
   ecriture?: Ecriture | null
   logo?: string | null
   emplacement_logo?: string | null
+  ligne_id?: string | null // ligne actuelle, dont le dessin du client est gardé
 }
 const devis = reactive({ lignes: [] as LigneEditee[], remise: 0, frais_livraison: 0, validite_jours: 30, note: '' })
 const devisModifiable = computed(() => ['devis_demande', 'devis_envoye'].includes(commande.value?.statut ?? ''))
@@ -132,6 +133,7 @@ interface LigneCorrigee {
   ecriture?: Ecriture | null
   logo?: string | null
   emplacement_logo?: string | null
+  ligne_id?: string | null // ligne actuelle, dont le dessin du client est gardé
 }
 const articles = reactive({ ouvert: false, lignes: [] as LigneCorrigee[], note: '', prevenir: true, ajout: { produit_id: '', variante_id: '', quantite: 1 } })
 const articlesModifiables = computed(() => ['en_attente', 'acompte_attendu'].includes(commande.value?.statut ?? ''))
@@ -154,7 +156,7 @@ async function ouvrirArticles() {
   articles.lignes = c.lignes.map(l => ({
     produit_id: l.produit_id, variante_id: l.variante_id, libelle: l.libelle, quantite: l.quantite,
     prix_unitaire: l.prix_unitaire, personnalisation: l.personnalisation, fil: l.fil ?? null, ecriture: l.ecriture ?? null,
-    logo: l.logo ?? null, emplacement_logo: l.emplacement_logo ?? null,
+    logo: l.logo ?? null, emplacement_logo: l.emplacement_logo ?? null, ligne_id: l.id,
   }))
   articles.prevenir = true
   articles.ouvert = true
@@ -184,7 +186,7 @@ async function enregistrerArticles() {
       prix_unitaire: l.produit_id ? null : l.prix_unitaire, personnalisation: l.personnalisation,
       fil: l.fil ?? null, ecriture: l.ecriture ?? null,
       libelle: l.produit_id ? null : l.libelle,
-      logo: l.logo ?? null, emplacement_logo: l.emplacement_logo ?? null,
+      logo: l.logo ?? null, emplacement_logo: l.emplacement_logo ?? null, ligne_id: l.ligne_id ?? null,
     })),
     note: articles.note,
     prevenir_client: articles.prevenir,
@@ -205,7 +207,7 @@ function preparer(c: CommandeGestion) {
   devis.lignes = c.lignes.map(l => ({
     produit_id: l.produit_id, variante_id: l.variante_id, libelle: l.libelle,
     quantite: l.quantite, prix_unitaire: l.prix_unitaire, personnalisation: l.personnalisation, fil: l.fil ?? null, ecriture: l.ecriture ?? null,
-    logo: l.logo ?? null, emplacement_logo: l.emplacement_logo ?? null,
+    logo: l.logo ?? null, emplacement_logo: l.emplacement_logo ?? null, ligne_id: l.id,
   }))
   devis.remise = c.remise
   devis.frais_livraison = c.frais_livraison
@@ -271,7 +273,7 @@ async function envoyerDevis() {
     lignes: devis.lignes.map(l => ({
       produit_id: l.produit_id, variante_id: l.variante_id, quantite: l.quantite, prix_unitaire: l.prix_unitaire,
       personnalisation: l.personnalisation, fil: l.fil ?? null, ecriture: l.ecriture ?? null, libelle: l.produit_id ? null : l.libelle,
-      logo: l.logo ?? null, emplacement_logo: l.emplacement_logo ?? null,
+      logo: l.logo ?? null, emplacement_logo: l.emplacement_logo ?? null, ligne_id: l.ligne_id ?? null,
     })),
     remise: devis.remise,
     frais_livraison: devis.frais_livraison,

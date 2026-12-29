@@ -61,6 +61,7 @@ from boutique.commandes.tarifs import (
     frais_de_livraison,
     libelle,
     prix_au_palier,
+    prix_catalogue,
     quantites,
 )
 from boutique.commandes.vues import vue_gestion, vue_resume
@@ -505,10 +506,13 @@ def _ligne_devis(
     prix_logos: dict[str, int | None],
     quantites: Counter[UUID],
     deja: dict[UUID, LigneCommande] | None = None,
+    anciennes: dict[UUID, LigneCommande] | None = None,
 ) -> LigneCommande:
     """Ligne de commande d'après la ligne d'un devis ou d'une correction ; `deja` : les lignes
     actuelles de la commande par produit, dont l'en-tête de papeterie est repris s'il n'est pas
-    redonné."""
+    redonné ; `anciennes` : ces lignes par identifiant, dont la création est gardée."""
+    ancienne = (anciennes or {}).get(ligne.ligne_id) if ligne.ligne_id else None
+    creation = ancienne.creation if ancienne and ancienne.produit_id == ligne.produit_id else None
     # Un logo ne passe d'une ligne à l'autre qu'au sein de la commande qui l'a reçu.
     if ligne.logo and ligne.logo not in logos_du_client:
         raise HTTPException(_422, f"Ligne {position + 1} : ce logo n'appartient pas à la commande")
@@ -541,6 +545,9 @@ def _ligne_devis(
         raise HTTPException(_422, f"{produit.nom} : {VARIANTE_INDISPONIBLE}")
     en_tete, numeros = _papeterie(ligne, produit, (deja or {}).get(produit.id))
     prix = ligne.prix_unitaire
+    sans_prix = prix_catalogue(produit, variante, professionnel) is None
+    if not prix and (sans_prix or (ancienne is not None and ancienne.a_chiffrer)):
+        raise HTTPException(_422, f"{produit.nom} : indiquez le prix, l'article n'en a pas")
     if prix is None:
         prix = prix_au_palier(produit, variante, professionnel, quantites[produit.id])[0] or 0
         if emplacement and produit.personnalisable:
@@ -562,6 +569,7 @@ def _ligne_devis(
         en_tete=en_tete,
         numero_debut=numeros[0] if numeros else None,
         numero_fin=numeros[1] if numeros else None,
+        creation=creation,
         position=position,
     )
 
@@ -620,6 +628,7 @@ async def emettre_devis(
             prix_logos,
             total,
             deja,
+            {a.id: a for a in commande.lignes},
         )
         for i, ligne in enumerate(donnees.lignes)
     ]
@@ -711,6 +720,7 @@ async def modifier_articles(
             prix_logos,
             total,
             deja,
+            {a.id: a for a in commande.lignes},
         )
         for i, ligne in enumerate(demandees)
     ]

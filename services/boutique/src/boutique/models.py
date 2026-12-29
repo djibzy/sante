@@ -89,9 +89,12 @@ class Produit(IdMixin, HorodatageMixin, Base):
             name="categorie_valide",
         ),
         CheckConstraint(
-            f"categorie_reglementaire <> '{CATEGORIE_LIBRE}' OR prix_public IS NOT NULL",
+            f"categorie_reglementaire <> '{CATEGORIE_LIBRE}' "
+            "OR prix_public IS NOT NULL OR prix_sur_demande",
             name="prix_requis",
         ),
+        CheckConstraint("NOT est_actif OR a_verifier IS NULL", name="verifie_avant_publication"),
+        Index("ix_produits_modeles_outil", "modeles_outil", postgresql_using="gin"),
         CheckConstraint("prix_public IS NULL OR prix_public >= 0", name="prix_positif"),
         CheckConstraint("prix_revient IS NULL OR prix_revient >= 0", name="revient_positif"),
         CheckConstraint(
@@ -138,6 +141,20 @@ class Produit(IdMixin, HorodatageMixin, Base):
     # invisible du public, jamais commandable ni envoyé à l'atelier ou à l'imprimeur).
     est_essai: Mapped[bool] = mapped_column(
         nullable=False, default=False, server_default=false(), index=True
+    )
+    # Préparé par la boutique, pas encore en ligne : vu par le propriétaire en mode aperçu, où
+    # sa commande est simulée. Il devient public quand on coche « En ligne ».
+    a_publier: Mapped[bool] = mapped_column(nullable=False, default=False, server_default=false())
+    # Ce qu'il faut vérifier avant de le publier (contenu médical à relire…), puis qui l'a fait.
+    a_verifier: Mapped[str | None] = mapped_column(String(200))
+    verifie_par: Mapped[str | None] = mapped_column(String(120))
+    # Sans prix public, l'article se demande en devis : « Prix donné avant de commencer ».
+    prix_sur_demande: Mapped[bool] = mapped_column(
+        nullable=False, default=False, server_default=false()
+    )
+    # Modèles des outils de création vendus par ce produit (boutique.creations).
+    modeles_outil: Mapped[list[str]] = mapped_column(
+        ARRAY(String(60)), nullable=False, default=list, server_default="{}"
     )
     # Poste de l'atelier qui fabrique l'article (broderie, impression, assemblage) ; vide pour
     # un article vendu tel quel, suivi en stock.
@@ -488,6 +505,10 @@ class LigneCommande(IdMixin, Base):
     en_tete: Mapped[dict[str, str | None] | None] = mapped_column(JSONB)
     numero_debut: Mapped[int | None] = mapped_column()
     numero_fin: Mapped[int | None] = mapped_column()
+    # Dessin fait dans un outil du site (boutique.creations), pour le refaire à l'identique.
+    creation: Mapped[dict[str, Any] | None] = mapped_column(JSONB(none_as_null=True))
+    # Devis demandé sans prix de catalogue : l'équipe doit donner le prix de cette ligne.
+    a_chiffrer: Mapped[bool] = mapped_column(nullable=False, default=False, server_default=false())
     position: Mapped[int] = mapped_column(nullable=False, default=0, server_default="0")
 
     commande: Mapped[Commande] = relationship(back_populates="lignes", lazy="raise")

@@ -9,7 +9,10 @@ useSeoMeta({
   description: 'Coffrets et petits cadeaux pour les soignants, brodés ou gravés à leur nom à Bamako, avec votre carte.',
 })
 const lire = (rayon: string) => useBoutiqueFetch<PageProduits>('/api/v1/produits', { key: `offrir-${rayon}`, query: { rayon, par_page: 60 } })
-const [accessoires, bloc, materiel] = await Promise.all([lire('accessoires'), lire('tenues-de-bloc'), lire('materiel-medical')])
+const [accessoires, bloc, materiel, objets] = await Promise.all([
+  lire('accessoires'), lire('tenues-de-bloc'), lire('materiel-medical'), lire('objets-a-offrir'),
+])
+const aPersonnaliser = computed(() => (objets.data.value?.elements ?? []).filter(p => outilDuProduit(p.modeles_outil)))
 
 const idees = computed(() => [accessoires, bloc, materiel].flatMap(d => d.data.value?.elements ?? []).filter(estOffrable))
 const { data: ecrits } = await useBoutiqueFetch<CoffretsEcrits>('/api/v1/coffrets', { key: 'coffrets-boutique' })
@@ -106,6 +109,12 @@ const ETAPES = [
       <div class="coffrets">
         <CarteCoffret v-for="c in coffrets" :key="c.coffret.cle" :coffret="c.coffret" :produits="c.produits" />
       </div>
+    </section>
+
+    <section v-if="aPersonnaliser.length" id="objets" class="conteneur bloc-offrir" aria-labelledby="titre-objets">
+      <h2 id="titre-objets">Un objet à son nom</h2>
+      <p class="sous-titre">Dessinez-le en 3D avec son nom ou votre logo. Nous vous donnons le prix avant de commencer.</p>
+      <GrilleProduits :produits="aPersonnaliser" />
     </section>
 
     <section id="idees" class="conteneur bloc-offrir" aria-labelledby="titre-idees">

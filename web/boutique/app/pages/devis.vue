@@ -8,6 +8,9 @@ const { enLigne } = useHorsLigne()
 const monte = ref(false)
 // Mode aperçu : un panier de produits d'essai ne part jamais (l'API le refuserait).
 const simulee = ref(false)
+// En mode aperçu, tout est simulé, même pour des articles en vente : rien ne part.
+const { actif: apercu } = useApercu()
+const simuler = computed(() => apercu.value || !!chiffrage.value?.essai)
 const formulaire = reactive({ etablissement: '', nom: '', telephone: '', email: '', note: '' })
 
 onMounted(() => {
@@ -17,7 +20,7 @@ onMounted(() => {
 })
 
 function valider() {
-  if (chiffrage.value?.essai) {
+  if (simuler.value) {
     simulee.value = true
     return
   }
@@ -37,9 +40,9 @@ function valider() {
     <NuxtLink to="/panier" class="retour">Retour au panier</NuxtLink>
     <h1>Demander un devis</h1>
     <p class="intro">
-      Pour un centre de santé, une clinique, une école de santé ou une ONG : nous établissons un
-      devis avec vos quantités, la broderie de votre logo et le prix professionnel, que vous
-      pouvez télécharger en PDF et accepter en ligne.
+      Pour un article personnalisé, un centre de santé, une clinique, une école ou une ONG : nous
+      vous donnons le prix avant de commencer, dans un devis à télécharger en PDF et à accepter en
+      ligne. Rien n'est fabriqué avant votre accord.
     </p>
     <p v-if="!monte" class="aide">Chargement…</p>
     <div v-else-if="!lignes.length" class="carte vide">
@@ -49,7 +52,7 @@ function valider() {
     <form v-else class="colonnes" @submit.prevent="valider">
       <div class="carte bloc">
         <div class="champ">
-          <label for="etablissement">Structure</label>
+          <label for="etablissement">Structure, ou votre nom si c'est pour vous</label>
           <input id="etablissement" v-model="formulaire.etablissement" required minlength="2" maxlength="160" placeholder="CSCom, clinique, école, ONG…">
         </div>
         <div class="champ">
@@ -74,6 +77,7 @@ function valider() {
       <aside class="carte bloc">
         <h2>Estimation au prix public</h2>
         <RecapitulatifPrix v-if="enLigne" :chiffrage="chiffrage" :en-cours="enCours" />
+        <p v-if="chiffrage?.a_chiffrer" class="aide">Le prix des articles à personnaliser vous sera donné dans le devis.</p>
         <p class="aide">Le devis final tient compte des quantités et du prix professionnel.</p>
         <p v-if="!enLigne" class="aide">Hors ligne : l'estimation s'affichera avec le réseau.</p>
         <div v-if="erreur" class="alerte alerte-erreur" role="alert">{{ erreur }}</div>
@@ -88,8 +92,8 @@ function valider() {
           <p>Demande gardée sur ce téléphone : elle partira toute seule dès le retour du réseau.</p>
           <button type="button" class="bouton bouton-discret" @click="annulerEnvoiGarde">Annuler l'envoi</button>
         </div>
-        <button v-else type="submit" class="bouton bouton-large" :disabled="envoi || (enLigne && !chiffrage?.commandable)">
-          {{ envoi ? 'Envoi…' : chiffrage?.essai ? 'Simuler la demande (essai)' : enLigne ? 'Envoyer la demande de devis' : 'Envoyer dès le retour du réseau' }}
+        <button v-else type="submit" class="bouton bouton-large" :disabled="envoi || (enLigne && !(chiffrage?.devis_possible ?? chiffrage?.commandable))">
+          {{ envoi ? 'Envoi…' : simuler ? 'Simuler la demande (essai)' : enLigne ? 'Envoyer la demande de devis' : 'Envoyer dès le retour du réseau' }}
         </button>
       </aside>
     </form>

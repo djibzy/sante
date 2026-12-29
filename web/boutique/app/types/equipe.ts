@@ -91,6 +91,7 @@ export interface LignePartenaire {
   en_tete?: import('~/types/catalogue').EnTete | null // papeterie : ce qui s'imprime en haut des feuilles
   numero_debut?: number | null
   numero_fin?: number | null
+  creation?: import('~/utils/outils').Creation | null // le dessin à reproduire
 }
 
 export interface CommandePartenaire {

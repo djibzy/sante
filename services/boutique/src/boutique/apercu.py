@@ -5,7 +5,8 @@ les commandes, l'atelier, le stock et le catalogue imprimable l'ignorent déjà,
 produit retiré. Le catalogue (rayons, métiers, liste, fiche) et le chiffrage du panier le
 montrent en plus, quand l'appel porte ``?apercu=1`` et vient du propriétaire ; pour tout autre
 visiteur, le paramètre ne change rien. Un produit d'essai n'est jamais commandable : le panier
-le chiffre pour l'essai, mais la commande le refuse.
+le chiffre pour l'essai, mais la commande le refuse. Un article à publier (``a_publier``) se
+voit de la même façon ; lui devient public quand le propriétaire le met en ligne.
 """
 
 from typing import Any
@@ -37,5 +38,8 @@ async def apercu_actif(
 
 
 def produit_visible(apercu: bool) -> Any:
-    """Condition SQL : un produit actif, ou un produit d'essai en mode aperçu."""
-    return or_(Produit.est_actif, Produit.est_essai) if apercu else Produit.est_actif
+    """Condition SQL : un produit actif ; en mode aperçu, aussi les produits d'essai et ceux qui
+    attendent d'être publiés."""
+    if not apercu:
+        return Produit.est_actif
+    return or_(Produit.est_actif, Produit.est_essai, Produit.a_publier)

@@ -139,6 +139,8 @@ async def chiffrer(
                 commandable=ligne.commandable,
                 motif=ligne.motif,
                 essai=ligne.essai,
+                creation=ligne.creation,
+                a_chiffrer=ligne.a_chiffrer,
             )
             for ligne in lignes
         ],
@@ -161,7 +163,9 @@ async def chiffrer(
             [delais.article(ligne) for ligne in lignes if ligne.commandable],
             jours_de_transport(demande.livraison.mode, zone),
         ),
-        commandable=all(ligne.commandable for ligne in lignes),
+        commandable=all(ligne.commandable and not ligne.a_chiffrer for ligne in lignes),
+        devis_possible=all(ligne.commandable for ligne in lignes),
+        a_chiffrer=any(ligne.a_chiffrer for ligne in lignes),
         essai=any(ligne.essai for ligne in lignes),
     )
 

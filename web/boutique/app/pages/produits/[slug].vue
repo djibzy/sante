@@ -93,7 +93,8 @@ const porte = computed(() => {
   return Object.fromEntries(Object.entries(portees).map(([cle, f]) => [cle, { forme: f, hex: teinte.value!, couleur: couleur.value }]))
 })
 const enPied = ref(false)
-const outilPapeterie = computed(() => outilDuProduit(produit.value!.slug))
+const outil = computed(() => outilDuProduit(produit.value!.modeles_outil))
+const ouvreOutil = useOutilsOuverts(true) // article en ligne : le publier suffit
 // Un article pour femme ou pour homme se voit sur le bon mannequin ; mixte, au choix du visiteur.
 const modele = computed(() => {
   const genre = produit.value?.genre
@@ -414,6 +415,7 @@ useHead(() => {
         <ChartePictogramme v-else :type="produit.rayon_slug" :taille="150" :teinte="teinte" />
         <span class="badges">
           <span v-if="produit.est_essai" class="badge badge-essai" title="Visible par vous seul, en mode aperçu">Essai</span>
+          <span v-if="produit.a_publier" class="badge badge-essai" title="Visible par vous seul, en mode aperçu">À publier</span>
           <span v-if="produit.est_nouveau" class="badge">Nouveau</span>
           <span v-if="remise" class="badge badge-promo">−{{ remise }} %</span>
         </span>
@@ -445,9 +447,16 @@ useHead(() => {
 
         <template v-if="produit.vendable_en_ligne">
           <p class="prix">
-            <ChartePrix :montant="prix" />
+            <ChartePrix :montant="prix" :sur-demande="produit.prix_sur_demande ? PRIX_A_DONNER : undefined" />
             <s v-if="produit.prix_avant_promo" class="barre">{{ formaterFcfa(produit.prix_avant_promo) }}</s>
           </p>
+          <p v-if="produit.prix_sur_demande" class="aide">
+            Vous créez votre modèle, nous vous envoyons le prix, et rien n'est fabriqué avant votre accord.
+          </p>
+          <div v-if="outil && ouvreOutil" class="personnaliser">
+            <a :href="outil" class="bouton bouton-large">Personnaliser</a>
+            <p class="aide">Voyez votre nom et votre logo dessus, puis mettez votre création au panier.</p>
+          </div>
           <p v-if="finPromo" class="fin-promo">{{ finPromo }}</p>
           <p v-if="produit.prix_pro" class="aide">
             Prix professionnel : {{ formaterFcfa(produit.prix_pro) }}, pour les soignants et les structures vérifiés.
@@ -512,7 +521,7 @@ useHead(() => {
             <p class="aide">Nous vérifions l'orthographe avec vous avant de {{ grave ? 'graver' : 'broder' }}. <NuxtLink to="/broderie">En savoir plus</NuxtLink></p>
           </TexteABroder>
           <LienOutil
-            v-if="produit.personnalisable && RAYONS_MOCKUPS.includes(produit.rayon_slug)" :vers="OUTIL_MOCKUPS"
+            v-if="!outil && produit.personnalisable && RAYONS_MOCKUPS.includes(produit.rayon_slug)" :vers="OUTIL_MOCKUPS"
             titre="Essayer avec mon nom" texte="Votre nom, votre fonction et votre logo sur nos modèles, en photo."
           />
           <ChoixLogo v-if="produit.personnalisable" v-model="logo" :dessin="dessinVisible" />
@@ -528,10 +537,6 @@ useHead(() => {
               </button>
             </div>
           </div>
-          <LienOutil
-            v-if="outilPapeterie" :vers="outilPapeterie" titre="Le personnaliser avec mon logo"
-            texte="Choisissez un modèle et voyez le document avec votre logo."
-          />
           <SaisieEnTete v-if="produit.en_tete" v-model="enTete" :type="produit.en_tete" />
           <div v-if="plage" class="champ">
             <label for="premier-numero">Premier numéro</label>
@@ -551,7 +556,7 @@ useHead(() => {
               <label for="quantite">Quantité</label>
               <input id="quantite" v-model.number="quantite" type="number" inputmode="numeric" min="1" max="500">
             </div>
-            <button type="button" class="bouton" @click="ajouterAuPanier">Ajouter au panier</button>
+            <button type="button" class="bouton" :class="{ 'bouton-secondaire': produit.prix_sur_demande && outil && ouvreOutil }" @click="ajouterAuPanier">{{ produit.prix_sur_demande ? 'Demander le prix' : 'Ajouter au panier' }}</button>
           </div>
           <p v-if="erreur" class="alerte alerte-erreur" role="alert">{{ erreur }}</p>
           <p v-if="ajoute" class="alerte alerte-succes" role="status">
@@ -635,6 +640,9 @@ useHead(() => {
 </template>
 
 <style scoped>
+.personnaliser { margin: 12px 0; }
+.personnaliser .aide { margin: 6px 0 0; }
+.prix :deep(.prix) { white-space: normal; }
 .habituelle { margin: 6px 0 0; }
 .stock { margin: 4px 0 10px; font-weight: 650; color: var(--succes); display: grid; gap: 4px; }
 .stock.peu { color: #a15c00; }

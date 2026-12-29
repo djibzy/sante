@@ -18,13 +18,14 @@ defineProps<{ commande: Commande, base?: string }>()
           <td>
             {{ ligne.libelle }}
             <span v-if="ligne.personnalisation" class="aide">Texte : « {{ ligne.personnalisation }} »<template v-if="finition(ligne.fil, ligne.ecriture)">, {{ finition(ligne.fil, ligne.ecriture) }}</template></span>
-            <span v-if="ligne.logo" class="aide">Logo : {{ libelleEmplacement(ligne.emplacement_logo) }}</span>
+            <span v-if="ligne.logo" class="aide">Logo : {{ ligne.creation ? 'comme sur le dessin' : libelleEmplacement(ligne.emplacement_logo) }}</span>
+            <ResumeCreation :creation="ligne.creation" :ouvert="!!base" />
             <EnTeteImprime :en-tete="ligne.en_tete" :debut="ligne.numero_debut" :fin="ligne.numero_fin" />
             <ImageDuFil v-if="ligne.logo && base" :chemin="`${base}/lignes/${ligne.id}/logo`" :description="`Logo du client, ${libelleEmplacement(ligne.emplacement_logo)}`" class="logo-client" />
-            <span class="aide">{{ formaterFcfa(ligne.prix_unitaire) }} l'unité</span>
+            <span class="aide">{{ ligne.a_chiffrer ? 'Prix donné dans le devis' : `${formaterFcfa(ligne.prix_unitaire)} l'unité` }}</span>
           </td>
           <td>{{ ligne.quantite }}</td>
-          <td>{{ formaterFcfa(ligne.montant) }}</td>
+          <td>{{ ligne.a_chiffrer ? 'À venir' : formaterFcfa(ligne.montant) }}</td>
         </tr>
       </tbody>
     </table>

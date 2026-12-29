@@ -170,7 +170,11 @@ async def creer_produit(
     ).scalar_one_or_none()
     if rayon is None:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "Rayon inconnu")
-    if donnees.categorie_reglementaire == CATEGORIE_LIBRE and donnees.prix_public is None:
+    if (
+        donnees.categorie_reglementaire == CATEGORIE_LIBRE
+        and donnees.prix_public is None
+        and not donnees.prix_sur_demande
+    ):
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, _PRIX_REQUIS)
     await _verifier_poste(session, donnees.poste_atelier)
     _verifier_promo(donnees.prix_public, donnees.prix_avant_promo, donnees.promo_jusqu_au)
@@ -218,9 +222,24 @@ async def modifier_produit(
         )
     if produit.est_essai and changements.get("est_actif"):
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, _ESSAI_JAMAIS_PUBLIC)
+    # Un article à vérifier (contenu médical…) ne se publie qu'avec le nom de qui l'a vérifié.
+    verificateur = " ".join((changements.pop("verifie_par", None) or "").split())
+    details: dict[str, object] = {"champs": sorted(changements)}
+    if verificateur and produit.a_verifier:
+        details |= {"verifie": produit.a_verifier, "verifie_par": verificateur}
+        produit.a_verifier, produit.verifie_par = None, verificateur
+    if produit.a_verifier and changements.get("est_actif"):
+        raise HTTPException(
+            status.HTTP_422_UNPROCESSABLE_CONTENT,
+            f"Avant de le mettre en ligne : {produit.a_verifier}",
+        )
     for champ, valeur in changements.items():
         setattr(produit, champ, valeur)
-    if produit.categorie_reglementaire == CATEGORIE_LIBRE and produit.prix_public is None:
+    if (
+        produit.categorie_reglementaire == CATEGORIE_LIBRE
+        and produit.prix_public is None
+        and not produit.prix_sur_demande
+    ):
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, _PRIX_REQUIS)
     journaliser(
         session,
@@ -229,7 +248,7 @@ async def modifier_produit(
         acteur_id=principal.id,
         objet_type="produit",
         objet_id=produit.id,
-        details={"champs": sorted(changements)},
+        details=details,
     )
     await session.commit()
     return vers_detail(await _charger_produit(session, produit_id))

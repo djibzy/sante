@@ -10,14 +10,15 @@ Tant que le propriétaire n'a rien réglé, l'interface garde le numéro de sa c
 
 from fastapi import APIRouter, Depends, HTTPException, status
 from pydantic import BaseModel, Field
+from sqlalchemy import and_, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from boutique import catalogue_essai, messages_vocaux, reglages_vente
+from boutique import articles_du_kit, catalogue_essai, messages_vocaux, reglages_vente
 from boutique import coordonnees as lieu
 from boutique import reseaux as liens_reseaux
 from boutique.equipe.autorisations import exiger_proprietaire
 from boutique.messages_vocaux import Place
-from boutique.models import JournalAudit, ReglageBoutique
+from boutique.models import JournalAudit, Produit, ReglageBoutique
 from boutique.promotions import parrainage
 from socle.audit import journaliser
 from socle.db import session_db
@@ -247,3 +248,55 @@ async def effacer_essai(
     )
     await session.commit()
     return CatalogueEssai(nombre_produits=0, disponibles=len(catalogue_essai.PRODUITS))
+
+
+class ArticlesDuKit(BaseModel):
+    """Articles dessinés dans les outils : fiches à préparer, et fiches cachées à publier."""
+
+    a_preparer: int = Field(description="Fiches qui manquent encore au catalogue")
+    a_publier: int = Field(description="Fiches prêtes, vues en mode aperçu seulement")
+    a_verifier: int = Field(description="Parmi elles, celles à faire vérifier avant de publier")
+
+
+async def _articles_du_kit(session: AsyncSession) -> ArticlesDuKit:
+    caches = and_(Produit.a_publier, Produit.est_actif.is_(False))
+    prets, a_verifier = (
+        await session.execute(
+            select(
+                func.count().filter(caches),
+                func.count().filter(caches, Produit.a_verifier.is_not(None)),
+            ).select_from(Produit)
+        )
+    ).one()
+    return ArticlesDuKit(
+        a_preparer=len(await articles_du_kit.a_preparer(session)),
+        a_publier=prets,
+        a_verifier=a_verifier,
+    )
+
+
+@routeur.get("/admin/articles-du-kit", summary="Articles des outils : état (propriétaire)")
+async def lire_articles_du_kit(
+    _: Principal = Depends(exiger_proprietaire), session: AsyncSession = Depends(session_db)
+) -> ArticlesDuKit:
+    return await _articles_du_kit(session)
+
+
+@routeur.post(
+    "/admin/articles-du-kit", summary="Préparer les fiches des outils, cachées (propriétaire)"
+)
+async def preparer_articles_du_kit(
+    principal: Principal = Depends(exiger_proprietaire),
+    session: AsyncSession = Depends(session_db),
+) -> ArticlesDuKit:
+    ajoutes = await articles_du_kit.preparer(session)
+    journaliser(
+        session,
+        JournalAudit,
+        action="articles_du_kit.prepares",
+        acteur_id=principal.id,
+        objet_type="boutique",
+        details={"ajoutes": ajoutes},
+    )
+    await session.commit()
+    return await _articles_du_kit(session)

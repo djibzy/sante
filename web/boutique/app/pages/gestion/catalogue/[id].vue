@@ -26,8 +26,10 @@ const vide = () => ({
   collection: '', matiere: '', entretien: '', est_nouveau: false, est_actif: true,
   paliers: [] as { a_partir_de: number | null; remise_pourcent: number | null }[],
   en_tete: '' as '' | 'structure' | 'prescripteur', feuillets_numerotes: null as number | null,
+  prix_sur_demande: false, modeles_outil: [] as string[], verifie_par: '',
 })
 const fiche = reactive(vide())
+const autresModeles = computed(() => fiche.modeles_outil.filter(m => !MODELES_OUTIL.some(g => g.modeles.some(x => x.cle === m))))
 const nouvelleCouleur = reactive({ couleur: '', hex: '#1f4fa8', tailles: 'XS, S, M, L, XL, XXL', prix: null as number | null })
 const photos = ref<{ url: string; texte_alternatif: string; couleur: string | null }[]>([])
 const adresse = useAdresseImage()
@@ -56,6 +58,7 @@ function remplir(p: ProduitGestion) {
   Object.assign(fiche, {
     ...p, poste_atelier: p.poste_atelier ?? '', genre: p.genre ?? '', manches: p.manches ?? '', collection: p.collection ?? '',
     paliers: p.paliers.map(x => ({ ...x })), en_tete: p.en_tete ?? '', promo_jusqu_au: p.promo_jusqu_au ?? '',
+    prix_sur_demande: !!p.prix_sur_demande, modeles_outil: [...(p.modeles_outil ?? [])], verifie_par: '',
   })
   photos.value = p.images.map(i => ({ ...i, couleur: i.couleur ?? null }))
 }
@@ -63,7 +66,8 @@ function remplir(p: ProduitGestion) {
 function corps() {
   const commun = {
     nom: fiche.nom, resume: fiche.resume, description: fiche.description, personnalisable: fiche.personnalisable,
-    prix_public: fiche.categorie_reglementaire === 'pharmaceutique' ? null : fiche.prix_public,
+    prix_public: fiche.categorie_reglementaire === 'pharmaceutique' || typeof fiche.prix_public !== 'number' ? null : fiche.prix_public,
+    prix_sur_demande: fiche.categorie_reglementaire === 'libre' && fiche.prix_sur_demande, modeles_outil: fiche.modeles_outil,
     prix_revient: typeof fiche.prix_revient === 'number' ? fiche.prix_revient : null,
     prix_pro: fiche.categorie_reglementaire === 'pharmaceutique' ? null : fiche.prix_pro,
     prix_avant_promo: fiche.prix_avant_promo || null,
@@ -79,7 +83,7 @@ function corps() {
   }
   return nouveau.value
     ? { ...commun, slug: fiche.slug, rayon_slug: fiche.rayon_slug, categorie_reglementaire: fiche.categorie_reglementaire }
-    : { ...commun, est_actif: fiche.est_actif }
+    : { ...commun, est_actif: fiche.est_actif, ...(fiche.verifie_par.trim() ? { verifie_par: fiche.verifie_par.trim() } : {}) }
 }
 
 async function executer<T>(action: () => Promise<T>, succes: string): Promise<T | null> {
@@ -205,7 +209,9 @@ const gain = computed(() => {
         <template v-if="fiche.categorie_reglementaire === 'libre'">
           <h3>Prix et délais</h3>
           <div class="grille">
-            <div class="champ"><label for="prix">Prix public (FCFA)</label><input id="prix" v-model.number="fiche.prix_public" type="number" min="0" step="500" required></div>
+            <div class="champ"><label for="prix">Prix public (FCFA)</label><input id="prix" v-model.number="fiche.prix_public" type="number" min="0" step="500" :required="!fiche.prix_sur_demande">
+              <label class="sur-demande"><input v-model="fiche.prix_sur_demande" type="checkbox"> Peut rester sans prix</label>
+              <span class="aide">Sans prix, la fiche affiche « Prix donné avant de commencer » et se demande en devis.</span></div>
             <div class="champ"><label for="prix-pro">Prix professionnel</label><input id="prix-pro" v-model.number="fiche.prix_pro" type="number" min="0" step="500"></div>
             <div class="champ">
               <label for="prix-revient">Coût de la pièce (FCFA)</label>
@@ -260,6 +266,18 @@ const gain = computed(() => {
           </div>
         </template>
 
+        <h3>Outil de création</h3>
+        <div class="champ">
+          <label for="modeles-outil">Ce que cet article vend dans les outils</label>
+          <select id="modeles-outil" v-model="fiche.modeles_outil" multiple size="6">
+            <optgroup v-for="g in MODELES_OUTIL" :key="g.nom" :label="g.nom">
+              <option v-for="m in g.modeles" :key="m.cle" :value="m.cle">{{ m.nom }}</option>
+            </optgroup>
+            <option v-for="m in autresModeles" :key="m" :value="m">{{ m }}</option>
+          </select>
+          <span class="aide">Sa création arrive alors sur cet article. Plusieurs choix possibles : Ctrl ou Cmd en cliquant. Une blouse liée à aucun article passe par « Blouse à votre nom ».</span>
+        </div>
+
         <h3>Pour qui</h3>
         <fieldset class="cases">
           <legend class="visuellement-cache">Métiers</legend>
@@ -286,6 +304,11 @@ const gain = computed(() => {
           <span v-if="produit?.est_essai" class="aide">Produit d'essai : visible par vous seul, en mode aperçu.</span>
           <label v-else-if="!nouveau"><input v-model="fiche.est_actif" type="checkbox"> En ligne</label>
         </div>
+        <div v-if="produit?.a_verifier" class="alerte alerte-info champ">
+          <label for="verifie-par">Avant de le mettre en ligne : {{ produit.a_verifier }}. Vérifié par :</label>
+          <input id="verifie-par" v-model="fiche.verifie_par" maxlength="120" placeholder="Nom et fonction de la personne">
+        </div>
+        <p v-else-if="produit?.verifie_par" class="aide">Contenu vérifié par {{ produit.verifie_par }}.</p>
         <button type="submit" class="bouton" :disabled="envoi">{{ nouveau ? 'Créer le produit' : 'Enregistrer' }}</button>
       </form>
 

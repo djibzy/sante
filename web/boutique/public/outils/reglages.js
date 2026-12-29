@@ -2,7 +2,7 @@
  * retour : page du site qui reprend une création dans le panier. Vide : les outils restent en mode essai.
  * accueil : adresse du lien « Retour à la boutique ». Vide : pas de lien.
  */
-window.BIBOU_PONT = { retour: '', accueil: location.pathname.startsWith('/outils/papeterie') ? '/univers/papeterie' : '/' };
+window.BIBOU_PONT = { retour: '/reprise-outil', accueil: location.pathname.startsWith('/outils/papeterie') ? '/univers/papeterie' : '/' };
 /* Un prix vide affiche « Prix donné avant de commencer. ». whatsapp : numéro sans + ni espace. */
 window.PAPETERIE_CONFIG = {
   whatsapp: '',
@@ -18,4 +18,52 @@ window.PAPETERIE_CONFIG = {
   if (aide?.classList.contains('aide')) {
     aide.textContent = 'Tant que notre équipe n’a pas vérifié ce numéro, les ordonnances, certificats, demandes d’examens, fiches de référence et cachets sortent avec la mention SPÉCIMEN.';
   }
+})();
+/* ?produit=tasse ouvre l'outil des blouses et objets sur cet article, &modele=4 sur la blouse n° 4. */
+addEventListener('load', () => {
+  const q = new URLSearchParams(location.search), produit = q.get('produit'), modele = Number(q.get('modele'));
+  if (!location.pathname.startsWith('/outils/mockups') || !/^[a-z]+$/.test(produit || '')) return;
+  const vignette = produit === 'photo' ? 'photos/vignette.jpg' : `modeles/${produit}_vignette.jpg`;
+  document.querySelector(`#produits img[src="${vignette}"]`)?.closest('button').click();
+  if (modele) [...document.querySelectorAll('#modeles .grilleM button')].find((b) => b.textContent.includes(`N° ${modele},`))?.click();
+});
+/* Papeterie : ?doc=affiche&type=mains choisit aussi le type, dès que le document s'ouvre. */
+addEventListener('load', () => {
+  const q = new URLSearchParams(location.search), type = q.get('type'), zone = document.getElementById('opts');
+  if (!type || !zone || !window.Papeterie) return;
+  const guet = new MutationObserver(() => {
+    const choix = document.getElementById(`o-${q.get('doc')}-type`);
+    if (!choix) return;
+    guet.disconnect();
+    if (choix.value === type || ![...choix.options].some((o) => o.value === type)) return;
+    choix.value = type;
+    choix.dispatchEvent(new Event('input', { bubbles: true }));
+  });
+  guet.observe(zone, { childList: true });
+});
+/* Papeterie : la commande arrive maintenant au panier. Ce que l'outil gardait seulement sur l'appareil
+ * (service, modification, rappel, newsletter) mène à la page de contact ou se cache. */
+addEventListener('load', () => {
+  if (!location.pathname.startsWith('/outils/papeterie')) return;
+  const ok = document.getElementById('k-ok'), aide = document.querySelector('#d-commande form > p.aide');
+  if (ok) ok.textContent = 'Continuer vers le panier';
+  if (aide) aide.textContent = 'Rien n’est commandé à cette étape : vous vérifiez votre création, puis vous la mettez au panier.';
+  for (const id of ['i-rappels', 'i-nouvelles']) document.getElementById(id)?.closest('label').style.setProperty('display', 'none');
+  document.addEventListener('click', (e) => {
+    if (!e.target.closest?.('[data-service], #b-modif, #c-liste [data-x]')) return;
+    e.preventDefault();
+    e.stopImmediatePropagation();
+    location.assign('/contact');
+  }, true);
+});
+/* Papeterie, client déjà venu : l'outil rouvre son dernier écran sans lire ?doc. On lui garde son logo et
+ * ses coordonnées, et l'outil démarre sur le document choisi dans la boutique. */
+(() => {
+  const doc = new URLSearchParams(location.search).get('doc'), cle = 'papeterie-bibou-1';
+  if (!location.pathname.startsWith('/outils/papeterie') || !/^[a-z]+$/.test(doc || '')) return;
+  try {
+    const etat = JSON.parse(localStorage.getItem(cle));
+    if (!etat || etat.ecran === 'accueil' || !etat.D?.[doc]) return;
+    localStorage.setItem(cle, JSON.stringify({ ...etat, doc, choix: [doc], ecran: 'atelier', vue: 'document' }));
+  } catch { /* rien d'enregistré, ou mémoire bloquée */ }
 })();

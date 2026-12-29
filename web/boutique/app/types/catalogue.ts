@@ -93,6 +93,9 @@ export interface ProduitResume {
   note_moyenne: number | null
   nombre_avis: number
   est_essai?: boolean // produit d'essai, vu en mode aperçu par le propriétaire seul
+  a_publier?: boolean // préparé, pas encore en ligne : vu en mode aperçu par le propriétaire seul
+  prix_sur_demande?: boolean // sans prix : « Prix donné avant de commencer », en devis
+  modeles_outil?: string[] // ce qu'il vend parmi les modèles des outils (utils/outils.ts)
 }
 
 export interface Variante {

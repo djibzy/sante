@@ -1,4 +1,5 @@
 import type { EnTete } from '~/types/catalogue'
+import type { Creation } from '~/utils/outils'
 import type { CouleurFil, Ecriture } from '~/utils/broderie'
 
 /**
@@ -19,6 +20,8 @@ export interface LignePanier {
   logo_vignette?: string | null // petite image du logo, pour le panier de cet appareil
   en_tete?: EnTete | null // papeterie : en-tête à imprimer
   numero_debut?: number | null // papeterie numérotée : premier numéro
+  creation?: Creation | null // dessin fait dans un outil du site, sans image
+  sur_devis?: boolean // demandé hors du catalogue : l'équipe donne le prix
   slug: string
   nom: string
   variante: string | null
@@ -111,7 +114,9 @@ export function usePanier() {
       && (l.logo ?? '') === (ligne.logo ?? '')
       && (l.emplacement_logo ?? '') === (ligne.emplacement_logo ?? '')
       && JSON.stringify(l.en_tete ?? null) === JSON.stringify(ligne.en_tete ?? null)
-      && (l.numero_debut ?? null) === (ligne.numero_debut ?? null))
+      && (l.numero_debut ?? null) === (ligne.numero_debut ?? null)
+      && !!l.sur_devis === !!ligne.sur_devis
+      && JSON.stringify(l.creation ?? null) === JSON.stringify(ligne.creation ?? null))
     if (meme) meme.quantite = Math.min(meme.quantite + ligne.quantite, QUANTITE_MAX)
     else lignes.value.push({ ...ligne, quantite: Math.min(ligne.quantite, QUANTITE_MAX) })
     enregistrer()
@@ -150,6 +155,8 @@ export function usePanier() {
     emplacement_logo: l.logo ? l.emplacement_logo ?? null : null,
     en_tete: l.en_tete ?? null,
     numero_debut: l.numero_debut ?? null,
+    creation: l.creation ?? null,
+    sur_devis: !!l.sur_devis,
   })))
 
   return {

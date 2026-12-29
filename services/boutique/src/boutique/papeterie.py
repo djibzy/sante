@@ -155,6 +155,8 @@ def empreinte(lignes: Iterable[Any]) -> str | None:
             "quantite": ligne.quantite,
             "en_tete": ligne.en_tete,
             "numeros": [ligne.numero_debut, ligne.numero_fin],
+            # Seulement s'il y en a une : les épreuves déjà validées gardent leur empreinte.
+            **({"creation": ligne.creation} if ligne.creation else {}),
         }
         for ligne in sorted(imprimees, key=lambda li: li.position)
     ]

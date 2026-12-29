@@ -34,6 +34,7 @@ from boutique.commandes.tarifs import (
     tarifer,
 )
 from boutique.config import ROLE_PRO, ParametresBoutique
+from boutique.creations import PRIX_A_DONNER
 from boutique.models import (
     Commande,
     EvenementCommande,
@@ -95,6 +96,8 @@ def demandes(lignes: Sequence[LigneDemandee]) -> list[Demande]:
             ligne.numero_debut,
             ligne.fil,
             ligne.ecriture,
+            ligne.creation,
+            ligne.sur_devis,
         )
         for ligne in lignes
     ]
@@ -321,6 +324,9 @@ async def creer(
     professionnel = principal is not None and principal.a_role(ROLE_PRO)
     tarifees = await tarifer(session, demandes(lignes), professionnel)
     refuser_si_non_commandable(tarifees)
+    sans_prix = next((ligne for ligne in tarifees if ligne.a_chiffrer), None)
+    if sans_prix is not None and statut != Statut.DEVIS_DEMANDE:
+        raise HTTPException(_422, f"{sans_prix.libelle} : {PRIX_A_DONNER}")
     dossier = Path(parametres.dossier_medias)
     if any(ligne.logo and logos.chemin(dossier, ligne.logo) is None for ligne in tarifees):
         raise HTTPException(_422, "Votre logo n'a pas été retrouvé : envoyez-le de nouveau")
@@ -388,6 +394,8 @@ async def creer(
             en_tete=ligne.en_tete,
             numero_debut=ligne.numero_debut,
             numero_fin=ligne.numero_fin,
+            creation=ligne.creation,
+            a_chiffrer=ligne.a_chiffrer,
             position=position,
         )
         for position, ligne in enumerate(tarifees)

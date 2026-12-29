@@ -15,3 +15,21 @@ z.replaceChildren(a, b, i ? c : null, i ? d : null);
 // après
 z.replaceChildren(...[a, b, i ? c : null, i ? d : null].filter(Boolean));
 ```
+
+## `mockups/app.js`, fonctions `modeles()` et `resume()` (version 1.0, 29 décembre 2026)
+
+- **Raison** : le bloc « Commande » (quantité, « Mettre au panier ») ne se montrait que pour la blouse
+  réaliste. Une tasse, une gourde ou un sac dessinés ne pouvaient pas se commander.
+- **Code** : le bloc se montre et se remplit pour chaque article ; le résumé porte le nom de l'article.
+
+```js
+// avant, dans modeles()
+$('blocMod').hidden = $('blocCom').hidden = !p.photo; if (!p.photo) return;
+// après
+$('blocMod').hidden = !p.photo; $('blocCom').hidden = false; commande(); if (!p.photo) return;
+
+// avant, dans resume()
+`Modèle : ${m ? …
+// après
+`Modèle : ${!prod().photo ? prod().nom : m ? …
+```
