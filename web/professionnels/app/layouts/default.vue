@@ -6,6 +6,7 @@ const { autorise } = useEquipe()
 <template>
   <div class="page">
     <CharteBandeauEssai />
+    <CharteAccordDemande />
     <header class="entete">
       <div class="conteneur entete-contenu">
         <NuxtLink :to="utilisateur ? '/espace' : '/'" class="marque">

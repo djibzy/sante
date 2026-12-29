@@ -262,7 +262,7 @@ services:
       CAMPAGNES_DATABASE_URL: postgresql+asyncpg://campagnes:${CAMPAGNES_DB_MOT_DE_PASSE}@postgres:5432/campagnes
       CAMPAGNES_JWT_CLE_PUBLIQUE: ${BOUTIQUE_JWT_CLE_PUBLIQUE:?}
       # La boutique appelle Campagnes quand une personne y supprime son compte commun.
-      CAMPAGNES_CORS_ORIGINES: '["https://campagnes.${DOMAINE}", "https://boutique.${DOMAINE}"]'
+      CAMPAGNES_CORS_ORIGINES: '["https://campagnes.${DOMAINE}", "https://${DOMAINE}", "https://boutique.${DOMAINE}"]'
       # L'adresse écrite dans le code QR des attestations et dans les messages.
       CAMPAGNES_ADRESSE_SITE: https://campagnes.${DOMAINE}
       # Annonces par Telegram : confiées au service Comptes, qui tient le bot.
@@ -340,7 +340,7 @@ services:
       FORMATION_DATABASE_URL: postgresql+asyncpg://formation:${FORMATION_DB_MOT_DE_PASSE}@postgres:5432/formation
       FORMATION_JWT_CLE_PUBLIQUE: ${BOUTIQUE_JWT_CLE_PUBLIQUE:?}
       # Bibou et Campagnes appellent Formation quand une personne y supprime son compte commun.
-      FORMATION_CORS_ORIGINES: '["https://formation.${DOMAINE}", "https://boutique.${DOMAINE}", "https://campagnes.${DOMAINE}"]'
+      FORMATION_CORS_ORIGINES: '["https://formation.${DOMAINE}", "https://${DOMAINE}", "https://boutique.${DOMAINE}", "https://campagnes.${DOMAINE}"]'
       # « true » : la gestion et les relecteurs se connectent avec le second code.
       FORMATION_SECOND_FACTEUR_EXIGE: ${FORMATION_SECOND_FACTEUR_EXIGE:-false}
       # Annonces par Telegram et rôles de l'équipe : par le service Comptes.
@@ -378,7 +378,7 @@ services:
       # Chiffre les photos de diplômes, hors de la base.
       PROFESSIONNELS_CLE_DIPLOMES: ${PROFESSIONNELS_CLE_DIPLOMES:?relancer infra/installer.sh, qui la tire au hasard}
       # Bibou et Campagnes appellent ce service quand une personne y supprime son compte commun.
-      PROFESSIONNELS_CORS_ORIGINES: '["https://professionnels.${DOMAINE}", "https://boutique.${DOMAINE}", "https://campagnes.${DOMAINE}"]'
+      PROFESSIONNELS_CORS_ORIGINES: '["https://professionnels.${DOMAINE}", "https://${DOMAINE}", "https://boutique.${DOMAINE}", "https://campagnes.${DOMAINE}"]'
       # « true » : la gestion et les modérateurs se connectent avec le second code.
       PROFESSIONNELS_SECOND_FACTEUR_EXIGE: ${PROFESSIONNELS_SECOND_FACTEUR_EXIGE:-false}
       # Messages par Telegram et rôles de l'équipe : par le service Comptes.
@@ -621,6 +621,11 @@ services:
       NUXT_PUBLIC_SITE_FORMATION: https://formation.${DOMAINE}
       NUXT_PUBLIC_SITE_ANNUAIRE: https://annuaire.${DOMAINE}
       NUXT_PUBLIC_API_ANNUAIRE: https://annuaire.${DOMAINE}
+      NUXT_PUBLIC_SITE_PROFESSIONNELS: https://professionnels.${DOMAINE}
+      # L'espace de gestion lit chez chacun ce qui attend l'accord de la direction.
+      NUXT_PUBLIC_API_CAMPAGNES: https://campagnes.${DOMAINE}
+      NUXT_PUBLIC_API_FORMATION: https://formation.${DOMAINE}
+      NUXT_PUBLIC_API_PROFESSIONNELS: https://professionnels.${DOMAINE}
       NUXT_PUBLIC_WHATSAPP: ${WHATSAPP:-}
       NUXT_PUBLIC_TELEGRAM_BOT: ${TELEGRAM_BOT:-}
       NUXT_PUBLIC_SITE_ESSAI: ${SITE_ESSAI:-}

@@ -107,6 +107,9 @@ avec `COMPTES_TEST_DATABASE_URL`, `BOUTIQUE_TEST_DATABASE_URL`, `PRESTATIONS_TES
   inventée ; une fiche ne paraît qu'après la confirmation de ses six points. Les autres sites ne montrent
   l'annuaire que lorsqu'il a assez de centres (`useAnnuaireOuvert`) ; les visites se comptent par jour,
   sans rien garder sur la personne.
+- **Accord avant mise en ligne** : une route d'équipe qui publie appelle `ACCORDS.exiger`
+  (`socle.publication`) après ses vérifications et avant de rien changer ; le droit de publier seul se
+  règle dans `/gestion`, jamais dans un outil. Voir `docs/espace-de-gestion.md`.
 - **Asynchrone** : relations SQLAlchemy en `lazy="raise"`, chargées explicitement
   (`selectinload`, `contains_eager`).
 - **Chaque changement arrive avec ses tests** ; ruff, mypy et pytest doivent passer.

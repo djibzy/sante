@@ -29,6 +29,7 @@ COMMUNES = {
     "GET /campagnes/{reference}/kit/{code}.png",
     "GET /campagnes/{reference}/kit.zip",
     "GET /bibliotheque",
+    "GET /accords/miennes",
     "GET /fichiers/{fichier_id}",
     # Le point du jour ne rend à chacun que les lignes de ses espaces (`visible`).
     "GET /campagnes/{reference}/pilotage",
@@ -45,6 +46,9 @@ RESERVEES = {
     "POST /plans-digitaux/{plan_id}/accord",
     "POST /contenus/{contenu_id}/remise",
     "GET /journal",
+    "GET /accords",
+    "GET /accords/equipe",
+    "POST /accords/{plan_id}/decision",
     "GET /admin/demandes",
     "POST /admin/demandes/{demande_id}/decision",
     "POST /admin/demandes/decisions",

@@ -4,6 +4,7 @@ import logging
 
 from fastapi import FastAPI
 
+from annuaire import accords
 from annuaire.config import ParametresAnnuaire
 from annuaire.routes import equipe, frequentation, imports, interne, membres, public, reglages
 from socle.application import creer_application
@@ -28,6 +29,7 @@ def creer_app(parametres: ParametresAnnuaire | None = None) -> FastAPI:
             public.routeur,
             frequentation.routeur,
             equipe.routeur,
+            accords.routeur,
             imports.routeur,
             reglages.routeur,
             membres.routeur,

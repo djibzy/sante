@@ -41,6 +41,7 @@ from socle.security import Principal, principal_requis, refus_second_code
 REFUS = "Votre niveau d'accès ne permet pas cette action."
 INCONNUE = "Campagne inconnue"
 EDITEUR = "editeur_annuaire"
+GENRE_MISSION = "campagnes:mission"
 
 
 @dataclass(frozen=True)
@@ -56,6 +57,7 @@ class Contexte:
     telephone: str = ""  # celui du compte, lu dans son jeton
     espaces: frozenset[Espace] = frozenset()  # direction limitée à ces espaces ; vide : tous
     second_facteur: bool = False  # la session a été ouverte avec le second code de connexion
+    publie: bool = False  # la direction générale le laisse publier une mission sans son accord
 
     def a(self, *roles: Role) -> bool:
         return self.role in roles
@@ -133,6 +135,7 @@ async def contexte_sans_exigence(
         principal.telephone,
         frozenset(Espace(e) for e in membre.espaces),
         principal.second_facteur,
+        principal.publie_seul(GENRE_MISSION),
     )
 
 

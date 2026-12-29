@@ -7,6 +7,7 @@ const { autorise } = useEquipe()
 <template>
   <div class="page">
     <CharteBandeauEssai />
+    <CharteAccordDemande />
     <header class="entete">
       <div class="conteneur barre">
         <a :href="config.public.siteAccueil" class="logo"><img src="/marque/yasal-sante.png" alt="Yasal Santé, accueil" width="132" height="39"></a>

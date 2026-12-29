@@ -1,6 +1,6 @@
 """L'équipe : écrire une fiche, la vérifier point par point, la mettre en ligne ou la retirer."""
 
-from datetime import timedelta
+from datetime import datetime, timedelta
 from typing import Any, get_args
 from uuid import UUID
 
@@ -10,6 +10,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
 from annuaire import comptes, horloge
+from annuaire.accords import ACCORDS
 from annuaire.models import Centre, JournalAudit, StatutCentre
 from annuaire.referentiel import COMMUNES
 from annuaire.routes import (
@@ -243,17 +244,37 @@ async def verifier(
             status.HTTP_422_UNPROCESSABLE_CONTENT,
             "Confirmez chaque point avec le centre avant de mettre la fiche en ligne",
         )
+    await _trouver(session, centre_id)
+    await _refuser_doublon(session, saisie.fiche, centre_id)
+    await ACCORDS.exiger(
+        request, session, principal, "centre.verification", centre_id, saisie.fiche.nom, saisie
+    )
+    centre = await mettre_en_ligne(session, principal, centre_id, saisie, horloge.maintenant())
+    return _vue(request, centre)
+
+
+async def mettre_en_ligne(
+    session: AsyncSession,
+    principal: Principal,
+    centre_id: UUID,
+    saisie: Verification,
+    verifie_le: datetime,
+) -> Centre:
+    """`verifie_le` : le jour où l'équipe a joint le centre, pas celui de l'accord. Une erreur
+    signalée depuis reste donc à traiter."""
     centre = await _trouver(session, centre_id, verrou=True)
     await _refuser_doublon(session, saisie.fiche, centre.id)
     changes = _ecrire(centre, saisie.fiche)
-    signalements = [s.motif for s in centre.signalements]
+    traites = [s for s in centre.signalements if s.signale_le <= verifie_le]
+    signalements = [s.motif for s in traites]
     centre.statut = StatutCentre.EN_LIGNE
     centre.motif_retrait = ""
-    centre.verifie_le = horloge.maintenant()
+    centre.verifie_le = verifie_le
     centre.verifie_par = principal.id
     centre.verifie_mode = saisie.mode
     centre.essais, centre.dernier_essai_le = 0, None
-    centre.signalements.clear()
+    for traite in traites:
+        centre.signalements.remove(traite)
     tracer(
         session,
         principal,
@@ -266,7 +287,7 @@ async def verifier(
         signalements=signalements,
     )
     await session.commit()
-    return _vue(request, centre)
+    return centre
 
 
 @routeur.post("/centres/{centre_id}/sans-reponse", summary="Le centre n'a pas répondu")

@@ -21,6 +21,11 @@ export default defineNuxtConfig({
       sitePrestations: 'http://localhost:3001',
       siteCampagnes: 'http://localhost:3002',
       siteFormation: 'http://localhost:3003',
+      siteProfessionnels: 'http://localhost:3004',
+      // L'espace de gestion lit chez chacun ce qui attend l'accord de la direction (pages/gestion.vue).
+      apiCampagnes: 'http://localhost:8004',
+      apiFormation: 'http://localhost:8005',
+      apiProfessionnels: 'http://localhost:8006',
       // Sans numéro WhatsApp ou sans bot Telegram, la page ne propose pas ce contact.
       whatsapp: '',
       telegramBot: '',

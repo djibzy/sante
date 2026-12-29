@@ -4,7 +4,9 @@
 import type { Outil } from '../composables/useOutils'
 
 const props = defineProps<{ ici?: Outil }>()
-const { outils } = useOutils()
+const { outils, racine } = useOutils()
+const { utilisateur } = useSession()
+const gestion = computed(() => racine && utilisateur.value?.roles.length ? `${racine}/gestion` : '')
 const annuaireOuvert = useAnnuaireOuvert()
 const autres = computed(() => outils.filter(o => o.cle !== props.ici && (o.cle !== 'annuaire' || annuaireOuvert.value)))
 </script>
@@ -15,6 +17,7 @@ const autres = computed(() => outils.filter(o => o.cle !== props.ici && (o.cle !
     <ul>
       <li v-for="o in autres" :key="o.cle"><a :href="o.url"><strong>{{ o.nom }}</strong> <span>{{ o.pour }}</span></a></li>
     </ul>
+    <a v-if="gestion" :href="gestion"><strong>Espace de gestion</strong> <span>Équipe : accords, tâches et brouillons</span></a>
   </nav>
 </template>
 

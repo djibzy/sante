@@ -225,6 +225,7 @@ export function secondFacteurAttendu(erreur: unknown): 'requis' | 'invalide' | n
 
 /** Message lisible à partir d'une erreur renvoyée par une API. */
 export function messageErreur(erreur: unknown): string {
+  if (accordDemande(erreur)) return '' // gardé pour la direction : CharteAccordDemande le dit
   const detail = (erreur as { data?: { detail?: unknown } })?.data?.detail
   if (typeof detail === 'string') return detail
   if (Array.isArray(detail)) return 'Vérifiez les champs du formulaire.'
