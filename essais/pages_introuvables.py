@@ -5,6 +5,7 @@ page et un retour à l'accueil. Au passage, ni elle ni l'accueil ne débordent d
 """
 
 import os
+import re
 import sys
 
 from playwright.sync_api import expect, sync_playwright
@@ -35,13 +36,15 @@ def main() -> int:
                     erreurs.append(f"{site}{chemin} : déborde à 320 px ({largeur} px)")
             if reponse is None or reponse.status != 404:
                 erreurs.append(f"{site} : une page absente ne répond pas 404")
-            if not page.get_by_role("heading", name="Page introuvable").count():
+            # Le marché dit « Cette page n'existe pas », les autres « Page introuvable ».
+            titre = page.get_by_role("heading", name=re.compile("introuvable|n'existe pas"))
+            if not titre.count():
                 erreurs.append(f"{site} : la page absente ne se présente pas")
             elif not page.locator("footer").first.is_visible():
                 erreurs.append(f"{site} : la page absente n'a pas de pied de page")
             else:
-                page.get_by_role("button", name="Retour à l'accueil").click()
-                expect(page.get_by_role("heading", name="Page introuvable")).to_have_count(0)
+                page.get_by_role("button", name=re.compile("à l'accueil")).click()
+                expect(titre).to_have_count(0)
             page.close()
         navigateur.close()
     for erreur in erreurs:
