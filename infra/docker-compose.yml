@@ -523,6 +523,7 @@ services:
     logging: *journaux
     environment:
       NUXT_ANNUAIRE_INTERNE: http://annuaire:8000
+      NUXT_API_CAMPAGNES_INTERNE: http://campagnes:8000
       NUXT_PUBLIC_API_CAMPAGNES: https://campagnes.${DOMAINE}
       NUXT_PUBLIC_API_COMPTES: https://comptes.${DOMAINE}
       NUXT_PUBLIC_API_BOUTIQUE: https://boutique.${DOMAINE}
@@ -601,6 +602,10 @@ services:
       NUXT_PUBLIC_SITE_BOUTIQUE: https://boutique.${DOMAINE}
       NUXT_PUBLIC_WHATSAPP: ${WHATSAPP:-}
       NUXT_PUBLIC_SITE_ESSAI: ${SITE_ESSAI:-}
+      # Le guide des symptômes (docs/symptomes.md), éteint tant que ce réglage ne dit pas « true ».
+      NUXT_PUBLIC_GUIDE_SYMPTOMES: ${GUIDE_SYMPTOMES:-}
+      # La carte des centres (docs/annuaire.md), éteinte de même.
+      NUXT_PUBLIC_CARTE_ANNUAIRE: ${CARTE_ANNUAIRE:-}
     depends_on: [annuaire]
 
   # La page d'accueil de Yasal Santé, à l'adresse principale du domaine.

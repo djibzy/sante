@@ -1378,6 +1378,14 @@ def main() -> int:
         visiteur.get_by_label("Rechercher").fill(nom_campagne)
         visiteur.get_by_role("link", name=nom_campagne, exact=True).click()
         visiteur.wait_for_url(f"{ADRESSE}/decouvrir/{reference}")
+        visiteur.get_by_role("button", name="Partager la campagne").click()
+        fenetre = visiteur.get_by_role("dialog", name="Partager")
+        expect(fenetre.get_by_role("link", name="Envoyer sur WhatsApp")).to_have_attribute(
+            "href", re.compile(rf"^https://wa\.me/\?text=.*decouvrir%2F{reference}$")
+        )
+        expect(fenetre.get_by_role("button", name="Mettre en statut")).to_be_enabled()
+        controle.verifier(visiteur, "partager une campagne")
+        fenetre.get_by_role("button", name="Fermer").click()
         expect(visiteur.get_by_role("heading", name="Sur le terrain")).to_be_visible()
         controle.verifier(visiteur, "une campagne du catalogue")
         controle.aller(visiteur, f"/missions?type=terrain&campagne={reference}", "missions")
@@ -1434,9 +1442,7 @@ def main() -> int:
             carte.get_by_role("button", name="Accepter").click()
             succes(proprio, suite)
         controle.aller(moussa, "/partenaire", "réponses reçues")
-        expect(
-            moussa.locator(".mes-propositions .pastille", has_text="Acceptée")
-        ).to_have_count(2)
+        expect(moussa.locator(".mes-propositions .pastille", has_text="Acceptée")).to_have_count(2)
 
         # La page d'accueil se compose dans l'outil : une publication avec son image, une publicité.
         controle.aller(proprio, "/page-accueil", "composer l'accueil")

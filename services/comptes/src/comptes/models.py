@@ -352,3 +352,52 @@ class MessageSms(IdMixin, Base):
     cree_le: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), nullable=False
     )
+
+
+class Conversation(IdMixin, Base):
+    """Un visiteur écrit à l'équipe depuis un site, avec ou sans compte (routes/messages.py).
+    Effacée quelques semaines après le dernier message (comptes.entretien)."""
+
+    __tablename__ = "conversations"
+    __table_args__ = (
+        CheckConstraint(
+            "sujet IN ('question', 'commande', 'campagne', 'compte', 'probleme', 'autre')",
+            name="sujet_valide",
+        ),
+    )
+
+    nom: Mapped[str] = mapped_column(String(120), nullable=False)
+    # Donné seulement si la personne veut être rappelée.
+    telephone: Mapped[str | None] = mapped_column(String(20))
+    sujet: Mapped[str] = mapped_column(String(20), nullable=False)
+    # Empreinte de la clé remise au navigateur : elle seule, ou le compte, rouvre la conversation.
+    cle_empreinte: Mapped[str] = mapped_column(String(64), unique=True, nullable=False)
+    utilisateur_id: Mapped[UUID | None] = mapped_column(
+        ForeignKey("utilisateurs.id", ondelete="CASCADE"), index=True
+    )
+    # Le dernier mot vient du visiteur, et personne n'a encore répondu ni classé.
+    a_traiter: Mapped[bool] = mapped_column(nullable=False)
+    # Une réponse que le visiteur n'a pas encore ouverte.
+    reponse_non_lue: Mapped[bool] = mapped_column(nullable=False)
+    dernier_le: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), index=True, nullable=False
+    )
+    cree_le: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), nullable=False
+    )
+
+
+class MessageVisiteur(IdMixin, Base):
+    """Un message d'une conversation. Effacé par l'équipe s'il parle de santé : le texte part."""
+
+    __tablename__ = "messages_visiteurs"
+
+    conversation_id: Mapped[UUID] = mapped_column(
+        ForeignKey("conversations.id", ondelete="CASCADE"), index=True, nullable=False
+    )
+    # Qui a répondu, pour l'équipe seulement ; le visiteur lit « L'équipe ».
+    equipe: Mapped[bool] = mapped_column(nullable=False)
+    auteur_nom: Mapped[str] = mapped_column(String(120), nullable=False)
+    texte: Mapped[str] = mapped_column(String(2000), nullable=False)
+    efface: Mapped[bool] = mapped_column(nullable=False)
+    cree_le: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)

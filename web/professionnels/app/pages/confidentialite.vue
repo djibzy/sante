@@ -28,6 +28,13 @@ onMounted(async () => {
       <li>Un nouveau diplôme (autre métier, autre nom) suit les mêmes règles que le premier.</li>
       <li>Une demande refusée et sans suite est effacée au bout de {{ notice?.refus_jours ?? 90 }} jours.</li>
     </ul>
+    <h2>Les groupes anonymes</h2>
+    <ul>
+      <li>Les autres membres et les modérateurs ne voient ni votre nom, ni votre fiche. Vous portez un numéro, qui change à chaque discussion.</li>
+      <li>À côté de votre message, nous gardons un code tiré de votre compte, pas votre nom. Il sert à retirer votre message, à l'effacer à votre demande, ou à vous empêcher d'écrire si un modérateur vous exclut.</li>
+      <li><strong>Ce n'est pas un secret absolu.</strong> La personne qui administre le serveur pourrait retrouver l'auteur d'un message, par exemple si la justice l'exige. Et votre façon d'écrire, ou un détail de votre service, peut vous faire reconnaître.</li>
+      <li>Une discussion est effacée un an après sa dernière réponse. Une exclusion dure jusqu'à sa fin, même si vous effacez vos données.</li>
+    </ul>
     <h2>Qui voit quoi</h2>
     <ul>
       <li><strong>Les autres professionnels vérifiés</strong> voient votre nom, votre métier et vos messages dans le canal.</li>

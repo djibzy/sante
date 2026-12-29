@@ -3,7 +3,8 @@ une infirmière envoie la photo de son diplôme ; la modératrice la refuse, pui
 envoi, qu'elle doit ouvrir d'abord ; l'espace s'ouvre (annonces, canal, groupe Telegram, carte).
 Un passant vérifie l'identifiant. L'infirmière propose une formation et la corrige après un refus ;
 tout le monde la trouve dans le catalogue et s'y inscrit ; elle est mise en avant. Un employeur
-dépose une offre. Un message reçoit une réponse, un autre est signalé. Un nouveau diplôme change le
+dépose une offre. Un message reçoit une réponse, un autre est signalé. Dans un
+groupe anonyme, l'infirmière écrit sans son nom ; elle est exclue, puis de nouveau admise. Un nouveau diplôme change le
 métier ; l'accès est suspendu puis rétabli ; le journal montre qui a ouvert le diplôme ; tout
 s'efface. Chaque écran passe les règles WCAG 2.1 A et AA d'axe-core (défauts graves et critiques),
 n'écrit aucune erreur dans la console et tient sur un téléphone.
@@ -419,6 +420,8 @@ def parcours(controle: Controle) -> None:
     ligne(signales, bienvenue).get_by_role("button", name="Le garder").click()
     expect(moderatrice.get_by_text("Message gardé")).to_be_visible()
 
+    groupes_anonymes(controle, awa, moderatrice, nom)
+
     controle.etape = "nouveau-diplome"
     aller(awa, "/espace")
     awa.get_by_role("link", name="Changer de métier ou de nom").click()
@@ -476,6 +479,68 @@ def parcours(controle: Controle) -> None:
     expect(awa.get_by_text("Faites vérifier votre diplôme")).to_be_visible()
     aller(awa, "/equipe")
     expect(awa.get_by_text("Ce compte n'a pas accès")).to_be_visible()
+
+
+def groupes_anonymes(controle: Controle, awa: Page, moderatrice: Page, nom: str) -> None:
+    """La modératrice ouvre un groupe ; l'infirmière y écrit sans son nom ; un message signalé se
+    cache ; son auteur est exclu sans être nommé, puis l'exclusion est levée."""
+    controle.etape = "groupes"
+    groupe = f"Entraide {random.randint(1000, 9999)}"
+    aller(moderatrice, "/equipe/groupes")
+    moderatrice.get_by_label("Nom", exact=True).fill(groupe)
+    moderatrice.get_by_role("button", name="Ouvrir", exact=True).click()
+    expect(moderatrice.get_by_text(f"« {groupe} » est ouvert.")).to_be_visible()
+    aller(awa, "/espace")
+    awa.get_by_role("link", name="Groupes anonymes").click()
+    expect(awa.get_by_role("link", name=groupe)).to_be_visible()
+    awa.get_by_text("Ce que « anonyme » veut dire ici").click()
+    controle.verifier(awa, "groupes")
+    awa.get_by_role("link", name=groupe).click()
+    awa.wait_for_url("**/groupes/**")
+    publier = awa.get_by_role("button", name="Publier sans mon nom")
+    awa.get_by_label("Votre question en quelques mots").fill("Tenir la nuit")
+    awa.get_by_label("Votre message").fill("Comment récupérez-vous après une garde ?")
+    awa.get_by_role("checkbox", name="Mon message ne parle d'aucun patient").check()
+    publier.click()
+    discussion = ligne(awa, "Tenir la nuit", ".fil > li")
+    expect(discussion.get_by_text("Membre 1, qui pose la question (vous)")).to_be_visible()
+    if nom in awa.locator("main").inner_text():
+        raise AssertionError("le nom de l'auteur paraît dans le groupe")
+    controle.verifier(awa, "groupe")
+    aller(moderatrice, "/equipe/groupes")
+    ligne(moderatrice, groupe, ".ligne").get_by_role("button", name="Lire").click()
+    lecture = moderatrice.get_by_role("region", name=f"Groupe {groupe}")
+    question = ligne(lecture, "Tenir la nuit", ".fil > li")
+    question.get_by_role("button", name="Répondre").click()
+    question.get_by_label("Votre réponse").fill("Merci d'ouvrir la discussion.")
+    question.get_by_role("button", name="Envoyer la réponse").click()
+    expect(question.get_by_text("Merci d'ouvrir la discussion.")).to_be_visible()
+    awa.reload(wait_until="networkidle")
+    reponse = discussion.get_by_role("list", name="Réponses").locator("li")
+    reponse.get_by_role("button", name="Signaler").click()
+    reponse.get_by_label("Pourquoi le signaler").select_option("patient")
+    reponse.get_by_role("button", name="Envoyer aux modérateurs").click()
+    expect(reponse.get_by_text("Message caché")).to_be_visible()
+    aller(moderatrice, "/equipe/groupes")
+    controle.verifier(moderatrice, "equipe-groupes")
+    signales = moderatrice.get_by_role("region", name="Messages signalés")
+    ligne(signales, "Merci d'ouvrir").get_by_role("button", name="Le garder").click()
+    expect(moderatrice.get_by_text("Message gardé")).to_be_visible()
+    ligne(moderatrice, groupe, ".ligne").get_by_role("button", name="Lire").click()
+    question.get_by_role("button", name="Exclure l'auteur").click()
+    question.get_by_label("Motif").fill("Essai du parcours")
+    controle.verifier(moderatrice, "equipe-groupes-exclure")
+    question.get_by_role("button", name="Exclure et retirer le message").click()
+    expect(moderatrice.get_by_text("Message retiré et auteur exclu")).to_be_visible()
+    if nom in moderatrice.locator("main").inner_text():
+        raise AssertionError("la modératrice voit le nom de l'auteur")
+    aller(awa, "/groupes")
+    expect(awa.get_by_text("Un modérateur vous a exclu des groupes")).to_be_visible()
+    controle.verifier(awa, "groupes-exclu")
+    aller(moderatrice, "/equipe/groupes")
+    exclusion = ligne(moderatrice, "Essai du parcours", ".ligne").first
+    exclusion.get_by_role("button", name="Lever l'exclusion").click()
+    expect(moderatrice.get_by_text("Exclusion levée")).to_be_visible()
 
 
 def main() -> int:

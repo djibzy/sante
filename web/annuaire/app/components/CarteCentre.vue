@@ -2,6 +2,8 @@
 import type { Centre } from '~/types/annuaire'
 
 const props = defineProps<{ centre: Centre, type: string, commune: string, services: string, distance?: number | null }>()
+const carteOuverte = useCarteOuverte()
+const itineraire = computed(() => (carteOuverte ? lienItineraire(props.centre) : ''))
 const aujourdhui = computed(() => props.centre.horaires[rangDuJour()])
 </script>
 
@@ -19,6 +21,7 @@ const aujourdhui = computed(() => props.centre.horaires[rangDuJour()])
     </div>
     <div class="appel">
       <a :href="`tel:${centre.telephone}`" class="bouton" :aria-label="`Appeler ${numeroCourt(centre.telephone)}, ${centre.nom}`">Appeler {{ numeroCourt(centre.telephone) }}</a>
+      <a v-if="itineraire" :href="itineraire" class="bouton bouton-secondaire" target="_blank" rel="noopener" :aria-label="`Itinéraire, ${centre.nom}`">Itinéraire</a>
       <span>Vérifié le {{ formaterDate(centre.verifie_le) }}</span>
       <span v-if="centre.a_confirmer">Appelez avant de vous déplacer</span>
     </div>

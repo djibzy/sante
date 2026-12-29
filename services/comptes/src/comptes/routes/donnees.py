@@ -24,11 +24,13 @@ from comptes.models import (
     Adhesion,
     CodeVerification,
     Consentement,
+    Conversation,
     JetonRafraichissement,
     JournalAudit,
     LiaisonTelegram,
     MessageSms,
     MessageTelegram,
+    MessageVisiteur,
     Organisation,
     TacheEquipe,
     Utilisateur,
@@ -91,6 +93,12 @@ async def mes_donnees(
     )
     sms = await session.scalars(
         select(MessageSms).where(MessageSms.utilisateur_id == u.id).order_by(MessageSms.cree_le)
+    )
+    ecrits = await session.scalars(
+        select(MessageVisiteur)
+        .join(Conversation, Conversation.id == MessageVisiteur.conversation_id)
+        .where(Conversation.utilisateur_id == u.id)
+        .order_by(MessageVisiteur.cree_le)
     )
     taches = await session.scalars(
         select(TacheEquipe).where(TacheEquipe.compte_id == u.id).order_by(TacheEquipe.cree_le)
@@ -162,6 +170,10 @@ async def mes_donnees(
                 "envoye": m.envoye_le is not None,
             }
             for m in sms
+        ],
+        # « Écrire à l'équipe », avec ce compte.
+        "messages_avec_l_equipe": [
+            {"de_l_equipe": m.equipe, "texte": m.texte, "le": m.cree_le.isoformat()} for m in ecrits
         ],
         # Ce que la direction lui a confié.
         "taches": [
@@ -255,6 +267,7 @@ async def supprimer(
         LiaisonTelegram,
         MessageTelegram,
         MessageSms,
+        Conversation,
     ):
         await session.execute(delete(modele).where(modele.utilisateur_id == u.id))
     await session.execute(

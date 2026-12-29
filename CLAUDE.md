@@ -12,7 +12,8 @@ campagnes, puis orientation médicale) sur un socle commun. Références :
 - `services/comptes/` : compte unique, connexion par téléphone, second code de connexion
   (application d'authentification), organisations, bot Telegram (liaison du compte, codes ;
   service `comptes-telegram`, `docs/telegram.md`), numéro confirmé, appareils, aide aux comptes
-  (rôle `comptes:aide`, écran `/aide-comptes` de `web/accueil/`) (port 8001)
+  (rôle `comptes:aide`, écran `/aide-comptes` de `web/accueil/`), « Écrire à l'équipe »
+  (`routes/messages.py`, écrans `/ecrire` et `/messages-visiteurs`) (port 8001)
 - `services/boutique/` : catalogue (saisi dans la gestion ou importé d'un fichier Excel :
   `import_catalogue/`, une colonne du fichier = une ligne de `colonnes.py`), puis commandes et
   atelier (port 8002)
@@ -28,7 +29,7 @@ campagnes, puis orientation médicale) sur un socle commun. Références :
   d'écoles, staffs conduits par le bot dans des groupes Telegram, fiches de cours, exercices hors ligne ;
   `docs/formation.md` ; port 8005)
 - `services/professionnels/` : professionnels de santé (diplôme vérifié par un modérateur, canal privé,
-  emplois et offres d'employeurs, formations continues avec inscription, carte
+  groupes anonymes, emplois et offres d'employeurs, formations continues avec inscription, carte
   professionnelle vérifiable ; photos chiffrées ; `docs/professionnels.md` ; port 8006)
 - `services/marche/` : boutique de la communauté, plusieurs vendeurs dont Bibou (`docs/marche.md` ;
   port 8007)
@@ -41,7 +42,8 @@ campagnes, puis orientation médicale) sur un socle commun. Références :
   même `package-lock.json`), `web/professionnels/` celle des professionnels (port 3004, de même),
   `web/marche/` celle du marché (port 3005, de même),
   `web/accueil/` la page d'accueil de Yasal Santé, à l'adresse principale du domaine (port 3006, de même),
-  `web/annuaire/` celle de l'annuaire (port 3007, de même)
+  `web/annuaire/` celle de l'annuaire (port 3007, de même), avec le guide des symptômes
+  (`/symptomes`, éteint par défaut ; `docs/symptomes.md`)
 - `infra/` : Docker Compose, Caddy, `installer.sh` (installe, met à jour ou vérifie tout d'une
   commande ; site d'essai sans nom de domaine : `docs/site-essai.md` ; second code exigé et
   accès SSH par clé avec retour arrière automatique : `docs/securiser-serveur.md`,
@@ -105,7 +107,8 @@ avec `COMPTES_TEST_DATABASE_URL`, `BOUTIQUE_TEST_DATABASE_URL`, `PRESTATIONS_TES
 - **Professionnels** : la photo d'un diplôme ne se lit que par un `professionnels:moderateur` en
   propre ; l'ouverture est journalisée et validée en base avant l'envoi ; jamais dans un journal, un
   message ou une adresse publique ; pas de validation avant que ce modérateur ait ouvert chaque photo ;
-  pas de photo dans le canal.
+  pas de photo dans le canal. Groupes anonymes : rien (réponse d'API, journal, limite de débit, message
+  Telegram) ne relie un compte à un message ; seule l'empreinte de `professionnels.anonymat` est gardée.
 - **Annuaire** : des centres, jamais une personne (ni nom ni numéro d'un soignant) tant que le juriste
   et l'APDP n'ont pas répondu ; aucune note, aucune place payante, ordre alphabétique ; aucune fiche
   inventée ; une fiche ne paraît qu'après la confirmation de ses six points. Les autres sites ne montrent
@@ -114,9 +117,17 @@ avec `COMPTES_TEST_DATABASE_URL`, `BOUTIQUE_TEST_DATABASE_URL`, `PRESTATIONS_TES
 - **Accord avant mise en ligne** : une route d'équipe qui publie appelle `ACCORDS.exiger`
   (`socle.publication`) après ses vérifications et avant de rien changer ; le droit de publier seul se
   règle dans `/gestion`, jamais dans un outil. Voir `docs/espace-de-gestion.md`.
+- **Guide des symptômes** : tout se calcule dans le navigateur ; une réponse n'entre ni dans une adresse,
+  ni dans un stockage, ni dans un envoi (l'annuaire ne reçoit que le service cherché). Ni maladie annoncée,
+  ni médicament ; un signe grave mène aux urgences ; pas de zone intime à toucher avant 18 ans. Tout
+  changement de `symptomes-contenu.ts` remet `RELECTURE` à `null` jusqu'à la signature d'un soignant ;
+  personne d'autre ne la remplit.
 - **Simulation** : exemples visiblement inventés (« Exemple »), jamais une vraie personne ; une nouvelle
   adresse de service se nomme `url_…` et une clé est un `SecretStr`, pour être coupées dans la
   simulation ; un nouvel écran important reçoit son exemple.
+- **Partage** : `ChartePartager` ne se pose que sur une page ouverte à tous, sans rien d'une personne ; la page
+  s'ajoute à la liste de `essais/partage.py`. Jamais un compte, une commande, un résultat ni le guide des
+  symptômes. L'aperçu d'un lien se lit sans script : le titre et l'image viennent du serveur (`useSeoMeta`).
 - **Asynchrone** : relations SQLAlchemy en `lazy="raise"`, chargées explicitement
   (`selectinload`, `contains_eager`).
 - **Chaque changement arrive avec ses tests** ; ruff, mypy et pytest doivent passer.

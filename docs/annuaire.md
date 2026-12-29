@@ -42,6 +42,27 @@ l'équipe montre ce compte.
 - Une pause de midi et les jours fériés comptent dans « ouvert maintenant ». Les fêtes à date fixe sont
   dans `annuaire/feries.py` ; celles qui changent se saisissent dans « Fêtes et voix ».
 
+## La carte et l'itinéraire
+
+**Éteinte par défaut**, à la demande du fondateur (29 décembre 2026) : le public garde l'annuaire d'avant, sans
+bouton « Carte », ni plan, ni itinéraire dans la liste. Pour l'allumer : `CARTE_ANNUAIRE=true` dans
+`infra/.env`, puis `sudo bash infra/installer.sh`. L'équipe place ses centres dans les deux cas.
+
+- **Carte** (`/?vue=carte`) : le même résultat que la liste, avec les mêmes filtres. Des centres trop
+  proches se regroupent sous un nombre ; toucher un repère montre le centre, « Itinéraire » et « Appeler ».
+- **Itinéraire**, dans la liste, sur la carte et sur la fiche : un lien vers Google Maps, qui s'ouvre
+  dans l'application si elle est installée. Ni clé, ni compte, ni frais. Seule la place du centre est
+  dans le lien ; c'est Maps, chez la personne, qui connaît son départ.
+- **Le fond de carte est chez nous** (`web/annuaire/public/carte`, 1,5 Mo pour Bamako) : aucun autre
+  serveur ne sait quel endroit est regardé. Le parcours de contrôle échoue si une page demande quelque
+  chose ailleurs. Il se refait une ou deux fois par an avec `web/annuaire/outils/carte.py`. Les rues
+  viennent d'OpenStreetMap (licence ODbL) : la mention « © OpenStreetMap » reste sur la carte.
+- **Placer un centre**, trois façons pour l'équipe : « Je suis devant », toucher la carte, ou coller un
+  lien Google Maps. Une position hors de Bamako est refusée, comme deux nombres inversés dans un fichier.
+- Un centre sans position reste dans la liste, et l'équipe lit « pas encore sur la carte ».
+- Une autre ville : élargir l'emprise dans `referentiel.py`, `utils/carte.ts` et `outils/carte.py`,
+  puis refaire le fond.
+
 ## Quand l'annuaire s'ouvre partout
 
 L'accueil, le bot et le bas des sites montrent « Trouver un soin » quand **chaque commune a au moins
@@ -64,3 +85,7 @@ l'annuaire toutes les dix minutes.
 
 La loi n° 2023-005 parle de sept arrondissements à Bamako ; les gens disent encore « Commune IV ». La
 fiche garde la commune et le quartier. La liste est dans `annuaire/referentiel.py`.
+
+## Le guide des symptômes
+
+`/symptomes` aide à savoir quel soin chercher. Il est éteint par défaut : [symptomes.md](symptomes.md).

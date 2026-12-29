@@ -15,6 +15,10 @@ export default defineNuxtConfig({
       outil: 'annuaire',
       // « true » sur un site d'essai : un bandeau le dit sur chaque page (CharteBandeauEssai).
       siteEssai: '',
+      // « true » : ouvre le guide des symptômes, s'il est relu (voir useGuideSymptomes).
+      guideSymptomes: '',
+      // « true » : montre la carte au public (voir useCarteOuverte).
+      carteAnnuaire: '',
       apiAnnuaire: 'http://localhost:8008',
       apiComptes: 'http://localhost:8001',
       siteAccueil: 'http://localhost:3006',
@@ -24,6 +28,8 @@ export default defineNuxtConfig({
       whatsapp: '',
     },
   },
+  // Le fond de carte change une ou deux fois par an.
+  routeRules: { '/carte/**': { headers: { 'cache-control': 'public, max-age=604800' } } },
   app: {
     head: {
       htmlAttrs: { lang: 'fr' },

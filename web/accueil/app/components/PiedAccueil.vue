@@ -7,7 +7,7 @@ const { boutique } = useEspaces()
   <footer class="pied sur-fonce">
     <div class="conteneur">
       <nav class="pages" aria-label="Pied de page">
-        <a :href="boutique('/contact')">Nous écrire</a>
+        <NuxtLink to="/ecrire">Écrire à l'équipe</NuxtLink>
         <a :href="boutique('/mentions-legales')">Mentions légales</a>
         <a :href="boutique('/confidentialite')">Confidentialité</a>
       </nav>

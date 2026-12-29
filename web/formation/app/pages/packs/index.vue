@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { Pack } from '~/types/formation'
 
-useSeoMeta({ title: 'Préparer son examen' })
+useSeoMeta({ title: 'Préparer son examen', description: 'Des examens blancs et une révision qui ramène les questions ratées, pour les étudiants en santé.' })
 const { appeler } = useApiFormation()
 const packs = ref<Pack[] | null>(null)
 const erreur = ref('')
@@ -31,9 +31,11 @@ onMounted(charger)
         <NuxtLink :to="`/packs/${p.id}`" class="bouton">{{ p.extraits ? 'Essayer gratuitement' : 'Demander ce pack' }}</NuxtLink>
       </PackCarte>
     </div>
+    <p v-if="packs?.length" class="partager"><ChartePartager titre="Préparer son examen avec Yasal Santé" detail="Examens blancs et révision, pour les étudiants en santé." libelle="Partager avec un camarade" /></p>
   </section>
 </template>
 
 <style scoped>
 .accroche { font-size: 1.15rem; max-width: 34em; }
+.partager { margin-top: 20px; }
 </style>
