@@ -4,6 +4,7 @@ import logging
 
 from fastapi import FastAPI
 
+from annuaire import accords
 from annuaire.config import ParametresAnnuaire
 from annuaire.routes import equipe, frequentation, imports, interne, membres, public, reglages
 from annuaire.simulation import EXEMPLES
@@ -34,6 +35,7 @@ def _creer(parametres: ParametresAnnuaire) -> FastAPI:
             public.routeur,
             frequentation.routeur,
             equipe.routeur,
+            accords.routeur,
             imports.routeur,
             reglages.routeur,
             membres.routeur,

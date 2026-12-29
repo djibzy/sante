@@ -2,6 +2,7 @@
 
 from fastapi import FastAPI
 
+from formation import accords
 from formation.config import ParametresFormation
 from formation.routes import (
     communaute,
@@ -57,6 +58,7 @@ def _creer(parametres: ParametresFormation) -> FastAPI:
             fiches.routeur,
             medias.routeur,
             pilotage.routeur,
+            accords.routeur,
             reglages.routeur,
             interne.routeur,
         ],

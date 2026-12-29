@@ -6,6 +6,7 @@ Le bot appartient au service Comptes, qui seul sait quel compte est relié à qu
 combien partiront. Aucun texte d'annonce n'est gardé dans la base de Campagnes.
 """
 
+import logging
 from dataclasses import dataclass
 from typing import Protocol
 from uuid import UUID
@@ -14,6 +15,7 @@ import httpx
 
 from campagnes.config import ParametresCampagnes
 
+journal = logging.getLogger("campagnes")
 PAR_ENVOI = 2000  # au plus par appel à Comptes
 
 
@@ -69,3 +71,11 @@ def messager_pour(
     if parametres.url_comptes and parametres.cle_services.get_secret_value():
         return MessagerComptes(parametres)
     return None
+
+
+async def prevenir(messager: Messager, compte_id: UUID, texte: str) -> None:
+    """Un mot à une personne ; Comptes en panne n'arrête pas ce qui vient d'être fait."""
+    try:
+        await messager.ecrire([(compte_id, texte)])
+    except httpx.HTTPError as exc:
+        journal.warning("Comptes ne répond pas : %s", type(exc).__name__)

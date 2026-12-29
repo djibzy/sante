@@ -7,6 +7,7 @@ const props = defineProps<{ ici?: Outil }>()
 const { outils, racine } = useOutils()
 const { utilisateur } = useSession()
 const { etat: simulation } = useSimulation()
+const gestion = computed(() => racine && !simulation.value && utilisateur.value?.roles.length ? `${racine}/gestion` : '')
 // « Voir comme » : proposé à qui gère un outil ; le service Comptes vérifie le droit.
 const gestionnaire = computed(() => !simulation.value && !!utilisateur.value?.roles.some(r => r === 'admin' || /:(admin|proprietaire)$/.test(r)))
 const annuaireOuvert = useAnnuaireOuvert()
@@ -19,6 +20,7 @@ const autres = computed(() => outils.filter(o => o.cle !== props.ici && (o.cle !
     <ul>
       <li v-for="o in autres" :key="o.cle"><a :href="o.url"><strong>{{ o.nom }}</strong> <span>{{ o.pour }}</span></a></li>
     </ul>
+    <p v-if="gestion" class="voir-comme"><a :href="gestion"><strong>Espace de gestion</strong> <span>Équipe : accords, tâches et brouillons</span></a></p>
     <p v-if="gestionnaire" class="voir-comme"><a :href="`${racine}/simulation`"><strong>Voir comme un autre utilisateur</strong> <span>Essayer chaque outil sans rien changer</span></a></p>
   </nav>
 </template>

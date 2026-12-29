@@ -13,6 +13,7 @@ from comptes.models import LiaisonTelegram, MessageTelegram, Utilisateur
 from comptes.routes.auth import _parametres
 from comptes.routes.interne import ROLES_DELEGUES, service_reconnu
 from socle.db import session_db
+from socle.security import ROLE_ADMIN
 
 routeur = APIRouter(
     prefix="/interne/v1",
@@ -56,6 +57,31 @@ async def ecrire_a_l_equipe(
                 utilisateur_id=compte, source=envoi.source, texte=envoi.texte, bouton=bouton
             )
         )
+    await session.commit()
+    return {"envoyes": len(comptes)}
+
+
+class MessageDirection(BaseModel):
+    source: str = Field(pattern=r"^[a-z]{3,30}$")
+    texte: str = Field(min_length=1, max_length=1000)
+
+
+@routeur.post("/direction/messages", summary="Dire à la direction qu'une demande l'attend")
+async def ecrire_a_la_direction(
+    envoi: MessageDirection, request: Request, session: AsyncSession = Depends(session_db)
+) -> dict[str, int]:
+    if not _parametres(request).telegram_actif:
+        return {"envoyes": 0}
+    comptes = list(
+        await session.scalars(
+            select(Utilisateur.id)
+            .join(LiaisonTelegram, LiaisonTelegram.utilisateur_id == Utilisateur.id)
+            .where(Utilisateur.est_actif, literal(ROLE_ADMIN) == any_(Utilisateur.roles))
+        )
+    )
+    session.add_all(
+        MessageTelegram(utilisateur_id=c, source=envoi.source, texte=envoi.texte) for c in comptes
+    )
     await session.commit()
     return {"envoyes": len(comptes)}
 

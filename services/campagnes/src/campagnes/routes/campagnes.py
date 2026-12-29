@@ -7,7 +7,7 @@ tient les activités. Passer à « Prêt » ou « En cours » exige les prérequ
 from typing import Any
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, Request, status
+from fastapi import APIRouter, Depends, HTTPException, Request, status
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -20,6 +20,7 @@ from campagnes.referentiel import (
     PILOTAGE,
     Autorisation,
     Cycle,
+    Role,
     StatutActivite,
     StatutContenu,
 )
@@ -669,6 +670,13 @@ async def valider_un_contenu(
     acces.verifier_revision(contenu, donnees.revision_attendue)
     acces.ouverte(campagne)
     if donnees.valide_direction:
+        # Un texte validé se publie sans nouvel accord : le valider, c'est déjà le donner.
+        if ctx.role != Role.PROPRIETAIRE and not ctx.publie:
+            raise HTTPException(
+                status.HTTP_403_FORBIDDEN,
+                "Vos publications attendent l'accord du propriétaire : envoyez la mission, son "
+                "texte sera validé avec elle.",
+            )
         if not contenu.texte_publication:
             raise invalide("Écrivez le texte de publication avant de le valider.")
         if not donnees.reference:

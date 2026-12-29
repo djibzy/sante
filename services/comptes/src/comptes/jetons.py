@@ -42,6 +42,8 @@ class Signataire:
             "phone_number": utilisateur.telephone,
             "lang": utilisateur.langue,
             "roles": list(utilisateur.roles),
+            # Ce que cette personne met en ligne sans l'accord de la direction.
+            "publie": list(utilisateur.publications),
             # Les moyens qui ont ouvert la session (« amr », OpenID Connect) : le mot de passe,
             # et le code d'une application d'authentification s'il a été demandé et vérifié.
             "amr": ["pwd", "otp"] if second_facteur else ["pwd"],

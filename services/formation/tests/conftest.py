@@ -5,7 +5,7 @@ from collections.abc import AsyncIterator, Iterator
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
-from uuid import uuid4
+from uuid import UUID, uuid4
 
 import httpx
 import jwt
@@ -24,6 +24,7 @@ from sqlalchemy.pool import NullPool
 from formation import passage
 from formation.config import ParametresFormation
 from formation.main import creer_app
+from socle.publication import GENRES
 
 URL = os.environ.get(
     "FORMATION_TEST_DATABASE_URL",
@@ -39,7 +40,11 @@ CLE_PUBLIQUE = (
 
 
 def jeton(
-    roles: list[str] | None = None, nom: str = "Étudiante", telephone: str = ""
+    roles: list[str] | None = None,
+    nom: str = "Étudiante",
+    telephone: str = "",
+    publie: list[str] | None = None,
+    compte: UUID | None = None,
 ) -> dict[str, str]:
     """En-tête d'autorisation avec un jeton signé comme le ferait le service Comptes."""
     maintenant = datetime.now(UTC)
@@ -47,12 +52,14 @@ def jeton(
         {
             "iss": "comptes",
             "aud": "sante",
-            "sub": str(uuid4()),
+            "sub": str(compte or uuid4()),
             "iat": maintenant,
             "exp": maintenant + timedelta(minutes=15),
             "name": nom,
             "lang": "fr",
             "roles": roles or [],
+            # L'équipe des tests publie seule ; tests/test_accords.py essaie l'inverse.
+            "publie": sorted(GENRES) if publie is None else publie,
             "phone_number": telephone,
             "amr": ["pwd"],
         },
@@ -91,7 +98,8 @@ async def app() -> AsyncIterator[FastAPI]:
     yield application
     await application.state.moteur.dispose()
     await _executer(
-        "TRUNCATE abonnements, promotions, paiements, membres_equipe, rappels_envoyes, "
+        "TRUNCATE demandes_publication, "
+        "abonnements, promotions, paiements, membres_equipe, rappels_envoyes, "
         "groupes, codes_groupe, reglages, medias, factures, "
         "journal_audit, limites_debit RESTART IDENTITY CASCADE"
     )
@@ -118,6 +126,7 @@ class Bot:
     """Le service Comptes, imité : messages remis au bot et rôles donnés."""
 
     def __init__(self) -> None:
+        self.direction: list[str] = []
         self.recus: list[tuple[str, str]] = []  # compte, texte
         self.roles: list[tuple[str, bool]] = []  # rôle, retiré
         self.compte_id = str(uuid4())
@@ -145,6 +154,9 @@ class Bot:
             self.recus += [(m["compte_id"], m["texte"]) for m in corps["messages"]]
             self.boutons += [m["bouton"] for m in corps["messages"] if "bouton" in m]
             return httpx.Response(200, json={"relies": len(corps["messages"]), "non_relies": 0})
+        if requete.url.path == "/interne/v1/direction/messages":
+            self.direction.append(corps["texte"])
+            return httpx.Response(200, json={"envoyes": 1})
         if requete.url.path.endswith("/actions"):
             if corps["action"] in self.refus:
                 return httpx.Response(409, json={"detail": "not enough rights"})

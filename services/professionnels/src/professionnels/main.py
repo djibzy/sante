@@ -2,6 +2,7 @@
 
 from fastapi import FastAPI
 
+from professionnels import accords
 from professionnels.coffre import Coffre, lire_cle
 from professionnels.config import ParametresProfessionnels
 from professionnels.routes import (
@@ -40,6 +41,7 @@ def _creer(parametres: ParametresProfessionnels) -> FastAPI:
             canal.routeur,
             equipe.routeur,
             tableau.routeur,
+            accords.routeur,
             membres.routeur,
         ],
     )

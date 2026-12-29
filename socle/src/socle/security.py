@@ -33,9 +33,15 @@ class Principal:
     # La session a été ouverte avec un second code (application d'authentification) : un produit
     # peut l'exiger pour ses rôles sensibles.
     second_facteur: bool = False
+    # Ce que la direction laisse cette personne mettre en ligne sans son accord (codes de
+    # `socle.publication.GENRES`). Vide : tout attend son accord.
+    publie: frozenset[str] = frozenset()
 
     def a_role(self, role: str) -> bool:
         return role in self.roles or ROLE_ADMIN in self.roles
+
+    def publie_seul(self, genre: str) -> bool:
+        return ROLE_ADMIN in self.roles or genre in self.publie
 
 
 class JetonInvalide(Exception):
@@ -71,6 +77,7 @@ class VerificateurJetons:
             telephone=str(donnees.get("phone_number", "")),
             # « amr » (OpenID Connect) : les moyens qui ont ouvert la session.
             second_facteur="otp" in (donnees.get("amr") or []),
+            publie=frozenset(donnees.get("publie") or []),
         )
 
 
