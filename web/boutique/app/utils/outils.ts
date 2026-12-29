@@ -38,7 +38,7 @@ export function outilDuProduit(modeles: string[] | undefined): string | null {
 }
 
 /** Modèles qu'un article peut vendre, au choix dans la gestion. */
-const BLOUSES = [1, 3, 4, 6, 8, 12, 13, 14, 15, 20]
+const BLOUSES = Array.from({ length: 20 }, (_, i) => i + 1) // les numéros de public/outils/mockups/modeles.js
 export const MODELES_OUTIL: { nom: string, modeles: { cle: string, nom: string }[] }[] = [
   { nom: 'Blouses', modeles: [{ cle: 'mockups:photo', nom: 'Blouse, tous les modèles sans article' }, ...BLOUSES.map(n => ({ cle: `mockups:photo:${n}`, nom: `Blouse n° ${n}` }))] },
   { nom: 'Objets et tenues', modeles: [

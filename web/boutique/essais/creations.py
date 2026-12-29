@@ -184,6 +184,31 @@ def main() -> int:
         controler(gestion, "devis-apercu")
         if partis:
             erreurs.append(f"en aperçu, une demande est partie : {partis}")
+
+        # Les blouses en photo : la classique et vingt modèles ; le numéro suit au panier.
+        for largeur, numero, nom in (
+            (390, 10, "Kimono à nouer"),
+            (1280, 18, "Tunique droite col V"),
+        ):
+            gestion.set_viewport_size({"width": largeur, "height": 900})
+            aller(gestion, "/outils/mockups/index.html?produit=photo")
+            choix = gestion.locator("#modeles .grilleM button")
+            expect(choix).to_have_count(21)
+            choix.filter(has_text=nom).click()
+            gestion.wait_for_load_state("networkidle")
+            expect(choix.filter(has_text=nom)).to_have_attribute("aria-pressed", "true")
+            large = gestion.evaluate("document.documentElement.scrollWidth")
+            if large > largeur + 1:
+                erreurs.append(f"modèle {numero} : {large} px de large dans un écran de {largeur}")
+            if CAPTURES:
+                gestion.screenshot(path=f"{CAPTURES}/blouse-{numero}.png", full_page=True)
+            gestion.get_by_role("button", name="Mettre au panier").click()
+            gestion.wait_for_url("**/reprise-outil?outil=mockups")
+            expect(gestion.locator("main")).to_contain_text(f"n° {numero}")
+            controler(gestion, f"reprise-blouse-{numero}")
+            gestion.get_by_role("button", name="Mettre au panier").click()
+            gestion.wait_for_url(f"{ADRESSE}/panier")
+            expect(gestion.locator("main")).to_contain_text(f"n° {numero}")
         navigateur.close()
 
     for erreur in erreurs:
