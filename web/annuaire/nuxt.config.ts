@@ -11,6 +11,8 @@ export default defineNuxtConfig({
     // Adresse de l'API vue depuis le serveur Nuxt (réseau interne en production).
     apiAnnuaireInterne: '',
     public: {
+      // « Voir comme » (docs/simulation.md) : le nom de ce site dans socle/personnages.py.
+      outil: 'annuaire',
       // « true » sur un site d'essai : un bandeau le dit sur chaque page (CharteBandeauEssai).
       siteEssai: '',
       // « true » : ouvre le guide des symptômes, s'il est relu (voir useGuideSymptomes).

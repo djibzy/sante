@@ -30,6 +30,7 @@ class ParametresMarche(ParametresService):
     alerte_heures: int = 24
 
     dossier_medias: str = "medias-marche"
+    adresse_medias: str = "/medias"  # la simulation range les siennes dans un sous-dossier
     taille_max_photo: int = 8 * 1024 * 1024
     boutiques_par_compte: int = 3
     conservation_mois: int = 36  # ensuite, une commande finie perd nom, numéro et adresse

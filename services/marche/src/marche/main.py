@@ -7,11 +7,16 @@ from fastapi.staticfiles import StaticFiles
 
 from marche.config import ParametresMarche
 from marche.routes import catalogue, commandes, equipe, moi, vendeur
+from marche.simulation import EXEMPLES
 from socle.application import creer_application
+from socle.simulation import avec_simulation
 
 
 def creer_app(parametres: ParametresMarche | None = None) -> FastAPI:
-    p = parametres or ParametresMarche()
+    return avec_simulation(_creer(parametres or ParametresMarche()), _creer, EXEMPLES)
+
+
+def _creer(p: ParametresMarche) -> FastAPI:
     application = creer_application(
         service="marche",
         titre="Marché : la boutique de la communauté",
