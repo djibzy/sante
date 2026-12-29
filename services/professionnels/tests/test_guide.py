@@ -147,7 +147,7 @@ async def test_ce_qui_attend(client: AsyncClient) -> None:
     await envoyer(client, "/annonces", annonce(), awa, 201)
     message = await envoyer(client, "/canal", {"texte": "Bonjour"}, awa, 201)
     await envoyer(client, f"/canal/{message['id']}/signalement", None, awa, 204)
-    vide = {"diplomes": 0, "signales": 0, "annonces": 0}
+    vide = {"diplomes": 0, "signales": 0, "groupes": 0, "annonces": 0}
     assert await lire(client, "/equipe/attente", GESTION) == {**vide, "annonces": 1}
     moderation = await lire(client, "/equipe/attente", MODERATRICE)
     assert moderation == {**vide, "diplomes": 2, "signales": 1}

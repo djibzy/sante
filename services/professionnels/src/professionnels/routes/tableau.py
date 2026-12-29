@@ -13,10 +13,13 @@ from professionnels.config import ROLE_ADMIN_PROFESSIONNELS, ROLE_MODERATEUR
 from professionnels.models import (
     Annonce,
     Changement,
+    Groupe,
     Message,
     Metier,
     Profil,
+    SignalementGroupe,
     StatutAnnonce,
+    StatutGroupe,
     StatutProfil,
     TypeAnnonce,
 )
@@ -55,6 +58,12 @@ async def attente(
     if ROLE_MODERATEUR in principal.roles:
         vue.diplomes = await _diplomes_en_attente(session)
         vue.signales = await _compter(session, Message.signale.is_(True))
+        signales = await session.scalar(
+            select(func.count(func.distinct(SignalementGroupe.message_id)))
+        )
+        vue.groupes = (signales or 0) + await _compter(
+            session, Groupe.statut == StatutGroupe.PROPOSE
+        )
     if principal.a_role(ROLE_ADMIN_PROFESSIONNELS):
         vue.annonces = await _compter(session, Annonce.statut == StatutAnnonce.PROPOSEE)
     return vue

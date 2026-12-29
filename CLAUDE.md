@@ -28,7 +28,7 @@ campagnes, puis orientation médicale) sur un socle commun. Références :
   d'écoles, staffs conduits par le bot dans des groupes Telegram, fiches de cours, exercices hors ligne ;
   `docs/formation.md` ; port 8005)
 - `services/professionnels/` : professionnels de santé (diplôme vérifié par un modérateur, canal privé,
-  emplois et offres d'employeurs, formations continues avec inscription, carte
+  groupes anonymes, emplois et offres d'employeurs, formations continues avec inscription, carte
   professionnelle vérifiable ; photos chiffrées ; `docs/professionnels.md` ; port 8006)
 - `services/marche/` : boutique de la communauté, plusieurs vendeurs dont Bibou (`docs/marche.md` ;
   port 8007)
@@ -101,7 +101,8 @@ avec `COMPTES_TEST_DATABASE_URL`, `BOUTIQUE_TEST_DATABASE_URL`, `PRESTATIONS_TES
 - **Professionnels** : la photo d'un diplôme ne se lit que par un `professionnels:moderateur` en
   propre ; l'ouverture est journalisée et validée en base avant l'envoi ; jamais dans un journal, un
   message ou une adresse publique ; pas de validation avant que ce modérateur ait ouvert chaque photo ;
-  pas de photo dans le canal.
+  pas de photo dans le canal. Groupes anonymes : rien (réponse d'API, journal, limite de débit, message
+  Telegram) ne relie un compte à un message ; seule l'empreinte de `professionnels.anonymat` est gardée.
 - **Annuaire** : des centres, jamais une personne (ni nom ni numéro d'un soignant) tant que le juriste
   et l'APDP n'ont pas répondu ; aucune note, aucune place payante, ordre alphabétique ; aucune fiche
   inventée ; une fiche ne paraît qu'après la confirmation de ses six points. Les autres sites ne montrent

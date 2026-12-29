@@ -63,7 +63,8 @@ async function enregistrer() {
         <nav v-else class="portes" aria-label="Mon espace privé">
           <NuxtLink to="/annonces?type=emploi" class="carte"><strong>Offres d'emploi</strong><span class="aide">Celles de votre métier d'abord</span></NuxtLink>
           <NuxtLink to="/annonces?type=formation" class="carte"><strong>Formations continues</strong><span class="aide">Dates, coût et contact</span></NuxtLink>
-          <NuxtLink to="/canal" class="carte"><strong>Canal privé</strong><span class="aide">Échanger entre professionnels vérifiés</span></NuxtLink>
+          <NuxtLink to="/canal" class="carte"><strong>Canal privé</strong><span class="aide">Échanger sous son nom, entre professionnels vérifiés</span></NuxtLink>
+          <NuxtLink to="/groupes" class="carte"><strong>Groupes anonymes</strong><span class="aide">S'entraider sans montrer son nom</span></NuxtLink>
           <NuxtLink to="/proposer" class="carte"><strong>Proposer une annonce</strong><span class="aide">Un poste ou une formation à faire connaître</span></NuxtLink>
           <a v-if="espace?.lien_telegram" :href="espace.lien_telegram" target="_blank" rel="noopener" class="carte"><strong>Groupe Telegram</strong><span class="aide">Ce lien est pour vous : ne le partagez pas</span></a>
         </nav>
